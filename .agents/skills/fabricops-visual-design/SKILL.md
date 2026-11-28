@@ -22,6 +22,13 @@ For ANY new/changed diagram, architecture, flow, workflow, data/processing illus
 * Use real, precise function names like `orchestrate_read()`, `orchestrate_write()`; lowercase parameter and mode values must be exact.
 * Use short labels; move rationale and exception detail into prose. Never shrink critical text to unreadable sizes to fit a diagram.
 
+## Page layout and reading order
+
+- Default to one main column and a continuous top-to-bottom scroll for documentation, calculators, and forms. Put the main task first, its result next, and supporting details where they become relevant.
+- Keep sections on a shared alignment and constrain the reading width on large displays. Preserve the same reading and keyboard order across desktop and mobile. Use consistent spacing between sections and let the page grow vertically as needed.
+- Use side-by-side placement locally when readers need to compare two items or operate closely related controls together. Stack those groups in the same order when the available width gets tight.
+- Review the full flow at wide and narrow widths. Check that readers can find the next action or result by continuing down the page.
+
 ## Source-of-truth review before art
 
 1. Identify the exact page, audience, specific question and smallest visual needed. A comparison table may be more effective than a diagram.
