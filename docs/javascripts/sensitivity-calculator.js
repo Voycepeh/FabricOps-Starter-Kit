@@ -70,7 +70,7 @@
     container.append(table);
   }
 
-  function renderHandling(assessment, destination) {
+  function renderHandling(assessment, destination, context = destination) {
     const { handling, assessed, personalData, review, reason } = assessmentSummary(assessment);
     const verdict = element("div");
     verdict.className = "sensitivity-calculator__verdict";
@@ -82,20 +82,24 @@
     }
     destination.append(verdict);
     if (assessed && assessed !== handling) {
-      destination.append(element("small", `Assessed as ${assessed}.`));
+      context.append(element("small", `Assessed as ${assessed}.`));
     }
-    destination.append(element("small", personalData));
-    if (reason) destination.append(element("small", reason));
+    context.append(element("small", personalData));
+    if (reason) context.append(element("small", reason));
   }
 
   function renderResults(result, summary, container, policyLabel) {
     const title = result.scope.column_only ? "Suggested column handling" : "Suggested dataset handling";
-    summary.replaceChildren(element("h4", title));
-    renderHandling(result, summary);
+    const recommendation = element("div");
+    recommendation.append(element("h4", title));
+    const context = element("div");
+    context.className = "sensitivity-calculator__summary-context";
+    renderHandling(result, recommendation, context);
     const scope = result.scope.kind === "full_table" ? "Full input" : label(result.scope.kind);
     const policy = element("p", `${policyLabel} · ${scope}`);
     policy.className = "sensitivity-calculator__policy-note";
-    summary.append(policy);
+    context.append(policy);
+    summary.replaceChildren(recommendation, context);
     summary.hidden = false;
 
     container.replaceChildren();

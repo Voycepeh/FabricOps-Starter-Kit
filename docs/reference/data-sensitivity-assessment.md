@@ -10,22 +10,24 @@ Upload a CSV dataset for a suggested classification and personal data (PII) asse
   <p role="status"></p>
   <form>
     <div class="sensitivity-calculator__source-options">
-      <div>
-        <label for="sensitivity-dataset-file">Upload a CSV dataset
+      <div class="sensitivity-calculator__source">
+        <label for="sensitivity-dataset-file">Upload a CSV dataset</label>
+        <div>
           <input id="sensitivity-dataset-file" type="file" accept=".csv,text/csv" aria-describedby="sensitivity-file-help" data-dataset-file>
-        </label>
-        <small id="sensitivity-file-help">UTF-8 CSV with headers, up to 2 MB and 500 columns.</small>
+          <small id="sensitivity-file-help">UTF-8 CSV with headers, up to 2 MB and 500 columns.</small>
+        </div>
       </div>
-      <div>
-        <div class="sensitivity-calculator__scenario-picker">
-          <label for="sensitivity-scenario">Try a scenario
+      <div class="sensitivity-calculator__source">
+        <label for="sensitivity-scenario">Try a scenario</label>
+        <div>
+          <div class="sensitivity-calculator__scenario-picker">
             <select id="sensitivity-scenario" data-scenario aria-describedby="sensitivity-scenario-help" disabled>
               <option value="">Loading scenarios…</option>
             </select>
-          </label>
-          <button type="button" class="md-button" data-load-scenario disabled>Load and assess</button>
+            <button type="button" class="md-button" data-load-scenario disabled>Load and assess</button>
+          </div>
+          <small id="sensitivity-scenario-help">53 column, dataset, and Spark scenarios.</small>
         </div>
-        <small id="sensitivity-scenario-help">53 column, dataset, and Spark scenarios.</small>
       </div>
     </div>
     <section class="sensitivity-calculator__assessment" aria-labelledby="sensitivity-assessment-title" data-calculator-inputs tabindex="-1" hidden>
