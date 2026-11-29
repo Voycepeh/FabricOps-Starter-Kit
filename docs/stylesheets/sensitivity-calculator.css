@@ -164,6 +164,24 @@
   font-weight: 600;
 }
 
+.sensitivity-calculator [data-policy-guide] {
+  table-layout: fixed;
+}
+
+.sensitivity-calculator [data-policy-guide] thead th:first-child {
+  width: 42%;
+}
+
+@media screen and (min-width: 50rem) {
+  .sensitivity-calculator [data-policy-guide] thead th:first-child {
+    width: 30%;
+  }
+}
+
+.sensitivity-calculator [data-policy-guide] tbody th {
+  font-weight: 600;
+}
+
 .sensitivity-calculator__results-table tbody th {
   min-inline-size: 7em;
 }
