@@ -19,22 +19,62 @@ PROFILE_FIELDS = {
 }
 
 
-# Exact header aliases provide draft business context, never approval.
 HEADER_CATEGORIES = {
     "personal_email": "personal_contact", "personal_phone": "personal_contact",
-    "staff_number": "institutional_identifier", "student_number": "institutional_identifier",
-    "employee_id": "institutional_identifier", "student_id": "institutional_identifier",
+    "work_email": "business_contact", "business_email": "business_contact", "office_phone": "business_contact",
+    "staff_number": "institutional_identifier", "staff_id": "institutional_identifier",
+    "student_number": "institutional_identifier", "student_id": "institutional_identifier",
+    "employee_number": "institutional_identifier", "employee_id": "institutional_identifier",
     "salary": "payroll", "base_salary": "payroll", "monthly_salary": "payroll",
-    "exam_marks": "academic_record", "exam_grade": "academic_record",
+    "annual_salary": "payroll", "employee_salary": "payroll",
+    "exam_mark": "academic_record", "exam_grade": "academic_record", "exam_score": "academic_record",
+    "student_assessment_score": "academic_record",
     "medical_diagnosis": "health_record", "admission_decision": "admissions_record",
     "employee_bank_account": "employee_bank_account", "vendor_bank_account": "vendor_bank_account",
     "internal_budget": "internal_budget", "operating_budget": "internal_budget",
-    "credit_card_number": "payment_card", "nric": "personal_identifier", "passport_number": "personal_identifier",
+    "credit_card_number": "payment_card", "nric": "personal_identifier", "nric_number": "personal_identifier",
+    "passport_number": "personal_identifier",
 }
+HEADER_TOKEN_ALIASES = {
+    "acct": "account", "admissions": "admission", "emp": "employee",
+    "grades": "grade", "marks": "mark", "no": "number", "num": "number",
+    "sal": "salary", "scores": "score", "supplier": "vendor", "tel": "phone",
+}
+HEADER_PHRASES = [(frozenset(phrase.split("_")), category) for phrase, category in HEADER_CATEGORIES.items()
+                  if "_" in phrase]
+HEADER_METADATA = {"count", "flag", "format", "hash", "label", "mask", "template"}
+PAYROLL_SUMMARIES = {"aggregate", "average", "band", "budget", "forecast", "median", "range", "total"}
 VALUE_DETECTORS = ("email", "phone", "payment_card", "nric_fin")
 INTEGER = re.compile(r"[+-]?(?:0|[1-9][0-9]*)")
 DECIMAL = re.compile(r"[+-]?(?:0|[1-9][0-9]*)\.[0-9]+")
 ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _header_hint(name):
+    # Use whole words and common abbreviations. Ambiguous or metadata headers stay open.
+    separated = re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", name)
+    separated = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", separated)
+    words = [HEADER_TOKEN_ALIASES.get(word, word) for word in re.findall(r"[a-z0-9]+", separated.lower())]
+    tokens = set(words)
+    if tokens & HEADER_METADATA:
+        return None
+    matches = {}
+    for phrase, category in HEADER_PHRASES:
+        if phrase <= tokens:
+            matches[category] = max(matches.get(category, 0), len(phrase))
+    if category := HEADER_CATEGORIES.get("_".join(words)):
+        matches[category] = len(tokens)
+    if "personal_identifier" in matches:
+        # An explicit identifier scheme is more specific than an employee or student prefix.
+        matches.pop("institutional_identifier", None)
+    strongest = max(matches.values(), default=0)
+    candidates = {category for category, specificity in matches.items() if specificity == strongest}
+    if len(candidates) != 1:
+        return None
+    category = candidates.pop()
+    if category == "payroll" and tokens & PAYROLL_SUMMARIES:
+        return None
+    return category
 
 
 def _value_type(value):
@@ -109,13 +149,8 @@ def _dataset_profile(text, *, example_rows=None):
         # One witness per detected pattern fits within the engine's frequency evidence limit.
         for value in dict.fromkeys(witnesses[index].values()):
             frequency.append({"column_name": name, "value": value})
-        normalised = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
         readable = re.sub(r"[_-]+", " ", name)
-        category = HEADER_CATEGORIES.get(normalised)
-        description = f"Values for {readable}."
-        if category:
-            description += f" The header suggests {category.replace('_', ' ')}."
-        definitions[name] = {"description": description, "category": category}
+        definitions[name] = {"description": f"Values for {readable}.", "headerHint": _header_hint(name)}
 
     return {"profile": profile, "frequency_profile": frequency,
             "profile_scope": "full_table"}, definitions

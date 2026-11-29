@@ -77,20 +77,59 @@ def test_csv_profiles_rows_and_scans_values_beyond_the_first_five():
         {"column_name": "start_date", "data_type": "date", "row_count": 10, "null_count": 9, "distinct_count": 1},
     ]
     definitions = loaded["definitions"]
-    assert definitions["monthly_salary"]["category"] == "payroll"
-    assert definitions["remarks"]["category"] is None
-    assert "header suggests payroll" in definitions["monthly_salary"]["description"]
+    assert definitions["monthly_salary"]["headerHint"] == "payroll"
+    assert definitions["remarks"]["headerHint"] is None
+    assert all("category" not in definition for definition in definitions.values())
     result = _message(action="assess", profile=loaded["profile"], definitions=definitions,
                       policy=json.dumps(loaded["defaultPolicy"]))
-    assert result["classification"] == "Confidential"
+    assert result["classification"] is None
+    assert result["minimum_handling_classification"] == "Confidential"
     assert result["scope"]["kind"] == "full_table"
-    assert result["columns"][0]["is_personal_data"] is True
+    assert result["columns"][0]["is_personal_data"] is None
     remarks = result["columns"][1]
     assert remarks["evidence"] == ["pattern_match:email"]
     assert remarks["classification"] is None
     assert remarks["minimum_handling_classification"] == "Confidential"
     assert remarks["is_personal_data"] is None
     assert "person@example.org" not in json.dumps(result)
+
+
+@pytest.mark.parametrize(("header", "category"), [
+    ("hr_emp_base_sal_sgd", "payroll"),
+    ("hrEmployeeBaseSalarySgd", "payroll"),
+    ("AP_supplier_bank_acct_no", "vendor_bank_account"),
+    ("hr_emp_bank_acct_no", "employee_bank_account"),
+    ("EMP_NRIC_NO", "personal_identifier"),
+    ("StudentAssessmentScorePct", "academic_record"),
+    ("monthly_salary_budget", None),
+    ("employee_vendor_bank_account", None),
+    ("personal_work_email", None),
+    ("student_id_format", None),
+    ("c_014", None),
+])
+def test_header_hints_handle_variants_and_leave_ambiguity_open(header, category):
+    """Suggest recognisable terms without assigning any column category."""
+    loaded = _message(action="dataset", text=f"{header}\n100\n")
+    assert loaded["definitions"][header]["headerHint"] == category
+    assert "category" not in loaded["definitions"][header]
+
+
+def test_value_evidence_drives_handling_independently_of_header_hints():
+    """Preserve the PII signal for an opaque header and a business-contact hint."""
+    loaded = _message(action="dataset", text="workEmailAddress,c_014\nperson@example.org,person@example.org\n")
+    definitions = loaded["definitions"]
+    request = {"action": "assess", "profile": loaded["profile"], "definitions": definitions,
+               "policy": json.dumps(loaded["defaultPolicy"])}
+    result = _message(**request)
+    assert definitions["workEmailAddress"]["headerHint"] == "business_contact"
+    for column in result["columns"]:
+        assert column["classification"] is None
+        assert column["minimum_handling_classification"] == "Confidential"
+        assert column["evidence"] == ["pattern_match:email"]
+    definitions["workEmailAddress"]["category"] = "business_contact"
+    confirmed = _message(**request)
+    assert confirmed["columns"][0]["minimum_handling_classification"] == "Restricted"
+    assert confirmed["columns"][1]["minimum_handling_classification"] == "Confidential"
 
 
 def test_csv_profiling_preserves_identifier_strings_and_mixed_numeric_types():

@@ -132,14 +132,14 @@ A data dictionary can cover any subset of columns. Use exact column names. CSV a
 
 The calculator uses **deterministic rules and configurable policy**. The same inputs and policy produce the same result.
 
-Exact header matches can suggest a business category. Value patterns and checksums flag possible personal data. Descriptions supply review context. The browser calculator uses no machine learning.
+Value patterns and checksums flag possible personal data even when the column name is generic. Select business categories in **Refine assessment** or supply them in a data dictionary. Header hints recognise common terms and abbreviations such as `base_sal` and can help you choose. Descriptions supply context for review. The browser calculator uses no machine learning.
 
 <figure class="sensitivity-flow" aria-label="How the calculator decides suggested handling">
   <ol class="sensitivity-flow__steps">
     <li>
       <div class="sensitivity-flow__node sensitivity-flow__endpoint">
         <strong>Read the CSV and active policy</strong>
-        <span>Profile the rows, scan values, and collect chosen or suggested business categories.</span>
+        <span>Profile the rows, scan values, and read the business categories you supplied.</span>
       </div>
     </li>
     <li>

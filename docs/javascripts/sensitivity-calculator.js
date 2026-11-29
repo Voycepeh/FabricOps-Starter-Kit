@@ -239,14 +239,15 @@
         .sort((left, right) => left[1].localeCompare(right[1]));
       for (const column of columns) {
         syncOptions(column.category, categories, "Choose a category", column.category.value || column.initial);
-        if (!column.category.value) column.suggestion.hidden = true;
+        column.suggestion.hidden = !column.headerHint ||
+          !Object.hasOwn(currentPolicy.sensitivity_assessment.categories, column.headerHint);
         column.initial = "";
       }
       syncOptions(target, Object.keys(currentPolicy.classification_levels).map((level) => [level, level]),
         "No target");
     }
 
-    function addColumns(rows, definitions, suggestCategories) {
+    function addColumns(rows, definitions) {
       columns = rows.map(({ column_name: name, data_type: type, row_count, null_count, distinct_count }) => {
         const row = element("fieldset");
         row.append(element("legend", type ? `${name} (${type})` : name));
@@ -264,18 +265,22 @@
         if (row_count != null) counts.push(`${row_count} rows`);
         if (null_count != null) counts.push(`${null_count} blank`);
         if (distinct_count != null) counts.push(`${distinct_count} distinct`);
-        const suggestion = element("small", "Category suggested from the header. Review its business use.");
-        suggestion.hidden = !suggestCategories || !initial.category ||
-          !Object.hasOwn(currentPolicy.sensitivity_assessment.categories, initial.category);
+        const hint = initial.headerHint;
+        const suggestion = element("small", hint
+          ? `Header suggests ${label(hint)}. Select it if it matches the business use.` : "");
         suggestion.className = "sensitivity-calculator__column-detail";
-        category.addEventListener("change", () => { suggestion.hidden = true; });
+        const column = { name, row, description, category, suggestion, headerHint: hint, initial: initial.category ?? "" };
+        category.addEventListener("change", () => {
+          column.headerHint = null;
+          suggestion.hidden = true;
+        });
         if (counts.length) {
           const stats = element("small", counts.join(" · "));
           stats.className = "sensitivity-calculator__column-detail";
           row.append(stats);
         }
         row.append(suggestion);
-        return { name, row, description, category, suggestion, initial: initial.category ?? "" };
+        return column;
       });
       fields.replaceChildren(...columns.map(({ row }) => row));
       updateOptions();
@@ -319,7 +324,7 @@
         profile = data.profile;
         defaultPolicy ??= data.defaultPolicy;
         if (!currentPolicy) restoreDefaultPolicy();
-        addColumns(data.columns, scenario?.definitions ?? data.definitions, Boolean(upload));
+        addColumns(data.columns, scenario?.definitions ?? data.definitions);
         linkage.closest("label").hidden = data.columnOnly;
         linkage.value = scenario?.sensitiveLinkage == null ? "" : scenario.sensitiveLinkage ? "yes" : "no";
         inputs.hidden = false;
@@ -426,6 +431,7 @@
           column.description.value = definition.description;
           if (definition.category) {
             column.category.value = definition.category;
+            column.headerHint = null;
             column.suggestion.hidden = true;
           }
         }
