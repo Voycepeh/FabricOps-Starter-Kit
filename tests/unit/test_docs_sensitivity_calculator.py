@@ -191,6 +191,58 @@ def test_policy_guide_reflects_applied_settings_and_rejects_duplicate_json():
         _message(action="policy", policy='{"sensitivity_assessment": {}, "sensitivity_assessment": {}}')
 
 
+def test_business_requirement_draft_round_trips_to_the_notebook_engine():
+    """Keep a validated draft separate until it is used as the assessment policy."""
+    loaded = _message(action="dataset", text="licence_fee\n240\n")
+    active_policy = loaded["defaultPolicy"]
+    requirement = "Treat licence fee schedules under an embargo as Confidential."
+    prompt = _message(action="rule_prompt", policy=json.dumps(active_policy), requirement=requirement)["prompt"]
+    assert requirement in prompt and "classification_levels" in prompt
+    draft = {"rule_type": "category", "category": "embargoed_licence_fees", "classification": "Confidential",
+             "personal": False, "sensitive": True}
+    staged = _message(action="stage_rule", policy=json.dumps(active_policy),
+                      requirement=requirement, draft=json.dumps(draft))["policy"]
+    assert "embargoed_licence_fees" not in active_policy["sensitivity_assessment"]["categories"]
+    assert staged["sensitivity_assessment"]["categories"]["embargoed_licence_fees"]["requirement"] == requirement
+    definitions = {"licence_fee": {"category": "embargoed_licence_fees"}}
+    result = _message(action="assess", profile=loaded["profile"], definitions=definitions, policy=json.dumps(staged))
+    assert result["classification"] == "Confidential"
+    assert requirement not in json.dumps(result)
+    assert GovernanceConfig(**active_policy).with_sensitivity_rule(
+        json.dumps(draft), requirement=requirement,
+    ).sensitivity_assessment == GovernanceConfig(**staged).sensitivity_assessment
+
+
+def test_business_requirement_can_document_an_existing_linkage_rule():
+    """Retain the business requirement without duplicating a seeded combination."""
+    policy = GovernanceConfig()
+    requirement = "Protect identifiable employment statistics."
+    draft = {"rule_type": "combination", "categories": ["institutional_identifier",
+                                                        "deidentified_employment_statistics"],
+             "classification": "Confidential", "requires_linkage": True}
+    candidate = policy.with_sensitivity_rule(draft, requirement=requirement)
+    combinations = candidate.sensitivity_assessment["combinations"]
+    assert len(combinations) == len(policy.sensitivity_assessment["combinations"])
+    assert [rule["classification"] for rule in combinations if rule.get("requirement") == requirement] == ["Confidential"]
+
+
+@pytest.mark.parametrize(("draft", "message"), [
+    (None, "could not express"),
+    ('{"rule_type":"category","classification":"Restricted","classification":"Confidential"}', "Duplicate JSON"),
+    ({"rule_type": "category", "category": "new_category", "classification": "Invented"}, "configured classification"),
+    ({"rule_type": "category", "category": "payroll", "classification": "Restricted"}, "already has a different rule"),
+    ({"rule_type": "category", "category": "payroll", "classification": "Confidential", "sql": "SELECT 1"},
+     "category draft supports"),
+    ({"rule_type": "combination", "categories": ["institutional_identifier", "deidentified_employment_statistics"],
+      "classification": "Restricted", "requires_linkage": True}, "Conflicting classifications"),
+])
+def test_sensitivity_rule_drafts_reject_invalid_or_conflicting_proposals(draft, message):
+    """Use the same policy checks for AI drafts and handwritten rules."""
+    policy = GovernanceConfig()
+    with pytest.raises(ValueError, match=message):
+        policy.with_sensitivity_rule(draft, requirement="Example requirement.")
+
+
 def test_mixed_profile_snapshots_are_rejected_before_assessment():
     """Reject rows from different snapshots before policy evaluation."""
     profile = [{"COLUMN_NAME": name, "PROFILE_SNAPSHOT_ID": name} for name in ("first", "second")]

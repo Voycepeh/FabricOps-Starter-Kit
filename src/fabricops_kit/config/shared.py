@@ -9,7 +9,7 @@ import hashlib
 import json
 
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from uuid import uuid4
 from pathlib import Path
@@ -509,6 +509,21 @@ def validate_ai_enrichment(settings: dict[str, Any] | None = None) -> dict[str, 
     return values
 
 
+def _unique_policy_json_keys(pairs):
+    values = {}
+    for key, value in pairs:
+        if key in values:
+            raise ValueError(f"Duplicate JSON setting or entry {key!r}. Keep one definition.")
+        values[key] = value
+    return values
+
+
+def _sensitivity_rule_requirement(text):
+    if not isinstance(text, str) or not 1 <= len(text.strip()) <= 2000:
+        raise ValueError("Enter a business requirement of up to 2,000 characters.")
+    return text.strip()
+
+
 def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
     keys = {"categories", "detectors", "unresolved_handling", "suspected_handling",
             "combinations", "small_group_minimum", "ai_endpoint_approved", "ai_allow_descriptions",
@@ -569,10 +584,12 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
     categories.update(custom)
     for name, rule in categories.items():
         if (not isinstance(name, str) or not name or not isinstance(rule, Mapping)
-                or set(rule) - {"classification", "personal", "sensitive"}
+                or set(rule) - {"classification", "personal", "sensitive", "requirement"}
                 or not isinstance(rule.get("classification"), str) or rule["classification"] not in levels
                 or any(rule.get(key) is not None and type(rule[key]) is not bool for key in ("personal", "sensitive"))):
             raise ValueError("A sensitivity category requires a configured classification and optional Boolean indicators.")
+        if "requirement" in rule:
+            categories[name] = {**rule, "requirement": _sensitivity_rule_requirement(rule["requirement"])}
     detectors = settings.get("detectors", ["email", "phone", "payment_card"])
     if (not isinstance(detectors, (tuple, list)) or not all(isinstance(value, str) for value in detectors)
             or len(set(detectors)) != len(detectors)
@@ -599,7 +616,7 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
     normalized_combinations = {}
     for rule in combinations:
         if (not isinstance(rule, Mapping) or not {"categories", "classification"} <= rule.keys()
-                or rule.keys() - {"categories", "classification", "requires_linkage"}
+                or rule.keys() - {"categories", "classification", "requires_linkage", "requirement"}
                 or type(rule.get("requires_linkage", False)) is not bool
                 or not isinstance(rule["classification"], str) or rule["classification"] not in levels
                 or not isinstance(rule["categories"], (list, tuple))
@@ -613,9 +630,13 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
         if previous and previous["classification"] != rule["classification"]:
             condition = "confirmed linkage" if linkage else "no linkage condition"
             raise ValueError(f"Conflicting classifications for {' + '.join(names)} ({condition}).")
+        requirement = _sensitivity_rule_requirement(rule["requirement"]) if "requirement" in rule else None
+        if previous and previous.get("requirement"):
+            requirement = previous["requirement"]
         normalized_combinations[key] = {
             "categories": list(names), "classification": rule["classification"],
             **({"requires_linkage": True} if linkage else {}),
+            **({"requirement": requirement} if requirement else {}),
         }
     group_minimum = settings.get("small_group_minimum", 5)
     if type(group_minimum) is not int or group_minimum < 2:
@@ -727,6 +748,72 @@ class GovernanceConfig:
             "enrichment_classification_widget",
             _normalize_widget_config(self.enrichment_classification_widget),
         )
+
+    def sensitivity_rule_prompt(self, requirement: str) -> str:
+        """Build a rule-authoring prompt for an approved chat assistant using policy vocabulary."""
+        catalogue = {
+            name: {key: value for key, value in rule.items() if key != "requirement"}
+            for name, rule in self.sensitivity_assessment["categories"].items()
+        }
+        context = {"requirement": _sensitivity_rule_requirement(requirement),
+                   "classification_levels": self.classification_levels, "categories": catalogue}
+        return (
+            'Draft one FabricOps sensitivity rule that expresses the business requirement below. '
+            'Apply the policy as written. Use only configured classification labels. '
+            'For one business category, return {"rule_type":"category","category":"snake_case_code",'
+            '"classification":"configured label","personal":null,"sensitive":null}. '
+            'The indicators can be true, false or null. Reuse the existing code for an equivalent category. '
+            'For a dataset rule, return {"rule_type":"combination","categories":["existing_category_a",'
+            '"existing_category_b"],"classification":"configured label","requires_linkage":true}. '
+            'Combination rules match when all categories are present. Set requires_linkage to true '
+            'only when attribution to a person or sensitive group must be confirmed. '
+            'Do not infer categories from column names or values. If a single rule would misstate the requirement '
+            'or the classification depends on missing context, return null. Return only JSON without code fences.\n\n'
+            + json.dumps(context, ensure_ascii=False)
+        )
+
+    def with_sensitivity_rule(self, draft: str | Mapping[str, Any] | None, *, requirement: str) -> GovernanceConfig:
+        """Validate one category or combination draft as JSON or a mapping and return a candidate policy.
+
+        Review the candidate before using it in an assessment or saving it as policy.
+        Existing category rules can be revised explicitly in the policy settings.
+        """
+        requirement = _sensitivity_rule_requirement(requirement)
+        if isinstance(draft, str):
+            try:
+                draft = json.loads(draft, object_pairs_hook=_unique_policy_json_keys)
+            except json.JSONDecodeError as error:
+                raise ValueError("Paste the rule as plain JSON.") from error
+        if draft is None:
+            raise ValueError("The assistant could not express this requirement as one rule. Clarify it or edit the policy manually.")
+        if not isinstance(draft, Mapping):
+            raise ValueError("Enter one JSON object containing a sensitivity rule.")
+        rule = dict(draft)
+        kind = rule.pop("rule_type", None)
+        if not isinstance(rule.get("classification"), str) or rule["classification"] not in self.classification_levels:
+            raise ValueError("Choose a configured classification for the rule draft.")
+        policy = self.sensitivity_assessment
+        categories = dict(policy["categories"])
+        combinations = list(policy["combinations"])
+        if kind == "category":
+            name = rule.pop("category", None)
+            if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,79}", name):
+                raise ValueError("Use a lower-case category code with letters, digits and underscores.")
+            if set(rule) - {"classification", "personal", "sensitive"}:
+                raise ValueError("A category draft supports classification, personal and sensitive.")
+            existing = categories.get(name)
+            if existing and any(existing.get(key) != value for key, value in rule.items()):
+                raise ValueError(f"Category {name!r} already has a different rule. Review and edit its existing row.")
+            categories[name] = {**(existing or {}), **rule, "requirement": (existing or {}).get("requirement", requirement)}
+        elif kind == "combination":
+            if set(rule) - {"categories", "classification", "requires_linkage"}:
+                raise ValueError("A combination draft supports categories, classification and requires_linkage.")
+            combinations.append({**rule, "requirement": requirement})
+        else:
+            raise ValueError("Use category or combination as the rule_type.")
+        return replace(self, sensitivity_assessment={
+            **policy, "categories": categories, "combinations": combinations, "include_default_categories": False,
+        })
 
 
 @dataclass(frozen=True)

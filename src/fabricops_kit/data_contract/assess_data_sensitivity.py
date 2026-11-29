@@ -354,7 +354,7 @@ def assess_data_sensitivity(
             continue
         findings.append({"code": "sensitive_combination", "categories": rule["categories"],
                          "classification": rule["classification"], "human_review_required": True})
-        matched_rules.append(rule)
+        matched_rules.append({key: value for key, value in rule.items() if key != "requirement"})
     dataset_rule = highest(rule["classification"] for rule in matched_rules)
     if len({rule["classification"] for rule in matched_rules}) > 1:
         findings.append({"code": "conflicting_combination_rules", "rules": matched_rules,

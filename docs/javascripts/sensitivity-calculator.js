@@ -244,6 +244,12 @@
     const policyGuide = root.querySelector("[data-policy-guide]");
     const policyFeedback = root.querySelector("[data-policy-feedback]");
     const ruleEditor = root.querySelector("[data-rule-editor]");
+    const businessRule = root.querySelector("[data-business-rule]");
+    const ruleRequirement = root.querySelector("[data-rule-requirement]");
+    const ruleDraft = root.querySelector("[data-rule-draft]");
+    const rulePrompt = root.querySelector("[data-rule-prompt]");
+    const rulePromptPanel = root.querySelector("[data-rule-prompt-panel]");
+    const ruleFeedback = root.querySelector("[data-rule-feedback]");
     const categoryRules = root.querySelector("[data-category-rules]");
     const combinationRules = root.querySelector("[data-combination-rules]");
     const apply = root.querySelector("[data-apply]");
@@ -357,6 +363,9 @@
         linkage.add(new Option("Confirmed only", "yes"));
         field("Linkage", linkage, values.requires_linkage ? "yes" : "");
       }
+      const requirement = values.requirement || !values.name
+        ? field("Business requirement (optional)", element("input"), values.requirement ?? "") : null;
+      if (requirement) requirement.maxLength = 2000;
       const remove = element("button", "Remove");
       remove.type = "button";
       remove.className = "md-button";
@@ -369,17 +378,11 @@
       });
       row.append(remove);
       section.append(row);
-      rows.set(row, { names, classification, personal, sensitive, linkage });
+      rows.set(row, { names, classification, personal, sensitive, linkage, requirement });
       return names;
     }
 
-    function setActivePolicy(settings, guide, isDefault) {
-      currentPolicy = settings;
-      activePolicyText = JSON.stringify(settings, null, 2);
-      policy.value = activePolicyText;
-      advancedBaseline = activePolicyText;
-      usingDefaults = isDefault;
-      ruleEditor.inert = false;
+    function renderRuleRows(settings) {
       categoryRows.clear();
       combinationRows.clear();
       categoryRules.replaceChildren();
@@ -390,6 +393,18 @@
       for (const rule of settings.sensitivity_assessment.combinations) {
         addRuleRow("combination", { ...rule, name: rule.categories.join(", ") });
       }
+    }
+
+    function setActivePolicy(settings, guide, isDefault) {
+      currentPolicy = settings;
+      activePolicyText = JSON.stringify(settings, null, 2);
+      policy.value = activePolicyText;
+      advancedBaseline = activePolicyText;
+      usingDefaults = isDefault;
+      ruleEditor.inert = false;
+      rulePromptPanel.hidden = true;
+      ruleFeedback.textContent = "";
+      renderRuleRows(settings);
       apply.disabled = reset.disabled = exportPolicy.disabled = false;
       renderPolicyGuide(policyGuide, guide);
       updateOptions();
@@ -397,7 +412,7 @@
 
     function serializeRows() {
       const categoryEntries = new Map();
-      for (const { names, classification, personal, sensitive } of categoryRows.values()) {
+      for (const { names, classification, personal, sensitive, requirement } of categoryRows.values()) {
         const name = names.value.trim();
         if (!name) throw new Error("Enter a code for every business category.");
         if (categoryEntries.has(name)) throw new Error(`Duplicate category “${name}”. Keep one definition.`);
@@ -405,12 +420,14 @@
           classification: classification.value,
           personal: personal.value === "" ? null : personal.value === "true",
           sensitive: sensitive.value === "" ? null : sensitive.value === "true",
+          ...(requirement?.value.trim() ? { requirement: requirement.value.trim() } : {}),
         });
       }
-      const combinations = [...combinationRows.values()].map(({ names, classification, linkage }) => ({
+      const combinations = [...combinationRows.values()].map(({ names, classification, linkage, requirement }) => ({
         categories: names.value.split(",").map((name) => name.trim()).filter(Boolean),
         classification: classification.value,
         ...(linkage.value ? { requires_linkage: true } : {}),
+        ...(requirement?.value.trim() ? { requirement: requirement.value.trim() } : {}),
       }));
       return JSON.stringify({
         ...currentPolicy,
@@ -639,7 +656,10 @@
       dictionary.value = "";
     });
     form.addEventListener("input", (event) => {
-      if (event.target === policy || ruleEditor.contains(event.target)) {
+      if (businessRule.contains(event.target)) {
+        if (event.target === ruleRequirement) rulePromptPanel.hidden = true;
+        ruleFeedback.textContent = "";
+      } else if (event.target === policy || ruleEditor.contains(event.target)) {
         ruleEditor.inert = policy.value !== advancedBaseline;
         policyFeedback.textContent = ruleEditor.inert ? "Apply the JSON changes to refresh the rule rows."
           : "Apply policy to use your changes.";
@@ -664,6 +684,41 @@
         policyFeedback.textContent = "Apply policy to use your changes.";
       });
     }
+    async function authorRule(action, message) {
+      await perform(message, async () => {
+        try {
+          const reply = await send({
+            action, policy: serializeRows(), requirement: ruleRequirement.value, draft: ruleDraft.value,
+          });
+          if (action === "rule_prompt") {
+            rulePrompt.value = reply.prompt;
+            rulePromptPanel.hidden = false;
+            ruleFeedback.textContent = "The prompt is ready to copy.";
+          } else {
+            renderRuleRows(reply.policy);
+            ruleFeedback.textContent = "Validated rule draft. Review the rule rows and choose Apply policy when ready.";
+            policyFeedback.textContent = "Apply policy to use your changes.";
+          }
+        } catch (error) {
+          ruleFeedback.textContent = error.message;
+        }
+        status.textContent = "";
+      });
+    }
+    root.querySelector("[data-prepare-rule]").addEventListener("click", () =>
+      authorRule("rule_prompt", "Preparing rule prompt…"));
+    root.querySelector("[data-stage-rule]").addEventListener("click", () =>
+      authorRule("stage_rule", "Validating draft rule…"));
+    root.querySelector("[data-copy-rule-prompt]").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(rulePrompt.value);
+        ruleFeedback.textContent = "Prompt copied.";
+      } catch {
+        rulePrompt.focus();
+        rulePrompt.select();
+        ruleFeedback.textContent = "Use your browser’s copy command to copy the selected prompt.";
+      }
+    });
     apply.addEventListener("click", () => perform("Checking policy…", async () => {
       let response;
       try {

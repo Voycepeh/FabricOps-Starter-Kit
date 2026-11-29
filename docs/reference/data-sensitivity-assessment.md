@@ -18,6 +18,28 @@ Upload a CSV or try a scenario to see suggested handling and personal data (PII)
       <summary>Policy settings</summary>
       <p>Edit the prefilled rules and apply them to update the guide and assessment.</p>
       <div data-rule-editor inert>
+        <details data-business-rule>
+          <summary>Draft from a business requirement</summary>
+          <p>Describe an approved policy rule in plain language. Use a general example without identifiable records.</p>
+          <label>Business requirement
+            <textarea data-rule-requirement name="business_requirement" rows="3" maxlength="2000" autocomplete="off" placeholder="When staff identifiers can be linked to salary bands, classify the dataset as Confidential…"></textarea>
+          </label>
+          <button type="button" class="md-button" data-prepare-rule>Prepare AI prompt</button>
+          <div data-rule-prompt-panel hidden>
+            <label>Prompt for your AI assistant
+              <textarea data-rule-prompt readonly></textarea>
+            </label>
+            <div class="sensitivity-calculator__actions">
+              <button type="button" class="md-button" data-copy-rule-prompt>Copy prompt</button>
+              <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT (new tab)</a>
+            </div>
+          </div>
+          <label>Draft rule JSON
+            <textarea data-rule-draft name="draft_rule" rows="4" spellcheck="false" autocomplete="off"></textarea>
+          </label>
+          <button type="button" class="md-button" data-stage-rule>Validate and add to rule rows</button>
+          <p data-rule-feedback aria-live="polite"></p>
+        </details>
         <details>
           <summary>Business category rules</summary>
           <div data-category-rules></div>
@@ -223,6 +245,23 @@ For two or more columns tagged `quasi_identifier`, a matching Spark DataFrame le
 ## Configure your organisation's policy
 
 Open **Policy settings**, edit the prefilled rules, and choose **Apply policy**. Use **Advanced policy JSON** to change level names, handling floors, and detectors. Choose **Download applied policy** to save the validated rules. Keep that JSON under Governance review and load it in Fabric with `GovernanceConfig(**json.loads(policy_json))`.
+
+### Turn a business requirement into a rule
+
+Use **Business category rules** or **Dataset combination rules** to write the rule yourself. For AI help, open **Draft from a business requirement**, describe the desired outcome, and prepare a prompt. Review the prompt before sharing it because it includes your policy’s category codes and classification levels. Copy it to ChatGPT or your approved assistant, paste the returned JSON into **Draft rule JSON**, and choose **Validate and add to rule rows**. The calculator keeps the draft editable until you choose **Apply policy**.
+
+For example, a rule for staff identifiers and salary bands can require confirmed linkage before assigning **Confidential**. The draft uses the existing `institutional_identifier` and `deidentified_employment_statistics` categories. When linkage is unknown, the engine requests review. The original business requirement is saved with the rule for future review.
+
+In Fabric, use the same prompt in your notebook's [Copilot chat pane](https://learn.microsoft.com/en-us/fabric/data-engineering/copilot-notebooks-chat-pane). Review the JSON and validate it against the policy before adopting the candidate configuration.
+
+```python
+requirement = "Classify student offence case records as Confidential."
+print(GOVERNANCE_CONFIG.sensitivity_rule_prompt(requirement))
+
+# Paste the reviewed Copilot reply as a JSON string in rule_json.
+candidate = GOVERNANCE_CONFIG.with_sensitivity_rule(rule_json, requirement=requirement)
+# Review the candidate's sensitivity_assessment before using it as Governance policy.
+```
 
 ### Reuse reviewed definitions
 

@@ -8,7 +8,7 @@ from datetime import date
 from types import SimpleNamespace
 
 from fabricops_kit import GovernanceConfig, assess_data_sensitivity
-from fabricops_kit.config.shared import sensitivity_policy_guide
+from fabricops_kit.config.shared import _unique_policy_json_keys, sensitivity_policy_guide
 from fabricops_kit.data_contract.assess_data_sensitivity import assessment_value_signals
 from fabricops_kit.data_contract.shared import assessment_profile_evidence
 
@@ -176,7 +176,7 @@ def _dictionary(text, is_csv, names, categories):
                 entry.pop("category", None)
             entries[name] = entry
     else:
-        entries = json.loads(text.removeprefix("\ufeff"), object_pairs_hook=_unique_keys)
+        entries = json.loads(text.removeprefix("\ufeff"), object_pairs_hook=_unique_policy_json_keys)
         if not isinstance(entries, dict):
             raise ValueError("Dictionary JSON must map column names to descriptions or objects.")
 
@@ -224,15 +224,6 @@ def _local_profile(payload):
 def _policy(config):
     return {"classification_levels": config.classification_levels,
             "sensitivity_assessment": {**config.sensitivity_assessment, "include_default_categories": False}}
-
-
-def _unique_keys(pairs):
-    values = {}
-    for key, value in pairs:
-        if key in values:
-            raise ValueError(f"Duplicate JSON setting or entry {key!r}. Keep one definition.")
-        values[key] = value
-    return values
 
 
 def default_policy_payload():
@@ -288,13 +279,18 @@ def handle_message(request_json):
             **default_policy_payload(),
         })
 
-    settings = json.loads(request["policy"], object_pairs_hook=_unique_keys)
+    settings = json.loads(request["policy"], object_pairs_hook=_unique_policy_json_keys)
     allowed = {"classification_levels", "sensitivity_assessment", "sensitivity_rules"}
     if not isinstance(settings, dict) or settings.keys() - allowed:
         raise ValueError("Enter a JSON object containing the GovernanceConfig policy settings.")
     config = GovernanceConfig(**settings)
     if action == "policy":
         return json.dumps({"policy": _policy(config), "guide": sensitivity_policy_guide(config)})
+    if action == "rule_prompt":
+        return json.dumps({"prompt": config.sensitivity_rule_prompt(request["requirement"])})
+    if action == "stage_rule":
+        candidate = config.with_sensitivity_rule(request["draft"], requirement=request["requirement"])
+        return json.dumps({"policy": _policy(candidate)})
     profile = json.loads(request["profile"])
     definitions = request["definitions"]
     return json.dumps(_assess(
