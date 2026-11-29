@@ -16,7 +16,7 @@ from time import perf_counter
 from datetime import UTC, datetime, timedelta
 from typing import Any, Mapping
 
-from fabricops_kit.config.shared import DEFAULT_CLASSIFICATION_LEVELS, metadata_timestamp_sort_key, normalize_audit_datetime, resolve_fabric_context, validate_ai_enrichment
+from fabricops_kit.config.shared import DEFAULT_CLASSIFICATION_LEVELS, GovernanceConfig, metadata_timestamp_sort_key, normalize_audit_datetime, resolve_fabric_context, validate_ai_enrichment
 from fabricops_kit.data_contract import assess_data_sensitivity
 from fabricops_kit.data_contract import shared as contracts
 from fabricops_kit.io.shared import get_spark_session
@@ -30,6 +30,7 @@ from fabricops_kit.widgets.enrichment_shared import (
     suggest_enrichment,
     suggest_grain_key,
     suggest_business_rule,
+    suggest_sensitivity_rule,
 )
 
 _SENSITIVE_TREATMENT_OPTIONS = (("Mask", "mask"), ("Tokenize", "tokenize"), ("Bucket numeric values", "bucket"), ("Remove column", "remove"))
@@ -897,7 +898,7 @@ def _ai_usage_html(records: list[dict[str, Any]], *, dataset_label: str = "Table
     rows = []
     labels = {"table_enrichment": f"{dataset_label} description", "column_enrichment": "Column description",
               "grain_key": "Grain and row key", "sensitive_data": "Sensitive Data",
-              "business_rule_ai": "Data Quality suggestions"}
+              "business_rule_ai": "Data Quality suggestions", "sensitivity_rule_ai": "Sensitivity rule suggestions"}
 
     def count(value: Any) -> int | None:
         if value is None or isinstance(value, bool):
@@ -1112,14 +1113,16 @@ def widget_data_contract(
     Data Sensitivity Assessment uses current draft descriptions and existing governed
     evidence. AI assistance is optional. Explicitly stage a reviewed treatment in the
     draft editor and use the existing save, freeze, and activation workflow.
+    Draft a sensitivity rule uses the business requirement and active policy to ask
+    Fabric AI for a category or dataset combination. Preparing the candidate policy
+    JSON leaves the shared Governance policy and current contract untouched.
     Sensitive Data offers Mask for categorical/text columns, Bucket for numeric
     columns, and Tokenize/Remove for either. Dates offer Tokenize/Remove; complex
     types offer Remove. Text defaults to full masking; partial preservation is optional.
     Numeric buckets use approved fixed ranges or an anchored interval width.
     Text grouping and distribution-derived boundaries belong in Engineering
-    exploration and transformations. AI suggestions always receive governed
-    schema and contract metadata. When profiling exists, they also receive profile
-    summaries including min/max and the three most frequent values.
+    exploration and transformations. Description and grain suggestions use governed
+    schema, contract metadata, and available profile summaries.
     Treatment failures always block.
 
     FabricOps AI helper requests automatically append measured token usage to
@@ -3515,6 +3518,25 @@ def widget_data_contract(
         apply_treatment = widgets.Button(description="Stage selected column treatment", disabled=True)
         apply_treatment.layout.width = "auto"
         assessment_state = {"result": None, "categories": {}}
+        sensitivity_requirement = widgets.Textarea(
+            value="", description="Business requirement", rows=3, continuous_update=False, disabled=not editable,
+            layout=widgets.Layout(width="100%"),
+        )
+        sensitivity_rule = widgets.Textarea(
+            value="", description="Draft rule", rows=7, continuous_update=False, disabled=not editable,
+            layout=widgets.Layout(width="100%"),
+        )
+        sensitivity_policy_json = widgets.HTML(value="", layout=widgets.Layout(width="100%", display="none"))
+        propose_sensitivity_rule = widgets.Button(
+            description="Suggest sensitivity rule",
+            disabled=not (editable and ai_available() and assessment_policy.get("ai_endpoint_approved")),
+            layout=widgets.Layout(width="auto"),
+        )
+        prepare_sensitivity_policy = widgets.Button(
+            description="Prepare policy JSON", disabled=True, layout=widgets.Layout(width="auto"),
+        )
+        sensitivity_rule_status = widgets.HTML()
+        state["_ai_buttons"].append(propose_sensitivity_rule)
         for control in (sensitivity_scope, sensitivity_target, sensitivity_category, sensitivity_linkage):
             control.layout.width = "100%"
         for control in (
@@ -4205,6 +4227,55 @@ def widget_data_contract(
                 assessment_state["categories"][cid] = change["new"]
                 invalidate_assessment()
 
+        def sensitivity_rule_input_changed(_change):
+            prepare_sensitivity_policy.disabled = not (
+                editable and sensitivity_requirement.value.strip() and sensitivity_rule.value.strip()
+            )
+            sensitivity_policy_json.value = ""
+            sensitivity_policy_json.layout.display = "none"
+            sensitivity_rule_status.value = ""
+
+        @busy_action("Drafting sensitivity rule…", ai_request=True)
+        def draft_sensitivity_rule(_button):
+            if not (editable and ai_available() and assessment_policy.get("ai_endpoint_approved")):
+                return
+            sensitivity_rule_input_changed(None)
+            requirement = sensitivity_requirement.value
+            try:
+                sensitivity_rule.value = suggest_sensitivity_rule(
+                    governance_config, requirement=requirement, ai_config=ai_enrichment,
+                    spark_session=spark, usage=state["ai_usage"], runtime_context=ai_runtime_context(),
+                    operation="sensitivity_rule_ai",
+                )
+                sensitivity_rule_status.value = "<p role='status'>Review the draft and prepare the policy JSON when ready.</p>"
+            except ValueError as exc:
+                sensitivity_rule_status.value = f"<p role='status'>{html.escape(str(exc))}</p>"
+            except (TypeError, RuntimeError, ImportError) as exc:
+                message = ai_failure_message(exc, "sensitivity_rule_ai")
+                sensitivity_rule_status.value = f"<p role='status'>{html.escape(message)}</p>"
+            finally:
+                refresh_ai_usage()
+
+        def prepare_sensitivity_policy_clicked(_button):
+            if not editable or prepare_sensitivity_policy.disabled:
+                return
+            try:
+                policy = governance_config or GovernanceConfig()
+                candidate = policy.with_sensitivity_rule(sensitivity_rule.value, requirement=sensitivity_requirement.value)
+                policy_json = json.dumps({
+                    "classification_levels": candidate.classification_levels,
+                    "sensitivity_assessment": {**candidate.sensitivity_assessment, "include_default_categories": False},
+                }, indent=2, ensure_ascii=False)
+                sensitivity_policy_json.value = (
+                    "<textarea aria-label='Candidate policy JSON' readonly rows='8' "
+                    "style='width:100%;box-sizing:border-box;'>"
+                    f"{html.escape(policy_json)}</textarea>"
+                )
+                sensitivity_policy_json.layout.display = ""
+                sensitivity_rule_status.value = "<p role='status'>Copy this candidate into your shared Governance policy for review.</p>"
+            except ValueError as exc:
+                sensitivity_rule_status.value = f"<p role='status'>{html.escape(str(exc))}</p>"
+
         @busy_action("Assessing data sensitivity…")
         def assess_current(_button):
             if not editable or run_assessment.disabled:
@@ -4328,6 +4399,10 @@ def widget_data_contract(
             lambda _button: run_column_enrichment_ai(str(column_select.value or ""), force=True)
         )
         run_assessment.on_click(assess_current)
+        propose_sensitivity_rule.on_click(draft_sensitivity_rule)
+        prepare_sensitivity_policy.on_click(prepare_sensitivity_policy_clicked)
+        for field in (sensitivity_requirement, sensitivity_rule):
+            field.observe(sensitivity_rule_input_changed, names="value")
         apply_treatment.on_click(stage_assessed_treatment)
         column_select.observe(change_assessment_column, names="value")
         sensitivity_category.observe(change_assessment_category, names="value")
@@ -4953,10 +5028,15 @@ def widget_data_contract(
             ],
             layout=widgets.Layout(width="100%", min_width="0", gap="8px"),
         )
+        sensitivity_rule_editor = widgets.Accordion([widgets.VBox([
+            sensitivity_requirement, propose_sensitivity_rule, sensitivity_rule,
+            prepare_sensitivity_policy, sensitivity_rule_status, sensitivity_policy_json,
+        ], layout=widgets.Layout(width="100%"))], selected_index=None)
+        sensitivity_rule_editor.set_title(0, "Draft a sensitivity rule")
         sensitivity_panel = shared.form_section(
             widgets, title="Data Sensitivity Assessment",
             children=[sensitivity_scope, sensitivity_category, sensitivity_linkage, sensitivity_target, sensitivity_assist,
-                      run_assessment, sensitivity_output, apply_treatment],
+                      run_assessment, sensitivity_output, apply_treatment, sensitivity_rule_editor],
         )
         column_right = (
             column_header,
@@ -7079,6 +7159,9 @@ def widget_data_contract(
             "sensitivity_category": sensitivity_category, "sensitivity_target": sensitivity_target,
             "sensitivity_linkage": sensitivity_linkage,
             "sensitivity_assist": sensitivity_assist,
+            "sensitivity_requirement": sensitivity_requirement, "sensitivity_rule": sensitivity_rule,
+            "sensitivity_policy_json": sensitivity_policy_json, "sensitivity_rule_status": sensitivity_rule_status,
+            "propose_sensitivity_rule": propose_sensitivity_rule, "prepare_sensitivity_policy": prepare_sensitivity_policy,
             "mask_mode": mask_mode, "treatment_help": treatment_help,
             "bucket_mode": bucket_mode, "bucket_width": bucket_width, "bucket_origin": bucket_origin,
             "mask_start": mask_start,
@@ -7176,6 +7259,7 @@ def widget_data_contract(
             suggest_grain.disabled = not available
             accept_grain.disabled = not (available and ai_state["table"].get("grain_key"))
             resolve_business_rule.disabled = not available
+            propose_sensitivity_rule.disabled = not (available and assessment_policy.get("ai_endpoint_approved"))
 
         state["_refresh_ai_controls"] = refresh_ai_controls
         editor_roots = [node for panes in view_content.values() for pane in panes for node in pane]

@@ -1432,9 +1432,46 @@ def test_sensitive_ai_is_disabled_by_configuration(widget_runtime):
     state = widget_runtime["open"]()
     controls = state["_controls"]
     assert controls["sensitivity_assist"].disabled is True
+    assert controls["propose_sensitivity_rule"].disabled is True
     assert controls["column_description"].disabled is False
     assert "save_column_enrichment" not in controls
     assert all(not drafts for drafts in state["_column_drafts"].values())
+
+
+def test_sensitivity_rule_uses_widget_ai_and_requires_review_before_policy_export(widget_runtime, monkeypatch):
+    """Generate through Fabric AI with just intent and policy, then explicitly prepare a candidate."""
+    governance = module.GovernanceConfig(ai_enrichment={"enabled": True},
+                                         sensitivity_assessment={"ai_endpoint_approved": True})
+    widget_runtime["config"].governance_config = governance
+    calls = []
+
+    def invoke(prompt, **kwargs):
+        calls.append((prompt, kwargs))
+        return '{"rule_type":"category","category":"embargoed_fees","classification":"Confidential"}'
+
+    from fabricops_kit.widgets import enrichment_shared
+    monkeypatch.setattr(enrichment_shared, "invoke_fabric_ai", invoke)
+    controls = widget_runtime["open"]()["_controls"]
+    requirement = "Treat embargoed fee schedules as Confidential."
+    controls["sensitivity_requirement"].value = requirement
+    assert calls == []
+    assert controls["prepare_sensitivity_policy"].disabled
+    controls["propose_sensitivity_rule"].click()
+    assert len(calls) == 1
+    prompt, kwargs = calls[0]
+    assert requirement in prompt and "column_0" not in prompt
+    assert kwargs["operation"] == "sensitivity_rule_ai"
+    assert "embargoed_fees" in controls["sensitivity_rule"].value
+    assert controls["sensitivity_policy_json"].value == ""
+    controls["prepare_sensitivity_policy"].click()
+    assert "embargoed_fees" in controls["sensitivity_policy_json"].value
+    assert "embargoed_fees" not in governance.sensitivity_assessment["categories"]
+    controls["sensitivity_rule"].value = '{"rule_type":"category","category":"payroll","classification":"Restricted"}'
+    assert controls["sensitivity_policy_json"].value == ""
+    controls["prepare_sensitivity_policy"].click()
+    assert "already has a different rule" in controls["sensitivity_rule_status"].value
+    assert controls["sensitivity_policy_json"].layout.display == "none"
+    assert widget_runtime["calls"]["draft"] == []
 
 
 def test_opening_and_navigation_never_generate_ai(widget_runtime, monkeypatch):

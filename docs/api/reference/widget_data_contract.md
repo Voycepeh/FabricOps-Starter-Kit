@@ -156,14 +156,16 @@ state rather than shown in the editor.
 Data Sensitivity Assessment uses current draft descriptions and existing governed
 evidence. AI assistance is optional. Explicitly stage a reviewed treatment in the
 draft editor and use the existing save, freeze, and activation workflow.
+Draft a sensitivity rule uses the business requirement and active policy to ask
+Fabric AI for a category or dataset combination. Preparing the candidate policy
+JSON leaves the shared Governance policy and current contract untouched.
 Sensitive Data offers Mask for categorical/text columns, Bucket for numeric
 columns, and Tokenize/Remove for either. Dates offer Tokenize/Remove; complex
 types offer Remove. Text defaults to full masking; partial preservation is optional.
 Numeric buckets use approved fixed ranges or an anchored interval width.
 Text grouping and distribution-derived boundaries belong in Engineering
-exploration and transformations. AI suggestions always receive governed
-schema and contract metadata. When profiling exists, they also receive profile
-summaries including min/max and the three most frequent values.
+exploration and transformations. Description and grain suggestions use governed
+schema, contract metadata, and available profile summaries.
 Treatment failures always block.
 
 FabricOps AI helper requests automatically append measured token usage to
@@ -193,9 +195,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_data_contract.py:1011`
+`fabricops_kit/widgets/widget_data_contract.py:1012`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L1011-L7523">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L1012-L7607">View on GitHub</a>
 </div>
 
 

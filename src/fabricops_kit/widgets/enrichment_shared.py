@@ -352,6 +352,15 @@ def build_ai_business_rule_context(state: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def suggest_sensitivity_rule(governance, *, requirement, **ai_request):
+    """Draft one rule through Fabric AI and validate it before exposing it for review."""
+    raw = invoke_fabric_ai(governance.sensitivity_rule_prompt(requirement), **ai_request).strip()
+    if raw.startswith("```"):
+        raw = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    governance.with_sensitivity_rule(raw, requirement=requirement)
+    return json.dumps(json.loads(raw), indent=2, ensure_ascii=False)
+
+
 def suggest_business_rule(
     context: dict[str, Any],
     *,

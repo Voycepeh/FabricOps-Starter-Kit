@@ -1,4 +1,4 @@
-"""Check the browser file and policy inputs against the FabricOps engine."""
+"""Check the browser calculator against the seeded FabricOps policy."""
 
 import csv
 import io
@@ -25,21 +25,15 @@ def _load_scenario(case):
                     profileScope=case.get("profileScope", "full_table"))
 
 
-def test_applied_policy_replaces_the_default_assessment():
-    """Apply one policy at a time to the same profile and definitions."""
+def test_calculator_uses_seeded_policy_for_all_requests():
+    """Keep the seeded policy even if a request supplies its own settings."""
     scenario = next(case for case in SCENARIOS if case["id"] == "T04")
     loaded = _load_scenario(scenario)
     request = {"action": "assess", "profile": loaded["profile"], "definitions": scenario["definitions"],
                "sensitiveLinkage": scenario["sensitiveLinkage"]}
-    default = _message(**request, policy=json.dumps(loaded["defaultPolicy"]))
-    edited = loaded["defaultPolicy"]
-    edited["sensitivity_assessment"]["combinations"] = []
-    edited["sensitivity_assessment"]["suspected_handling"] = "Restricted"
-    applied = _message(**request, policy=json.dumps(edited))
+    default = _message(**request)
     assert default["classification"] == "Confidential"
-    assert applied["classification"] == "Restricted"
-    assert applied["columns"] == default["columns"]
-    assert {column["classification"] for column in applied["columns"]} == {"Restricted"}
+    assert _message(**request, policy='{"sensitivity_assessment":{"combinations":[]}}') == default
 
 
 def test_json_snapshot_retains_engine_selected_frequency_and_scope():
@@ -55,8 +49,7 @@ def test_json_snapshot_retains_engine_selected_frequency_and_scope():
     }
     definitions = {"contact": {"description": "Personal email"}}
     loaded = _message(action="load", text=json.dumps(profile), csv=False)
-    result = _message(action="assess", profile=loaded["profile"], definitions=definitions,
-                      policy=json.dumps(loaded["defaultPolicy"]))
+    result = _message(action="assess", profile=loaded["profile"], definitions=definitions)
     expected = assess_data_sensitivity(profile, column_definitions=definitions)
     assert result == expected
     assert expected["classification"] is None
@@ -80,8 +73,7 @@ def test_csv_profiles_rows_and_scans_values_beyond_the_first_five():
     assert definitions["monthly_salary"]["headerHint"] == "payroll"
     assert definitions["remarks"]["headerHint"] is None
     assert all("category" not in definition for definition in definitions.values())
-    result = _message(action="assess", profile=loaded["profile"], definitions=definitions,
-                      policy=json.dumps(loaded["defaultPolicy"]))
+    result = _message(action="assess", profile=loaded["profile"], definitions=definitions)
     assert result["classification"] is None
     assert result["minimum_handling_classification"] == "Confidential"
     assert result["scope"]["kind"] == "full_table"
@@ -118,8 +110,7 @@ def test_value_evidence_drives_handling_independently_of_header_hints():
     """Preserve the PII signal for an opaque header and a business-contact hint."""
     loaded = _message(action="dataset", text="workEmailAddress,c_014\nperson@example.org,person@example.org\n")
     definitions = loaded["definitions"]
-    request = {"action": "assess", "profile": loaded["profile"], "definitions": definitions,
-               "policy": json.dumps(loaded["defaultPolicy"])}
+    request = {"action": "assess", "profile": loaded["profile"], "definitions": definitions}
     result = _message(**request)
     assert definitions["workEmailAddress"]["headerHint"] == "business_contact"
     for column in result["columns"]:
@@ -157,17 +148,15 @@ def test_dataset_rejects_malformed_csv(text, match):
 def test_dictionary_applies_explicit_definitions_to_the_dataset(text, csv_input):
     """Use user-supplied context to distinguish work contact and possible PII."""
     loaded = _message(action="dataset", text="email\nperson@example.org\n")
-    definitions = _message(action="dictionary", text=text, csv=csv_input, columns=["email"],
-                           categories=["business_contact"])["definitions"]
-    result = _message(action="assess", profile=loaded["profile"], definitions=definitions,
-                      policy=json.dumps(loaded["defaultPolicy"]))
+    definitions = _message(action="dictionary", text=text, csv=csv_input, columns=["email"])["definitions"]
+    result = _message(action="assess", profile=loaded["profile"], definitions=definitions)
     assert result["classification"] == "Restricted"
     assert result["columns"][0]["is_personal_data"] is False
 
 
 def test_dictionary_requires_matching_columns_and_categories():
     """Reject stale dictionary names and unsupported policy categories."""
-    request = {"action": "dictionary", "csv": False, "columns": ["email"], "categories": ["business_contact"]}
+    request = {"action": "dictionary", "csv": False, "columns": ["email"]}
     with pytest.raises(ValueError, match="does not match"):
         _message(**request, text='{"contact": "Official address"}')
     with pytest.raises(ValueError, match="configured business category"):
@@ -176,71 +165,14 @@ def test_dictionary_requires_matching_columns_and_categories():
         _message(**request, text='{"email": "Official address", "email": "Personal address"}')
 
 
-def test_policy_guide_reflects_applied_settings_and_rejects_duplicate_json():
-    """Use the edited handling floor in the same guide emitted in Fabric."""
+def test_policy_guide_and_choices_are_seeded():
+    """Use the FabricOps defaults for both the display and available definitions."""
     loaded = _message(action="dataset", text="amount\n140\n")
-    default_guide = dict(loaded["policyGuide"])
-    assert "Restricted" in default_guide["Unclear business use"]
     policy = loaded["defaultPolicy"]
-    policy["sensitivity_assessment"]["unresolved_handling"] = "Confidential"
-    del policy["sensitivity_assessment"]["categories"]["internal_budget"]
-    applied = _message(action="policy", policy=json.dumps(policy))
-    assert "Confidential" in dict(applied["guide"])["Unclear business use"]
-    assert applied["policy"] == policy
-    with pytest.raises(ValueError, match="Duplicate JSON"):
-        _message(action="policy", policy='{"sensitivity_assessment": {}, "sensitivity_assessment": {}}')
-
-
-def test_business_requirement_draft_round_trips_to_the_notebook_engine():
-    """Keep a validated draft separate until it is used as the assessment policy."""
-    loaded = _message(action="dataset", text="licence_fee\n240\n")
-    active_policy = loaded["defaultPolicy"]
-    requirement = "Treat licence fee schedules under an embargo as Confidential."
-    prompt = _message(action="rule_prompt", policy=json.dumps(active_policy), requirement=requirement)["prompt"]
-    assert requirement in prompt and "classification_levels" in prompt
-    draft = {"rule_type": "category", "category": "embargoed_licence_fees", "classification": "Confidential",
-             "personal": False, "sensitive": True}
-    staged = _message(action="stage_rule", policy=json.dumps(active_policy),
-                      requirement=requirement, draft=json.dumps(draft))["policy"]
-    assert "embargoed_licence_fees" not in active_policy["sensitivity_assessment"]["categories"]
-    assert staged["sensitivity_assessment"]["categories"]["embargoed_licence_fees"]["requirement"] == requirement
-    definitions = {"licence_fee": {"category": "embargoed_licence_fees"}}
-    result = _message(action="assess", profile=loaded["profile"], definitions=definitions, policy=json.dumps(staged))
-    assert result["classification"] == "Confidential"
-    assert requirement not in json.dumps(result)
-    assert GovernanceConfig(**active_policy).with_sensitivity_rule(
-        json.dumps(draft), requirement=requirement,
-    ).sensitivity_assessment == GovernanceConfig(**staged).sensitivity_assessment
-
-
-def test_business_requirement_can_document_an_existing_linkage_rule():
-    """Retain the business requirement without duplicating a seeded combination."""
-    policy = GovernanceConfig()
-    requirement = "Protect identifiable employment statistics."
-    draft = {"rule_type": "combination", "categories": ["institutional_identifier",
-                                                        "deidentified_employment_statistics"],
-             "classification": "Confidential", "requires_linkage": True}
-    candidate = policy.with_sensitivity_rule(draft, requirement=requirement)
-    combinations = candidate.sensitivity_assessment["combinations"]
-    assert len(combinations) == len(policy.sensitivity_assessment["combinations"])
-    assert [rule["classification"] for rule in combinations if rule.get("requirement") == requirement] == ["Confidential"]
-
-
-@pytest.mark.parametrize(("draft", "message"), [
-    (None, "could not express"),
-    ('{"rule_type":"category","classification":"Restricted","classification":"Confidential"}', "Duplicate JSON"),
-    ({"rule_type": "category", "category": "new_category", "classification": "Invented"}, "configured classification"),
-    ({"rule_type": "category", "category": "payroll", "classification": "Restricted"}, "already has a different rule"),
-    ({"rule_type": "category", "category": "payroll", "classification": "Confidential", "sql": "SELECT 1"},
-     "category draft supports"),
-    ({"rule_type": "combination", "categories": ["institutional_identifier", "deidentified_employment_statistics"],
-      "classification": "Restricted", "requires_linkage": True}, "Conflicting classifications"),
-])
-def test_sensitivity_rule_drafts_reject_invalid_or_conflicting_proposals(draft, message):
-    """Use the same policy checks for AI drafts and handwritten rules."""
-    policy = GovernanceConfig()
-    with pytest.raises(ValueError, match=message):
-        policy.with_sensitivity_rule(draft, requirement="Example requirement.")
+    assert "Restricted" in dict(policy["policyGuide"])["Unclear business use"]
+    default = GovernanceConfig()
+    assert policy["classificationLevels"] == list(default.classification_levels)
+    assert policy["categoryCodes"] == list(default.sensitivity_assessment["categories"])
 
 
 def test_mixed_profile_snapshots_are_rejected_before_assessment():
@@ -267,7 +199,7 @@ def test_selectable_scenario_matches_browser_result(case):
     """Check each shipped profile with the same calculator entry points as the page."""
     loaded = _load_scenario(case)
     result = _message(action="assess", profile=loaded["profile"], definitions=case["definitions"],
-                      policy=json.dumps(loaded["defaultPolicy"]), sensitiveLinkage=case.get("sensitiveLinkage"))
+                      sensitiveLinkage=case.get("sensitiveLinkage"))
     records = list(csv.reader(io.StringIO(case["csv"])))
     assert loaded["exampleRows"] == records[1:]
     assert result["classification"] == case["expected"]["classification"]

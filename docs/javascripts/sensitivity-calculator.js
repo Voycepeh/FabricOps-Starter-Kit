@@ -118,7 +118,7 @@
     if (reason) context.append(element("small", reason));
   }
 
-  function renderResults(result, summary, container, policyLabel) {
+  function renderResults(result, summary, container) {
     const title = result.scope.column_only ? "Suggested column handling" : "Suggested dataset handling";
     const recommendation = element("div");
     recommendation.append(element("h4", title));
@@ -126,7 +126,7 @@
     context.className = "sensitivity-calculator__summary-context";
     renderHandling(result, recommendation, context);
     const scope = result.scope.kind === "full_table" ? "Full input" : label(result.scope.kind);
-    const policy = element("p", `${policyLabel} · ${scope}`);
+    const policy = element("p", `FabricOps default policy · ${scope}`);
     policy.className = "sensitivity-calculator__policy-note";
     context.append(policy);
     summary.replaceChildren(recommendation, context);
@@ -204,7 +204,6 @@
       download.type = "button";
       download.className = "md-button";
       download.addEventListener("click", () => downloadJSON("fabricops-review-brief.json", {
-        task: "Draft questions for a reviewer to confirm business use and linkage. Keep the current handling pending review.",
         scope: result.scope.kind,
         minimum_handling: result.minimum_handling_classification,
         columns: reviewColumns,
@@ -212,7 +211,7 @@
       }));
       const review = element("details");
       review.append(element("summary", "Get help with review"),
-        element("p", "Share the brief with a reviewer or an approved AI assistant to draft follow-up questions. It excludes column names, descriptions, and values."),
+        element("p", "Share the brief with a reviewer to confirm business use and linkage. It excludes column names, descriptions, and values."),
         download);
       container.append(review);
     }
@@ -240,21 +239,7 @@
     const sampleData = root.querySelector("[data-sample-data]");
     const sampleCSV = sampleData.querySelector("code");
     const sampleRows = sampleData.querySelector("[data-sample-rows]");
-    const policy = root.querySelector("[data-policy]");
     const policyGuide = root.querySelector("[data-policy-guide]");
-    const policyFeedback = root.querySelector("[data-policy-feedback]");
-    const ruleEditor = root.querySelector("[data-rule-editor]");
-    const businessRule = root.querySelector("[data-business-rule]");
-    const ruleRequirement = root.querySelector("[data-rule-requirement]");
-    const ruleDraft = root.querySelector("[data-rule-draft]");
-    const rulePrompt = root.querySelector("[data-rule-prompt]");
-    const rulePromptPanel = root.querySelector("[data-rule-prompt-panel]");
-    const ruleFeedback = root.querySelector("[data-rule-feedback]");
-    const categoryRules = root.querySelector("[data-category-rules]");
-    const combinationRules = root.querySelector("[data-combination-rules]");
-    const apply = root.querySelector("[data-apply]");
-    const reset = root.querySelector("[data-reset]");
-    const exportPolicy = root.querySelector("[data-export-policy]");
     const target = root.querySelector("[data-target]");
     const linkage = root.querySelector("[data-linkage]");
     const summary = root.querySelector("[data-handling-summary]");
@@ -265,14 +250,7 @@
     let worker;
     let profile;
     let defaultPolicy;
-    let defaultGuide;
-    let currentPolicy;
-    let activePolicyText;
-    let advancedBaseline;
-    let usingDefaults = true;
     let columns = [];
-    const categoryRows = new Map();
-    const combinationRows = new Map();
     const scenarios = new Map();
 
     function send(message) {
@@ -316,127 +294,17 @@
     }
 
     function updateOptions() {
-      const categories = Object.keys(currentPolicy.sensitivity_assessment.categories)
+      const categories = defaultPolicy.categoryCodes
         .map((key) => [key, label(key)])
         .sort((left, right) => left[1].localeCompare(right[1]));
       for (const column of columns) {
         syncOptions(column.category, categories, "Choose a category", column.category.value || column.initial);
         column.suggestion.hidden = !column.headerHint ||
-          !Object.hasOwn(currentPolicy.sensitivity_assessment.categories, column.headerHint);
+          !defaultPolicy.categoryCodes.includes(column.headerHint);
         column.initial = "";
       }
-      syncOptions(target, Object.keys(currentPolicy.classification_levels).map((level) => [level, level]),
+      syncOptions(target, defaultPolicy.classificationLevels.map((level) => [level, level]),
         "No target");
-    }
-
-    function addRuleRow(kind, values, seeded = false) {
-      const isCategory = kind === "category";
-      const section = isCategory ? categoryRules : combinationRules;
-      const rows = isCategory ? categoryRows : combinationRows;
-      const row = element("fieldset");
-      row.append(element("legend", isCategory && seeded ? label(values.name) : isCategory ? "Custom category" : "Combination"));
-      function field(title, control, value) {
-        const wrapper = element("label", title);
-        wrapper.append(control);
-        row.append(wrapper);
-        control.value = value;
-        return control;
-      }
-      const names = field(isCategory ? "Category code" : "Category codes", element("input"), values.name);
-      names.spellcheck = false;
-      names.readOnly = seeded;
-      const classification = element("select");
-      for (const level of Object.keys(currentPolicy.classification_levels)) classification.add(new Option(level));
-      field("Classification", classification, values.classification);
-      function indicator(title, value) {
-        const select = element("select");
-        select.add(new Option("Unspecified", ""));
-        select.add(new Option("Yes", "true"));
-        select.add(new Option("No", "false"));
-        return field(title, select, value == null ? "" : String(value));
-      }
-      const personal = isCategory ? indicator("Personal data", values.personal) : null;
-      const sensitive = isCategory ? indicator("Sensitive data", values.sensitive) : null;
-      const linkage = isCategory ? null : element("select");
-      if (linkage) {
-        linkage.add(new Option("Any", ""));
-        linkage.add(new Option("Confirmed only", "yes"));
-        field("Linkage", linkage, values.requires_linkage ? "yes" : "");
-      }
-      const requirement = values.requirement || !values.name
-        ? field("Business requirement (optional)", element("input"), values.requirement ?? "") : null;
-      if (requirement) requirement.maxLength = 2000;
-      const remove = element("button", "Remove");
-      remove.type = "button";
-      remove.className = "md-button";
-      remove.setAttribute("aria-label", isCategory && seeded ? `Remove ${label(values.name)} rule` : `Remove ${kind}`);
-      remove.addEventListener("click", () => {
-        rows.delete(row);
-        row.remove();
-        section.nextElementSibling.focus();
-        policyFeedback.textContent = "Apply policy to use your changes.";
-      });
-      row.append(remove);
-      section.append(row);
-      rows.set(row, { names, classification, personal, sensitive, linkage, requirement });
-      return names;
-    }
-
-    function renderRuleRows(settings) {
-      categoryRows.clear();
-      combinationRows.clear();
-      categoryRules.replaceChildren();
-      combinationRules.replaceChildren();
-      for (const [name, rule] of Object.entries(settings.sensitivity_assessment.categories)) {
-        addRuleRow("category", { name, ...rule }, Object.hasOwn(defaultPolicy.sensitivity_assessment.categories, name));
-      }
-      for (const rule of settings.sensitivity_assessment.combinations) {
-        addRuleRow("combination", { ...rule, name: rule.categories.join(", ") });
-      }
-    }
-
-    function setActivePolicy(settings, guide, isDefault) {
-      currentPolicy = settings;
-      activePolicyText = JSON.stringify(settings, null, 2);
-      policy.value = activePolicyText;
-      advancedBaseline = activePolicyText;
-      usingDefaults = isDefault;
-      ruleEditor.inert = false;
-      rulePromptPanel.hidden = true;
-      ruleFeedback.textContent = "";
-      renderRuleRows(settings);
-      apply.disabled = reset.disabled = exportPolicy.disabled = false;
-      renderPolicyGuide(policyGuide, guide);
-      updateOptions();
-    }
-
-    function serializeRows() {
-      const categoryEntries = new Map();
-      for (const { names, classification, personal, sensitive, requirement } of categoryRows.values()) {
-        const name = names.value.trim();
-        if (!name) throw new Error("Enter a code for every business category.");
-        if (categoryEntries.has(name)) throw new Error(`Duplicate category “${name}”. Keep one definition.`);
-        categoryEntries.set(name, {
-          classification: classification.value,
-          personal: personal.value === "" ? null : personal.value === "true",
-          sensitive: sensitive.value === "" ? null : sensitive.value === "true",
-          ...(requirement?.value.trim() ? { requirement: requirement.value.trim() } : {}),
-        });
-      }
-      const combinations = [...combinationRows.values()].map(({ names, classification, linkage, requirement }) => ({
-        categories: names.value.split(",").map((name) => name.trim()).filter(Boolean),
-        classification: classification.value,
-        ...(linkage.value ? { requires_linkage: true } : {}),
-        ...(requirement?.value.trim() ? { requirement: requirement.value.trim() } : {}),
-      }));
-      return JSON.stringify({
-        ...currentPolicy,
-        sensitivity_assessment: {
-          ...currentPolicy.sensitivity_assessment,
-          categories: Object.fromEntries(categoryEntries),
-          combinations,
-        },
-      }, null, 2);
     }
 
     function reviewedDefinitions() {
@@ -496,11 +364,10 @@
         name, { description: description.value, category: category.value || null },
       ]));
       const result = await send({
-        action: "assess", profile, definitions, policy: activePolicyText, target: target.value || null,
+        action: "assess", profile, definitions, target: target.value || null,
         sensitiveLinkage: linkage.value ? linkage.value === "yes" : null,
       });
-      const policyLabel = usingDefaults ? "FabricOps default policy" : "Applied policy";
-      renderResults(result, summary, results, policyLabel);
+      renderResults(result, summary, results);
       const scope = label(result.scope.kind).toLowerCase();
       status.textContent = `Assessment complete for ${profileName.textContent}. Profile scope is ${scope}.`;
       return true;
@@ -511,8 +378,9 @@
       inputs.scrollIntoView({ block: "start" });
     }
 
-    function restoreDefaultPolicy() {
-      setActivePolicy(defaultPolicy, defaultGuide, true);
+    function showDefaultPolicy(policy) {
+      defaultPolicy = policy;
+      renderPolicyGuide(policyGuide, policy.policyGuide);
     }
 
     async function loadProfile({ upload, scenario }) {
@@ -524,9 +392,7 @@
           action: "sample", text: scenario.csv, profileScope: scenario.profileScope, columnOnly: scenario.columnOnly,
         });
         profile = data.profile;
-        defaultPolicy ??= data.defaultPolicy;
-        defaultGuide ??= data.policyGuide;
-        if (!currentPolicy) restoreDefaultPolicy();
+        if (!defaultPolicy) showDefaultPolicy(data.defaultPolicy);
         addColumns(data.columns, scenario?.definitions ?? data.definitions, !scenario?.definitions);
         linkage.closest("label").hidden = data.columnOnly;
         linkage.value = scenario?.sensitiveLinkage == null ? "" : scenario.sensitiveLinkage ? "yes" : "no";
@@ -542,7 +408,7 @@
         sparkReference.hidden = !scenario?.spark;
         if (scenario?.spark) {
           const { classification, handling } = scenario.spark.expected;
-          sparkReference.textContent = `With the default policy and a Spark scan, this scenario assessed as ${classification}, with ${handling} handling. The browser uses your active policy and the profile evidence available here.`;
+          sparkReference.textContent = `With the default policy and a Spark scan, this scenario assessed as ${classification}, with ${handling} handling. The browser assesses the CSV using the available profile evidence.`;
         }
         if (upload) {
           picker.value = "";
@@ -589,15 +455,9 @@
     }
 
     fetch(policyURL).then(async (response) => {
-      if (!response.ok) throw new Error("The policy guide could not be loaded.");
-      const { defaultPolicy: settings, policyGuide: guide } = await response.json();
-      if (!currentPolicy) {
-        defaultPolicy = settings;
-        defaultGuide = guide;
-        restoreDefaultPolicy();
-      }
+      if (response.ok && !defaultPolicy) showDefaultPolicy(await response.json());
     }).catch(() => {
-      if (!currentPolicy) policyFeedback.textContent = "Open a dataset or scenario to load the default policy.";
+      // The worker provides the same guide when a dataset or scenario is loaded.
     });
 
     fetch(scenariosURL).then(async (response) => {
@@ -638,7 +498,6 @@
           text: await upload.text(),
           csv: /\.csv$/i.test(upload.name),
           columns: columns.map(({ name }) => name),
-          categories: Object.keys(currentPolicy.sensitivity_assessment.categories),
         });
         for (const column of columns) {
           if (!Object.hasOwn(definitions, column.name)) continue;
@@ -656,92 +515,11 @@
       dictionary.value = "";
     });
     form.addEventListener("input", (event) => {
-      if (businessRule.contains(event.target)) {
-        if (event.target === ruleRequirement) rulePromptPanel.hidden = true;
-        ruleFeedback.textContent = "";
-      } else if (event.target === policy || ruleEditor.contains(event.target)) {
-        ruleEditor.inert = policy.value !== advancedBaseline;
-        policyFeedback.textContent = ruleEditor.inert ? "Apply the JSON changes to refresh the rule rows."
-          : "Apply policy to use your changes.";
-      } else if (![picker, file, dictionary].includes(event.target) && !summary.hidden) {
+      if (![picker, file, dictionary].includes(event.target) && !summary.hidden) {
         exportDictionary.disabled = reviewedDefinitions().length === 0;
         status.textContent = "Run another assessment to update the results.";
       }
     });
-    policy.closest("details").addEventListener("toggle", () => {
-      if (policy.closest("details").open && currentPolicy && policy.value === advancedBaseline) {
-        try {
-          policy.value = advancedBaseline = serializeRows();
-        } catch (error) {
-          policyFeedback.textContent = error.message;
-        }
-      }
-    });
-    for (const kind of ["category", "combination"]) {
-      root.querySelector(`[data-add-${kind}]`).addEventListener("click", () => {
-        const name = addRuleRow(kind, { name: "", classification: currentPolicy.sensitivity_assessment.unresolved_handling });
-        name.focus();
-        policyFeedback.textContent = "Apply policy to use your changes.";
-      });
-    }
-    async function authorRule(action, message) {
-      await perform(message, async () => {
-        try {
-          const reply = await send({
-            action, policy: serializeRows(), requirement: ruleRequirement.value, draft: ruleDraft.value,
-          });
-          if (action === "rule_prompt") {
-            rulePrompt.value = reply.prompt;
-            rulePromptPanel.hidden = false;
-            ruleFeedback.textContent = "The prompt is ready to copy.";
-          } else {
-            renderRuleRows(reply.policy);
-            ruleFeedback.textContent = "Validated rule draft. Review the rule rows and choose Apply policy when ready.";
-            policyFeedback.textContent = "Apply policy to use your changes.";
-          }
-        } catch (error) {
-          ruleFeedback.textContent = error.message;
-        }
-        status.textContent = "";
-      });
-    }
-    root.querySelector("[data-prepare-rule]").addEventListener("click", () =>
-      authorRule("rule_prompt", "Preparing rule prompt…"));
-    root.querySelector("[data-stage-rule]").addEventListener("click", () =>
-      authorRule("stage_rule", "Validating draft rule…"));
-    root.querySelector("[data-copy-rule-prompt]").addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(rulePrompt.value);
-        ruleFeedback.textContent = "Prompt copied.";
-      } catch {
-        rulePrompt.focus();
-        rulePrompt.select();
-        ruleFeedback.textContent = "Use your browser’s copy command to copy the selected prompt.";
-      }
-    });
-    apply.addEventListener("click", () => perform("Checking policy…", async () => {
-      let response;
-      try {
-        const draft = policy.value === advancedBaseline ? serializeRows() : policy.value;
-        response = await send({ action: "policy", policy: draft });
-      } catch (error) {
-        policyFeedback.textContent = `${error.message} The previously applied policy is still active.`;
-        status.textContent = "";
-        return;
-      }
-      const { policy: settings, guide } = response;
-      setActivePolicy(settings, guide, JSON.stringify(settings) === JSON.stringify(defaultPolicy));
-      policyFeedback.textContent = usingDefaults ? "Default policy applied." : "Edited policy applied.";
-      if (profile) await assess();
-      else status.textContent = "";
-    }));
-    reset.addEventListener("click", () => perform("Restoring default policy…", async () => {
-      restoreDefaultPolicy();
-      policyFeedback.textContent = "Default policy restored.";
-      if (profile) await assess();
-      else status.textContent = "";
-    }));
-    exportPolicy.addEventListener("click", () => downloadJSON("fabricops-policy.json", currentPolicy));
     exportDictionary.addEventListener("click", () =>
       downloadJSON("fabricops-data-dictionary.json", Object.fromEntries(reviewedDefinitions())));
     form.addEventListener("submit", async (event) => {

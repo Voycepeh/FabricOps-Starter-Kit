@@ -221,22 +221,13 @@ def _local_profile(payload):
     ]}
 
 
-def _policy(config):
-    return {"classification_levels": config.classification_levels,
-            "sensitivity_assessment": {**config.sensitivity_assessment, "include_default_categories": False}}
-
-
 def default_policy_payload():
-    """Build the calculator's initial policy and guide from the FabricOps defaults."""
-    return {"defaultPolicy": _policy(DEFAULT), "policyGuide": sensitivity_policy_guide(DEFAULT)}
-
-
-def _assess(profile, definitions, config, target=None, *, sensitive_linkage=None):
-    return assess_data_sensitivity(
-        profile, column_definitions=definitions, target_classification=target, use_ai=False,
-        sensitive_linkage=sensitive_linkage,
-        context={"config": SimpleNamespace(governance_config=config), "scope_workspace_id": "docs"},
-    )
+    """Build the display labels and guide from the FabricOps defaults."""
+    return {
+        "categoryCodes": list(DEFAULT.sensitivity_assessment["categories"]),
+        "classificationLevels": list(DEFAULT.classification_levels),
+        "policyGuide": sensitivity_policy_guide(DEFAULT),
+    }
 
 
 def handle_message(request_json):
@@ -245,7 +236,7 @@ def handle_message(request_json):
     action = request["action"]
     if action == "dictionary":
         return json.dumps({"definitions": _dictionary(
-            request["text"], request["csv"], request["columns"], request["categories"],
+            request["text"], request["csv"], request["columns"], DEFAULT.sensitivity_assessment["categories"],
         )})
     if action in {"load", "dataset", "sample"}:
         definitions = {}
@@ -276,23 +267,13 @@ def handle_message(request_json):
             "definitions": definitions,
             "exampleRows": example_rows,
             "columnOnly": "kind" in profile,
-            **default_policy_payload(),
+            "defaultPolicy": default_policy_payload(),
         })
 
-    settings = json.loads(request["policy"], object_pairs_hook=_unique_policy_json_keys)
-    allowed = {"classification_levels", "sensitivity_assessment", "sensitivity_rules"}
-    if not isinstance(settings, dict) or settings.keys() - allowed:
-        raise ValueError("Enter a JSON object containing the GovernanceConfig policy settings.")
-    config = GovernanceConfig(**settings)
-    if action == "policy":
-        return json.dumps({"policy": _policy(config), "guide": sensitivity_policy_guide(config)})
-    if action == "rule_prompt":
-        return json.dumps({"prompt": config.sensitivity_rule_prompt(request["requirement"])})
-    if action == "stage_rule":
-        candidate = config.with_sensitivity_rule(request["draft"], requirement=request["requirement"])
-        return json.dumps({"policy": _policy(candidate)})
-    profile = json.loads(request["profile"])
-    definitions = request["definitions"]
-    return json.dumps(_assess(
-        profile, definitions, config, request.get("target"), sensitive_linkage=request.get("sensitiveLinkage"),
+    if action != "assess":
+        raise ValueError("Unsupported calculator action.")
+    return json.dumps(assess_data_sensitivity(
+        json.loads(request["profile"]), column_definitions=request["definitions"],
+        target_classification=request.get("target"), use_ai=False, sensitive_linkage=request.get("sensitiveLinkage"),
+        context={"config": SimpleNamespace(governance_config=DEFAULT), "scope_workspace_id": "docs"},
     ))

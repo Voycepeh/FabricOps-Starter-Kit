@@ -544,6 +544,53 @@ def test_category_only_custom_combination_still_applies():
     assert result["dataset_findings"][0]["code"] == "sensitive_combination"
 
 
+def test_business_requirement_draft_can_be_adopted_as_policy():
+    """Validate a candidate before the engine uses its new category."""
+    policy = GovernanceConfig()
+    requirement = "Treat licence fee schedules under an embargo as Confidential."
+    draft = '{"rule_type":"category","category":"embargoed_licence_fees","classification":"Confidential"}'
+    candidate = policy.with_sensitivity_rule(draft, requirement=requirement)
+    assert "embargoed_licence_fees" not in policy.sensitivity_assessment["categories"]
+    assert candidate.sensitivity_assessment["categories"]["embargoed_licence_fees"]["requirement"] == requirement
+    context = {"config": SimpleNamespace(governance_config=candidate), "scope_workspace_id": "test"}
+    result = assess_data_sensitivity(
+        _profile("licence_fee"), column_definitions={"licence_fee": {"category": "embargoed_licence_fees"}},
+        context=context,
+    )
+    assert result["classification"] == "Confidential"
+    assert requirement not in repr(result)
+
+
+def test_business_requirement_can_document_an_existing_linkage_rule():
+    """Retain the business requirement without duplicating a seeded combination."""
+    policy = GovernanceConfig()
+    requirement = "Protect identifiable employment statistics."
+    draft = {"rule_type": "combination", "categories": ["institutional_identifier",
+                                                        "deidentified_employment_statistics"],
+             "classification": "Confidential", "requires_linkage": True}
+    candidate = policy.with_sensitivity_rule(draft, requirement=requirement)
+    combinations = candidate.sensitivity_assessment["combinations"]
+    assert len(combinations) == len(policy.sensitivity_assessment["combinations"])
+    assert [rule["classification"] for rule in combinations if rule.get("requirement") == requirement] == ["Confidential"]
+
+
+@pytest.mark.parametrize(("draft", "message"), [
+    (None, "could not express"),
+    ('{"rule_type":"category","classification":"Restricted","classification":"Confidential"}', "Duplicate JSON"),
+    ({"rule_type": "category", "category": "new_category", "classification": "Invented"}, "configured classification"),
+    ({"rule_type": "category", "category": "payroll", "classification": "Restricted"}, "already has a different rule"),
+    ({"rule_type": "category", "category": "payroll", "classification": "Confidential", "sql": "SELECT 1"},
+     "category draft supports"),
+    ({"rule_type": "combination", "categories": ["institutional_identifier", "deidentified_employment_statistics"],
+      "classification": "Restricted", "requires_linkage": True}, "Conflicting classifications"),
+])
+def test_sensitivity_rule_drafts_reject_invalid_or_conflicting_proposals(draft, message):
+    """Use the same policy checks for AI drafts and handwritten rules."""
+    policy = GovernanceConfig()
+    with pytest.raises(ValueError, match=message):
+        policy.with_sensitivity_rule(draft, requirement="Example requirement.")
+
+
 def test_policy_consolidates_duplicate_combinations_and_rejects_conflicting_outcomes():
     """Ignore category order and equivalent unconditional flags for exact matches."""
     rule = {"categories": ["internal_budget", "business_contact"], "classification": "Restricted"}

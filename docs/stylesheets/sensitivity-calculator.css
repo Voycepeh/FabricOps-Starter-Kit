@@ -93,8 +93,7 @@
 }
 
 .sensitivity-calculator label :is(input, select),
-.sensitivity-calculator__source-options :is(input, select),
-.sensitivity-calculator textarea {
+.sensitivity-calculator__source-options :is(input, select) {
   display: block;
   inline-size: 100%;
   min-inline-size: 0;
@@ -113,16 +112,6 @@
 
 .sensitivity-calculator input[type="file"] {
   max-inline-size: 100%;
-}
-
-.sensitivity-calculator textarea {
-  min-block-size: 12rem;
-  resize: vertical;
-  font-family: var(--fabricops-font-code);
-}
-
-.sensitivity-calculator [data-business-rule] textarea {
-  min-block-size: 5rem;
 }
 
 .sensitivity-calculator :focus-visible {

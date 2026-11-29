@@ -4,7 +4,7 @@ Use Data Sensitivity Assessment to decide how to handle a column or dataset befo
 
 ## Try the classification calculator
 
-Upload a CSV or try a scenario to see suggested handling and personal data (PII) findings. [See the decision flow](#classification-decision-flow).
+Upload a CSV or try a scenario to see suggested handling and personal data (PII) findings under the FabricOps default policy. [See the decision flow](#classification-decision-flow).
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
   <h3 id="sensitivity-policy-guide">Classification principles</h3>
@@ -14,57 +14,6 @@ Upload a CSV or try a scenario to see suggested handling and personal data (PII)
   </table>
   <p role="status"></p>
   <form>
-    <details>
-      <summary>Policy settings</summary>
-      <p>Edit the prefilled rules and apply them to update the guide and assessment.</p>
-      <div data-rule-editor inert>
-        <details data-business-rule>
-          <summary>Draft from a business requirement</summary>
-          <p>Describe an approved policy rule in plain language. Use a general example without identifiable records.</p>
-          <label>Business requirement
-            <textarea data-rule-requirement name="business_requirement" rows="3" maxlength="2000" autocomplete="off" placeholder="When staff identifiers can be linked to salary bands, classify the dataset as Confidential…"></textarea>
-          </label>
-          <button type="button" class="md-button" data-prepare-rule>Prepare AI prompt</button>
-          <div data-rule-prompt-panel hidden>
-            <label>Prompt for your AI assistant
-              <textarea data-rule-prompt readonly></textarea>
-            </label>
-            <div class="sensitivity-calculator__actions">
-              <button type="button" class="md-button" data-copy-rule-prompt>Copy prompt</button>
-              <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT (new tab)</a>
-            </div>
-          </div>
-          <label>Draft rule JSON
-            <textarea data-rule-draft name="draft_rule" rows="4" spellcheck="false" autocomplete="off"></textarea>
-          </label>
-          <button type="button" class="md-button" data-stage-rule>Validate and add to rule rows</button>
-          <p data-rule-feedback aria-live="polite"></p>
-        </details>
-        <details>
-          <summary>Business category rules</summary>
-          <div data-category-rules></div>
-          <button type="button" class="md-button" data-add-category>Add category</button>
-        </details>
-        <details>
-          <summary>Dataset combination rules</summary>
-          <p>Enter at least two category codes separated by commas. Select confirmed linkage when the rule applies only if the fields identify a person or sensitive group.</p>
-          <div data-combination-rules></div>
-          <button type="button" class="md-button" data-add-combination>Add combination</button>
-        </details>
-      </div>
-      <details>
-        <summary>Advanced policy JSON</summary>
-        <label for="sensitivity-policy">GovernanceConfig settings
-          <textarea id="sensitivity-policy" data-policy spellcheck="false" autocomplete="off"></textarea>
-        </label>
-      </details>
-      <p data-policy-feedback aria-live="polite"></p>
-      <div class="sensitivity-calculator__actions">
-        <button type="button" class="md-button" data-apply disabled>Apply policy</button>
-        <button type="button" class="md-button" data-reset disabled>Reset to defaults</button>
-        <button type="button" class="md-button" data-export-policy disabled>Download applied policy</button>
-      </div>
-    </details>
     <div class="sensitivity-calculator__source-options">
       <div class="sensitivity-calculator__source">
         <label for="sensitivity-dataset-file">Upload a CSV dataset</label>
@@ -171,13 +120,13 @@ Upload a CSV or try a scenario to see suggested handling and personal data (PII)
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
 
-Your CSV, dictionary, and policy edits stay in the browser. The calculator checks all rows in the uploaded file. Open **Refine assessment** to see inferred types and counts of blank and distinct values.
+Your CSV and data dictionary stay in the browser. The calculator checks all rows in the uploaded file. Open **Refine assessment** to see inferred types and counts of blank and distinct values.
 
-A data dictionary can cover any subset of columns. Use exact column names. CSV accepts an optional `category` header, and JSON accepts entries such as `{"amount": {"description": "Monthly base salary", "category": "payroll"}}`. Choose a category from the active policy.
+A data dictionary can cover any subset of columns. Use exact column names. CSV accepts an optional `category` header, and JSON accepts entries such as `{"amount": {"description": "Monthly base salary", "category": "payroll"}}`. Choose one of the seeded business categories.
 
 ## Classification decision flow
 
-The calculator uses **deterministic rules and configurable policy**. The same inputs and policy produce the same result.
+The calculator uses the same deterministic rules as FabricOps with its seeded defaults.
 
 Value patterns and checksums flag possible personal data even when the column name is generic. Select business categories in **Refine assessment** or supply them in a data dictionary. Header hints recognise common terms and abbreviations such as `base_sal` and can help you choose. Descriptions supply context for review. The browser calculator uses no machine learning.
 
@@ -185,7 +134,7 @@ Value patterns and checksums flag possible personal data even when the column na
   <ol class="sensitivity-flow__steps">
     <li>
       <div class="sensitivity-flow__node sensitivity-flow__endpoint">
-        <strong>Read the CSV and active policy</strong>
+        <strong>Read the CSV and load the default rules</strong>
         <span>Profile the rows, scan values, and read the business categories you supplied.</span>
       </div>
     </li>
@@ -232,7 +181,7 @@ Engineering can supply the matching Spark DataFrame for local checks that profil
 
 Pass `show_policy=True` to print the same guide as the calculator using the active Fabric policy.
 
-For an unclear category, linkage question, or rule conflict, the calculator can **download a review brief**. Bring it to your reviewer or an approved AI assistant to draft questions about the missing business context. The brief excludes column names, descriptions, and values. Treat the answers as draft context and apply a confirmed category or policy edit before running the deterministic assessment again.
+For an unclear category, linkage question, or rule conflict, **download a review brief** to share with your reviewer. The brief excludes column names, descriptions, and values.
 
 The defaults distinguish vendor bank accounts (Restricted) from employee or other personal bank accounts (Confidential), and accidental asset loss (Restricted) from fraud-related asset loss (Confidential). Confirmed business contact details are Restricted. A contact pattern alone leaves the business use open and can require Confidential handling.
 
@@ -242,74 +191,15 @@ A combination rule matches when all its listed categories are present. If it spe
 
 For two or more columns tagged `quasi_identifier`, a matching Spark DataFrame lets FabricOps count rows in each group. A group below `small_group_minimum` raises the dataset assessment to the configured suspected-sensitive level even if linkage was declared absent. The default threshold is five, and larger groups can still be identifiable using other data. Without a matching DataFrame, group sizes go to review.
 
-## Configure your organisation's policy
+## Reuse reviewed definitions
 
-Open **Policy settings**, edit the prefilled rules, and choose **Apply policy**. Use **Advanced policy JSON** to change level names, handling floors, and detectors. Choose **Download applied policy** to save the validated rules. Keep that JSON under Governance review and load it in Fabric with `GovernanceConfig(**json.loads(policy_json))`.
+Choose **Download reviewed definitions** under **Refine assessment** after confirming the column meanings. Reuse the dictionary when the columns have the same business meaning. In Fabric, load the JSON through `column_definitions`.
 
-### Turn a business requirement into a rule
+## Turn a business requirement into a rule
 
-Use **Business category rules** or **Dataset combination rules** to write the rule yourself. For AI help, open **Draft from a business requirement**, describe the desired outcome, and prepare a prompt. Review the prompt before sharing it because it includes your policy’s category codes and classification levels. Copy it to ChatGPT or your approved assistant, paste the returned JSON into **Draft rule JSON**, and choose **Validate and add to rule rows**. The calculator keeps the draft editable until you choose **Apply policy**.
+In Fabric, open **Columns → Data Sensitivity Assessment → Draft a sensitivity rule** in the Data Contract widget. Enter the requirement and choose **Suggest sensitivity rule**. Review the draft, then choose **Prepare policy JSON**. The widget uses the same Fabric AI connection as Data Quality rule authoring when AI Enrichment is enabled and the active policy sets `ai_endpoint_approved` to `true`.
 
-For example, a rule for staff identifiers and salary bands can require confirmed linkage before assigning **Confidential**. The draft uses the existing `institutional_identifier` and `deidentified_employment_statistics` categories. When linkage is unknown, the engine requests review. The original business requirement is saved with the rule for future review.
-
-In Fabric, use the same prompt in your notebook's [Copilot chat pane](https://learn.microsoft.com/en-us/fabric/data-engineering/copilot-notebooks-chat-pane). Review the JSON and validate it against the policy before adopting the candidate configuration.
-
-```python
-requirement = "Classify student offence case records as Confidential."
-print(GOVERNANCE_CONFIG.sensitivity_rule_prompt(requirement))
-
-# Paste the reviewed Copilot reply as a JSON string in rule_json.
-candidate = GOVERNANCE_CONFIG.with_sensitivity_rule(rule_json, requirement=requirement)
-# Review the candidate's sensitivity_assessment before using it as Governance policy.
-```
-
-### Reuse reviewed definitions
-
-After confirming the business use of your columns, choose **Download reviewed definitions** under **Refine assessment**. The JSON contains the selected categories and descriptions. Save it with the dataset identity, version, policy version, and review record in your governed repository. Re-upload it for the same dataset when the column meanings still apply, or load it in Fabric with `column_definitions=json.loads(dictionary_json)`. Review any changes in business meaning before reusing a definition, even when its column name stays the same.
-
-| Setting | What to enter |
-| --- | --- |
-| `classification_levels` | An ordered mapping of labels and their meanings, from lowest to highest protection. Keep existing labels in the configured order until Governance reviews any changes to saved classifications. |
-| `sensitivity_assessment["categories"]` | Business categories mapped to a classification, with optional personal and sensitive data indicators. Entries override matching defaults. Set `include_default_categories` to `false` to use only the supplied categories, as calculator downloads do. |
-| `sensitivity_assessment["combinations"]` | Combination rules that can raise the dataset classification. Providing the list replaces the default combinations. |
-| `sensitivity_assessment["unresolved_handling"]` and `["suspected_handling"]` | The minimum handling for uncertain data and the level to apply when evidence suggests higher sensitivity. |
-| `sensitivity_assessment["detectors"]` and `["small_group_minimum"]` | The value patterns to check and the threshold for local group-size review. |
-
-For example, an organisation with its own three labels can adapt the following settings. The example defines the categories it uses. When renaming levels, map the categories, combinations, and handling floors to the new label strings.
-
-```python
-from fabricops_kit import GovernanceConfig
-
-GOVERNANCE_CONFIG = GovernanceConfig(
-    classification_levels={
-        "Release approved": "Authorised for general release.",
-        "Internal": "Limited to authorised internal users.",
-        "Protected": "Sensitive information or high disclosure impact.",
-    },
-    sensitivity_assessment={
-        "categories": {
-            "institutional_identifier": {
-                "classification": "Internal",
-                "sensitive": True,
-            },
-            "deidentified_employment_statistics": {
-                "classification": "Internal",
-                "personal": False,
-                "sensitive": True,
-            },
-        },
-        "combinations": [{
-            "categories": ["institutional_identifier", "deidentified_employment_statistics"],
-            "classification": "Protected",
-            "requires_linkage": True,
-        }],
-        "unresolved_handling": "Internal",
-        "suspected_handling": "Protected",
-        "detectors": ["email", "phone", "payment_card"],
-        "small_group_minimum": 5,
-    },
-)
-```
+Review the candidate JSON before using it for your shared `GovernanceConfig`. To author rules manually, edit the business categories or dataset combinations in `sensitivity_assessment` in your Fabric configuration.
 
 ## Review treatment before release { #assess-treat-and-review }
 
