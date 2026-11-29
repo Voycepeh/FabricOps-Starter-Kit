@@ -31,6 +31,18 @@ def test_no_contract_and_no_ai_defaults(monkeypatch):
     assert value["human_review_required"] and value["contains_personal_data"] is None
 
 
+def test_notebook_prints_active_policy_guide(capsys):
+    """Use the current policy and preserve the callable's result."""
+    arguments = {"context": _context(sensitivity_assessment={"unresolved_handling": "Confidential"})}
+    profile = _profile("reference")
+    quiet = assess_data_sensitivity(profile, **arguments)
+    assert capsys.readouterr().out == ""
+    assert assess_data_sensitivity(profile, show_policy=True, **arguments) == quiet
+    output = capsys.readouterr().out
+    assert "Decision" in output and "Columns used together" in output
+    assert "Use at least Confidential handling and request review." in output
+
+
 @pytest.mark.parametrize("target, expected", [(None, False), ("Unclassified", True),
                                               ("Restricted", True), ("Confidential", False)])
 def test_conditional_treatments_for_nonpersonal_sensitive_information(target, expected):
@@ -99,6 +111,20 @@ def test_ai_is_one_sanitised_validated_request(monkeypatch):
     assert result["columns"][0]["assessment_method"] == "ai_assisted"
     assert result["minimum_handling_classification"] == "Confidential"
     assert result["human_review_required"]
+
+
+def test_ai_skips_resolved_business_categories(monkeypatch):
+    """Keep deterministically resolved datasets on the local path."""
+    monkeypatch.setattr(shared, "invoke_fabric_ai", lambda *_a, **_k: pytest.fail("AI ran on resolved data"))
+    context = _context(ai_enrichment={"enabled": True}, sensitivity_assessment={"ai_endpoint_approved": True})
+    profile = _profile("contact", "budget")
+    profile["profile"][0]["MIN_VALUE"] = "team@example.test"
+    resolved = assess_data_sensitivity(profile,
+                                       column_definitions={"contact": {"category": "business_contact"},
+                                                           "budget": {"category": "internal_budget"}},
+                                       use_ai=True, context=context)
+    assert resolved["ai_status"] == "not_needed"
+    assert resolved["minimum_handling_classification"] == "Restricted"
 
 
 @pytest.mark.parametrize("response", ["not json", '{"columns":[{"ref":"unknown"}],"dataset_classification":null}'])
@@ -516,6 +542,38 @@ def test_category_only_custom_combination_still_applies():
                                      sensitive_linkage=False, context=context)
     assert result["classification"] == "Confidential"
     assert result["dataset_findings"][0]["code"] == "sensitive_combination"
+
+
+def test_policy_consolidates_duplicate_combinations_and_rejects_conflicting_outcomes():
+    """Ignore category order and equivalent unconditional flags for exact matches."""
+    rule = {"categories": ["internal_budget", "business_contact"], "classification": "Restricted"}
+    duplicate = {"categories": list(reversed(rule["categories"])), "classification": "Restricted",
+                 "requires_linkage": False}
+    policy = GovernanceConfig(sensitivity_assessment={"combinations": [rule, duplicate]})
+    assert len(policy.sensitivity_assessment["combinations"]) == 1
+    with pytest.raises(ValueError, match="Conflicting classifications"):
+        GovernanceConfig(sensitivity_assessment={"combinations": [
+            rule, {**duplicate, "classification": "Confidential"},
+        ]})
+
+
+def test_overlapping_combination_outcomes_keep_stronger_protection_and_flag_review():
+    """Show both rules only when both conditions matched the dataset."""
+    definitions = {"email": {"category": "business_contact"}, "budget": {"category": "internal_budget"}}
+    context = _context(sensitivity_assessment={"combinations": [
+        {"categories": ["business_contact", "internal_budget"], "classification": "Restricted"},
+        {"categories": ["business_contact", "internal_budget"], "classification": "Confidential",
+         "requires_linkage": True},
+    ]})
+    request = {"context": context, "column_definitions": definitions}
+    unlinked = assess_data_sensitivity(_profile(*definitions), sensitive_linkage=False, **request)
+    assert unlinked["classification"] == "Restricted"
+    assert not any(finding["code"] == "conflicting_combination_rules" for finding in unlinked["dataset_findings"])
+    linked = assess_data_sensitivity(_profile(*definitions), sensitive_linkage=True, **request)
+    conflict = next(finding for finding in linked["dataset_findings"] if finding["code"] == "conflicting_combination_rules")
+    assert linked["minimum_handling_classification"] == "Confidential"
+    assert conflict["classification"] == "Confidential" and conflict["human_review_required"]
+    assert len(conflict["rules"]) == 2
 
 
 @pytest.mark.parametrize(("category", "label"), [

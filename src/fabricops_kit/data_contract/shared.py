@@ -2255,9 +2255,11 @@ def invoke_assessment_ai(columns, findings, description, scope, governance, runt
     policy = governance.sensitivity_assessment
     if not settings["enabled"] or not policy["ai_endpoint_approved"]:
         return "unavailable", None
-    pending = [(name, column) for name, column in columns.items()
-               if column["classification"] is None or column["evidence"]]
-    dataset_needed = not scope["column_only"] and (bool(findings) or len(columns) > 1)
+    pending = [(name, column) for name, column in columns.items() if column["human_review_required"]]
+    dataset_needed = not scope["column_only"] and (
+        bool(pending) or any(item["code"] in {"sensitive_linkage_unverified", "conflicting_combination_rules"}
+                             for item in findings)
+    )
     if not pending and not dataset_needed:
         return "not_needed", None
     if len(pending) > 80:

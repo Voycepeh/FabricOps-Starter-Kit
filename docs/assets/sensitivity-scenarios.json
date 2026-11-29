@@ -264,6 +264,46 @@
     "expected": {"classification": "Restricted", "handling": "Restricted"}
   },
   {
+    "id": "C34",
+    "title": "Student offence case outcome",
+    "csv": "case_outcome\nDemo case 018 warning issued\nDemo case 021 appeal in progress\n",
+    "columnOnly": true,
+    "definitions": {"case_outcome": {"category": "student_offence_record"}},
+    "expected": {"classification": "Confidential", "handling": "Confidential"}
+  },
+  {
+    "id": "C35",
+    "title": "Sensitive inquiry findings",
+    "csv": "finding\nDemo procurement inquiry draft findings\nDemo committee confidential deliberation record\n",
+    "columnOnly": true,
+    "definitions": {"finding": {"category": "sensitive_governance_proceedings"}},
+    "expected": {"classification": "Confidential", "handling": "Confidential"}
+  },
+  {
+    "id": "C36",
+    "title": "Data leak involving protected records",
+    "csv": "incident_summary\nDemo report of exposed assessment results\nDemo report of exposed payroll exports\n",
+    "columnOnly": true,
+    "definitions": {"incident_summary": {"category": "sensitive_data_leak_incident"}},
+    "expected": {"classification": "Confidential", "handling": "Confidential"}
+  },
+  {
+    "id": "C37",
+    "title": "Fraudulent loss of equipment",
+    "csv": "asset_loss_case\nDemo case 031 false disposal claim\nDemo case 042 fraudulent replacement claim\n",
+    "columnOnly": true,
+    "definitions": {"asset_loss_case": {"category": "fraudulent_asset_loss"}},
+    "expected": {"classification": "Confidential", "handling": "Confidential"}
+  },
+  {
+    "id": "C38",
+    "title": "Accidental equipment damage",
+    "csv": "asset_loss_case\nDemo case 051 screen damaged in transit\nDemo case 063 projector water damage\n",
+    "columnOnly": true,
+    "definitions": {"asset_loss_case": {"category": "nonfraudulent_asset_loss"}},
+    "expected": {"classification": "Restricted", "handling": "Restricted"}
+  },
+  {
     "id": "T01",
     "title": "Approved public map and approved press release",
     "csv": "map,release\nMain campus map,New library hours announced\nVisitor parking map,Open day programme released\nNorth campus map,Public lecture schedule\n",

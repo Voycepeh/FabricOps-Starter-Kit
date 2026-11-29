@@ -511,17 +511,22 @@ def validate_ai_enrichment(settings: dict[str, Any] | None = None) -> dict[str, 
 
 def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
     keys = {"categories", "detectors", "unresolved_handling", "suspected_handling",
-            "combinations", "small_group_minimum", "ai_endpoint_approved", "ai_allow_descriptions"}
+            "combinations", "small_group_minimum", "ai_endpoint_approved", "ai_allow_descriptions",
+            "include_default_categories"}
     if not isinstance(settings, Mapping) or set(settings) - keys:
         raise ValueError("Invalid sensitivity_assessment settings.")
+    include_defaults = settings.get("include_default_categories", True)
+    if type(include_defaults) is not bool:
+        raise ValueError("include_default_categories must be a Boolean.")
     lowest = next(iter(levels))
     highest = next(reversed(levels))
     default_categories = {
         "personal_identifier": ("Confidential", True, True),
         "personal_contact": ("Confidential", True, True),
-        "business_contact": ("Restricted", True, True),
+        "business_contact": ("Restricted", False, True),
         "payroll": ("Confidential", True, True),
         "academic_record": ("Confidential", True, True),
+        "student_offence_record": ("Confidential", True, True),
         "admissions_record": ("Confidential", True, True),
         "alumni_personal_record": ("Confidential", True, True),
         "employee_appraisal": ("Confidential", True, True),
@@ -532,10 +537,14 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
         "investment_under_confidentiality": ("Confidential", None, True),
         "health_record": ("Confidential", True, True),
         "examination_material": ("Confidential", False, True),
+        "sensitive_governance_proceedings": ("Confidential", None, True),
+        "sensitive_data_leak_incident": ("Confidential", None, True),
+        "fraudulent_asset_loss": ("Confidential", None, True),
         "significant_disclosure_impact": ("Confidential", None, True),
         "internal_budget": ("Restricted", False, True),
         "vendor_bank_account": ("Restricted", None, True),
         "internal_financial_record": ("Restricted", None, True),
+        "nonfraudulent_asset_loss": ("Restricted", None, True),
         "internal_investment_record": ("Restricted", None, True),
         "internal_programme_information": ("Restricted", False, True),
         "internal_staff_communication": ("Restricted", False, True),
@@ -546,17 +555,22 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
         "authorised_public_release": (lowest, None, False),
     }
     categories = {name: {"classification": label, "personal": personal, "sensitive": sensitive}
-                  for name, (label, personal, sensitive) in default_categories.items() if label in levels}
+                  for name, (label, personal, sensitive) in default_categories.items() if include_defaults and label in levels}
     custom = settings.get("categories", {})
     if not isinstance(custom, Mapping):
         raise ValueError("Sensitivity categories must be a mapping.")
+    for name, rule in custom.items():
+        previous = sensitivity_rules.get(name)
+        if isinstance(previous, str) and previous in levels and isinstance(rule, Mapping):
+            if rule.get("classification") != previous:
+                raise ValueError(f"Conflicting classifications for category {name!r}. Keep one custom rule.")
     categories.update({name: {**categories.get(name, {}), "classification": label}
                        for name, label in sensitivity_rules.items() if isinstance(label, str) and label in levels})
     categories.update(custom)
     for name, rule in categories.items():
         if (not isinstance(name, str) or not name or not isinstance(rule, Mapping)
                 or set(rule) - {"classification", "personal", "sensitive"}
-                or rule.get("classification") not in levels
+                or not isinstance(rule.get("classification"), str) or rule["classification"] not in levels
                 or any(rule.get(key) is not None and type(rule[key]) is not bool for key in ("personal", "sensitive"))):
             raise ValueError("A sensitivity category requires a configured classification and optional Boolean indicators.")
     detectors = settings.get("detectors", ["email", "phone", "payment_card"])
@@ -582,23 +596,52 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
     combinations = settings.get("combinations", default_combinations)
     if not isinstance(combinations, (list, tuple)):
         raise ValueError("Sensitivity combinations must be a list.")
+    normalized_combinations = {}
     for rule in combinations:
         if (not isinstance(rule, Mapping) or not {"categories", "classification"} <= rule.keys()
                 or rule.keys() - {"categories", "classification", "requires_linkage"}
                 or type(rule.get("requires_linkage", False)) is not bool
-                or rule["classification"] not in levels or not isinstance(rule["categories"], (list, tuple))
+                or not isinstance(rule["classification"], str) or rule["classification"] not in levels
+                or not isinstance(rule["categories"], (list, tuple))
+                or not all(isinstance(category, str) for category in rule["categories"])
                 or len(set(rule["categories"])) < 2 or not set(rule["categories"]) <= categories.keys()):
             raise ValueError("A sensitivity combination requires at least two configured categories and a classification.")
+        names = tuple(sorted(set(rule["categories"])))
+        linkage = rule.get("requires_linkage", False)
+        key = (names, linkage)
+        previous = normalized_combinations.get(key)
+        if previous and previous["classification"] != rule["classification"]:
+            condition = "confirmed linkage" if linkage else "no linkage condition"
+            raise ValueError(f"Conflicting classifications for {' + '.join(names)} ({condition}).")
+        normalized_combinations[key] = {
+            "categories": list(names), "classification": rule["classification"],
+            **({"requires_linkage": True} if linkage else {}),
+        }
     group_minimum = settings.get("small_group_minimum", 5)
     if type(group_minimum) is not int or group_minimum < 2:
         raise ValueError("small_group_minimum must be an integer greater than one.")
     for key in ("ai_endpoint_approved", "ai_allow_descriptions"):
         if type(settings.get(key, False)) is not bool:
             raise ValueError(f"{key} must be a Boolean.")
-    return {"categories": deepcopy(categories), "detectors": list(detectors), "combinations": deepcopy(list(combinations)),
+    return {"categories": deepcopy(categories), "detectors": list(detectors),
+            "combinations": list(normalized_combinations.values()),
             "unresolved_handling": unresolved, "suspected_handling": suspected, "small_group_minimum": group_minimum,
             "ai_endpoint_approved": settings.get("ai_endpoint_approved", False),
             "ai_allow_descriptions": settings.get("ai_allow_descriptions", False)}
+
+
+def sensitivity_policy_guide(governance):
+    """Return the active classification levels and review principles in display order."""
+    policy = governance.sensitivity_assessment
+    return [
+        *governance.classification_levels.items(),
+        ("Unclear business use", f"Use at least {policy['unresolved_handling']} handling and request review."),
+        ("Possible sensitive data", f"Use at least {policy['suspected_handling']} handling if the evidence "
+         "could indicate more sensitive data than the known category."),
+        ("Columns used together", "Check whether the combination reveals sensitive information. Apply the "
+         "most protective applicable rule and review any disagreement."),
+        ("Lower protection", "Reassess the treated output, including remaining combinations, before Governance approval."),
+    ]
 
 
 @dataclass(frozen=True)

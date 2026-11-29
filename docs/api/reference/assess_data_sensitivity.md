@@ -42,6 +42,7 @@ def assess_data_sensitivity(
     *,
     dataframe=None,
     sensitive_linkage=None,
+    show_policy=False,
     context=None,
 ) -> dict:
 ```
@@ -65,6 +66,7 @@ Required describes the Python signature. An optional parameter may still be need
 | `use_ai` | `bool` | No | `False` | Request optional assistance when the configured Fabric AI endpoint is approved. |
 | `dataframe` | `pyspark.sql.DataFrame` | No | `None` | Data within the assessed scope for explicit local detector and group checks. |
 | `sensitive_linkage` | `bool` | No | `None` | Dataset evidence that sensitive information can (True) or cannot (False) be attributed to individuals or a sensitive group. Omit when unknown. A negative declaration does not override scan findings. |
+| `show_policy` | `bool` | No | `False` | Print the active classification and review table before assessment. |
 | `context` | `dict` | No | `None` | Existing FabricOps notebook configuration and Metadata routing. |
 
 </div>
@@ -122,7 +124,7 @@ modify data, Contracts or classifications.
 
 `fabricops_kit/data_contract/assess_data_sensitivity.py:116`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/data_contract/assess_data_sensitivity.py#L116-L461">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/data_contract/assess_data_sensitivity.py#L116-L475">View on GitHub</a>
 </div>
 
 

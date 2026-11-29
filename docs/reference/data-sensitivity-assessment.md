@@ -7,8 +7,42 @@ Use Data Sensitivity Assessment to decide how to handle a column or dataset befo
 Upload a CSV or try a scenario to see suggested handling and personal data (PII) findings. [See the decision flow](#classification-decision-flow).
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
+  <h3 id="sensitivity-policy-guide">Classification principles</h3>
+  <table class="sensitivity-calculator__table" aria-labelledby="sensitivity-policy-guide" data-policy-guide hidden>
+    <thead><tr><th scope="col">Decision</th><th scope="col">What to do</th></tr></thead>
+    <tbody></tbody>
+  </table>
   <p role="status"></p>
   <form>
+    <details>
+      <summary>Policy settings</summary>
+      <p>Edit the prefilled rules and apply them to update the guide and assessment.</p>
+      <div data-rule-editor inert>
+        <details>
+          <summary>Business category rules</summary>
+          <div data-category-rules></div>
+          <button type="button" class="md-button" data-add-category>Add category</button>
+        </details>
+        <details>
+          <summary>Dataset combination rules</summary>
+          <p>Enter at least two category codes separated by commas. Select confirmed linkage when the rule applies only if the fields identify a person or sensitive group.</p>
+          <div data-combination-rules></div>
+          <button type="button" class="md-button" data-add-combination>Add combination</button>
+        </details>
+      </div>
+      <details>
+        <summary>Advanced policy JSON</summary>
+        <label for="sensitivity-policy">GovernanceConfig settings
+          <textarea id="sensitivity-policy" data-policy spellcheck="false" autocomplete="off"></textarea>
+        </label>
+      </details>
+      <p data-policy-feedback aria-live="polite"></p>
+      <div class="sensitivity-calculator__actions">
+        <button type="button" class="md-button" data-apply disabled>Apply policy</button>
+        <button type="button" class="md-button" data-reset disabled>Reset to defaults</button>
+        <button type="button" class="md-button" data-export-policy disabled>Download applied policy</button>
+      </div>
+    </details>
     <div class="sensitivity-calculator__source-options">
       <div class="sensitivity-calculator__source">
         <label for="sensitivity-dataset-file">Upload a CSV dataset</label>
@@ -26,7 +60,7 @@ Upload a CSV or try a scenario to see suggested handling and personal data (PII)
             </select>
             <button type="button" class="md-button" data-load-scenario disabled>Load and assess</button>
           </div>
-          <small id="sensitivity-scenario-help">53 column, dataset, and Spark scenarios.</small>
+          <small id="sensitivity-scenario-help">58 column, dataset, and Spark scenarios.</small>
         </div>
       </div>
     </div>
@@ -56,6 +90,8 @@ Upload a CSV or try a scenario to see suggested handling and personal data (PII)
         </label>
         <small id="sensitivity-dictionary-help">Use CSV with <code>column_name</code> and <code>description</code> headers, or JSON mapping column names to descriptions.</small>
         <div data-column-fields></div>
+        <button type="button" class="md-button" data-export-dictionary disabled>Download reviewed definitions</button>
+        <small>Check the descriptions and categories before saving. Reuse the dictionary when the columns still have the same business meaning.</small>
         <label for="sensitivity-linkage">Can sensitive information in this dataset identify people or a sensitive group?
           <select id="sensitivity-linkage" data-linkage>
             <option value="">Unknown</option>
@@ -63,17 +99,6 @@ Upload a CSV or try a scenario to see suggested handling and personal data (PII)
             <option value="no">No, the information cannot be linked</option>
           </select>
         </label>
-        <details>
-          <summary>Policy settings</summary>
-          <label for="sensitivity-policy">GovernanceConfig settings (JSON)
-            <textarea id="sensitivity-policy" data-policy spellcheck="false"></textarea>
-          </label>
-          <div class="sensitivity-calculator__actions">
-            <button type="button" class="md-button" data-apply>Apply policy and assess</button>
-            <button type="button" class="md-button" data-reset>Reset to defaults</button>
-          </div>
-          <small>Assessments use the last policy you applied.</small>
-        </details>
         <details>
           <summary>Explore treatment suggestions</summary>
           <label for="sensitivity-target">Target classification
@@ -175,14 +200,6 @@ Value patterns and checksums flag possible personal data even when the column na
   </ol>
 </figure>
 
-## Default policy rules
-
-| Level | When to use it | Example |
-| --- | --- | --- |
-| **Unclassified** | General or public release has been authorised and disclosure has minimal impact. | Approved catalogue prices |
-| **Restricted** | Access is limited to authorised internal users, or classification is still uncertain. | Internal budget or business contact details |
-| **Confidential** | Information is sensitive or critical, or disclosure could have significant consequences. | Examination material or health records |
-
 The same `amount` column is **Confidential** when tagged **Payroll** and **Restricted** when tagged **Internal budget**. When the assessed class and handling level differ, the calculator shows both. Governance approves the official classification.
 
 ## Assessment in Fabric { #how-fabricops-assesses-a-column }
@@ -191,22 +208,30 @@ In Fabric, an applicable approved Data Contract supplies the assessed class. Oth
 
 Engineering can supply the matching Spark DataFrame for local checks that profile statistics might miss. Optional AI requires an approved endpoint and explicit opt-in. It receives evidence codes and temporary column references. Frequency values and profile extrema stay local. Governance can explicitly opt in to sending business descriptions.
 
-The defaults distinguish vendor bank accounts (Restricted) from employee or other personal bank accounts (Confidential), and internal programme information (Restricted) from individual grades or admissions records (Confidential).
+Pass `show_policy=True` to print the same guide as the calculator using the active Fabric policy.
+
+For an unclear category, linkage question, or rule conflict, the calculator can **download a review brief**. Bring it to your reviewer or an approved AI assistant to draft questions about the missing business context. The brief excludes column names, descriptions, and values. Treat the answers as draft context and apply a confirmed category or policy edit before running the deterministic assessment again.
+
+The defaults distinguish vendor bank accounts (Restricted) from employee or other personal bank accounts (Confidential), and accidental asset loss (Restricted) from fraud-related asset loss (Confidential). Confirmed business contact details are Restricted. A contact pattern alone leaves the business use open and can require Confidential handling.
 
 ## When the dataset needs more protection
 
-A combination rule matches when all its listed categories are present. If it specifies `requires_linkage`, confirm that the sensitive information can identify a person or a sensitive group. A report owner’s email beside unrelated aggregate salary data does not establish linkage. Use the calculator’s linkage field or pass `sensitive_linkage=True` when the link is confirmed.
+A combination rule matches when all its listed categories are present. If it specifies `requires_linkage`, confirm that the sensitive information can identify a person or a sensitive group. For example, a report owner’s email and unrelated aggregate salary bands have no linkage. Use the calculator’s linkage field or pass `sensitive_linkage=True` when the link is confirmed. Identical rules are consolidated. Rules with identical conditions and different classifications block policy application. If different conditions match the same dataset and assign different levels, the assessment uses the more protective level and flags both rules for review.
 
 For two or more columns tagged `quasi_identifier`, a matching Spark DataFrame lets FabricOps count rows in each group. A group below `small_group_minimum` raises the dataset assessment to the configured suspected-sensitive level even if linkage was declared absent. The default threshold is five, and larger groups can still be identifiable using other data. Without a matching DataFrame, group sizes go to review.
 
 ## Configure your organisation's policy
 
-In the calculator, open **Refine assessment → Policy settings** and choose **Apply policy and assess** after editing. To use the same rules in Fabric, update `GovernanceConfig` in **00 Environment Config**. Copy the policy JSON and load it with `GovernanceConfig(**json.loads(policy_json))`.
+Open **Policy settings**, edit the prefilled rules, and choose **Apply policy**. Use **Advanced policy JSON** to change level names, handling floors, and detectors. Choose **Download applied policy** to save the validated rules. Keep that JSON under Governance review and load it in Fabric with `GovernanceConfig(**json.loads(policy_json))`.
+
+### Reuse reviewed definitions
+
+After confirming the business use of your columns, choose **Download reviewed definitions** under **Refine assessment**. The JSON contains the selected categories and descriptions. Save it with the dataset identity, version, policy version, and review record in your governed repository. Re-upload it for the same dataset when the column meanings still apply, or load it in Fabric with `column_definitions=json.loads(dictionary_json)`. Review any changes in business meaning before reusing a definition, even when its column name stays the same.
 
 | Setting | What to enter |
 | --- | --- |
 | `classification_levels` | An ordered mapping of labels and their meanings, from lowest to highest protection. Keep existing labels in the configured order until Governance reviews any changes to saved classifications. |
-| `sensitivity_assessment["categories"]` | Business categories mapped to a classification. Each category may also record whether it generally describes personal or sensitive data. A category supplied here can replace a built-in rule with the same key. |
+| `sensitivity_assessment["categories"]` | Business categories mapped to a classification, with optional personal and sensitive data indicators. Entries override matching defaults. Set `include_default_categories` to `false` to use only the supplied categories, as calculator downloads do. |
 | `sensitivity_assessment["combinations"]` | Combination rules that can raise the dataset classification. Providing the list replaces the default combinations. |
 | `sensitivity_assessment["unresolved_handling"]` and `["suspected_handling"]` | The minimum handling for uncertain data and the level to apply when evidence suggests higher sensitivity. |
 | `sensitivity_assessment["detectors"]` and `["small_group_minimum"]` | The value patterns to check and the threshold for local group-size review. |

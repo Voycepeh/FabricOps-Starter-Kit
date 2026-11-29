@@ -7,7 +7,7 @@ import json
 import re
 from collections.abc import Mapping
 
-from fabricops_kit.config.shared import GovernanceConfig, resolve_fabric_context
+from fabricops_kit.config.shared import GovernanceConfig, resolve_fabric_context, sensitivity_policy_guide
 from fabricops_kit.data_contract.shared import (
     assessment_profile_evidence,
     assess_lineage_protection,
@@ -122,6 +122,7 @@ def assess_data_sensitivity(
     *,
     dataframe=None,
     sensitive_linkage=None,
+    show_policy=False,
     context=None,
 ) -> dict:
     """Assess profile evidence and applicable Data Contract protections.
@@ -154,6 +155,8 @@ def assess_data_sensitivity(
         Dataset evidence that sensitive information can (True) or cannot
         (False) be attributed to individuals or a sensitive group. Omit when
         unknown. A negative declaration does not override scan findings.
+    show_policy : bool, default=False
+        Print the active classification and review table before assessment.
     context : dict, optional
         Existing FabricOps notebook configuration and Metadata routing.
 
@@ -188,6 +191,13 @@ def assess_data_sensitivity(
         config, _, runtime = resolve_fabric_context(context=context)
     governance = getattr(config, "governance_config", None) or GovernanceConfig()
     policy = governance.sensitivity_assessment
+    if show_policy:
+        rows = sensitivity_policy_guide(governance)
+        width = max(len(label) for label, _ in rows)
+        print(f"{'Decision':<{width}} | What to do")
+        print(f"{'-' * width}-+-{'-' * 40}")
+        for label, guidance in rows:
+            print(f"{label:<{width}} | {guidance}")
     definitions = column_definitions or {}
     if not isinstance(definitions, Mapping) or any(not isinstance(name, str) or not name for name in definitions):
         raise ValueError("column_definitions must map column names to descriptions or category objects.")
@@ -332,7 +342,7 @@ def assess_data_sensitivity(
         column["human_review_required"] = column["classification"] is None or any(not code.startswith("pattern_match:") for code in column["evidence"])
 
     findings = []
-    dataset_rule = None
+    matched_rules = []
     present = {column["category"] for column in columns.values()}
     for rule in policy["combinations"] if not single else ():
         if not set(rule["categories"]) <= present:
@@ -344,7 +354,11 @@ def assess_data_sensitivity(
             continue
         findings.append({"code": "sensitive_combination", "categories": rule["categories"],
                          "classification": rule["classification"], "human_review_required": True})
-        dataset_rule = highest((dataset_rule, rule["classification"]))
+        matched_rules.append(rule)
+    dataset_rule = highest(rule["classification"] for rule in matched_rules)
+    if len({rule["classification"] for rule in matched_rules}) > 1:
+        findings.append({"code": "conflicting_combination_rules", "rules": matched_rules,
+                         "classification": dataset_rule, "human_review_required": True})
     if sensitive_linkage is True:
         dataset_rule = highest((dataset_rule, policy["suspected_handling"]))
         findings.append({"code": "identifiable_sensitive_information", "human_review_required": True})

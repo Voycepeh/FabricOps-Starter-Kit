@@ -5070,7 +5070,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict",
+          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict",
           "signature_before": null
         },
         {
@@ -9818,7 +9818,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict",
+          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict",
           "signature_before": null
         },
         {
@@ -14638,7 +14638,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict",
+          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict",
           "signature_before": null
         },
         {
@@ -17608,7 +17608,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict",
+          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict",
           "signature_before": null
         },
         {
@@ -20357,7 +20357,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict",
+          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict",
           "signature_before": null
         },
         {
@@ -23018,7 +23018,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict",
+          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict",
           "signature_before": null
         },
         {
@@ -25639,7 +25639,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict",
+          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict",
           "signature_before": null
         },
         {
@@ -28567,7 +28567,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict",
+          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict",
           "signature_before": null
         }
       ],
@@ -31394,7 +31394,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict",
+          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict",
           "signature_before": null
         }
       ],
@@ -34221,7 +34221,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict",
+          "signature_after": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict",
           "signature_before": null
         }
       ],
@@ -34320,7 +34320,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict"
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -34886,7 +34886,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict"
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -35440,7 +35440,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict"
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -35968,7 +35968,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict"
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -36275,7 +36275,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict"
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -36582,7 +36582,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict"
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -36849,7 +36849,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict"
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -37104,7 +37104,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict"
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict"
         }
       ],
       "summary": {
@@ -37131,7 +37131,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict"
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict"
         }
       ],
       "summary": {
@@ -37158,7 +37158,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict"
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict"
         }
       ],
       "summary": {
@@ -54660,6 +54660,14 @@
             },
             {
               "annotation": null,
+              "default": "False",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "show_policy",
+              "required": false
+            },
+            {
+              "annotation": null,
               "default": "None",
               "has_default": true,
               "kind": "keyword_only",
@@ -54669,7 +54677,7 @@
           ],
           "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
           "return_annotation": "dict",
-          "signature": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, context = None) -> dict",
+          "signature": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, context = None) -> dict",
           "source_path": "src/fabricops_kit/data_contract/assess_data_sensitivity.py",
           "source_qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity"
         },
@@ -55996,7 +56004,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:8d8e26d3278fe20b992358facf993f985e8d50515084462fa91845bd601f0c2f",
+      "source_digest": "sha256:b09b0b2e821780e7d8139b1932d63ae5bccdcc46ca6ec843bd05211549d73641",
       "source_kind": "working_tree",
       "version": "working-tree"
     }

@@ -162,7 +162,7 @@ def test_dictionary_applies_explicit_definitions_to_the_dataset(text, csv_input)
     result = _message(action="assess", profile=loaded["profile"], definitions=definitions,
                       policy=json.dumps(loaded["defaultPolicy"]))
     assert result["classification"] == "Restricted"
-    assert result["columns"][0]["is_personal_data"] is True
+    assert result["columns"][0]["is_personal_data"] is False
 
 
 def test_dictionary_requires_matching_columns_and_categories():
@@ -172,6 +172,23 @@ def test_dictionary_requires_matching_columns_and_categories():
         _message(**request, text='{"contact": "Official address"}')
     with pytest.raises(ValueError, match="configured business category"):
         _message(**request, text='{"email": {"description": "Business email", "category": "unknown"}}')
+    with pytest.raises(ValueError, match="Duplicate JSON"):
+        _message(**request, text='{"email": "Official address", "email": "Personal address"}')
+
+
+def test_policy_guide_reflects_applied_settings_and_rejects_duplicate_json():
+    """Use the edited handling floor in the same guide emitted in Fabric."""
+    loaded = _message(action="dataset", text="amount\n140\n")
+    default_guide = dict(loaded["policyGuide"])
+    assert "Restricted" in default_guide["Unclear business use"]
+    policy = loaded["defaultPolicy"]
+    policy["sensitivity_assessment"]["unresolved_handling"] = "Confidential"
+    del policy["sensitivity_assessment"]["categories"]["internal_budget"]
+    applied = _message(action="policy", policy=json.dumps(policy))
+    assert "Confidential" in dict(applied["guide"])["Unclear business use"]
+    assert applied["policy"] == policy
+    with pytest.raises(ValueError, match="Duplicate JSON"):
+        _message(action="policy", policy='{"sensitivity_assessment": {}, "sensitivity_assessment": {}}')
 
 
 def test_mixed_profile_snapshots_are_rejected_before_assessment():
@@ -184,7 +201,7 @@ def test_mixed_profile_snapshots_are_rejected_before_assessment():
 def test_library_includes_each_validation_case_and_all_default_categories():
     """Keep the selectable library complete and categories covered."""
     assert [case["id"] for case in SCENARIOS] == [
-        *(f"C{number:02}" for number in range(1, 34)),
+        *(f"C{number:02}" for number in range(1, 39)),
         *(f"T{number:02}" for number in range(1, 19)),
         "S01", "S02",
     ]
