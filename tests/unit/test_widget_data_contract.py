@@ -1466,8 +1466,32 @@ def test_sensitivity_rule_uses_widget_ai_and_requires_review_before_policy_expor
     controls["prepare_sensitivity_policy"].click()
     assert "embargoed_fees" in controls["sensitivity_policy_json"].value
     assert "embargoed_fees" not in governance.sensitivity_assessment["categories"]
+    saved = []
+    monkeypatch.setattr(module.contracts, "save_sensitivity_policy_version",
+                        lambda policy, *, seeded, **_kwargs: saved.append((policy, seeded)) or "version-a")
+
+    def assess(_profile, **kwargs):
+        assert kwargs["use_ai"] is False
+        assert kwargs["column_definitions"]["column_0"]["category"] == "embargoed_fees"
+        assert "embargoed_fees" in kwargs["policy_override"].sensitivity_assessment["categories"]
+        return {"classification": "Confidential", "minimum_handling_classification": "Confidential",
+                "scope": {"kind": "full_table"}, "human_review_required": False, "columns": [],
+                "limitations": [], "residual_risks": [], "dataset_findings": [], "recommended_treatments": []}
+
+    monkeypatch.setattr(module, "assess_data_sensitivity", assess)
+    assert controls["save_sensitivity_policy"].disabled
+    controls["preview_sensitivity_policy"].value = True
+    controls["sensitivity_category"].value = "embargoed_fees"
+    controls["run_assessment"].click()
+    assert "Candidate policy test" in controls["sensitivity_output"].value
+    assert controls["apply_treatment"].disabled
+    controls["save_sensitivity_policy"].click()
+    assert [seeded for _, seeded in saved] == [True, False]
+    assert "version-a" in controls["sensitivity_version_status"].value
     controls["sensitivity_rule"].value = '{"rule_type":"category","category":"payroll","classification":"Restricted"}'
     assert controls["sensitivity_policy_json"].value == ""
+    assert controls["save_sensitivity_policy"].disabled
+    assert not controls["preview_sensitivity_policy"].value
     controls["prepare_sensitivity_policy"].click()
     assert "already has a different rule" in controls["sensitivity_rule_status"].value
     assert controls["sensitivity_policy_json"].layout.display == "none"

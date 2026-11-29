@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 from collections.abc import Mapping
 
@@ -14,6 +12,7 @@ from fabricops_kit.data_contract.shared import (
     assessment_contract_evidence,
     invoke_assessment_ai,
     sensitive_data_treatments_for_type,
+    sensitivity_policy_fingerprint,
     validate_sensitive_data_parameters,
 )
 
@@ -123,6 +122,7 @@ def assess_data_sensitivity(
     dataframe=None,
     sensitive_linkage=None,
     show_policy=False,
+    policy_override=None,
     context=None,
 ) -> dict:
     """Assess profile evidence and applicable Data Contract protections.
@@ -157,6 +157,8 @@ def assess_data_sensitivity(
         unknown. A negative declaration does not override scan findings.
     show_policy : bool, default=False
         Print the active classification and review table before assessment.
+    policy_override : GovernanceConfig, optional
+        Test an explicit candidate policy for this call. This does not adopt or save the policy.
     context : dict, optional
         Existing FabricOps notebook configuration and Metadata routing.
 
@@ -189,7 +191,9 @@ def assess_data_sensitivity(
             config, runtime = None, None
     else:
         config, _, runtime = resolve_fabric_context(context=context)
-    governance = getattr(config, "governance_config", None) or GovernanceConfig()
+    if policy_override is not None and not isinstance(policy_override, GovernanceConfig):
+        raise ValueError("policy_override must be a GovernanceConfig.")
+    governance = policy_override or getattr(config, "governance_config", None) or GovernanceConfig()
     policy = governance.sensitivity_assessment
     if show_policy:
         rows = sensitivity_policy_guide(governance)
@@ -461,7 +465,7 @@ def assess_data_sensitivity(
                                "coverage": "supplied_dataframe"}
     return {
         "table_id": asset.get("table_id"), "asset": asset, "scope": scope,
-        "policy_fingerprint": hashlib.sha256(json.dumps([list(levels.items()), policy], sort_keys=True).encode()).hexdigest(),
+        "policy_fingerprint": sensitivity_policy_fingerprint(governance),
         "classification": assessed, "approved_classification": approved_table,
         "minimum_handling_classification": floor,
         "target_classification": target_classification,
