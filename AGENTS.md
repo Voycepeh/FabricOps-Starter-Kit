@@ -71,6 +71,7 @@ Inspect and reuse current implementations before creating parallel paths. Avoid 
 | Public callable or function-level package source | `.agents/skills/fabricops-public-api-change/SKILL.md` |
 | SVG icons and explicitly requested logo concepts | `.agents/skills/fabricops-svg-icons/SKILL.md` (consults the upstream SVG Icon Generator) |
 | Any SVG, diagram, illustration, visual asset, website brand/style, typography, colour, or screenshot | `.agents/skills/fabricops-visual-design/SKILL.md` (requires Diagram Design skill) |
+| Browser UI code review and accessibility | `.agents/skills/web-design-guidelines/SKILL.md` (see the browser UI review in FabricOps Visual Design) |
 | Widget UI, form layout, visual styling, or interaction polish | `.agents/skills/fabricops-widget-ui/SKILL.md` (uses `.agents/skills/frontend-design/SKILL.md`) |
 | Notebook templates under `templates/notebooks/` | `.agents/skills/fabricops-notebook-template/SKILL.md` |
 | Documentation cleanup, structure, or presentation | `.agents/skills/fabricops-docs-maintenance/SKILL.md` |

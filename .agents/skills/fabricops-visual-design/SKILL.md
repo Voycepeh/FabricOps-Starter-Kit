@@ -24,10 +24,19 @@ For ANY new/changed diagram, architecture, flow, workflow, data/processing illus
 
 ## Page layout and reading order
 
+Before styling, sketch the primary task as a short vertical outline. For an interactive page, show the starting state, the user's action, the result, and any decision they need to review. Use the [GOV.UK layout guidance](https://design-system.service.gov.uk/styles/layout/) for reading order and [Fluent 2 layout guidance](https://fluent2.microsoft.design/layout) for spacing and hierarchy. Keep FabricOps brand tokens.
+
 - Default to one main column and a continuous top-to-bottom scroll for documentation, calculators, and forms. Put the main task first, its result next, and supporting details where they become relevant.
 - Keep sections on a shared alignment and constrain the reading width on large displays. Preserve the same reading and keyboard order across desktop and mobile. Use consistent spacing between sections and let the page grow vertically as needed.
 - Use side-by-side placement locally when readers need to compare two items or operate closely related controls together. Stack those groups in the same order when the available width gets tight.
 - Review the full flow at wide and narrow widths. Check that readers can find the next action or result by continuing down the page.
+
+## Browser UI review
+
+- Use the bundled [Vercel Web Interface Guidelines skill](../web-design-guidelines/SKILL.md) on the browser UI files in scope. Apply the rules that fit the interface and its stack. FabricOps owns the brand tokens, copy conventions, and task layout. Limit URL state to shareable navigation context.
+- Exercise the main flow in the rendered page at the intended desktop width and at 320 CSS pixels. Check the empty, loading, result, and recoverable error states that apply. Verify that the next action and its result remain easy to find and that the page reflows without horizontal scrolling. Give wide data tables their own scroll region when needed. [WCAG reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow)
+- Walk through the main flow using the keyboard. Check visible focus, reading order, feedback after async actions, and recovery from errors. For custom controls, use the matching [WAI-ARIA Authoring Practices pattern](https://www.w3.org/WAI/ARIA/apg/patterns/).
+- In review, distinguish source findings from interactions verified in the browser. Name the states and widths checked and report any gaps in coverage.
 
 ## Source-of-truth review before art
 
