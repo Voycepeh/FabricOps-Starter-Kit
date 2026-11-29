@@ -4,7 +4,7 @@ Use Data Sensitivity Assessment to decide how to handle a column or dataset befo
 
 ## Try the classification calculator
 
-Upload a CSV dataset for a suggested classification and personal data (PII) assessment. You can also load one of 53 scenarios to see example rows and their suggested handling.
+Upload a CSV dataset for a suggested classification and personal data (PII) assessment. You can also load one of 53 scenarios to see example rows and their suggested handling. [See the decision flow](#classification-decision-flow).
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
   <p role="status"></p>
@@ -130,6 +130,53 @@ A data dictionary can cover any subset of the columns. Use exact column names. C
 
 The calculator runs deterministic Python in your browser. It loads the Python runtime on first use and keeps your CSV, dictionary, and policy edits in the tab. Use Fabric for approved Data Contracts, verified lineage, Spark group-size checks, and optional AI.
 
+## Classification decision flow
+
+The calculator uses **deterministic rules and configurable policy**. The same data, business categories, and policy produce the same result. FabricOps ships default rules such as Payroll → Confidential. Apply your own policy to change the category mappings, risk thresholds, or handling levels.
+
+The browser uses two built-in heuristics as evidence. Exact header matches can suggest a business category, and value patterns or checksums can flag possible personal data. A free-text description supplies review context. The calculator uses no machine learning. Fabric separately supports optional AI assistance when the caller opts in.
+
+<figure class="sensitivity-flow" aria-label="How the calculator decides suggested handling">
+  <ol class="sensitivity-flow__steps">
+    <li>
+      <div class="sensitivity-flow__node sensitivity-flow__endpoint">
+        <strong>Read the CSV and active policy</strong>
+        <span>Profile the rows, scan values, and collect chosen or suggested business categories.</span>
+      </div>
+    </li>
+    <li>
+      <div class="sensitivity-flow__node sensitivity-flow__question">
+        <strong>Is a business category available for the column?</strong>
+      </div>
+      <dl class="sensitivity-flow__branches">
+        <div><dt>Yes</dt><dd>Use its configured classification. Payroll maps to Confidential under the defaults.</dd></div>
+        <div><dt>No</dt><dd>Leave the assessed class open. Use at least the uncertain-data handling level, Restricted by default.</dd></div>
+      </dl>
+    </li>
+    <li>
+      <div class="sensitivity-flow__node">
+        <strong>For a dataset, start with the strongest column classification</strong>
+        <span>Carry any stricter column handling into the dataset recommendation.</span>
+      </div>
+    </li>
+    <li>
+      <div class="sensitivity-flow__node sensitivity-flow__question">
+        <strong>Do risk or coverage checks call for stronger protection?</strong>
+      </div>
+      <dl class="sensitivity-flow__branches">
+        <div><dt>Yes</dt><dd>Apply the relevant policy rule. Possible personal data can raise handling. Confirmed linkage can raise the dataset class. Incomplete coverage can prevent a new Unclassified result.</dd></div>
+        <div><dt>No</dt><dd>Keep the level supported by the evidence. Mark Review if business use, linkage, or coverage still needs confirmation.</dd></div>
+      </dl>
+    </li>
+    <li>
+      <div class="sensitivity-flow__node sensitivity-flow__endpoint">
+        <strong>Show suggested handling and explain any Review</strong>
+        <span>For example, an email-shaped value with unknown use gets Confidential handling and Review under the defaults.</span>
+      </div>
+    </li>
+  </ol>
+</figure>
+
 ## Default policy rules
 
 FabricOps bases its defaults on three governance principles. Data approved for general release may be handled as Unclassified. Data with uncertain classification needs at least Restricted handling. Combining data can increase the impact of disclosure or make sensitive information identifiable.
@@ -144,9 +191,9 @@ The calculator leads with **suggested handling**, the minimum protection to appl
 
 ## How FabricOps assesses a column
 
-FabricOps reuses an applicable approved classification or inherits one through verified lineage. A rename or filter can preserve the values and their classification. A calculation or other change can require a fresh assessment while the upstream handling floor still applies. For a whole published Lakehouse target, automatic inheritance requires a profile pinned to the assessed Delta version and a matching committed publication.
+In Fabric, an applicable approved Data Contract supplies the assessed class. Otherwise, the engine takes the more protective class supported by verified lineage or the configured business category. Conflicting evidence can raise minimum handling and require review. A rename or filter can preserve the values and their classification. A calculation or other change can require a fresh assessment while the upstream handling floor still applies. For a whole published Lakehouse target, automatic inheritance requires a profile pinned to the assessed Delta version and a matching committed publication.
 
-For deterministic assessment, choose a business category in the widget or pass one in `column_definitions`. The policy maps that category to a class. Choosing **Payroll** for an `amount` column produces a Confidential classification under the defaults. Deterministic rules read the category field directly. A description such as “monthly staff salary” supplies context for review and optional AI.
+Choose a business category in the widget or pass one in `column_definitions`. The policy reads that category directly. For example, the same `amount` column is Confidential when tagged **Payroll** and Restricted when tagged **Internal budget** under the defaults.
 
 Configured detectors recognise patterns such as email addresses and validate some identifiers with checksums. Positive evidence can raise minimum handling and trigger review. Profile statistics can miss rare values. Engineering can explicitly supply the same Spark DataFrame for local value checks. Optional AI assists with unresolved evidence when the endpoint is approved and the caller opts in. The request uses evidence codes and temporary column references. Frequency values and profile extrema stay local. Governance can explicitly opt in to sending business descriptions.
 
