@@ -107,6 +107,20 @@ For `products`, `order_history`, and the `customer_summary` target, a Schema rul
 
 For `curated_orders`, enable **Schema**, add one **Sensitive Data** treatment on `customer_id` (Mask is the easiest treatment to inspect), and author the complete DQ rules below. Keep DQ on **Warn** for the first dirty run. Schema always blocks missing Required columns, uncontracted additional columns and normalized datatype mismatches. Sensitive Data treatment failures always block. Sensitive Data is a treatment guardrail: the integration proof is that the treatment is actually applied before DQ/publication, not that valid sensitive data is rejected.
 
+??? example "Optional: test a sensitivity rule on the existing 02A orders"
+
+    After the initial [02A Ungoverned run](02A-full-refresh-demo.md), open an editable draft for Silver `demo.curated_orders` before its first approval. Use the saved profile from that run and test `customer_id` before the masking exercise.
+
+    1. Select `customer_id` and open **Columns → Data Sensitivity Assessment**. Choose **Selected column** and **Institutional identifier** for this synthetic internal customer ID. With the seeded policy, assess it and expect **Restricted**.
+    2. Open **Draft a sensitivity rule**. Enter “Treat internal identifiers that can link orders to customer accounts as Confidential” as the business requirement. Select **Revise an existing rule** and paste this draft.
+
+        ```json
+        {"rule_type":"category","category":"institutional_identifier","classification":"Confidential"}
+        ```
+
+    3. Choose **Prepare policy JSON**, enable **Test candidate policy**, and assess the same column again. Expect **Confidential**. Turn candidate testing off and rerun to confirm that the seeded policy still returns **Restricted**.
+    4. To check the Lakehouse write in your test workspace, re-enable candidate testing, reassess, and choose **Save tested version**. Use the displayed ID to find the exported rule in `misc.SENSITIVITY_RULES`. Turn candidate testing off before continuing the masking exercise. [Sensitivity policy tuning](../reference/data-sensitivity-assessment.md#turn-a-business-requirement-into-a-rule)
+
 For this walkthrough, keep every DQ rule **Enabled** but leave **Block on failure** off. Step 4 intentionally breaks every DQ behavior in one validation run; Warn lets FabricOps report all of them instead of stopping at the first blocking failure.
 
 <div class="fabricops-section-banner" markdown="1">
