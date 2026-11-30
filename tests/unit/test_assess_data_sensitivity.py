@@ -23,6 +23,31 @@ def _context(**options):
         governance_config=GovernanceConfig(**options))}
 
 
+def test_frequency_evidence_must_match_the_profile_snapshot():
+    """Ignore frequency values from a different physical profile snapshot."""
+    profile = {
+        "profile_scope": "full_table",
+        "profile": [{"COLUMN_NAME": "contact", "DATA_TYPE": "string", "PROFILE_SNAPSHOT_ID": "selected"}],
+        "frequency_profile": [
+            {"COLUMN_NAME": "contact", "VALUE": "person@example.com", "PROFILE_SNAPSHOT_ID": "selected"},
+            {"COLUMN_NAME": "contact", "TABLE_ID": "table", "VALUE": "4111111111111111",
+             "PROFILE_SNAPSHOT_ID": "other"},
+        ],
+    }
+    result = assess_data_sensitivity(profile)
+    assert result["scope"]["kind"] == "full_table"
+    assert result["classification"] is None
+    assert result["minimum_handling_classification"] == "Confidential"
+    assert result["columns"][0]["evidence"] == ["pattern_match:email"]
+
+
+def test_mixed_profile_snapshots_are_rejected_before_assessment():
+    """Reject rows from different snapshots before policy evaluation."""
+    profile = [{"COLUMN_NAME": name, "PROFILE_SNAPSHOT_ID": name} for name in ("first", "second")]
+    with pytest.raises(ValueError, match="more than one snapshot"):
+        assess_data_sensitivity({"profile": profile})
+
+
 def test_no_contract_and_no_ai_defaults(monkeypatch):
     """Aggregate evidence leaves undefined business meaning unresolved."""
     monkeypatch.setattr(shared, "invoke_fabric_ai", lambda *a, **k: pytest.fail("AI ran without opt-in"))

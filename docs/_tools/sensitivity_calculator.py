@@ -9,14 +9,10 @@ from types import SimpleNamespace
 
 from fabricops_kit import GovernanceConfig, assess_data_sensitivity
 from fabricops_kit.config.shared import _unique_policy_json_keys, sensitivity_policy_guide
-from fabricops_kit.data_contract.shared import assessment_profile_evidence, assessment_value_signals
+from fabricops_kit.data_contract.shared import assessment_value_signals
 
 
 DEFAULT = GovernanceConfig()
-PROFILE_FIELDS = {
-    "column_name", "data_type", "row_count", "non_null_count", "null_count", "distinct_count",
-    "min_value", "max_value", "profile_snapshot_id", "profile_scope",
-}
 
 
 HEADER_CATEGORIES = {
@@ -196,30 +192,6 @@ def _dictionary(text, is_csv, names, categories):
     return result
 
 
-def _local_profile(payload):
-    columns, scope, _, single, _ = assessment_profile_evidence(payload, None)
-    if not columns:
-        raise ValueError("Provide a profile with at least one column.")
-    if len(columns) > 500:
-        raise ValueError("Use a profile with at most 500 columns.")
-    # Retain the engine-selected values and scope after validating the uploaded snapshot.
-    # The docs calculator cannot resolve physical asset identity or approve treatment.
-    rows = [{key: value for key, value in column.items() if key in PROFILE_FIELDS}
-            for column in columns.values()]
-    extra_values = {
-        name: column["observed_values"][sum(column.get(key) is not None for key in ("min_value", "max_value")):]
-        for name, column in columns.items()
-    }
-    if not isinstance(scope["kind"], str):
-        raise ValueError("PROFILE_SCOPE must be a string.")
-    if single:
-        return {"kind": "column", "profile": rows[0], "profile_scope": scope["kind"],
-                "values": [{"value": value} for value in next(iter(extra_values.values()))]}
-    return {"profile": rows, "profile_scope": scope["kind"], "frequency_profile": [
-        {"column_name": name, "value": value} for name, values in extra_values.items() for value in values
-    ]}
-
-
 def default_policy_payload():
     """Build the display labels and guide from the FabricOps defaults."""
     return {
@@ -237,42 +209,37 @@ def handle_message(request_json):
         return json.dumps({"definitions": _dictionary(
             request["text"], request["csv"], request["columns"], DEFAULT.sensitivity_assessment["categories"],
         )})
-    if action in {"load", "dataset", "sample"}:
-        definitions = {}
+    if action in {"dataset", "sample"}:
         example_rows = [] if action == "sample" else None
-        if action in {"dataset", "sample"}:
-            payload, definitions = _dataset_profile(request["text"], example_rows=example_rows)
-            if example_rows is not None:
-                scope = request.get("profileScope", "full_table")
-                if scope not in {"full_table", "bounded_selection"}:
-                    raise ValueError("CSV assessment scope must be a full table or a bounded selection.")
-                if request.get("columnOnly"):
-                    if len(payload["profile"]) != 1:
-                        raise ValueError("A column assessment requires exactly one column.")
-                    payload = {**payload, "kind": "column", "profile": payload["profile"][0]}
-                payload["profile_scope"] = scope
-        else:
-            payload = json.loads(request["text"])
-            if isinstance(payload, list):
-                payload = {"profile": payload}
-        profile = _local_profile(payload)
+        profile, definitions = _dataset_profile(request["text"], example_rows=example_rows)
         rows = profile["profile"]
+        column_only = action == "sample" and bool(request.get("columnOnly"))
+        if action == "sample":
+            scope = request.get("profileScope", "full_table")
+            if scope not in {"full_table", "bounded_selection"}:
+                raise ValueError("CSV assessment scope must be a full table or a bounded selection.")
+            profile["profile_scope"] = scope
+        if column_only:
+            if len(rows) != 1:
+                raise ValueError("A column assessment requires exactly one column.")
+            profile = {"kind": "column", "profile": rows[0], "profile_scope": profile["profile_scope"],
+                       "values": [{"value": row["value"]} for row in profile["frequency_profile"]]}
         return json.dumps({
-            "profile": json.dumps(profile),
+            "profile": profile,
             "columns": [
-                {key: row[key] for key in ("column_name", "data_type", "row_count", "null_count", "distinct_count")
-                 if key in row} for row in (rows if isinstance(rows, list) else [rows])
+                {key: row[key] for key in ("column_name", "data_type", "row_count", "null_count", "distinct_count")}
+                for row in rows
             ],
             "definitions": definitions,
             "exampleRows": example_rows,
-            "columnOnly": "kind" in profile,
+            "columnOnly": column_only,
             "defaultPolicy": default_policy_payload(),
         })
 
     if action != "assess":
         raise ValueError("Unsupported calculator action.")
     return json.dumps(assess_data_sensitivity(
-        json.loads(request["profile"]), column_definitions=request["definitions"],
+        request["profile"], column_definitions=request["definitions"],
         target_classification=request.get("target"), use_ai=False, sensitive_linkage=request.get("sensitiveLinkage"),
         context={"config": SimpleNamespace(governance_config=DEFAULT), "scope_workspace_id": "docs"},
     ))

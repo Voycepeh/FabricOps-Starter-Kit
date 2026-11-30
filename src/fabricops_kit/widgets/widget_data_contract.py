@@ -2377,9 +2377,9 @@ def widget_data_contract(
             "display": [freshness_method, freshness_age, freshness_unit, freshness_hint],
             "build_record": build_freshness_record}
         classification_rank = {value: index for index, value in enumerate(classification_levels)}
+        table_classification_sources = widgets.HTML()
 
-        def derive_table_classification() -> str:
-            """Return the highest ranked classification among columns retained by the write."""
+        def refresh_table_classification() -> None:
             removed_columns = {
                 str(rule.get("column_id") or "")
                 for rule in session_guardrails()
@@ -2387,19 +2387,16 @@ def widget_data_contract(
                 and bool(rule.get("is_active", True))
                 and str(_parameters(rule).get("treatment") or rule.get("rule_type") or "").lower() == "remove"
             }
-            values = [
-                str(row.get("value") or "")
-                for row in list((state.get("current") or {}).get("enrichment", []))
+            retained_classifications = [
+                (str(row.get("column_id") or ""), str(row.get("value") or ""))
+                for row in (state.get("current") or {}).get("enrichment", [])
                 if str(row.get("enrichment_level") or "").lower() == "column"
                 and str(row.get("enrichment_type") or "").lower() == "classification"
                 and str(row.get("column_id") or "") not in removed_columns
             ]
-            return contracts.highest_sensitivity_classification(values, classification_rank) or ""
-
-        table_classification_sources = widgets.HTML()
-
-        def refresh_table_classification() -> None:
-            derived = derive_table_classification()
+            derived = contracts.highest_sensitivity_classification(
+                (level for _, level in retained_classifications), classification_rank,
+            )
             authored = str(table_classification.value or "")
             if editable and classification_rank.get(derived, -1) > classification_rank.get(authored, -1):
                 table_classification.value = derived
@@ -2413,23 +2410,10 @@ def widget_data_contract(
                 str(column.get("column_id") or ""): str(column.get("column_name") or "")
                 for column in authoring_columns
             }
-            removed = {
-                str(rule.get("column_id") or "")
-                for rule in session_guardrails()
-                if str(rule.get("guardrail_type") or "").lower() == "sensitive_data"
-                and bool(rule.get("is_active", True))
-                and str(_parameters(rule).get("treatment") or rule.get("rule_type") or "").lower() == "remove"
-            }
-            latest_classifications = {
-                str(row.get("column_id") or ""): str(row.get("value") or "")
-                for row in list((state.get("current") or {}).get("enrichment", []))
-                if str(row.get("enrichment_level") or "").lower() == "column"
-                and str(row.get("enrichment_type") or "").lower() == "classification"
-            }
             matches = [
                 column_labels[column_id]
-                for column_id, level in latest_classifications.items()
-                if column_id in column_labels and column_id not in removed and level == derived
+                for column_id, level in dict(retained_classifications).items()
+                if column_id in column_labels and level == derived
             ]
             count = len(matches)
             examples = ", ".join(html.escape(name) for name in matches[:3])

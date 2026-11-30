@@ -198,7 +198,7 @@ No related guides documented.
 
 `fabricops_kit/widgets/widget_data_contract.py:1012`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L1012-L7719">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L1012-L7703">View on GitHub</a>
 </div>
 
 

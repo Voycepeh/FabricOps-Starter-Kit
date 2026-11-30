@@ -36,27 +36,6 @@ def test_calculator_uses_seeded_policy_for_all_requests():
     assert _message(**request, policy='{"sensitivity_assessment":{"combinations":[]}}') == default
 
 
-def test_json_snapshot_retains_engine_selected_frequency_and_scope():
-    """Pass the same profile evidence as the notebook callable."""
-    profile = {
-        "profile_scope": "full_table",
-        "profile": [{"COLUMN_NAME": "contact", "DATA_TYPE": "string", "PROFILE_SNAPSHOT_ID": "selected"}],
-        "frequency_profile": [
-            {"COLUMN_NAME": "contact", "VALUE": "person@example.com", "PROFILE_SNAPSHOT_ID": "selected"},
-            {"COLUMN_NAME": "contact", "TABLE_ID": "table", "VALUE": "4111111111111111",
-             "PROFILE_SNAPSHOT_ID": "other"},
-        ],
-    }
-    definitions = {"contact": {"description": "Personal email"}}
-    loaded = _message(action="load", text=json.dumps(profile), csv=False)
-    result = _message(action="assess", profile=loaded["profile"], definitions=definitions)
-    expected = assess_data_sensitivity(profile, column_definitions=definitions)
-    assert result == expected
-    assert expected["classification"] is None
-    assert expected["minimum_handling_classification"] == "Confidential"
-    assert expected["columns"][0]["evidence"] == ["pattern_match:email"]
-
-
 def test_csv_profiles_rows_and_scans_values_beyond_the_first_five():
     """Build deterministic statistics and apply the engine to rare value matches."""
     rows = [f"{index},record-{index}," for index in range(1, 10)]
@@ -175,13 +154,6 @@ def test_policy_guide_and_choices_are_seeded():
     assert policy["categoryCodes"] == list(default.sensitivity_assessment["categories"])
 
 
-def test_mixed_profile_snapshots_are_rejected_before_assessment():
-    """Reject rows from different snapshots before policy evaluation."""
-    profile = [{"COLUMN_NAME": name, "PROFILE_SNAPSHOT_ID": name} for name in ("first", "second")]
-    with pytest.raises(ValueError, match="more than one snapshot"):
-        _message(action="load", text=json.dumps(profile), csv=False)
-
-
 def test_library_includes_each_validation_case_and_all_default_categories():
     """Keep the selectable library complete and categories covered."""
     assert [case["id"] for case in SCENARIOS] == [
@@ -216,7 +188,7 @@ def test_scenario_spark_reference_matches_fabricops(case, spark_session):
     columns, *rows = csv.reader(io.StringIO(case["csv"]))
     dataframe = spark_session.createDataFrame(rows, columns)
     result = assess_data_sensitivity(
-        json.loads(_load_scenario(case)["profile"]), column_definitions=case["definitions"], dataframe=dataframe,
+        _load_scenario(case)["profile"], column_definitions=case["definitions"], dataframe=dataframe,
     )
     assert result["classification"] == spark["expected"]["classification"]
     assert result["minimum_handling_classification"] == spark["expected"]["handling"]
@@ -237,4 +209,4 @@ def test_showcase_rows_match_the_assessed_csv(case_id, image):
     loaded = _load_scenario(case)
     assert loaded["columnOnly"] is case.get("columnOnly", False)
     assert all(column["row_count"] == len(rows) - 1 for column in loaded["columns"])
-    assert json.loads(loaded["profile"])["profile_scope"] == case.get("profileScope", "full_table")
+    assert loaded["profile"]["profile_scope"] == case.get("profileScope", "full_table")

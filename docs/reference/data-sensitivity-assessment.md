@@ -122,13 +122,13 @@ Upload a CSV or try a scenario to see suggested handling and personal data (PII)
 
 Your CSV and data dictionary stay in the browser. The calculator checks all rows in the uploaded file. Open **Refine assessment** to see inferred types and counts of blank and distinct values.
 
-A data dictionary can cover any subset of columns. Use exact column names. CSV accepts an optional `category` header, and JSON accepts entries such as `{"amount": {"description": "Monthly base salary", "category": "payroll"}}`. Choose one of the seeded business categories.
+A data dictionary can cover any subset of columns. Use exact column names and a seeded business category. CSV accepts an optional `category` header, and JSON accepts entries such as `{"amount": {"description": "Monthly base salary", "category": "payroll"}}`. Use **Download reviewed definitions** under **Refine assessment** to reuse confirmed definitions for columns with the same meaning, or pass the JSON to Fabric through `column_definitions`.
+
+Use **Download review brief** to share unresolved decisions with a reviewer. The brief excludes column names, descriptions, and values.
 
 ## Classification decision flow
 
-All rules in the calculator are seeded FabricOps defaults. You can test and tune your own rules in the Fabric widget.
-
-Value patterns and checksums flag possible personal data even when the column name is generic. Select business categories in **Refine assessment** or supply them in a data dictionary. Header hints recognise common terms and abbreviations such as `base_sal` and can help you choose. Descriptions supply context for review. The browser calculator uses no machine learning.
+The calculator uses deterministic FabricOps defaults. Value patterns and checksums flag possible personal data even when the column name is generic. In **Refine assessment**, header hints such as `base_sal` help you choose a business category.
 
 <figure class="sensitivity-flow" aria-label="How the calculator decides suggested handling">
   <ol class="sensitivity-flow__steps">
@@ -171,7 +171,7 @@ Value patterns and checksums flag possible personal data even when the column na
   </ol>
 </figure>
 
-The same `amount` column is **Confidential** when tagged **Payroll** and **Restricted** when tagged **Internal budget**. When the assessed class and handling level differ, the calculator shows both. Governance approves the official classification.
+The same `amount` column is **Confidential** when tagged **Payroll** and **Restricted** when tagged **Internal budget**.
 
 ## Assessment in Fabric { #how-fabricops-assesses-a-column }
 
@@ -181,19 +181,11 @@ Engineering can supply the matching Spark DataFrame for local checks that profil
 
 Pass `show_policy=True` to print the same guide as the calculator using the active Fabric policy.
 
-For an unclear category, linkage question, or rule conflict, **download a review brief** to share with your reviewer. The brief excludes column names, descriptions, and values.
-
-The defaults distinguish vendor bank accounts (Restricted) from employee or other personal bank accounts (Confidential), and accidental asset loss (Restricted) from fraud-related asset loss (Confidential). Confirmed business contact details are Restricted. A contact pattern alone leaves the business use open and can require Confidential handling.
-
 ## When the dataset needs more protection
 
 A combination rule matches when all its listed categories are present. If it specifies `requires_linkage`, confirm that the sensitive information can identify a person or a sensitive group. For example, a report owner’s email and unrelated aggregate salary bands have no linkage. Use the calculator’s linkage field or pass `sensitive_linkage=True` when the link is confirmed. Identical rules are consolidated. Rules with identical conditions and different classifications block policy application. If different conditions match the same dataset and assign different levels, the assessment uses the more protective level and flags both rules for review.
 
 For two or more columns tagged `quasi_identifier`, a matching Spark DataFrame lets FabricOps count rows in each group. A group below `small_group_minimum` raises the dataset assessment to the configured suspected-sensitive level even if linkage was declared absent. The default threshold is five, and larger groups can still be identifiable using other data. Without a matching DataFrame, group sizes go to review.
-
-## Reuse reviewed definitions
-
-Choose **Download reviewed definitions** under **Refine assessment** after confirming the column meanings. Reuse the dictionary when the columns have the same business meaning. In Fabric, load the JSON through `column_definitions`.
 
 ## Tune sensitivity rules in Fabric { #turn-a-business-requirement-into-a-rule }
 
@@ -213,8 +205,8 @@ For a future FabricOps defaults update, extract the tuned category or combinatio
 
 ## Review treatment before release { #assess-treat-and-review }
 
-The calculator, Fabric notebook function, and Data Contract widget use the same assessment engine for column and dataset classifications. In the widget, **Stage assessed classification** carries a reviewed result into the draft. A table result can incorporate linkage across columns. Governance approves the classification through the Data Contract workflow. [02A sensitivity exercise](../guided-demo/03-author-and-freeze-data-contract.md#assess-sensitivity-of-the-02a-outputs)
+The calculator, notebook function, and Data Contract widget use the same assessment engine.
 
-1. In the Data Contract widget, open **Columns → Data Sensitivity Assessment**, choose a category for each relevant column and select **All columns** to assess the dataset. Engineering can pass the table profile or orchestration `profile_result` and set categories through `column_definitions`. Review the result's scope before applying its findings to the whole table. [Assessment function reference](../api/reference/assess_data_sensitivity.md)
+1. In **Columns → Data Sensitivity Assessment**, assign categories and select **All columns** for a dataset assessment. Review its scope, then use **Stage assessed classification** to carry the result into the draft for Governance approval. [02A sensitivity exercise](../guided-demo/03-author-and-freeze-data-contract.md#assess-sensitivity-of-the-02a-outputs) · [Assessment function reference](../api/reference/assess_data_sensitivity.md)
 2. If you want to assess a lower target, enter it explicitly. For an internal budget extract with a personal email column, removing the email could support a Restricted output if the remaining data cannot be linked back to individuals. If the remaining information stays sensitive, the higher protection still applies.
 3. Stage the reviewed treatment through the Data Contract and verify that it ran on the actual published output. Reassess that output and obtain Governance approval before lowering its handling or sharing it more broadly. [Sensitive Data Treatments](sensitive-data-treatments.md) · [Author and freeze a Data Contract](../guided-demo/03-author-and-freeze-data-contract.md)
