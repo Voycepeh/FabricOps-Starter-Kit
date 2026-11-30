@@ -651,7 +651,8 @@ def test_editor_keeps_one_columns_heading_and_navigation_for_frozen_contracts(wi
     widget_runtime["contract"]["status"] = status
     state = widget_runtime["open"]()
     controls = state["_controls"]
-    assert controls["table_exit_row"].layout.display == ""
+    assert controls["table_exit_row"].layout.display == ("none" if status == "draft" else "")
+    assert "freeze" not in controls
     controls["top_nav"].value = "Columns"
     assert controls["right_pane"].children[1] is controls["column_search"]
     assert "Select a column to review its details and rules." not in _sidebar_text(controls["right_pane"])
@@ -1080,8 +1081,7 @@ def test_schedule_does_not_affect_authoring_save_or_freeze(widget_runtime, monke
     state["select"]("orders", 1)
     controls = state["_controls"]
     controls["top_nav"].value = "Review"
-    controls["freeze"].click()
-    controls["freeze_confirm"].click()
+    state["freeze"]()
     assert widget_runtime["calls"]["freeze"] == 1, state["message"]
     assert widget_runtime["catalogue"][0]["scheduled_refresh_json"] == schedule
 
@@ -1180,26 +1180,6 @@ def test_final_save_returns_to_selector_after_persisting_canonical_draft(widget_
     assert state["_controls"]["selector_panel"].layout.display != "none"
     assert state["_controls"]["editor_shell"].layout.display == "none"
     assert "draft saved" in state["message"]
-
-
-def test_freeze_dirty_draft_prompts_save_and_freeze(widget_runtime):
-    """Freeze stays clickable with edits and saves the draft only after confirmation."""
-    state = widget_runtime["open"]()
-    controls = state["_controls"]
-
-    controls["table_description"].value = "Ready to freeze"
-    assert state["dirty"] is True
-    assert controls["freeze"].disabled is False
-
-    controls["freeze"].click()
-    assert controls["freeze_confirm"].description == "Save & Freeze v1"
-
-    controls["freeze_confirm"].click()
-
-    assert len(widget_runtime["calls"]["draft"]) == 1
-    assert widget_runtime["calls"]["freeze"] == 1
-    assert widget_runtime["contract"]["status"] == "frozen"
-    assert "FROZEN" in state["message"]
 
 
 def test_live_edits_stage_without_writes_until_final_save(widget_runtime):
@@ -1535,7 +1515,7 @@ def test_persistent_sidebar_owns_lifecycle_actions_in_every_section(widget_runti
     for section in module._TABS:
         controls["top_nav"].value = section
         assert contains(controls["editor_shell"].children[0], controls["top_nav"])
-        for key in ("save_data_contract", "discard_data_contract", "freeze", "change_table", "status", "operation_progress"):
+        for key in ("save_data_contract", "discard_data_contract", "change_table", "status", "operation_progress"):
             assert contains(controls["left_pane"], controls[key])
             assert not contains(controls["right_pane"], controls[key])
     assert controls["sidebar_actions"] not in controls["editor_shell"].children
@@ -2949,9 +2929,8 @@ def test_freeze_refreshes_manifest_and_keeps_activation_out_of_authoring(widget_
     """Freeze reloads lifecycle state while immutable authoring stays review-only."""
     state = widget_runtime["open"]()
     before = module.DATA_CONTRACT_MANIFEST
-    state["_controls"]["freeze"].click()
     assert widget_runtime["calls"]["freeze"] == 0
-    state["_controls"]["freeze_confirm"].click()
+    state["freeze"]()
     assert widget_runtime["calls"]["freeze"] == 1
     assert state["current"]["contract"]["status"] == "frozen"
     assert state["contracts"][0]["status"] == "frozen"
@@ -4408,8 +4387,7 @@ def test_optional_ai_failure_does_not_block_valid_manual_work(widget_runtime, mo
         assert any(row.get("value") == "Valid manually authored description"
                    for row in saved["enrichment"]["table"])
     else:
-        controls["freeze"].click()
-        controls["freeze_confirm"].click()
+        state["freeze"]()
         assert widget_runtime["calls"]["freeze"] == 1, state["message"]
 
 

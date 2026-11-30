@@ -55,7 +55,9 @@ def contract_row(
 ):
     payload = {
         "contract": {"contract_id": contract_id, "contract_version": contract_version},
-        "table": {"table_id": table_id},
+        "table": {"table_id": table_id, "columns": []},
+        "enrichment": {"table": [], "columns": []},
+        "guardrails": [],
     }
     return {
         "contract_id": contract_id,
@@ -131,6 +133,18 @@ def test_exact_contract_version_rejects_draft(monkeypatch):
         shared.resolve_data_contract_version(
             object(), "dev", "table-a", "contract-a", 1
         )
+
+
+def test_dry_run_pins_a_saved_draft_to_the_payload_activation_will_freeze(monkeypatch):
+    from fabricops_kit.data_contract.shared import freeze_contract_record
+
+    draft = contract_row(status="draft", is_active=False)
+    install_contract_frame(monkeypatch, [draft])
+    snapshot = shared.resolve_data_contract_version(
+        object(), "dev", "table-a", "contract-a", 1, allow_draft=True,
+    )
+    assert snapshot["status"] == draft["status"] == "draft"
+    assert snapshot["contract_payload_json"] == freeze_contract_record(draft=draft, audit={})["contract_payload_json"]
 
 
 @pytest.mark.parametrize(

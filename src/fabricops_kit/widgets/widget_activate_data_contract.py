@@ -20,7 +20,7 @@ from fabricops_kit.widgets import shared
 def widget_activate_data_contract(table_id: str | None = None, contract_id: str | None = None,
                                   contract_version: int | None = None, *,
                                   workspace_id: str | None = None, context=None) -> dict:
-    """Select and review a table or file dataset, frozen Contract and applicable Agreement.
+    """Review and activate a saved Data Contract and applicable Agreement.
 
     The existing selector lists readable table and file names with physical
     context. File Activation uses its exact frozen Source ID and reader settings,
@@ -29,10 +29,10 @@ def widget_activate_data_contract(table_id: str | None = None, contract_id: str 
     Parameters
     ----------
     table_id, contract_id : str | None, optional
-        Preselect an exact logical table and frozen Contract. With no arguments,
-        select from named physical tables/files and exact frozen versions.
+        Preselect an exact logical table and saved Contract. With no arguments,
+        select from named physical tables/files and exact saved versions.
     contract_version : int | None, optional
-        Exact positive frozen version to preselect; never a latest fallback.
+        Exact positive saved version to preselect.
     workspace_id : str | None, optional
         Physical table workspace. With a supplied table, defaults to the current
         configured scope. Governance metadata stays in its central Lakehouse.
@@ -50,7 +50,8 @@ def widget_activate_data_contract(table_id: str | None = None, contract_id: str 
     -----
     Governance owns all central metadata, so selection uses Catalogue records
     without opening Engineering workspaces. Actual Fabric permissions authorize
-    writes. Each physical activation selects one frozen Contract and at most one
+    writes. Confirming a saved draft freezes the reviewed revision before activation.
+    Each physical activation selects one frozen Contract and at most one
     Agreement; cross-workspace execution requires effective associated terms.
     Retained revisions provide history independently of notebook promotion.
 
@@ -62,14 +63,14 @@ def widget_activate_data_contract(table_id: str | None = None, contract_id: str 
 
     """
     from fabricops_kit.pipeline.shared import resolve_catalogue_table_identity, pipeline_physical_bindings, participant_id
-    from fabricops_kit.data_contract.shared import contract_file_datasets, dataset_display_name
+    from fabricops_kit.data_contract.shared import contract_file_datasets, dataset_display_name, freeze_contract, freeze_contract_record
     startup = shared.WidgetStartup("Data Contract Activation", tone="governance", reserved_height="560px")
     config, current_workspace, runtime = resolve_fabric_context(context=context)
     metadata_workspace = runtime.get("metadata_workspace_id") or current_workspace
     base = {**runtime, "config": config, "scope_workspace_id": current_workspace, "metadata_workspace_id": metadata_workspace}
     spark = get_spark_session(context=runtime)
     selected_workspace = workspace_id or (current_workspace if table_id is not None else None)
-    with startup.phase("metadata_loading", "Loading datasets, frozen Contracts and Governance history…"):
+    with startup.phase("metadata_loading", "Loading datasets, saved Contracts and Governance history…"):
         catalogue = metadata_records("METADATA_DATA_CATALOGUE", context=base, spark_session=spark)
         contracts = metadata_records("METADATA_DATA_CONTRACT", context=base, spark_session=spark)
         agreements = metadata_records("METADATA_DATA_AGREEMENT", context=base, spark_session=spark)
@@ -78,7 +79,7 @@ def widget_activate_data_contract(table_id: str | None = None, contract_id: str 
     tables = [row for row in catalogue if row.get("asset_type") == "TABLE" and row.get("is_active") is not False]
     files = contract_file_datasets(contracts, config=config, workspace_id=current_workspace)
     datasets = [*tables, *files]
-    frozen = [row for row in contracts if row.get("status") == "frozen"]
+    saved = [row for row in contracts if row.get("status") in {"draft", "frozen"}]
     widgets = shared.require_ipywidgets()
     workspaces = sorted({row["asset_workspace_id"] for row in datasets} | ({selected_workspace} if selected_workspace else set()))
     workspace = widgets.Dropdown(options=[("Select physical workspace", None)] + [(value, value) for value in workspaces],
@@ -104,13 +105,14 @@ def widget_activate_data_contract(table_id: str | None = None, contract_id: str 
         state["result"] = None
         confirm.value = False
         activate_button.disabled = True
+        activate_button.description = "Activate Contract"
     def contract_choices(_event=None):
         if state["changing"]:
             return
         invalidate()
-        options = [(f'{row["contract_id"]} / v{row["contract_version"]}', (row["contract_id"], row["contract_version"]))
-            for row in frozen if participant_id(row) == table.value]
-        contract.options = [("Select frozen Contract/version", None)] + options
+        options = [(f'{row["contract_id"]} / v{row["contract_version"]} · {row["status"].title()}', (row["contract_id"], row["contract_version"]))
+            for row in saved if participant_id(row) == table.value]
+        contract.options = [("Select saved Contract/version", None)] + options
         wanted = (contract_id, contract_version)
         if wanted in [value for _label, value in options]:
             contract.value = wanted
@@ -137,10 +139,12 @@ def widget_activate_data_contract(table_id: str | None = None, contract_id: str 
         return scoped
     def selection_binding():
         if not table.value or not contract.value:
-            raise ValueError("Select an exact dataset and frozen Contract/version.")
+            raise ValueError("Select an exact dataset and saved Contract/version.")
         row = exact_record(metadata_records("METADATA_DATA_CONTRACT", context=routed(), spark_session=spark),
             table_id=table.value,
-            contract_id=contract.value[0], contract_version=contract.value[1], status="frozen")
+            contract_id=contract.value[0], contract_version=contract.value[1])
+        if row.get("status") not in {"draft", "frozen"}:
+            raise ValueError("Select a saved Draft or Frozen Data Contract.")
         if row.get("asset_type") == "FILE":
             destination = migrate_asset_references(json.loads(row["contract_payload_json"]))["source"]
         else:
@@ -162,18 +166,36 @@ def widget_activate_data_contract(table_id: str | None = None, contract_id: str 
             agreement_id=reference[0], agreement_version=reference[1]) if reference else None
         if terms:
             validate_agreement(terms)
+        draft = row["status"] == "draft"
+        proposed = freeze_contract_record(draft=row, audit={}) if draft else row
         state["review"] = {"workspace_id": workspace.value, "dataset_id": table.value,
             "table_id": row.get("table_id"), "asset_type": row.get("asset_type"), "contract": contract.value,
             "reference": reference, "agreement_sha256": manifest_digest(agreement_definition(terms)) if terms else None,
-            "destination": destination, "payload_sha256": hashlib.sha256(row["contract_payload_json"].encode()).hexdigest(),
+            "destination": destination, "payload_sha256": hashlib.sha256(proposed["contract_payload_json"].encode()).hexdigest(),
+            "draft": draft,
             "expected_activation_id": current[0]["activation_id"] if current else None, "activation_id": str(uuid4())}
         report.value = "<pre style='white-space:pre-wrap;max-height:360px;overflow:auto'>" + html.escape(json.dumps(
             {"destination": destination, "contract": row, "agreement": terms, "previous_activation_id": state["review"]["expected_activation_id"]}, indent=2, default=str)) + "</pre>"
+        if draft:
+            report.value = "<p>Activation makes this saved revision immutable.</p>" + report.value
+            activate_button.description = "Freeze and activate"
         return state["review"]
     def activate():
         reviewed = state["review"]
         if not reviewed or not confirm.value:
-            raise ValueError("Review and explicitly confirm the exact frozen Contract first.")
+            raise ValueError("Review and explicitly confirm the exact saved Contract first.")
+        if reviewed["draft"]:
+            row, destination = selection_binding()
+            draft = row["status"] == "draft"
+            proposed = freeze_contract_record(draft=row, audit={}) if draft else row
+            if (destination != reviewed["destination"]
+                    or hashlib.sha256(proposed["contract_payload_json"].encode()).hexdigest() != reviewed["payload_sha256"]):
+                invalidate()
+                raise ValueError("The saved Contract changed after review. Review the selection again.")
+            if draft:
+                freeze_contract(draft=row, config=config, active_workspace_id=current_workspace, spark_session=spark,
+                                context=routed(), metadata_workspace_id=metadata_workspace)
+                report.value += "<p>The reviewed draft is now frozen. Saving activation…</p>"
         terms = reviewed["reference"]
         is_file = reviewed["destination"].get("asset_type") == "FILE"
         file_dataset = next((item for item in files if item["table_id"] == reviewed["table_id"]), {}) if is_file else {}
@@ -210,10 +232,10 @@ def widget_activate_data_contract(table_id: str | None = None, contract_id: str 
         selection_binding()
     render_history()
     root = shared.form_page(widgets, title="Data Contract Activation", tone="governance",
-        description="Select an exact frozen Contract and applicable Agreement for a physical table.", children=[
+        description="Review and activate a saved Contract and applicable Agreement for a physical dataset.", children=[
             widgets.HTML("<label>Physical table workspace</label>"), workspace,
             widgets.HTML("<label>Physical Table ID</label>"), table,
-            widgets.HTML("<label>Frozen Contract and version</label>"), contract,
+            widgets.HTML("<label>Saved Contract and version</label>"), contract,
             widgets.HTML("<label>Agreement governing this physical Contract selection</label>"), agreement,
             review_button, report, confirm, activate_button, refresh_button, history])
     startup.display(root)

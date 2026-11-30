@@ -59,9 +59,9 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `table_id` | `str \| None` | No | `None` | Preselect an exact logical table and frozen Contract. With no arguments, select from named physical tables/files and exact frozen versions. |
+| `table_id` | `str \| None` | No | `None` | Preselect an exact logical table and saved Contract. With no arguments, select from named physical tables/files and exact saved versions. |
 | `contract_id` | `str \| None` | No | `None` | Not documented yet |
-| `contract_version` | `int \| None` | No | `None` | Exact positive frozen version to preselect; never a latest fallback. |
+| `contract_version` | `int \| None` | No | `None` | Exact positive saved version to preselect. |
 | `workspace_id` | `str \| None` | No | `None` | Physical table workspace. With a supplied table, defaults to the current configured scope. Governance metadata stays in its central Lakehouse. |
 | `context` | `dict \| None` | No | `None` | Configured Governance notebook context. |
 
@@ -84,7 +84,8 @@ Not documented yet
 
 Governance owns all central metadata, so selection uses Catalogue records
 without opening Engineering workspaces. Actual Fabric permissions authorize
-writes. Each physical activation selects one frozen Contract and at most one
+writes. Confirming a saved draft freezes the reviewed revision before activation.
+Each physical activation selects one frozen Contract and at most one
 Agreement; cross-workspace execution requires effective associated terms.
 Retained revisions provide history independently of notebook promotion.
 
@@ -109,7 +110,7 @@ No related guides documented.
 
 `fabricops_kit/widgets/widget_activate_data_contract.py:20`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_activate_data_contract.py#L20-L223">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_activate_data_contract.py#L20-L245">View on GitHub</a>
 </div>
 
 

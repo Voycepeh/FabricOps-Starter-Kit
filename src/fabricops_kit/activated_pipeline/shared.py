@@ -1006,12 +1006,20 @@ def validate_submission(package):
         seen_files.add(source["table_id"])
         contract = package["contracts"].get(source["table_id"])
         if (not contract or contract.get("table_id") != source["table_id"] or contract.get("asset_type") != "FILE"
-                or contract.get("status") != "frozen" or any(contract.get(key) != authorization[key] for key in ("contract_id", "contract_version"))
+                or contract.get("status") not in {"draft", "frozen"} or any(contract.get(key) != authorization[key] for key in ("contract_id", "contract_version"))
                 or hashlib.sha256(contract["contract_payload_json"].encode()).hexdigest() != authorization["payload_sha256"]):
             raise ValueError("File authorization requires an exact frozen file Contract.")
         from fabricops_kit.data_contract.shared import validate_contract_definitions
         payload = migrate_asset_references(parse_metadata_json(contract["contract_payload_json"], field="contract_payload_json"))
         validate_contract_definitions(payload)
+        if contract["status"] == "draft" and (
+            payload.get("contract", {}).get("status") != "frozen" or not any(
+                participant_id(op) == source["table_id"] and op["pipeline_role"] == "source"
+                and all(op[key] == authorization[key] for key in ("contract_id", "contract_version", "payload_sha256"))
+                for op in run["operations"]
+            )
+        ):
+            raise ValueError("File draft authorization must match the completed Dry Run snapshot.")
         if payload.get("source") != source:
             raise ValueError("File selector or reader configuration differs from its frozen Contract.")
     content = {key: value for key, value in package.items() if key != "submission_sha256"}
@@ -1064,21 +1072,26 @@ def export_pipeline_submission(dry_run, *, destination_workspace_id, file_author
         expected_active_version=active[0]["pipeline_version"] if active else None,
         intent="deploy", retained_promotion_id=None, retained_version=None,
         file_authorizations=deepcopy(file_authorizations or []))
+    recorded_contracts = json.loads(plan.contracts_json)
     if file_authorizations is None:
         manifest["file_authorizations"] = []
         for op in manifest["operations"]:
             if op.get("asset_type") != "FILE":
                 continue
-            contract = reviewed_contracts([op], context=routed, spark_session=spark_session)[op["table_id"]]
+            contract = recorded_contracts.get(op["table_id"])
+            if not contract:
+                raise ValueError("Run the file source with an exact saved Data Contract before submission.")
             manifest["file_authorizations"].append({"source": file_binding_source(operation_physical_binding(op)),
                 "store": op["operation_key"].split(":", 1)[1].split("/", 1)[0],
                 "contract_id": contract["contract_id"], "contract_version": contract["contract_version"],
                 "payload_sha256": hashlib.sha256(contract["contract_payload_json"].encode()).hexdigest()})
     package = dict(manifest=manifest, source_notebook_base64=base64.b64encode(raw).decode(),
         executed_notebook_base64=base64.b64encode(executed).decode(),
-        notebook_base64=base64.b64encode(snapshot).decode(), dry_run=run, contracts=json.loads(plan.contracts_json))
+        notebook_base64=base64.b64encode(snapshot).decode(), dry_run=run, contracts=recorded_contracts)
     for authorization in manifest["file_authorizations"]:
         source = authorization["source"]
+        if source["table_id"] in recorded_contracts and recorded_contracts[source["table_id"]] is not None:
+            continue
         activation = exact_record(read_activations(context=routed, spark_session=spark_session),
             asset_workspace_id=source["asset_workspace_id"], table_id=source["table_id"], asset_type="FILE")
         package["contracts"][source["table_id"]] = resolve_activation_contract(activation, context=routed, spark_session=spark_session)
@@ -1234,10 +1247,16 @@ def review_submission_policy(package, *, context, spark_session=None):
                     manifest["expected_active_version"] != retained["pipeline_version"])):
             raise ValueError("Recovery submission differs from the exact retained approved implementation.")
     contracts = reviewed_contracts(operations, context=routed, spark_session=spark_session)
+    tested = {op["operation_key"]: op for op in package["dry_run"]["operations"]}
     policy = {}
     for operation in operations:
         activation = exact_record(read_activations(context=routed, spark_session=spark_session),
             **operation_activation_identity(operation))
+        tested_contract = tested[operation["operation_key"]]
+        if tested_contract.get("contract_id") is not None and any(
+            activation.get(key) != tested_contract.get(key) for key in ("contract_id", "contract_version", "payload_sha256")
+        ):
+            raise ValueError("The active Data Contract differs from the tested revision. Repeat Dry Run before approval.")
         check_contract_agreement(activation, execution_workspace_id=manifest["execution_workspace_id"],
             context=routed, spark_session=spark_session)
         contract = contracts[participant_id(operation)]

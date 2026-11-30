@@ -248,7 +248,7 @@ For **Ungoverned** and **Governed** executions, FabricOps writes applicable oper
 
 **Next optional processing mode:** [Step 2B. Compare Incremental Append and Full Hash Append](02B-build-and-run-incremental-append-etl.md)
 
-**Continue the main Guided Demo:** [Step 3. Author and freeze the Data Contract](03-author-and-freeze-data-contract.md)
+**Continue the main Guided Demo:** [Step 3. Author the Data Contract](03-author-and-freeze-data-contract.md)
 
 Run `pipeline_result = finalize_pipeline(pipeline)` after the last Write. Dry Run returns a session-only summary; Ungoverned and Governed record the actual execution outcome.
 

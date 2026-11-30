@@ -1,4 +1,4 @@
-# Step 3. Author and freeze the Data Contracts
+# Step 3. Author the Data Contracts
 
 ### Before you begin
 
@@ -45,17 +45,17 @@ Stronger models and higher reasoning can increase consumption and latency; see
 Choose **Open Data Contract** to open the manual-first editor. Opening, switching
 sections or columns, and lifecycle actions make zero AI requests and do not initialize
 AI Functions. To disable all AI actions, set `ai_enrichment.enabled=False`. Author Description, Grain and Row Key, Sensitive Data
-and all nine Data Quality rule types manually, then use the same Save, Freeze and
+and all nine Data Quality rule types manually, then use the same Save, Dry Run and
 activation steps. Each contextual **Generate**, **Suggest** or **Re-run** requests only
 that suggestion and consumes Fabric AI capacity. Suggestions remain in the authoring
 session during navigation and require explicit human review before addition.
 
 Use the persistent left sidebar to switch between **Table**, **Columns**, **Data Quality**,
 **Review** and **AI Settings**. It shows the contract identity and collapsed Read/Write
-Guardrail summaries. **Save draft**, **Discard changes**, **Freeze** and **Exit** are in
+Guardrail summaries. **Save draft** and **Discard** are in
 the same sidebar, together with action feedback. The main content scrolls independently;
-long column and rule lists retain bounded selection controls. Discard and Exit confirm
-unsaved changes; Freeze confirms and saves staged changes before freezing the version.
+long column and rule lists retain bounded selection controls. Save draft and Discard
+both return to the dataset picker. Discard asks you to confirm if there are unsaved changes.
 
 ??? info "Inspect a failure from the widget you actually opened"
 
@@ -73,7 +73,7 @@ Scheduled Refresh is operational metadata in `METADATA_DATA_CATALOGUE`, captured
 
 ## Set up the source and target Contracts
 
-This walkthrough validates frozen contracts for every participating dataset in the governed path:
+This walkthrough validates saved contracts for every participating dataset in the governed path:
 
 </div>
 </div>
@@ -223,7 +223,7 @@ For each proposal:
 4. add it to the draft.
 
 !!! important "Custom Expression must remain the fallback"
-    The final requirement deliberately contains arithmetic that the structured rule types cannot preserve. Confirm that FabricOps resolves it to `custom_expression`, review the constrained PySpark expression, and complete the required **Engineering review** before freeze.
+    The final requirement deliberately contains arithmetic that the structured rule types cannot preserve. Confirm that FabricOps resolves it to `custom_expression`, review the constrained PySpark expression, and complete the required **Engineering review** before activation.
 
 If AI resolves one of these requirements to a different rule, do not accept it just to continue the demo. Refine the business wording until the intended deterministic rule is produced.
 
@@ -250,24 +250,24 @@ This is intentionally broader than a normal contract. The Guided Demo uses it as
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-writing.png" alt="" loading="lazy">
 <div class="fabricops-section-content" markdown="1">
 
-## Freeze every participating contract
+## Save every participating contract
 
-Freeze the source and target contracts that the next validation step will test.
+Save the source and target contracts that the next validation step will test.
 
 </div>
 </div>
 
-Freeze the three source Contracts and both target Contracts (`curated_orders` and `customer_summary`). Record all five exact versions for the next run of the same 02A notebook in Step 04.
+Save the three source Contracts and both target Contracts (`curated_orders` and `customer_summary`). Record all five exact versions for the next run of the same 02A notebook in Step 04.
 
-### Manifest & Freeze
+### Review the manifest
 
-Open **Review** and inspect the complete contract, including the DQ rules above, before freezing it.
+Open **Review** and inspect the complete contract, including the DQ rules above, before saving it.
 
-A saved draft keeps the schema captured when it was created. A new draft excludes columns removed from the latest workspace observation. In the **Table** workspace, review the unavailable definitions and choose **Remove unavailable definitions** to stage their removal. Correct any remaining references, such as Grain keys, before saving. Frozen versions remain unchanged. If another session freezes the draft before Save or Freeze completes, the operation reports a conflict and retains pending edits.
+A saved draft keeps the schema captured when it was created. A new draft excludes columns removed from the latest workspace observation. In the **Table** workspace, review the unavailable definitions and choose **Remove unavailable definitions** to stage their removal. Correct any remaining references, such as Grain keys, before saving. Frozen versions remain unchanged. If another session freezes the draft before Save completes, the operation reports a conflict and retains pending edits.
 
-Choose **Save draft** in the sidebar while the version is still a draft. Close and reopen that exact draft to confirm its descriptions, classifications, key selection and configured Guardrails hydrate from the saved payload. Pending sidebar edits are not saved until Save succeeds. When it is ready for Engineering validation, choose **Freeze** and reopen the exact frozen version to review its immutable manifest.
+Choose **Save draft** in the sidebar while the version is still a draft. Close and reopen that exact draft to confirm its descriptions, classifications, key selection and configured Guardrails hydrate from the saved payload. Pending sidebar edits are not saved until Save succeeds. Select this saved version in Step 04 to validate its rules in Dry Run. Governance makes the reviewed version immutable during activation in Step 05.
 
-`METADATA_DATA_CONTRACT.contract_payload_json` stores authored Enrichment and Guardrails for an exact version. Grain description and key authoring remain in Table; enabled Grain is evaluated once by DQ. Read runs Freshness, Schema and DQ. Write runs Schema, Sensitive Data and DQ after the independent Source Drift decision. Save replaces the draft payload and Freeze makes the exact version immutable. Evaluations are retained in `METADATA_GUARDRAIL_RESULTS`.
+`METADATA_DATA_CONTRACT.contract_payload_json` stores authored Enrichment and Guardrails for an exact version. Grain description and key authoring remain in Table; enabled Grain is evaluated once by DQ. Read runs Freshness, Schema and DQ. Write runs Schema, Sensitive Data and DQ after the independent Source Drift decision. Save replaces the draft payload. Activation freezes the exact reviewed revision. Evaluations are retained in `METADATA_GUARDRAIL_RESULTS`.
 
 ### Processing and source identity
 
@@ -275,9 +275,9 @@ Engineering authors `read_mode`, `read_parameters`, `write_mode`, `write_paramet
 
 Physical tables keep canonical Table IDs. File-backed contracts use a stable `table_id` with `asset_type="FILE"` based on physical workspace, Lakehouse item and case-sensitive relative Files selector. Reader format/options are frozen and reviewed separately; folders and wildcards retain selector identity as membership changes. The shared authoring service accepts an explicit observed file schema. File Contract Activation verifies the configured physical source, frozen payload and Agreement association. Pipeline approval packages can retain exact `file_authorizations`.
 
-The `widget_data_contract()` Dataset selector lists named tables and file sources recorded by Engineering pipeline runs. Run 02A with `orchestrate_read()` first, then select **orders.csv** from the same Dataset search as tables. File location, format and reader options come from recorded pipeline operation evidence; Governance does not enter a path or read the file separately. New file contracts require successful observed schema metadata from a pipeline run (older runs may need rerunning after the metadata update). Open New Draft and use the same Table, Columns and Data Quality tabs, then Save and Freeze. Grain stays in the Table tab and executes as **GRAIN — Uniqueness** under Data Quality. Do not register or activate a Bronze Orders table.
+The `widget_data_contract()` Dataset selector lists named tables and file sources recorded by Engineering pipeline runs. Run 02A with `orchestrate_read()` first, then select **orders.csv** from the same Dataset search as tables. File location, format and reader options come from recorded pipeline operation evidence; Governance does not enter a path or read the file separately. New file contracts require successful observed schema metadata from a pipeline run (older runs may need rerunning after the metadata update). Open New Draft and use the same Table, Columns and Data Quality tabs, then save the draft. Grain stays in the Table tab and executes as **GRAIN — Uniqueness** under Data Quality. Do not register or activate a Bronze Orders table.
 
-Use the existing Contract Activation widget to select the readable file dataset and exact frozen version. File activation preserves Source ID and reader configuration; target table activation still uses canonical Table IDs. Pipeline submission binds each file Read operation to its exact `file_authorizations`, frozen payload and physical location. Changed paths, reader options or configured locations require a new review. The orchestration boundary rejects missing or mismatched authorization. The separate signed-in Fabric Governed-release gate remains closed pending its integration acceptance checklist.
+Use the existing Contract Activation widget to select the readable file dataset and exact saved version. File activation preserves Source ID and reader configuration; target table activation still uses canonical Table IDs. Pipeline submission binds each file Read operation to its exact `file_authorizations`, frozen payload and physical location. Changed paths, reader options or configured locations require a new review. The orchestration boundary rejects missing or mismatched authorization. The separate signed-in Fabric Governed-release gate remains closed pending its integration acceptance checklist.
 
 ### Freshness evidence
 
@@ -292,9 +292,9 @@ Every evaluated result retains the method, scope, observation time, source ident
 No metadata tables are added. Contracts, activations and Guardrail results use common `table_id` and `asset_type` fields for both tables and files. Run operation JSON adds typed read/write parameters and repartitioning so approval can compare actual settings. Existing physical Run JSON storage and retained historical content hashes are preserved.
 
 
-The frozen version is an immutable data contract and becomes the exact candidate Engineering selects in Step 4. Freezing does not activate it for Production.
+The saved draft is available for Engineering to test in Step 04.
 
 !!! warning "Breaking workspace architecture"
     Contract definitions are global and immutable when frozen. Physical workspace/Table ID or file Source ID activations select exact versions independently; authoring observations and profile snapshots do not mutate frozen payloads.
 
-**Next:** [Step 4. Validate the frozen Data Contracts in Dry Run](04-validate-frozen-data-contract.md).
+**Next:** [Step 4. Validate the saved Data Contracts in Dry Run](04-validate-frozen-data-contract.md).
