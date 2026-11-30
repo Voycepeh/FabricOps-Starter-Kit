@@ -1,15 +1,25 @@
-# Step 4. Preview and enforce frozen Data Contracts
+# Step 4. Validate the frozen Data Contracts in Dry Run
 
-Set `PIPELINE_MODE = "Dry Run"` to preview real reads and transformations without writing target data or operational state. In the setup interface, optionally choose an exact frozen Data Contract for each relevant table before the first Read. Expand a selection to inspect Schema, Data Quality (including managed Grain), Freshness and Sensitive Data rules. Configure optional Source Drift independently in `setup_pipeline()`.
+Return to the same `02A_full_refresh_demo` notebook you ran in [Step 02A](02A-full-refresh-demo.md). Use the five frozen Contracts from [Step 03](03-author-and-freeze-data-contract.md) to validate the orders pipeline before submitting it for activation.
 
-Run **Read → Transform → Write → Finalize**. Dry Run returns validation, profiling, processing and inspection outputs, marks publication as skipped, and returns a session-only `dry_run_completed` summary when the whole workflow succeeds. It does not register a new pipeline, update a target, advance a checkpoint, persist a profile, record lineage or write pipeline-run metadata.
+## Run the two table writes in Dry Run
 
-To execute with enforcement, activate the required contract versions for this pipeline and environment through Governance, then set `PIPELINE_MODE = "Governed"`. Governed setup rejects missing, mismatched or inactive authority. Runtime checks revalidate the pinned activation so metadata changes after setup cannot bypass governance.
+1. Set `PIPELINE_MODE = "Dry Run"`. Keep the three Reads, the transformation, and both table Writes.
+2. Remove the optional **WRITE 3 — Silver Lakehouse Files CSV** code cell from the notebook before Setup, then save it. The two table Writes are the operations you will submit for approval. File targets currently have no Governed promotion support.
+3. In Setup Pipeline, select the exact frozen versions for **orders.csv — Bronze / demo — File**, `products`, `order_history`, `curated_orders`, and `customer_summary`. Keep the original Orders CSV path and reader options.
+4. Run **Read → Transform → Write → Finalize** using the existing cells. Run `pipeline_result = finalize_pipeline(pipeline)` after both Writes finish.
 
-`PIPELINE_MODE = "Ungoverned"` deliberately skips contract-dependent checks. It still runs operational validation, profiling, lineage and mandatory safety boundaries, and it refuses to write any table that is already governed in the current environment.
+## Check the results
 
-After all Reads, transformations and Writes, run `pipeline_result = finalize_pipeline(pipeline)`. A successful cell or Write alone never establishes completion; stopped or failed runs remain incomplete. See [execution boundaries](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/templates/notebooks/README.md#source-participation-and-execution-boundaries).
+| Check | Expected result |
+| --- | --- |
+| Schema and Freshness | The selected Contracts validate the observed schemas. Review the Orders file Freshness result against the threshold you set. |
+| Sensitive Data | The prepared `curated_orders` output shows both `customer_id` and `customer_personal_email` masked. Inspect `writes["curated_orders_lakehouse"]["dataframe"]`. |
+| Data Quality | Review the rule results on the prepared orders output. The clean baseline should pass the rules from Step 03. |
+| Finalize and publication | Finalize reports `dry_run_completed` for three Reads and two table Writes. Both Write results report `published=False`. |
 
-For 02A, select the exact frozen **orders.csv — Bronze / demo — File** contract in Setup Pipeline's Dry Run controls, alongside Products, Order History and both target contracts. Orders is a file source with a Source ID; there is no Bronze Orders table to register, profile or activate. Match the CSV reader settings from 02A when authoring. A changed path, location or reader option cannot reuse a different frozen or approved source configuration.
+Dry Run does not register a new pipeline or commit target rows, checkpoints, profiles, Lineage, or operational Run records. In a signed-in Fabric notebook, Finalize can retain a separate Dry Run submission for Governance review.
 
-Freshness uses metadata only: file modification timestamps (oldest selected data file), or published Delta transaction history for Lakehouse and Warehouse tables. Missing or inaccessible metadata remains explicitly unavailable; the checker never falls back to a timestamp-column scan. Users needing business-date validation should author a separate Data Quality rule. Freshness retains its maximum-age threshold and Warn/Block policy. Files support Full Read only. Local and mocked tests do not satisfy the separate signed-in Fabric Governed-release acceptance gate.
+A blocked or stopped run is incomplete. If you need to change a Contract, return to Step 03, freeze a new version, and repeat the Dry Run with that version. If you change an operation, save the notebook and rerun it so the submission reflects the exact implementation you tested.
+
+**Next:** [Step 5. Activate the Contracts, approve the submission, and deploy](05-activate-contracts-and-deploy.md).

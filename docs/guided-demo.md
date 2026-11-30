@@ -54,8 +54,8 @@ The lifecycle is a hand-off, not a one-way checklist. Steps 3 and 4 repeat until
 
 1. **Establish Governance context.** Record accountable Data Stewards and the versioned Data Agreement that explains why the data is shared.
 2. **Build and observe the pipeline.** Engineering runs real sources and targets in Development, creating Catalogue, profiling, lineage and processing observations.
-3. **Author and freeze Data Contracts.** Governance combines that Engineering evidence with Enrichment, Processing and Guardrails, then freezes exact immutable versions.
-4. **Preview the frozen versions.** Engineering selects those versions in Dry Run and exercises the Read → Transform → Write path without publishing or committing operational state.
+3. **Author and freeze Data Contracts.** Governance uses the saved 02A profiles to author table and column Enrichment and Guardrails, assess sensitivity, and add Data Quality rules. Then Governance freezes the exact Contract versions.
+4. **Preview the frozen versions.** Engineering reruns the same 02A notebook in Dry Run with the frozen Contracts for its three Reads and two table Writes.
 5. **Activate, approve and deploy.** Governance activates each physical table Contract, independently approves the saved Dry Run submission, and Engineering deploys that exact snapshot as a separate Governed notebook.
 6. **Run the persistent path and grant access.** Governed execution remains fail-closed pending signed-in Fabric acceptance; use the supported runnable paths and native Fabric permissions without treating Preview promotion as Production enforcement.
 7. **Consume and productize.** Approved consumers use native Fabric interfaces or project-specific accelerators with the governed context available in shared metadata.
@@ -78,8 +78,8 @@ The lifecycle is a hand-off, not a one-way checklist. Steps 3 and 4 repeat until
 | [2A. Run the Full Refresh Demo](guided-demo/02A-full-refresh-demo.md) | `02A_full_refresh_demo` | Run the completed Orders, Products, and Order History Full → Overwrite example. |
 | [2B. Compare Incremental Append and Full Hash Append](guided-demo/02B-build-and-run-incremental-append-etl.md) | `02B_incremental_append_demo` | Compare Incremental Read + Append All with Full Read + Append New Only; both targets finish at 12 rows. |
 | [2C. Run the SCD1 and SCD2 Demo](guided-demo/02C-build-and-run-scd-etl.md) | `02C_scd_demo` | Run three complete Product Master snapshots and compare current state with retained history. |
-| [3. Author and freeze the Data Contract](guided-demo/03-author-and-freeze-data-contract.md) | `01_governance` | Select the real `table_id`, author Enrichment, Guardrails, and Processing, then freeze the contract version. |
-| [4. Preview and enforce the frozen Data Contract](guided-demo/04-validate-frozen-data-contract.md) | `02A_full_refresh_demo` | Preview the exact frozen candidate in Dry Run, or enforce an activated version in Governed mode. |
+| [3. Author and freeze the Data Contracts](guided-demo/03-author-and-freeze-data-contract.md) | `01_governance` | Author table and column Guardrails, sensitivity classifications, and Data Quality rules for the 02A datasets. |
+| [4. Validate the frozen Data Contracts in Dry Run](guided-demo/04-validate-frozen-data-contract.md) | Same `02A_full_refresh_demo` | Test the frozen Contracts and inspect the prepared results before activation. |
 | [5. Activate Data Contracts and deploy](guided-demo/05-activate-contracts-and-deploy.md) | `01_governance` + Engineering notebook | Activate exact Contract versions for physical tables, approve the exact pipeline submission, then deploy the reviewed notebook. |
 | [6. Run the governed pipeline and grant access](guided-demo/06-run-governed-pipeline.md) | Governed pipeline + native Fabric access | Run the approved workflow in its configured Engineering workspace, publish governed outputs, then grant consumer access through native Fabric permissions. |
 | [7. Consume and productize governed data](guided-demo/07-consume-governed-data.md) | Native Fabric interfaces or a project-specific notebook | Review the governed consumer context, discover reusable consumption products, and use a consumption accelerator such as one-shot Data Agent publishing. |

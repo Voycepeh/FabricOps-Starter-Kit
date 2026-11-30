@@ -71,7 +71,7 @@ Scheduled Refresh is operational metadata in `METADATA_DATA_CATALOGUE`, captured
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-writing.png" alt="" loading="lazy">
 <div class="fabricops-section-content" markdown="1">
 
-## Cover the whole pipeline, not only the target
+## Set up the source and target Contracts
 
 This walkthrough validates frozen contracts for every participating dataset in the governed path:
 
@@ -105,43 +105,15 @@ For `orders.csv`, enable **Freshness** and **Schema**. Freshness automatically u
 
 For `products`, `order_history`, and the `customer_summary` target, a Schema rule is sufficient for this exercise. Their purpose is to make both source → target paths Guardrail-ready without inventing unrelated business rules.
 
-For `curated_orders`, enable **Schema**, add a **Sensitive Data** Mask treatment on both `customer_id` and `customer_personal_email`, and author the complete DQ rules below. Keep DQ on **Warn** for the first dirty run. Schema always blocks missing Required columns, uncontracted additional columns and normalized datatype mismatches. Sensitive Data treatment failures always block. Verify both treatments on the output after Write.
-
-### Assess sensitivity of the 02A outputs
-
-Use the saved profiles from the initial [02A Ungoverned run](02A-full-refresh-demo.md) before the first approval. Open **Columns → Data Sensitivity Assessment**.
-
-| Dataset | Assess | Expected result |
-| --- | --- | --- |
-| Silver `demo.curated_orders` | Select `customer_personal_email`, choose **Personal contact**, and assess the selected column. The addresses use the synthetic `example.test` domain. | **Confidential** for the column. |
-| Gold `demo.customer_summary` | Assess `customer_id` as **Institutional identifier** and `historical_net_amount` as **Internal financial record**. Assess each separately. | **Restricted** for each column. |
-| Gold `demo.customer_summary` | Select **All columns**. Compare **Sensitive linkage → Unknown** and **Confirmed**. The customer ID links the summary amount to the synthetic contact in the detailed orders. | **Restricted** with unknown linkage. **Confidential** for the dataset once linkage is confirmed, while both columns retain **Restricted**. |
-
-Choose **Stage assessed classification** to take a reviewed result into the draft Data Contract. Review and save the draft using the same workflow as the other Enrichment. Assess the actual output again if you want to lower handling after treatment.
-
-??? example "Optional: test a sensitivity rule on the existing 02A orders"
-
-    After the initial [02A Ungoverned run](02A-full-refresh-demo.md), open an editable draft for Silver `demo.curated_orders` before its first approval. Use the saved profile from that run and test `customer_id` before the masking exercise.
-
-    1. Select `customer_id` and open **Columns → Data Sensitivity Assessment**. Choose **Selected column** and **Institutional identifier** for this synthetic internal customer ID. With the seeded policy, assess it and expect **Restricted**.
-    2. Open **Draft a sensitivity rule**. Enter “Treat internal identifiers that can link orders to customer accounts as Confidential” as the business requirement. Select **Revise an existing rule** and paste this draft.
-
-        ```json
-        {"rule_type":"category","category":"institutional_identifier","classification":"Confidential"}
-        ```
-
-    3. Choose **Prepare policy JSON**, enable **Test candidate policy**, and assess the same column again. Expect **Confidential**. Turn candidate testing off and rerun to confirm that the seeded policy still returns **Restricted**.
-    4. To check the Lakehouse write in your test workspace, re-enable candidate testing, reassess, and choose **Save tested version**. Use the displayed ID to find the exported rule in `misc.SENSITIVITY_RULES`. Turn candidate testing off before continuing the masking exercise. [Sensitivity policy tuning](../reference/data-sensitivity-assessment.md#turn-a-business-requirement-into-a-rule)
-
-For this walkthrough, keep every DQ rule **Enabled** but leave **Block on failure** off. Step 4 intentionally breaks every DQ behavior in one validation run; Warn lets FabricOps report all of them instead of stopping at the first blocking failure.
+For `curated_orders`, enable **Schema**. It blocks missing Required columns, uncontracted additional columns, and normalized datatype mismatches.
 
 <div class="fabricops-section-banner" markdown="1">
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-writing.png" alt="" loading="lazy">
 <div class="fabricops-section-content" markdown="1">
 
-## Table
+## Table and column Enrichment and Guardrails { #table }
 
-Open **Table** and review:
+Open **Table** and **Columns** to define the dataset and its structure.
 
 </div>
 </div>
@@ -149,10 +121,9 @@ Open **Table** and review:
 
 
 * Description and Classification
-* Grain & Row Key — describe one row and select the actual table key: `order_id` for Orders/Curated Orders, `product_id` for Products, `historical_order_id` for Order History, and `customer_id` for Customer Summary. Leave **Enforce Grain** off for the main DQ exercise; Step 4 adds a focused Grain check separately.
+* Grain & Row Key — describe one row and select the actual table key: `order_id` for Orders/Curated Orders, `product_id` for Products, `historical_order_id` for Order History, and `customer_id` for Customer Summary. Leave **Enforce Grain** off for the main DQ exercise.
+* Column descriptions, required columns, and datatypes
 * Freshness, when applicable
-
-In **Columns**, choose **Data Sensitivity Assessment** for one column or all columns. Assessment uses the draft definitions and available profile and lineage evidence. Review the result before recording a classification. Choose a lower target explicitly to request treatment recommendations.
 
 Use AI suggestions where useful, then review them before applying. Profile statistics are evidence only; they do not become contract requirements unless Governance authors a rule from them.
 
@@ -182,13 +153,25 @@ Expand a Guardrail to inspect its columns, rules, parameters, and policy, then c
 **Warn/Block is policy, not an execution result.** The sidebar does not execute validation. `METADATA_GUARDRAIL_RESULTS` records the managed Grain DQ evaluation with `guardrail_type=data_quality`, the exact contract version, continuation decision, counts, and validation scope. Configured Grain checks validate Read rows and prepared Write input independently; their authored Warn or Block action determines continuation. Sensitive Data treatments must succeed before continuation. Profiling supplies observations and suggestions, not Guardrails.
 
 
+## Assess sensitivity of the 02A outputs
+
+Use the saved profiles from the initial [02A Ungoverned run](02A-full-refresh-demo.md) before the first approval. Open **Columns → Data Sensitivity Assessment**.
+
+| Dataset | Assess | Expected result |
+| --- | --- | --- |
+| Silver `demo.curated_orders` | Select `customer_personal_email`, choose **Personal contact**, and assess the selected column. The addresses use the synthetic `example.test` domain. | **Confidential** for the column. |
+| Gold `demo.customer_summary` | Assess `customer_id` as **Institutional identifier** and `historical_net_amount` as **Internal financial record**. Assess each separately. | **Restricted** for each column. |
+| Gold `demo.customer_summary` | Select **All columns**. Compare **Sensitive linkage → Unknown** and **Confirmed**. The customer ID links the summary amount to the synthetic contact in the detailed orders. | **Restricted** with unknown linkage. **Confidential** for the dataset once linkage is confirmed, while both columns retain **Restricted**. |
+
+Choose **Stage assessed classification** to take a reviewed result into the draft Data Contract. In `curated_orders`, add a **Sensitive Data** Mask treatment for both `customer_id` and `customer_personal_email`. Step 04 checks both masks on the prepared Write output. Review the actual output again if you want to lower handling after treatment.
+
 <div class="fabricops-section-banner" markdown="1">
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-writing.png" alt="" loading="lazy">
 <div class="fabricops-section-content" markdown="1">
 
 ## Data Quality — add rules manually
 
-Open **Data Quality**, use **Add Rule Manually**, and configure these rules for the integration exercise:
+Open **Data Quality**, use **Add Rule Manually**, and configure these rules for the first 02A Dry Run. Use **Warn** to inspect the full set of DQ results.
 
 The rule inventory at the top shows status, type, columns, Warn/Block policy, and the accepted failure limit. Choose a rule in **Review and Edit** to use the same guided controls for existing or AI-generated rules. Relationship and conditional rules use explicit column roles such as **Left column**, **Right column**, **Condition column**, and **Target column**; advanced JSON is available only as a collapsed inspection option.
 
@@ -274,7 +257,7 @@ Freeze the source and target contracts that the next validation step will test.
 </div>
 </div>
 
-Freeze the three source contracts and both target contracts (`curated_orders` and `customer_summary`): five contracts in total. Step 4 validates each target separately with the same three sources. Each target run needs those four exact participating versions; the full notebook needs both targets ready before Production.
+Freeze the three source Contracts and both target Contracts (`curated_orders` and `customer_summary`). Record all five exact versions for the next run of the same 02A notebook in Step 04.
 
 ### Manifest & Freeze
 
@@ -314,4 +297,4 @@ The frozen version is an immutable data contract and becomes the exact candidate
 !!! warning "Breaking workspace architecture"
     Contract definitions are global and immutable when frozen. Physical workspace/Table ID or file Source ID activations select exact versions independently; authoring observations and profile snapshots do not mutate frozen payloads.
 
-**Next:** [Step 4. Preview and enforce the frozen Data Contract](04-validate-frozen-data-contract.md).
+**Next:** [Step 4. Validate the frozen Data Contracts in Dry Run](04-validate-frozen-data-contract.md).

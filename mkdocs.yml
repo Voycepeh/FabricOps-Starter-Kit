@@ -35,7 +35,7 @@ nav:
       - "Step 2B - Incremental Append vs Full Hash Append": guided-demo/02B-build-and-run-incremental-append-etl.md
       - "Step 2C - SCD1 and SCD2 Demo": guided-demo/02C-build-and-run-scd-etl.md
       - "Step 3 - Author and Freeze Data Contract": guided-demo/03-author-and-freeze-data-contract.md
-      - "Step 4 - Select and Validate Data Contract": guided-demo/04-validate-frozen-data-contract.md
+      - "Step 4 - Validate Data Contracts in Dry Run": guided-demo/04-validate-frozen-data-contract.md
       - "Step 5 - Activate Contracts and Deploy": guided-demo/05-activate-contracts-and-deploy.md
       - "Step 6 - Run Governed Pipeline and Grant Access": guided-demo/06-run-governed-pipeline.md
       - "Step 7 - Governed Consumption": guided-demo/07-consume-governed-data.md
