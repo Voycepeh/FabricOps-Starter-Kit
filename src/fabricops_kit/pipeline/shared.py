@@ -9030,17 +9030,16 @@ def execute_table_profile(
                 presentations.append(presentation)
         if delta_version is not None:
             result["delta_version"] = delta_version
-        if activities is None:
+        if activities is None and identity is not None:
             result["profile_scope"] = scope["profile_scope"]
             result["profiling_max_rows"] = scope["profiling_max_rows"]
-            reference = {"profile_subject": "supplied_dataframe"}
-            if identity is not None:
-                reference.update(table_id=identity["table_id"], asset_type="TABLE",
-                    asset_workspace_id=identity.get("asset_workspace_id") or get_store(
-                        config, active_workspace_id, identity["store"]).workspace_id)
-                if profile_input_label != "supplied DataFrame":
-                    reference["profile_subject"] = "physical_table"
-            result["assessment_reference"] = reference
+            result["assessment_reference"] = {
+                "profile_subject": "supplied_dataframe" if profile_input_label == "supplied DataFrame" else "physical_table",
+                "table_id": identity["table_id"],
+                "asset_type": "TABLE",
+                "asset_workspace_id": identity.get("asset_workspace_id") or get_store(
+                    config, active_workspace_id, identity["store"]).workspace_id,
+            }
         return result
     finally:
         if transient_profile is not None:

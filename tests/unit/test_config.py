@@ -306,7 +306,8 @@ def test_env_config_template_exposes_only_active_ai_enrichment_prompts():
     assert '"column_description_prompt"' in source
     assert '"description_prompt"' not in source
     assert '"classification_prompt"' not in source
-    assert '"sensitive_data_prompt"' in source
+    assert '"sensitive_data_prompt"' not in source
+    assert GovernanceConfig().ai_enrichment["sensitive_data_prompt"].strip()
     assert '"grain_prompt"' in source
     assert '"pattern_prompt"' not in source
     assert '"business_rule_prompt"' in source

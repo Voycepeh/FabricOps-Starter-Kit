@@ -27,6 +27,7 @@ import json
 import hashlib
 from pathlib import PurePosixPath
 import math
+import re
 from typing import Any
 import uuid
 
@@ -2040,6 +2041,48 @@ def ai_failure_diagnostic(exc: Exception) -> dict[str, Any]:
         "exception_type": type(exc).__name__,
         "detail": " <- ".join(details),
     }
+
+
+_EMAIL = r"(?i)\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b"
+_PHONE = r"\+\d[\d .()\-]{7,16}\d"
+_CARD = r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)"
+_NRIC = r"(?i)\b[STFGM]\d{7}[A-Z]\b"
+SENSITIVITY_VALUE_PATTERNS = {"email": _EMAIL, "phone": _PHONE, "payment_card": _CARD, "nric_fin": _NRIC}
+
+
+def _luhn(value):
+    digits = [int(c) for c in value if c.isascii() and c.isdigit()]
+    return len(set(digits)) > 1 and sum(
+        (digit * 2 - 9 if digit > 4 else digit * 2) if index % 2 else digit
+        for index, digit in enumerate(reversed(digits))
+    ) % 10 == 0
+
+
+def _identifier_checksum(value):
+    value = value.upper()
+    prefix, digits, suffix = value[0], value[1:8], value[8]
+    total = sum(int(digit) * weight for digit, weight in zip(digits, (2, 7, 6, 5, 4, 3, 2)))
+    offset, alphabet = {
+        "S": (0, "JZIHGFEDCBA"), "T": (4, "JZIHGFEDCBA"),
+        "F": (0, "XWUTRQPNMLK"), "G": (4, "XWUTRQPNMLK"),
+        "M": (3, "KLJNPQRTUWX"),
+    }[prefix]
+    return alphabet[(total + offset) % 11] == suffix
+
+
+def assessment_value_signals(value, detectors):
+    """Find configured value patterns without returning the matched text."""
+    if value is None:
+        return []
+    matches = []
+    for detector in detectors:
+        if detector == "email" and "@" not in str(value):
+            continue
+        check = {"payment_card": _luhn, "nric_fin": _identifier_checksum}.get(detector)
+        candidates = re.finditer(SENSITIVITY_VALUE_PATTERNS[detector], str(value), flags=re.ASCII)
+        if any(check is None or check(candidate.group()) for candidate in candidates):
+            matches.append(detector)
+    return matches
 
 
 def highest_sensitivity_classification(values, rank):

@@ -9,8 +9,7 @@ from types import SimpleNamespace
 
 from fabricops_kit import GovernanceConfig, assess_data_sensitivity
 from fabricops_kit.config.shared import _unique_policy_json_keys, sensitivity_policy_guide
-from fabricops_kit.data_contract.assess_data_sensitivity import assessment_value_signals
-from fabricops_kit.data_contract.shared import assessment_profile_evidence
+from fabricops_kit.data_contract.shared import assessment_profile_evidence, assessment_value_signals
 
 
 DEFAULT = GovernanceConfig()

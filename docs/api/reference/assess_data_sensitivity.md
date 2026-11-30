@@ -124,9 +124,9 @@ modify data, Contracts or classifications.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/data_contract/assess_data_sensitivity.py:116`
+`fabricops_kit/data_contract/assess_data_sensitivity.py:75`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/data_contract/assess_data_sensitivity.py#L116-L480">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/data_contract/assess_data_sensitivity.py#L75-L439">View on GitHub</a>
 </div>
 
 
