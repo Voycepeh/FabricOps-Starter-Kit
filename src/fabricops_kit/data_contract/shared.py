@@ -1809,6 +1809,20 @@ def _assessment_asset_filter(asset):
             & (F.col("table_id") == table_id) & (F.col("asset_type") == asset_type))
 
 
+def assessment_profile_choices(runtime):
+    """Find one latest saved profile snapshot per physical dataset for policy testing."""
+    from pyspark.sql import functions as F
+
+    frame = _assessment_frame("METADATA_DATA_PROFILED", runtime)
+    return {
+        (row["table_id"], row["asset_workspace_id"], row["asset_type"]): row["latest"]["profile_snapshot_id"]
+        for row in (frame.where(F.col("profile_snapshot_id").isNotNull() & F.col("table_id").isNotNull()
+                                & F.col("asset_workspace_id").isNotNull() & F.col("asset_type").isin("TABLE", "FILE"))
+                    .groupBy("table_id", F.lower(F.col("asset_workspace_id")).alias("asset_workspace_id"), "asset_type")
+                    .agg(F.max(F.struct("_committed_at", "profile_snapshot_id")).alias("latest")).collect())
+    }
+
+
 def _assessment_snapshot(reference, standard, runtime):
     from pyspark.sql import functions as F
 

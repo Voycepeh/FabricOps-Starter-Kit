@@ -2,6 +2,7 @@
 
 import importlib
 import sys
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -9,6 +10,30 @@ import pytest
 
 from fabricops_kit import GovernanceConfig, assess_data_sensitivity
 from fabricops_kit.config import shared as config
+
+
+def test_metadata_picker_uses_latest_exact_snapshot_per_physical_asset(monkeypatch, spark_session):
+    """Select profile snapshots in Spark and load the one explicitly chosen."""
+    from fabricops_kit.data_contract import shared as contracts
+
+    frame = spark_session.createDataFrame([
+        ("staff", "PROD", "TABLE", "old", datetime(2026, 11, 1), "old_fee"),
+        ("staff", "prod", "TABLE", "current", datetime(2026, 11, 2), "fee"),
+        ("staff", "dev", "TABLE", "dev-profile", datetime(2026, 11, 1), "dev_fee"),
+        ("unprofiled", "prod", "TABLE", None, datetime(2026, 11, 2), "value"),
+    ], "table_id string, asset_workspace_id string, asset_type string, profile_snapshot_id string, "
+       "_committed_at timestamp, column_name string")
+    monkeypatch.setattr(contracts, "_assessment_frame", lambda table, _: frame)
+    choices = contracts.assessment_profile_choices({})
+    assert choices == {("staff", "prod", "TABLE"): "current", ("staff", "dev", "TABLE"): "dev-profile"}
+
+    profile, scope, _, _, limitations = contracts.assessment_profile_evidence({
+        "assessment_reference": {"table_id": "staff", "asset_workspace_id": "prod", "asset_type": "TABLE"},
+        "activities": {"standard": {"status": "passed", "profile_snapshot_id": choices[("staff", "prod", "TABLE")]}},
+    }, {"config": {}})
+    assert list(profile) == ["fee"]
+    assert scope["profile_snapshot_id"] == "current"
+    assert "historical_profile" not in limitations
 
 
 def test_published_policy_takes_precedence_with_an_explicit_reset(monkeypatch):
@@ -81,7 +106,8 @@ def test_read_distinguishes_missing_settings_from_permission_failure(condition, 
             config._current_governance_settings("sensitivity", spark=spark, path="unused")
 
 
-def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkeypatch):
+@pytest.mark.parametrize("use_supplied_profile", [False, True])
+def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkeypatch, use_supplied_profile):
     """A rule test uses existing profile evidence and a later edit requires a new test."""
     module = importlib.import_module("fabricops_kit.widgets.widget_sensitivity_settings")
     governance = GovernanceConfig()
@@ -90,9 +116,13 @@ def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkey
     monkeypatch.setattr(module, "get_spark_session", lambda **_: object())
     monkeypatch.setattr(module.shared.WidgetStartup, "display", lambda *args: None)
     from fabricops_kit.activated_pipeline import shared as activation
-    monkeypatch.setattr(activation, "metadata_records", lambda *_, **__: [{
+    from fabricops_kit.data_contract import shared as contracts
+    choices = Mock(return_value={("staff", "prod", "TABLE"): "snapshot-a"})
+    monkeypatch.setattr(contracts, "assessment_profile_choices", choices)
+    catalogue = Mock(return_value=[{
         "table_id": "staff", "asset_workspace_id": "prod", "asset_type": "TABLE", "table_name": "staff",
-    }])
+    }, {"table_id": "unprofiled", "asset_workspace_id": "prod", "asset_type": "TABLE", "table_name": "unprofiled"}])
+    monkeypatch.setattr(activation, "metadata_records", catalogue)
     assess = Mock(return_value={
         "limitations": [], "columns": [{"column_name": "fee", "observations": {"row_count": 10}}],
         "minimum_handling_classification": "Confidential", "human_review_required": False, "dataset_findings": [],
@@ -100,7 +130,8 @@ def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkey
     monkeypatch.setattr(module, "assess_data_sensitivity", assess)
     publish = Mock(return_value={"revision": 1, "published_by": "governance", "published_at": "2026-11-30"})
     monkeypatch.setattr(module, "publish_governance_settings", publish)
-    ui = module.widget_sensitivity_settings()
+    profile = {"profile": [{"COLUMN_NAME": "fee", "ROW_COUNT": 10}]} if use_supplied_profile else None
+    ui = module.widget_sensitivity_settings(profile_result=profile)
     controls, actions = ui["controls"], ui["actions"]
     assert "Using FabricOps defaults" in controls["summary"].value
     assert controls["publish"].disabled
@@ -108,9 +139,18 @@ def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkey
     controls["category"].value = "embargoed_fees"
     controls["requirement"].value = "Protect fees until the embargo is lifted."
     controls["classification"].value = "Confidential"
-    controls["dataset"].value = ("staff", "prod", "TABLE")
+    if profile is None:
+        assert [value for _, value in controls["dataset"].options] == [None, ("staff", "prod", "TABLE")]
+        controls["dataset"].value = ("staff", "prod", "TABLE")
+    else:
+        choices.assert_not_called()
+        catalogue.assert_not_called()
     controls["mappings"].value = "fee=embargoed_fees"
     actions["test"]()
+    if profile is None:
+        assert assess.call_args.args[0]["activities"]["standard"] == {"status": "passed", "profile_snapshot_id": "snapshot-a"}
+    else:
+        assert assess.call_args.args[0] is profile
     assert not controls["publish"].disabled
     assert assess.call_args.kwargs["policy_override"].sensitivity_assessment["categories"]["embargoed_fees"]["classification"] == "Confidential"
     controls["requirement"].value += " Review each year."

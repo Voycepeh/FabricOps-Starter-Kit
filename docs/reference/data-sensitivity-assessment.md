@@ -208,7 +208,7 @@ A direct file assessment describes the selected files. It runs without writing p
 In **01 Governance**, open **Sensitivity Settings**. FabricOps uses the seeded rules until Governance publishes a policy. Open **Effective settings** or **Changes from defaults** to see the current policy and who published it.
 
 1. Draft a column category or a dataset combination. You can write the rule using the form or ask the approved Fabric AI endpoint to suggest one.
-2. Select a profiled dataset and enter its test column categories as `column=category`. Choose **Test rule** to review the suggested handling.
+2. Select a dataset with a saved snapshot in `METADATA_DATA_PROFILED` and enter its test column categories as `column=category`. Choose **Test rule** to review the suggested handling. If you already called `profile_table()`, pass the whole result to `widget_sensitivity_settings(profile_result=profile)` to test it directly.
 3. Choose **Publish tested policy** to make that exact candidate available for new assessments. Reopen existing Data Contract widgets to use the new policy. **Reset to defaults** records a new revision using the package defaults.
 
 Publishing writes to `misc.GOVERNANCE_WIDGET_SETTINGS` in the shared Governance Lakehouse. The table is created on first publish. On a Lakehouse without schemas it is stored as `GOVERNANCE_WIDGET_SETTINGS`. The docs calculator uses the package defaults.

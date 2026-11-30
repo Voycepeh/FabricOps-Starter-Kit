@@ -35,7 +35,7 @@ settings = widget_sensitivity_settings()
 <div class="reference-api-definition" markdown="1">
 
 ```python
-def widget_sensitivity_settings(*, context=None) -> dict
+def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict
 ```
 
 </div>
@@ -50,6 +50,7 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `profile_result` | `dict or pyspark.sql.Row` | No | `None` | Existing profile evidence, such as the complete result of profile_table(). When supplied, the widget uses it in place of the Metadata picker. |
 | `context` | `dict` | No | `None` | Fabric notebook configuration and Metadata routing. |
 
 </div>
@@ -67,9 +68,9 @@ Not documented yet
 
 <div class="reference-docstring-intro" markdown="1">
 
-Opening the widget reads the effective policy and the Data Catalogue. The
-package defaults work before the first publication. A test evaluates the
-candidate using the selected dataset's existing profile and runs without AI.
+The package defaults work before the first publication. Select an existing
+snapshot from METADATA_DATA_PROFILED or supply a profile result directly.
+Testing evaluates the candidate against that profile without AI.
 Publish stores the exact tested version and records the signed-in publisher.
 
 </div>
@@ -83,7 +84,7 @@ No related guides documented.
 
 `fabricops_kit/widgets/widget_sensitivity_settings.py:16`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_sensitivity_settings.py#L16-L198">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_sensitivity_settings.py#L16-L210">View on GitHub</a>
 </div>
 
 

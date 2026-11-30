@@ -13,16 +13,19 @@ from fabricops_kit.widgets import shared
 from fabricops_kit.widgets.enrichment_shared import suggest_sensitivity_rule
 
 
-def widget_sensitivity_settings(*, context=None) -> dict:
+def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
     """Edit, test and publish the sensitivity policy for the Governance Lakehouse.
 
-    Opening the widget reads the effective policy and the Data Catalogue. The
-    package defaults work before the first publication. A test evaluates the
-    candidate using the selected dataset's existing profile and runs without AI.
+    The package defaults work before the first publication. Select an existing
+    snapshot from METADATA_DATA_PROFILED or supply a profile result directly.
+    Testing evaluates the candidate against that profile without AI.
     Publish stores the exact tested version and records the signed-in publisher.
 
     Parameters
     ----------
+    profile_result : dict or pyspark.sql.Row, optional
+        Existing profile evidence, such as the complete result of profile_table().
+        When supplied, the widget uses it in place of the Metadata picker.
     context : dict, optional
         Fabric notebook configuration and Metadata routing.
 
@@ -38,7 +41,7 @@ def widget_sensitivity_settings(*, context=None) -> dict:
     """
     from dataclasses import replace
     from fabricops_kit.activated_pipeline.shared import metadata_records
-    from fabricops_kit.data_contract.shared import dataset_display_name
+    from fabricops_kit.data_contract.shared import assessment_profile_choices, dataset_display_name
 
     config, _, runtime = resolve_fabric_context(context=context)
     spark = get_spark_session(context=runtime)
@@ -47,11 +50,14 @@ def widget_sensitivity_settings(*, context=None) -> dict:
     ai_config = validate_ai_enrichment((authoring["settings"] or DEFAULT_AI_ENRICHMENT) if authoring else active.ai_enrichment)
     defaults = sensitivity_policy_settings(GovernanceConfig())
     widgets = shared.require_ipywidgets()
-    datasets = {}
-    for row in metadata_records("METADATA_DATA_CATALOGUE", context=runtime, spark_session=spark):
-        if row.get("table_id") and row.get("asset_workspace_id") and row.get("asset_type") in {"TABLE", "FILE"} and row.get("is_active") is not False:
-            identity = (row["table_id"], row["asset_workspace_id"], row["asset_type"])
-            datasets[identity] = dataset_display_name(row)
+    snapshots, labels = {}, {}
+    if profile_result is None:
+        snapshots = assessment_profile_choices({**runtime, "_spark_session": spark})
+        labels = {
+            (row.get("table_id"), str(row.get("asset_workspace_id") or "").lower(), row.get("asset_type")):
+            dataset_display_name(row)
+            for row in metadata_records("METADATA_DATA_CATALOGUE", context=runtime, spark_session=spark)
+        }
     summary = widgets.HTML(value=shared.governance_settings_summary(
         publication, sensitivity_policy_settings(active), defaults))
     kind = widgets.Dropdown(description="Rule type", options=[("Column category", "category"), ("Dataset combination", "combination")])
@@ -70,9 +76,10 @@ def widget_sensitivity_settings(*, context=None) -> dict:
     advanced = widgets.Textarea(description="Rule JSON", rows=4)
     advanced_panel = widgets.Accordion([widgets.VBox([advanced])], selected_index=None)
     advanced_panel.set_title(0, "Review or edit rule JSON")
-    dataset = widgets.Dropdown(description="Dataset", options=[("Select a profiled dataset", None), *(
-        (f"{label} · {value[1]}", value) for value, label in sorted(datasets.items(), key=lambda item: (item[1], item[0]))
+    dataset = widgets.Dropdown(description="Dataset", options=[("Select a profiled dataset", None), *sorted(
+        (f"{labels.get(identity, identity[0])} · {identity[1]}", identity) for identity in snapshots
     )])
+    profile_control = dataset if profile_result is None else widgets.HTML("<p>Using the supplied profile result.</p>")
     mappings = widgets.Textarea(description="Test column categories", placeholder="annual_pay=payroll", rows=3)
     linked = widgets.Dropdown(description="Sensitive linkage", options=[("Unknown", None), ("Yes", True), ("No", False)])
     test = widgets.Button(description="Test rule", button_style="primary")
@@ -112,7 +119,7 @@ def widget_sensitivity_settings(*, context=None) -> dict:
     def test_policy():
         nonlocal tested
         invalidate()
-        if dataset.value is None:
+        if profile_result is None and dataset.value is None:
             raise ValueError("Select a profiled dataset.")
         definitions = {}
         for line in mappings.value.splitlines():
@@ -125,9 +132,14 @@ def widget_sensitivity_settings(*, context=None) -> dict:
         policy = candidate()
         if any(item["category"] not in policy.sensitivity_assessment["categories"] for item in definitions.values()):
             raise ValueError("Use category codes from the candidate policy.")
-        table_id, workspace, asset_type = dataset.value
-        result = assess_data_sensitivity({"assessment_reference": {"table_id": table_id, "asset_type": asset_type,
-            "asset_workspace_id": workspace, "reuse_latest": True}}, column_definitions=definitions,
+        evidence = profile_result
+        if evidence is None:
+            table_id, workspace, asset_type = dataset.value
+            evidence = {
+                "assessment_reference": {"table_id": table_id, "asset_type": asset_type, "asset_workspace_id": workspace},
+                "activities": {"standard": {"status": "passed", "profile_snapshot_id": snapshots[dataset.value]}},
+            }
+        result = assess_data_sensitivity(evidence, column_definitions=definitions,
             sensitive_linkage=linked.value, policy_override=policy, context={**runtime, "_spark_session": spark})
         if "standard_profile_unavailable" in result["limitations"] or "historical_profile" in result["limitations"]:
             raise ValueError("Refresh the selected dataset's profile before testing the policy.")
@@ -189,7 +201,7 @@ def widget_sensitivity_settings(*, context=None) -> dict:
         description="Review, test, and publish the sensitivity policy used by FabricOps.", children=[
             summary, shared.form_section(widgets, title="Edit a rule", children=[requirement, kind, category,
                 combination, classification, personal, sensitive, linkage, revise, allow_ai, ai_draft, advanced_panel]),
-            shared.form_section(widgets, title="Test and publish", children=[dataset, mappings, linked, test, status,
+            shared.form_section(widgets, title="Test and publish", children=[profile_control, mappings, linked, test, status,
                 publish, confirm_reset, reset]),
         ])
     shared.WidgetStartup("Sensitivity Settings", tone="governance").display(root)

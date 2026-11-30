@@ -5543,7 +5543,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
           "signature_before": null
         }
       ],
@@ -10246,7 +10246,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
           "signature_before": null
         },
         {
@@ -15097,7 +15097,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
           "signature_before": null
         },
         {
@@ -17873,7 +17873,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
           "signature_before": null
         }
       ],
@@ -20637,7 +20637,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
           "signature_before": null
         }
       ],
@@ -23273,7 +23273,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
           "signature_before": null
         }
       ],
@@ -25909,7 +25909,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
           "signature_before": null
         }
       ],
@@ -28695,7 +28695,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
           "signature_before": null
         }
       ],
@@ -31548,7 +31548,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
           "signature_before": null
         }
       ],
@@ -34401,7 +34401,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
           "signature_before": null
         }
       ],
@@ -34973,7 +34973,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
         }
       ],
       "summary": {
@@ -35494,7 +35494,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
         },
         {
           "change_type": "added",
@@ -36079,7 +36079,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
         },
         {
           "change_type": "added",
@@ -36413,7 +36413,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
         }
       ],
       "summary": {
@@ -36735,7 +36735,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
         }
       ],
       "summary": {
@@ -37017,7 +37017,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
         }
       ],
       "summary": {
@@ -37299,7 +37299,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
         }
       ],
       "summary": {
@@ -37412,7 +37412,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
         }
       ],
       "summary": {
@@ -37465,7 +37465,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
         }
       ],
       "summary": {
@@ -37518,7 +37518,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
         }
       ],
       "summary": {
@@ -56455,13 +56455,21 @@
               "default": "None",
               "has_default": true,
               "kind": "keyword_only",
+              "name": "profile_result",
+              "required": false
+            },
+            {
+              "annotation": null,
+              "default": "None",
+              "has_default": true,
+              "kind": "keyword_only",
               "name": "context",
               "required": false
             }
           ],
           "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
           "return_annotation": "dict",
-          "signature": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
           "source_path": "src/fabricops_kit/widgets/widget_sensitivity_settings.py",
           "source_qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings"
         }
@@ -56472,7 +56480,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:70c09bfcdfc4dab40a06b5d280145f084bab700c1e28238638e4b264a5ecc96d",
+      "source_digest": "sha256:8fdf85b302e7b1a7d25841e42e14556a6cff66ca7affde29cb722cfc857a511f",
       "source_kind": "working_tree",
       "version": "working-tree"
     }
