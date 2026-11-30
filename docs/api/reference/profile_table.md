@@ -52,6 +52,8 @@ def profile_table(
     frequency_enabled: bool=False,
     frequency_top_n: int | None=5,
     frequency_max_distinct_percent: float | None=80.0,
+    assess_sensitivity: bool=False,
+    sensitivity_options: dict[str, Any] | None=None,
     context=None,
     verbose: bool=True,
 ):
@@ -84,8 +86,10 @@ Required describes the Python signature. An optional parameter may still be need
 | `frequency_enabled` | `bool` | No | `False` | Whether to calculate frequency distributions for this call. False skips all frequency columns. The caller controls when to enable frequency profiling. |
 | `frequency_top_n` | `int \| None` | No | `5` | Ranked values to retain per frequency column. ``None`` retains all. |
 | `frequency_max_distinct_percent` | `float \| None` | No | `80.0` | Maximum distinct-per-non-null percentage for automatically selected columns. ``None`` disables the cardinality filter. |
+| `assess_sensitivity` | `bool` | No | `False` | Include advisory column and dataset classifications, PII findings, minimum handling and any review flags. Uses the profile from this call. |
+| `sensitivity_options` | `dict[str, Any] \| None` | No | `None` | Optional assessment settings. Supported keys are ``description``, ``column_definitions``, ``target_classification``, ``sensitive_linkage``, ``show_policy``, ``use_ai``, and ``scan_values``. Column definitions map names to descriptions or objects with a description and category. ``scan_values=True`` uses the supplied ``dataframe`` for extra local checks. ``use_ai=True`` requires an approved and configured endpoint. |
 | `context` | `dict` | No | `None` | Explicit pipeline context; Testing returns profiles without persistence. |
-| `verbose` | `bool` | No | `True` | Print expanded profiling diagnostics when True. Statistical results display automatically even when False. |
+| `verbose` | `bool` | No | `True` | Print expanded profiling diagnostics when True. Statistical results display automatically even when False, except when assessment is enabled. |
 
 </div>
 
@@ -111,6 +115,13 @@ Profile a CSV selection without writing profiling metadata:
 
 ```python
 result = profile_table(store="Bronze", relative_path="incoming/orders.csv", file_format="csv")
+```
+
+Profile and assess a table in the same call:
+
+```python
+result = profile_table(store="Bronze", schema="dbo", table_name="orders", assess_sensitivity=True)
+assessment = result["sensitivity_assessment"]
 ```
 
 Profile a transformed DataFrame against an explicit governed identity:
@@ -152,6 +163,7 @@ dict
     limit and subject for Data Sensitivity Assessment. When a physical
     Lakehouse read can be pinned, ``delta_version`` identifies the version
     used to calculate the profile.
+    ``sensitivity_assessment`` is present when requested.
 
 ### Return interpretation
 
@@ -209,6 +221,8 @@ result with that governed table and persists Catalogue, profile, and
 frequency metadata. A Lakehouse file selection uses the configured Files
 root and returns the file asset identity without writing Catalogue or profile
 metadata. A DataFrame supplied on its own is profiled without metadata writes.
+Enable sensitivity assessment to evaluate the same profile using the current
+policy and applicable Data Contract evidence. The assessment is advisory.
 
 </div>
 
@@ -221,7 +235,7 @@ metadata. A DataFrame supplied on its own is profiled without metadata writes.
 
 `fabricops_kit/pipeline/profile_table.py:10`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L10-L224">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L10-L266">View on GitHub</a>
 </div>
 
 
@@ -263,7 +277,7 @@ distinct snapshot identity.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 149 |
+| Live-critical dependencies | 179 |
 
 ### Release history
 
@@ -329,8 +343,10 @@ distinct snapshot identity.
 <li><code>fabricops_kit.config.metadata_schemas.operation_physical_binding</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.parse_metadata_json</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.validate_metadata_value</code></li>
+<li><code>fabricops_kit.config.shared._current_governance_settings</code></li>
 <li><code>fabricops_kit.config.shared._get_fabric_runtime_context</code></li>
 <li><code>fabricops_kit.config.shared._get_fabric_runtime_metadata</code></li>
+<li><code>fabricops_kit.config.shared._governance_settings_path</code></li>
 <li><code>fabricops_kit.config.shared._normalize_path_config</code></li>
 <li><code>fabricops_kit.config.shared._validate_audit_timezone</code></li>
 <li><code>fabricops_kit.config.shared.build_column_id</code></li>
@@ -340,12 +356,40 @@ distinct snapshot identity.
 <li><code>fabricops_kit.config.shared.get_default_fabric_context</code></li>
 <li><code>fabricops_kit.config.shared.get_store</code></li>
 <li><code>fabricops_kit.config.shared.normalize_audit_datetime</code></li>
+<li><code>fabricops_kit.config.shared.read_governance_settings</code></li>
 <li><code>fabricops_kit.config.shared.resolve_asset_workspace_name</code></li>
 <li><code>fabricops_kit.config.shared.resolve_fabric_context</code></li>
 <li><code>fabricops_kit.config.shared.resolve_runtime_context</code></li>
+<li><code>fabricops_kit.config.shared.resolve_sensitivity_policy</code></li>
+<li><code>fabricops_kit.config.shared.sensitivity_policy_guide</code></li>
+<li><code>fabricops_kit.config.shared.sensitivity_policy_settings</code></li>
 <li><code>fabricops_kit.config.shared.stable_metadata_id</code></li>
+<li><code>fabricops_kit.config.shared.validate_ai_enrichment</code></li>
+<li><code>fabricops_kit.data_contract.shared._ai_usage_schema</code></li>
+<li><code>fabricops_kit.data_contract.shared._assessment_asset_filter</code></li>
+<li><code>fabricops_kit.data_contract.shared._assessment_contract_payload</code></li>
+<li><code>fabricops_kit.data_contract.shared._assessment_contracts</code></li>
+<li><code>fabricops_kit.data_contract.shared._assessment_frame</code></li>
+<li><code>fabricops_kit.data_contract.shared._assessment_key</code></li>
+<li><code>fabricops_kit.data_contract.shared._assessment_snapshot</code></li>
+<li><code>fabricops_kit.data_contract.shared._metadata_io_context</code></li>
+<li><code>fabricops_kit.data_contract.shared._persist_ai_usage</code></li>
+<li><code>fabricops_kit.data_contract.shared._scan_sensitivity_values</code></li>
+<li><code>fabricops_kit.data_contract.shared._spark_detector</code></li>
+<li><code>fabricops_kit.data_contract.shared.assess_lineage_protection</code></li>
+<li><code>fabricops_kit.data_contract.shared.assess_sensitivity_profile</code></li>
+<li><code>fabricops_kit.data_contract.shared.assessment_contract_evidence</code></li>
+<li><code>fabricops_kit.data_contract.shared.assessment_profile_evidence</code></li>
+<li><code>fabricops_kit.data_contract.shared.assessment_value_signals</code></li>
 <li><code>fabricops_kit.data_contract.shared.file_source_identity</code></li>
+<li><code>fabricops_kit.data_contract.shared.highest_sensitivity_classification</code></li>
+<li><code>fabricops_kit.data_contract.shared.invoke_assessment_ai</code></li>
+<li><code>fabricops_kit.data_contract.shared.invoke_fabric_ai</code></li>
 <li><code>fabricops_kit.data_contract.shared.normalize_guardrail_action</code></li>
+<li><code>fabricops_kit.data_contract.shared.parse_ai_json</code></li>
+<li><code>fabricops_kit.data_contract.shared.row_dicts</code></li>
+<li><code>fabricops_kit.data_contract.shared.sensitive_data_treatments_for_type</code></li>
+<li><code>fabricops_kit.data_contract.shared.sensitivity_policy_fingerprint</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_definitions</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_source</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_grain_contract</code></li>

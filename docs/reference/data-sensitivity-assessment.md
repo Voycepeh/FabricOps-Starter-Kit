@@ -177,27 +177,28 @@ The same `amount` column is **Confidential** when tagged **Payroll** and **Restr
 
 In Fabric, an applicable approved Data Contract supplies the assessed class. Otherwise, the engine takes the more protective class supported by verified lineage or the configured business category. Conflicting evidence can raise minimum handling and require review. A rename or filter can preserve the values and their classification. A calculation or other change can require a fresh assessment while the upstream handling floor still applies. An applicable approved dataset class can establish handling even with limited profile coverage. For a published Lakehouse target, automatic inheritance requires a profile pinned to the assessed Delta version and a matching committed publication.
 
-Engineering can supply the matching Spark DataFrame for local checks that profile statistics might miss. Optional AI requires an approved endpoint and explicit opt-in. It receives evidence codes and temporary column references. Frequency values and profile extrema stay local. Governance can explicitly opt in to sending business descriptions.
+Engineering can profile a Spark DataFrame with `sensitivity_options={"scan_values": True}` for local checks that profile statistics might miss. Optional AI requires an approved endpoint and explicit opt-in. It receives evidence codes and temporary column references. Frequency values and profile extrema stay local. Governance can explicitly opt in to sending business descriptions.
 
-Pass `show_policy=True` to print the same guide as the calculator using the active Fabric policy.
+Add `show_policy=True` to `sensitivity_options` to print the guide for the active Fabric policy.
 
 ### Assess a table or file from a notebook
 
-Pass a configured table directly for a one-off assessment. FabricOps profiles it before applying the policy.
+Use `profile_table(assess_sensitivity=True)` to profile a source and apply the policy in one call.
 
 ```python
-from fabricops_kit import assess_data_sensitivity, profile_table
+from fabricops_kit import profile_table
 
-assessment = assess_data_sensitivity(store="Bronze", schema="demo", table_name="orders")
+result = profile_table(store="Bronze", schema="demo", table_name="orders", assess_sensitivity=True)
+assessment = result["sensitivity_assessment"]
 ```
 
-For Lakehouse files, use `relative_path` and `file_format` with either function. If a profile is already available, pass the whole result so the assessment can use its recorded source and scope.
+For Lakehouse files, pass `relative_path` and `file_format`. Use `sensitivity_options` to supply business definitions.
 
 ```python
-profile = profile_table(store="Bronze", relative_path="incoming/orders.csv", file_format="csv")
-assessment = assess_data_sensitivity(
-    profile,
-    column_definitions={"contact": {"description": "Customer's personal email address"}},
+result = profile_table(
+    store="Bronze", relative_path="incoming/orders.csv", file_format="csv",
+    assess_sensitivity=True,
+    sensitivity_options={"column_definitions": {"contact": {"description": "Customer's personal email address"}}},
 )
 ```
 
@@ -215,7 +216,7 @@ Publishing writes to `misc.GOVERNANCE_WIDGET_SETTINGS` in the shared Governance 
 
 ## When the dataset needs more protection
 
-A combination rule matches when all its listed categories are present. If it specifies `requires_linkage`, confirm that the sensitive information can identify a person or a sensitive group. For example, a report owner’s email and unrelated aggregate salary bands have no linkage. Use the calculator’s linkage field or pass `sensitive_linkage=True` when the link is confirmed. Identical rules are consolidated. Rules with identical conditions and different classifications block policy application. If different conditions match the same dataset and assign different levels, the assessment uses the more protective level and flags both rules for review.
+A combination rule matches when all its listed categories are present. If it specifies `requires_linkage`, confirm that the sensitive information can identify a person or a sensitive group. For example, a report owner’s email and unrelated aggregate salary bands have no linkage. Use the calculator’s linkage field or set `sensitivity_options={"sensitive_linkage": True}` when the link is confirmed. Identical rules are consolidated. Rules with identical conditions and different classifications block policy application. If different conditions match the same dataset and assign different levels, the assessment uses the more protective level and flags both rules for review.
 
 For two or more columns tagged `quasi_identifier`, a matching Spark DataFrame lets FabricOps count rows in each group. A group below `small_group_minimum` raises the dataset assessment to the configured suspected-sensitive level even if linkage was declared absent. The default threshold is five, and larger groups can still be identifiable using other data. Without a matching DataFrame, group sizes go to review.
 
@@ -223,6 +224,6 @@ For two or more columns tagged `quasi_identifier`, a matching Spark DataFrame le
 
 The calculator, notebook function, and Data Contract widget use the same assessment engine.
 
-1. In **Columns → Data Sensitivity Assessment**, assign categories and select **All columns** for a dataset assessment. Review its scope, then use **Stage assessed classification** to carry the result into the draft for Governance approval. [02A sensitivity exercise](../guided-demo/03-author-and-freeze-data-contract.md#assess-sensitivity-of-the-02a-outputs) · [Assessment function reference](../api/reference/assess_data_sensitivity.md)
+1. In **Columns → Data Sensitivity Assessment**, assign categories and select **All columns** for a dataset assessment. Review its scope, then use **Stage assessed classification** to carry the result into the draft for Governance approval. [02A sensitivity exercise](../guided-demo/03-author-and-freeze-data-contract.md#assess-sensitivity-of-the-02a-outputs) · [Profiling and assessment reference](../api/reference/profile_table.md)
 2. If you want to assess a lower target, enter it explicitly. For an internal budget extract with a personal email column, removing the email could support a Restricted output if the remaining data cannot be linked back to individuals. If the remaining information stays sensitive, the higher protection still applies.
 3. Stage the reviewed treatment through the Data Contract and verify that it ran on the actual published output. Reassess that output and obtain Governance approval before lowering its handling or sharing it more broadly. [Sensitive Data Treatments](sensitive-data-treatments.md) · [Author and freeze a Data Contract](../guided-demo/03-author-and-freeze-data-contract.md)

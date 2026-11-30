@@ -8,7 +8,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from fabricops_kit import GovernanceConfig, assess_data_sensitivity
+from fabricops_kit import GovernanceConfig
+from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 from fabricops_kit.config import shared as config
 
 
@@ -50,7 +51,7 @@ def test_published_policy_takes_precedence_with_an_explicit_reset(monkeypatch):
     monkeypatch.setattr(config, "read_governance_settings", read)
 
     def run(**kwargs):
-        return assess_data_sensitivity(profile, column_definitions=definitions, context=context, **kwargs)
+        return assess_sensitivity_profile(profile, column_definitions=definitions, context=context, **kwargs)
 
     assert run()["classification"] == "Confidential"
     assert run()["policy_source"] == "notebook"
@@ -127,7 +128,7 @@ def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkey
         "limitations": [], "columns": [{"column_name": "fee", "observations": {"row_count": 10}}],
         "minimum_handling_classification": "Confidential", "human_review_required": False, "dataset_findings": [],
     })
-    monkeypatch.setattr(module, "assess_data_sensitivity", assess)
+    monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
     publish = Mock(return_value={"revision": 1, "published_by": "governance", "published_at": "2026-11-30"})
     monkeypatch.setattr(module, "publish_governance_settings", publish)
     profile = {"profile": [{"COLUMN_NAME": "fee", "ROW_COUNT": 10}]} if use_supplied_profile else None

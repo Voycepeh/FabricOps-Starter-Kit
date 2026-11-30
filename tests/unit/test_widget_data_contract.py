@@ -1984,7 +1984,7 @@ def test_assessment_preserves_existing_unsaved_column_draft(widget_runtime, monk
                                          "parameters": {"scope": "column", "treatment": "remove"}}],
         }
 
-    monkeypatch.setattr(module, "assess_data_sensitivity", assess)
+    monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
     controls["run_assessment"].click()
     reference, request = calls[0]
     assert reference["assessment_reference"]["column_id"] == "col-0"
@@ -2014,7 +2014,7 @@ def test_assessment_preserves_existing_unsaved_column_draft(widget_runtime, monk
 
 def test_widget_stages_shared_engine_column_and_combination_classification(widget_runtime, monkeypatch):
     """Carry a Confidential dataset decision into the draft even when both column decisions are Restricted."""
-    actual_assess = module.assess_data_sensitivity
+    actual_assess = module.assess_sensitivity_profile
     policy = module.GovernanceConfig()
     widget_runtime["config"].governance_config = policy
     widget_runtime["enrichment"][:] = [
@@ -2032,7 +2032,7 @@ def test_widget_stages_shared_engine_column_and_combination_classification(widge
         }
         return actual_assess(profile, **kwargs)
 
-    monkeypatch.setattr(module, "assess_data_sensitivity", assess)
+    monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
     controls["sensitivity_category"].value = "institutional_identifier"
     controls["run_assessment"].click()
     controls["apply_assessed_classification"].click()
@@ -2130,7 +2130,7 @@ def test_immutable_contract_does_not_run_authoring_ai(widget_runtime, monkeypatc
         module, "suggest_enrichment", lambda *_args, **_kwargs: pytest.fail("AI must not run")
     )
     monkeypatch.setattr(
-        module, "assess_data_sensitivity", lambda *_args, **_kwargs: pytest.fail("Assessment must not run")
+        module, "assess_sensitivity_profile", lambda *_args, **_kwargs: pytest.fail("Assessment must not run")
     )
     state = widget_runtime["open"]()
     controls = state["_controls"]

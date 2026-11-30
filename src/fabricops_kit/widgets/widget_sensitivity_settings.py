@@ -7,7 +7,7 @@ from fabricops_kit.config.shared import (
     DEFAULT_AI_ENRICHMENT, GovernanceConfig, publish_governance_settings, read_governance_settings,
     resolve_fabric_context, resolve_sensitivity_policy, sensitivity_policy_settings, validate_ai_enrichment,
 )
-from fabricops_kit.data_contract.assess_data_sensitivity import assess_data_sensitivity
+from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 from fabricops_kit.io.shared import get_spark_session
 from fabricops_kit.widgets import shared
 from fabricops_kit.widgets.enrichment_shared import suggest_sensitivity_rule
@@ -139,7 +139,7 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
                 "assessment_reference": {"table_id": table_id, "asset_type": asset_type, "asset_workspace_id": workspace},
                 "activities": {"standard": {"status": "passed", "profile_snapshot_id": snapshots[dataset.value]}},
             }
-        result = assess_data_sensitivity(evidence, column_definitions=definitions,
+        result = assess_sensitivity_profile(evidence, column_definitions=definitions,
             sensitive_linkage=linked.value, policy_override=policy, context={**runtime, "_spark_session": spark})
         if "standard_profile_unavailable" in result["limitations"] or "historical_profile" in result["limitations"]:
             raise ValueError("Refresh the selected dataset's profile before testing the policy.")

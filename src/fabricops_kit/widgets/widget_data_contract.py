@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Mapping
 
 from fabricops_kit.config.shared import DEFAULT_AI_ENRICHMENT, DEFAULT_CLASSIFICATION_LEVELS, GovernanceConfig, metadata_timestamp_sort_key, normalize_audit_datetime, read_governance_settings, resolve_fabric_context, resolve_sensitivity_policy, validate_ai_enrichment
-from fabricops_kit.data_contract import assess_data_sensitivity
+from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 from fabricops_kit.data_contract import shared as contracts
 from fabricops_kit.io.shared import get_spark_session
 from fabricops_kit.pipeline.shared import dq_tolerance_parameter
@@ -4263,7 +4263,7 @@ def widget_data_contract(
                         reference["column_id"] = build_column_id(state["dataset_id"], selection[0]["column_name"])
                 if single and not selection:
                     raise ValueError("Select a column to assess.")
-                assessment = assess_data_sensitivity(
+                assessment = assess_sensitivity_profile(
                     {"assessment_reference": reference},
                     description=next(iter(definitions.values()))["description"] if single else table_description.value,
                     column_definitions=definitions, target_classification=sensitivity_target.value or None,

@@ -9,7 +9,8 @@ from xml.etree import ElementTree
 import pytest
 
 from docs._tools.sensitivity_calculator import handle_message
-from fabricops_kit import GovernanceConfig, assess_data_sensitivity
+from fabricops_kit import GovernanceConfig
+from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 
 
 ASSETS = Path(__file__).resolve().parents[2] / "docs" / "assets"
@@ -187,7 +188,7 @@ def test_scenario_spark_reference_matches_fabricops(case, spark_session):
     spark = case["spark"]
     columns, *rows = csv.reader(io.StringIO(case["csv"]))
     dataframe = spark_session.createDataFrame(rows, columns)
-    result = assess_data_sensitivity(
+    result = assess_sensitivity_profile(
         _load_scenario(case)["profile"], column_definitions=case["definitions"], dataframe=dataframe,
     )
     assert result["classification"] == spark["expected"]["classification"]

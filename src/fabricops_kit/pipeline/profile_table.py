@@ -23,6 +23,8 @@ def profile_table(
     frequency_columns=None,
     frequency_enabled: bool = False, frequency_top_n: int | None = 5,
     frequency_max_distinct_percent: float | None = 80.0,
+    assess_sensitivity: bool = False,
+    sensitivity_options: dict[str, Any] | None = None,
     context=None,
     verbose: bool = True,
 ):
@@ -44,6 +46,8 @@ def profile_table(
     frequency metadata. A Lakehouse file selection uses the configured Files
     root and returns the file asset identity without writing Catalogue or profile
     metadata. A DataFrame supplied on its own is profiled without metadata writes.
+    Enable sensitivity assessment to evaluate the same profile using the current
+    policy and applicable Data Contract evidence. The assessment is advisory.
 
     Parameters
     ----------
@@ -93,11 +97,21 @@ def profile_table(
     frequency_max_distinct_percent : float or None, default=80.0
         Maximum distinct-per-non-null percentage for automatically selected
         columns. ``None`` disables the cardinality filter.
+    assess_sensitivity : bool, default=False
+        Include advisory column and dataset classifications, PII findings, minimum
+        handling and any review flags. Uses the profile from this call.
+    sensitivity_options : dict, optional
+        Optional assessment settings. Supported keys are ``description``,
+        ``column_definitions``, ``target_classification``, ``sensitive_linkage``,
+        ``show_policy``, ``use_ai``, and ``scan_values``. Column definitions map
+        names to descriptions or objects with a description and category.
+        ``scan_values=True`` uses the supplied ``dataframe`` for extra local checks.
+        ``use_ai=True`` requires an approved and configured endpoint.
     context : dict, optional
         Explicit pipeline context; Testing returns profiles without persistence.
     verbose : bool, optional
         Print expanded profiling diagnostics when True. Statistical results display
-        automatically even when False.
+        automatically even when False, except when assessment is enabled.
 
     Returns
     -------
@@ -111,6 +125,7 @@ def profile_table(
         limit and subject for Data Sensitivity Assessment. When a physical
         Lakehouse read can be pinned, ``delta_version`` identifies the version
         used to calculate the profile.
+        ``sensitivity_assessment`` is present when requested.
 
     Notes
     -----
@@ -178,6 +193,11 @@ def profile_table(
 
     >>> result = profile_table(store="Bronze", relative_path="incoming/orders.csv", file_format="csv")
 
+    Profile and assess a table in the same call:
+
+    >>> result = profile_table(store="Bronze", schema="dbo", table_name="orders", assess_sensitivity=True)
+    >>> assessment = result["sensitivity_assessment"]
+
     Profile a transformed DataFrame against an explicit governed identity:
 
     >>> result = profile_table(dataframe=transformed_df, table_id=target_table_id)
@@ -203,7 +223,20 @@ def profile_table(
     read_lakehouse_json, read_lakehouse_parquet
 
     """
-    return execute_table_profile(
+    if not isinstance(assess_sensitivity, bool):
+        raise ValueError("assess_sensitivity must be a boolean.")
+    if sensitivity_options is not None and (not assess_sensitivity or not isinstance(sensitivity_options, dict)):
+        raise ValueError("sensitivity_options must be a dict and requires assess_sensitivity=True.")
+    options = dict(sensitivity_options or {})
+    allowed = {"description", "column_definitions", "target_classification", "sensitive_linkage", "show_policy", "use_ai"}
+    scan_values = options.pop("scan_values", False)
+    if options.keys() - allowed:
+        raise ValueError("Unsupported sensitivity_options. See profile_table for the supported settings.")
+    if any(not isinstance(options.get(name, False), bool) for name in ("show_policy", "use_ai")):
+        raise ValueError("show_policy and use_ai must be booleans.")
+    if not isinstance(scan_values, bool) or (scan_values and dataframe is None):
+        raise ValueError("scan_values must be a boolean and requires a supplied DataFrame when enabled.")
+    result = execute_table_profile(
         dataframe=dataframe,
         store=store,
         schema=schema,
@@ -221,4 +254,13 @@ def profile_table(
         frequency_max_distinct_percent=frequency_max_distinct_percent,
         context=context,
         verbose=verbose,
+        include_presentation=not assess_sensitivity,
     )
+    if assess_sensitivity:
+        from fabricops_kit.data_contract.shared import assess_sensitivity_profile
+
+        evidence = result if "profile_scope" in result else {"profile_scope": "supplied_dataframe", **result}
+        result["sensitivity_assessment"] = assess_sensitivity_profile(
+            evidence, dataframe=dataframe if scan_values else None, context=context, **options,
+        )
+    return result

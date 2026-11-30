@@ -11,17 +11,57 @@ from unittest.mock import Mock
 
 import pytest
 
-from fabricops_kit import assess_data_sensitivity, profile_table
+from fabricops_kit import profile_table
+from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 
 
 def _rows(dataframe):
     return {row["COLUMN_NAME"]: row.asDict() for row in dataframe.collect()}
 
 
+def test_opt_in_adds_assessment_without_reprofiling(monkeypatch):
+    """Keep default profiling independent and reuse its one result when opted in."""
+    profiler = importlib.import_module("fabricops_kit.pipeline.profile_table")
+    engine = importlib.import_module("fabricops_kit.data_contract.shared")
+    profile = {"profile": [{"COLUMN_NAME": "salary", "DATA_TYPE": "decimal(12,2)"}], "profile_scope": "full_table"}
+    execute = Mock(side_effect=lambda **_: dict(profile))
+    assess = Mock(wraps=engine.assess_sensitivity_profile)
+    monkeypatch.setattr(profiler, "execute_table_profile", execute)
+    monkeypatch.setattr(engine, "assess_sensitivity_profile", assess)
+    source = {"store": "Bronze", "schema": "demo", "table_name": "staff"}
+    assert profile_table(**source) == profile
+    assess.assert_not_called()
+    execute.reset_mock()
+
+    result = profile_table(**source, assess_sensitivity=True,
+                           sensitivity_options={"column_definitions": {"salary": {"category": "payroll"}}})
+    execute.assert_called_once()
+    assess.assert_called_once()
+    assert result["profile"] is profile["profile"]
+    assert result["sensitivity_assessment"]["classification"] == "Confidential"
+    assert execute.call_args.kwargs["include_presentation"] is False
+
+
+@pytest.mark.parametrize("options", [
+    {"assess_sensitivity": False, "sensitivity_options": {"show_policy": True}},
+    {"assess_sensitivity": True, "sensitivity_options": {"scan_values": True}},
+    {"assess_sensitivity": True, "sensitivity_options": {"use_ai": "false"}},
+])
+def test_invalid_sensitivity_options_fail_before_profiling(monkeypatch, options):
+    """Reject conflicting options before dispatching a Spark job."""
+    profiler = importlib.import_module("fabricops_kit.pipeline.profile_table")
+    execute = Mock()
+    monkeypatch.setattr(profiler, "execute_table_profile", execute)
+    with pytest.raises(ValueError):
+        profile_table(store="Bronze", table_name="orders", **options)
+    execute.assert_not_called()
+
+
 def test_profile_table_public_signature_and_removed_symbols():
     """Expose only the consolidated signature."""
     import fabricops_kit
     import fabricops_kit.pipeline as pipeline
+    assert not hasattr(fabricops_kit, "assess_data_sensitivity")
 
     assert str(inspect.signature(profile_table)) == (
         "(*, dataframe=None, store: 'str | None' = None, schema: 'str | None' = None, "
@@ -29,7 +69,7 @@ def test_profile_table_public_signature_and_removed_symbols():
         "file_format: 'str | None' = None, read_options: 'dict[str, Any] | None' = None, "
         "grain_discovery_enabled: 'bool' = False, grain_discovery_max_columns: 'int' = 3, grain_discovery_max_candidates: 'int' = 8, frequency_columns=None, "
         "frequency_enabled: 'bool' = False, frequency_top_n: 'int | None' = 5, frequency_max_distinct_percent: 'float | None' = 80.0, "
-        "context=None, verbose: 'bool' = True)"
+        "assess_sensitivity: 'bool' = False, sensitivity_options: 'dict[str, Any] | None' = None, context=None, verbose: 'bool' = True)"
     )
     for name in ("profile_dataframe", "profile_frequency_distribution", "profile_and_register_table"):
         assert not hasattr(fabricops_kit, name)
@@ -73,7 +113,7 @@ def test_dataframe_only_raw_file_shape_does_not_invent_identity(spark_session):
 def test_profile_and_assess_lakehouse_file_with_the_same_coordinates(spark_session, monkeypatch, tmp_path, capsys):
     """Use the Spark CSV reader and preserve a FILE selection without metadata writes."""
     pipeline = importlib.import_module("fabricops_kit.pipeline.shared")
-    assessment = importlib.import_module("fabricops_kit.data_contract.assess_data_sensitivity")
+    assessment = importlib.import_module("fabricops_kit.data_contract.shared")
     csv_reader = importlib.import_module("fabricops_kit.io.read_lakehouse_csv")
     io = importlib.import_module("fabricops_kit.io.shared")
     source = tmp_path / "orders.csv"
@@ -96,8 +136,8 @@ def test_profile_and_assess_lakehouse_file_with_the_same_coordinates(spark_sessi
     assert profile["assessment_reference"]["table_id"].startswith("file:")
     capsys.readouterr()
 
-    direct = assess_data_sensitivity(**coordinates, context=context)
-    reused = assess_data_sensitivity(profile, context=context)
+    direct = profile_table(**coordinates, assess_sensitivity=True, context=context)["sensitivity_assessment"]
+    reused = assess_sensitivity_profile(profile, context=context)
     assert "customer@example.test" not in capsys.readouterr().out
     assert direct["asset"] == reused["asset"] == {
         "table_id": profile["assessment_reference"]["table_id"],
