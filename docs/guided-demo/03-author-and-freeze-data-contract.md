@@ -14,18 +14,7 @@ Complete [Step 2A](02A-full-refresh-demo.md) before authoring and freezing the c
 ### Choose the AI settings or author manually
 
 The default is **GPT-5-mini with low reasoning** and provider-default verbosity.
-In `00_env_config`, keep existing project prompts and add these keys to the existing
-`GOVERNANCE_CONFIG = GovernanceConfig(..., ai_enrichment={...})` declaration:
-
-```python
-ai_enrichment={
-    "enabled": True,
-    "model_deployment_name": "gpt-5-mini",  # Or "gpt-5.1".
-    "reasoning_effort": "low",
-    "verbosity": None,
-    # Keep your existing table, column, Sensitive Data, Grain and Business Rule prompts.
-}
-```
+Open **Settings** in the Data Contract widget to enable optional AI authoring and choose a model, reasoning effort, verbosity, and project prompts. Publish the settings and reopen the widget to apply them.
 
 For a complex governance exercise, override the settings for one widget instance:
 
@@ -37,7 +26,7 @@ contract_state = widget_data_contract(
 )
 ```
 
-Explicit widget values take precedence over `00_env_config`, then package defaults.
+Explicit widget arguments take precedence over published settings, existing notebook settings, and package defaults.
 The selector and editor show the effective model, reasoning and verbosity before any request.
 Stronger models and higher reasoning can increase consumption and latency; see
 [AI consumption and monitoring](../governance.md#optional-ai-authoring-and-consumption).

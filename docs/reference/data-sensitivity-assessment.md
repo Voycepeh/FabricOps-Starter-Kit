@@ -203,6 +203,16 @@ assessment = assess_data_sensitivity(
 
 A direct file assessment describes the selected files. It runs without writing profiling metadata, while a direct table assessment follows normal table profiling persistence. Both apply the seeded policy by default.
 
+### Change the shared policy in Fabric
+
+In **01 Governance**, open **Sensitivity Settings**. FabricOps uses the seeded rules until Governance publishes a policy. Open **Effective settings** or **Changes from defaults** to see the current policy and who published it.
+
+1. Draft a column category or a dataset combination. You can write the rule using the form or ask the approved Fabric AI endpoint to suggest one.
+2. Select a profiled dataset and enter its test column categories as `column=category`. Choose **Test rule** to review the suggested handling.
+3. Choose **Publish tested policy** to make that exact candidate available for new assessments. Reopen existing Data Contract widgets to use the new policy. **Reset to defaults** records a new revision using the package defaults.
+
+Publishing writes to `misc.GOVERNANCE_WIDGET_SETTINGS` in the shared Governance Lakehouse. The table is created on first publish. On a Lakehouse without schemas it is stored as `GOVERNANCE_WIDGET_SETTINGS`. The docs calculator uses the package defaults.
+
 ## When the dataset needs more protection
 
 A combination rule matches when all its listed categories are present. If it specifies `requires_linkage`, confirm that the sensitive information can identify a person or a sensitive group. For example, a report owner’s email and unrelated aggregate salary bands have no linkage. Use the calculator’s linkage field or pass `sensitive_linkage=True` when the link is confirmed. Identical rules are consolidated. Rules with identical conditions and different classifications block policy application. If different conditions match the same dataset and assign different levels, the assessment uses the more protective level and flags both rules for review.

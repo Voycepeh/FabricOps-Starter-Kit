@@ -335,6 +335,9 @@ def widget_runtime(monkeypatch):
         ),
     )
     monkeypatch.setattr(module, "resolve_fabric_context", lambda **_kwargs: (config, "dev", {}))
+    from fabricops_kit.config import shared as config_shared
+    monkeypatch.setattr(config_shared, "read_governance_settings", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(module, "read_governance_settings", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(module, "get_spark_session", lambda _session=None, *_args, **_kwargs: object())
     monkeypatch.setattr(module.shared, "require_ipywidgets", lambda: ipywidgets)
     def list_contract_governance_state(**kwargs):

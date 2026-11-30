@@ -5533,16 +5533,28 @@
           ],
           "signature_after": null,
           "signature_before": "widget_select_guardrail_target(*, spark_session: Any, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_before": null
         }
       ],
       "summary": {
-        "added": 17,
+        "added": 18,
         "modified": 10,
-        "nonbreaking": 17,
+        "nonbreaking": 18,
         "potentially_breaking": 10,
         "removed": 16,
         "review_required": 16,
-        "total": 43
+        "total": 44
       },
       "target": "working-tree"
     },
@@ -10226,6 +10238,18 @@
           "signature_before": "widget_select_data_contract(*, spark_session = None, context = None)"
         },
         {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_before": null
+        },
+        {
           "change_type": "removed",
           "classification": "review_required",
           "lifecycle_after": null,
@@ -10239,13 +10263,13 @@
         }
       ],
       "summary": {
-        "added": 14,
+        "added": 15,
         "modified": 11,
-        "nonbreaking": 14,
+        "nonbreaking": 15,
         "potentially_breaking": 16,
         "removed": 15,
         "review_required": 10,
-        "total": 40
+        "total": 41
       },
       "target": "working-tree"
     },
@@ -15065,6 +15089,18 @@
           "signature_before": "widget_select_data_contract(*, spark_session = None, context = None)"
         },
         {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_before": null
+        },
+        {
           "change_type": "removed",
           "classification": "review_required",
           "lifecycle_after": null,
@@ -15078,13 +15114,13 @@
         }
       ],
       "summary": {
-        "added": 10,
+        "added": 11,
         "modified": 15,
-        "nonbreaking": 10,
+        "nonbreaking": 11,
         "potentially_breaking": 20,
         "removed": 17,
         "review_required": 12,
-        "total": 42
+        "total": 43
       },
       "target": "working-tree"
     },
@@ -17827,16 +17863,28 @@
           ],
           "signature_after": null,
           "signature_before": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_before": null
         }
       ],
       "summary": {
-        "added": 8,
+        "added": 9,
         "modified": 6,
-        "nonbreaking": 9,
+        "nonbreaking": 10,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 7,
-        "total": 22
+        "total": 23
       },
       "target": "working-tree"
     },
@@ -20579,16 +20627,28 @@
           ],
           "signature_after": null,
           "signature_before": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_before": null
         }
       ],
       "summary": {
-        "added": 8,
+        "added": 9,
         "modified": 6,
-        "nonbreaking": 9,
+        "nonbreaking": 10,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 7,
-        "total": 22
+        "total": 23
       },
       "target": "working-tree"
     },
@@ -23203,16 +23263,28 @@
           ],
           "signature_after": null,
           "signature_before": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_before": null
         }
       ],
       "summary": {
-        "added": 7,
+        "added": 8,
         "modified": 4,
-        "nonbreaking": 7,
+        "nonbreaking": 8,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 6,
-        "total": 19
+        "total": 20
       },
       "target": "working-tree"
     },
@@ -25827,16 +25899,28 @@
           ],
           "signature_after": null,
           "signature_before": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_before": null
         }
       ],
       "summary": {
-        "added": 7,
+        "added": 8,
         "modified": 4,
-        "nonbreaking": 7,
+        "nonbreaking": 8,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 6,
-        "total": 19
+        "total": 20
       },
       "target": "working-tree"
     },
@@ -28601,16 +28685,28 @@
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_before": null
         }
       ],
       "summary": {
-        "added": 2,
+        "added": 3,
         "modified": 1,
-        "nonbreaking": 3,
+        "nonbreaking": 4,
         "potentially_breaking": 0,
         "removed": 4,
         "review_required": 4,
-        "total": 7
+        "total": 8
       },
       "target": "working-tree"
     },
@@ -31442,16 +31538,28 @@
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_before": null
         }
       ],
       "summary": {
-        "added": 1,
+        "added": 2,
         "modified": 1,
-        "nonbreaking": 2,
+        "nonbreaking": 3,
         "potentially_breaking": 0,
         "removed": 0,
         "review_required": 0,
-        "total": 2
+        "total": 3
       },
       "target": "working-tree"
     },
@@ -34283,16 +34391,28 @@
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "widget_sensitivity_settings(*, context = None) -> dict",
+          "signature_before": null
         }
       ],
       "summary": {
-        "added": 1,
+        "added": 2,
         "modified": 1,
-        "nonbreaking": 2,
+        "nonbreaking": 3,
         "potentially_breaking": 0,
         "removed": 0,
         "review_required": 0,
-        "total": 2
+        "total": 3
       },
       "target": "working-tree"
     },
@@ -34842,6 +34962,18 @@
           ],
           "signature_after": "widget_select_guardrail_target(*, spark_session: Any, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
         }
       ],
       "summary": {
@@ -34849,9 +34981,9 @@
         "modified": 10,
         "nonbreaking": 16,
         "potentially_breaking": 21,
-        "removed": 17,
-        "review_required": 6,
-        "total": 43
+        "removed": 18,
+        "review_required": 7,
+        "total": 44
       },
       "target": "v0.1.0"
     },
@@ -35353,6 +35485,18 @@
           "signature_before": null
         },
         {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
+        },
+        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
@@ -35370,9 +35514,9 @@
         "modified": 11,
         "nonbreaking": 15,
         "potentially_breaking": 20,
-        "removed": 14,
-        "review_required": 5,
-        "total": 40
+        "removed": 15,
+        "review_required": 6,
+        "total": 41
       },
       "target": "v0.2.0"
     },
@@ -35926,6 +36070,18 @@
           "signature_before": null
         },
         {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
+        },
+        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
@@ -35943,9 +36099,9 @@
         "modified": 15,
         "nonbreaking": 18,
         "potentially_breaking": 21,
-        "removed": 10,
-        "review_required": 3,
-        "total": 42
+        "removed": 11,
+        "review_required": 4,
+        "total": 43
       },
       "target": "v0.2.5"
     },
@@ -36246,6 +36402,18 @@
           ],
           "signature_after": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
         }
       ],
       "summary": {
@@ -36253,9 +36421,9 @@
         "modified": 6,
         "nonbreaking": 8,
         "potentially_breaking": 10,
-        "removed": 8,
-        "review_required": 4,
-        "total": 22
+        "removed": 9,
+        "review_required": 5,
+        "total": 23
       },
       "target": "v0.3.0"
     },
@@ -36556,6 +36724,18 @@
           ],
           "signature_after": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
         }
       ],
       "summary": {
@@ -36563,9 +36743,9 @@
         "modified": 6,
         "nonbreaking": 8,
         "potentially_breaking": 10,
-        "removed": 8,
-        "review_required": 4,
-        "total": 22
+        "removed": 9,
+        "review_required": 5,
+        "total": 23
       },
       "target": "v0.3.1"
     },
@@ -36826,6 +37006,18 @@
           ],
           "signature_after": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
         }
       ],
       "summary": {
@@ -36833,9 +37025,9 @@
         "modified": 4,
         "nonbreaking": 8,
         "potentially_breaking": 9,
-        "removed": 7,
-        "review_required": 2,
-        "total": 19
+        "removed": 8,
+        "review_required": 3,
+        "total": 20
       },
       "target": "v0.4.0"
     },
@@ -37096,6 +37288,18 @@
           ],
           "signature_after": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
         }
       ],
       "summary": {
@@ -37103,9 +37307,9 @@
         "modified": 4,
         "nonbreaking": 8,
         "potentially_breaking": 9,
-        "removed": 7,
-        "review_required": 2,
-        "total": 19
+        "removed": 8,
+        "review_required": 3,
+        "total": 20
       },
       "target": "v0.4.1"
     },
@@ -37197,6 +37401,18 @@
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
         }
       ],
       "summary": {
@@ -37204,9 +37420,9 @@
         "modified": 1,
         "nonbreaking": 4,
         "potentially_breaking": 1,
-        "removed": 2,
-        "review_required": 2,
-        "total": 7
+        "removed": 3,
+        "review_required": 3,
+        "total": 8
       },
       "target": "v0.5.0"
     },
@@ -37238,6 +37454,18 @@
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
         }
       ],
       "summary": {
@@ -37245,9 +37473,9 @@
         "modified": 1,
         "nonbreaking": 0,
         "potentially_breaking": 1,
-        "removed": 1,
-        "review_required": 1,
-        "total": 2
+        "removed": 2,
+        "review_required": 2,
+        "total": 3
       },
       "target": "v0.5.1"
     },
@@ -37279,6 +37507,18 @@
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "widget_sensitivity_settings(*, context = None) -> dict"
         }
       ],
       "summary": {
@@ -37286,9 +37526,9 @@
         "modified": 1,
         "nonbreaking": 0,
         "potentially_breaking": 1,
-        "removed": 1,
-        "review_required": 1,
-        "total": 2
+        "removed": 2,
+        "review_required": 2,
+        "total": 3
       },
       "target": "main"
     }
@@ -56204,6 +56444,26 @@
           "signature": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "source_path": "src/fabricops_kit/widgets/widget_data_steward.py",
           "source_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
+        },
+        {
+          "certainty": "certain",
+          "extraction_error": null,
+          "lifecycle": "Preview",
+          "parameters": [
+            {
+              "annotation": null,
+              "default": "None",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "context",
+              "required": false
+            }
+          ],
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "return_annotation": "dict",
+          "signature": "widget_sensitivity_settings(*, context = None) -> dict",
+          "source_path": "src/fabricops_kit/widgets/widget_sensitivity_settings.py",
+          "source_qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings"
         }
       ],
       "certainty": "certain",
@@ -56212,7 +56472,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:a37ec8606ea95aec320f225d919432b1bbe32a16cc8a51bc79780c2341160c58",
+      "source_digest": "sha256:70c09bfcdfc4dab40a06b5d280145f084bab700c1e28238638e4b264a5ecc96d",
       "source_kind": "working_tree",
       "version": "working-tree"
     }

@@ -2024,3 +2024,16 @@ PUBLIC_SYMBOL_DOCS.append({
     "related_functions": ["profile_table", "widget_data_contract", "orchestrate_read", "orchestrate_write"],
     "related_guides": [{"title": "Sensitive data decisions", "path": "../../governance.md#sensitive-data-discovery-classification-and-treatment"}],
 })
+
+
+PUBLIC_SYMBOL_DOCS.append({
+    "kind": "function", "module": "widgets.widget_sensitivity_settings",
+    "function_type": "callable", "symbol_name": "widget_sensitivity_settings",
+    "summary_override": "Review, test, and publish the shared sensitivity policy.",
+    "template_notebook": "01_governance", "template_segment": "Sensitivity Settings",
+    "use_when": "Open in Governance to inspect the defaults or edit and test a shared policy.",
+    "returns": "Rendered widget, its controls, and the test and publish actions.",
+    "side_effects": "Opening and testing read Metadata. Publishing appends an audited settings version.",
+    "preferred_example": "settings = widget_sensitivity_settings()",
+    "related_functions": ["assess_data_sensitivity", "widget_data_contract"],
+})

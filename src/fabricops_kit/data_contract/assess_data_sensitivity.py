@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from fabricops_kit.config.shared import GovernanceConfig, resolve_fabric_context, sensitivity_policy_guide
+from fabricops_kit.config.shared import GovernanceConfig, resolve_fabric_context, resolve_sensitivity_policy, sensitivity_policy_guide
 from fabricops_kit.data_contract.shared import (
     SENSITIVITY_VALUE_PATTERNS,
     assessment_profile_evidence,
@@ -186,7 +186,7 @@ def assess_data_sensitivity(
         config, _, runtime = resolve_fabric_context(context=context)
     if policy_override is not None and not isinstance(policy_override, GovernanceConfig):
         raise ValueError("policy_override must be a GovernanceConfig.")
-    governance = policy_override or getattr(config, "governance_config", None) or GovernanceConfig()
+    governance, policy_publication = resolve_sensitivity_policy(config, context=runtime, override=policy_override)
     policy = governance.sensitivity_assessment
     if show_policy:
         rows = sensitivity_policy_guide(governance)
@@ -467,6 +467,8 @@ def assess_data_sensitivity(
     return {
         "table_id": asset.get("table_id"), "asset": asset, "scope": scope,
         "policy_fingerprint": sensitivity_policy_fingerprint(governance),
+        "policy_source": policy_publication["source"],
+        "policy_version": policy_publication.get("revision"),
         "classification": assessed, "approved_classification": approved_table,
         "minimum_handling_classification": floor,
         "target_classification": target_classification,

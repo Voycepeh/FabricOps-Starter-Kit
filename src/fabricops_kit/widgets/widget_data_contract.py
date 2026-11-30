@@ -16,7 +16,7 @@ from time import perf_counter
 from datetime import UTC, datetime, timedelta
 from typing import Any, Mapping
 
-from fabricops_kit.config.shared import DEFAULT_CLASSIFICATION_LEVELS, GovernanceConfig, metadata_timestamp_sort_key, normalize_audit_datetime, resolve_fabric_context, validate_ai_enrichment
+from fabricops_kit.config.shared import DEFAULT_AI_ENRICHMENT, DEFAULT_CLASSIFICATION_LEVELS, GovernanceConfig, metadata_timestamp_sort_key, normalize_audit_datetime, read_governance_settings, resolve_fabric_context, resolve_sensitivity_policy, validate_ai_enrichment
 from fabricops_kit.data_contract import assess_data_sensitivity
 from fabricops_kit.data_contract import shared as contracts
 from fabricops_kit.io.shared import get_spark_session
@@ -1192,8 +1192,11 @@ def widget_data_contract(
         else:
             raise ValueError("FabricOps Metadata Lakehouse is not configured for any workspace.")
         active_workspace_id = routing_workspace_id
-    governance_config = getattr(config, "governance_config", None)
-    configured_ai = dict(getattr(governance_config, "ai_enrichment", {}) or {})
+    settings_context = {**resolved, "metadata_workspace_id": routing_workspace_id}
+    governance_config, sensitivity_publication = resolve_sensitivity_policy(config, context=settings_context)
+    authoring_settings = read_governance_settings("data_contract_widget", context=settings_context)
+    authored_ai = (authoring_settings["settings"] or DEFAULT_AI_ENRICHMENT) if authoring_settings else getattr(governance_config, "ai_enrichment", {})
+    configured_ai = dict(authored_ai or {})
     for key, override in (("model_deployment_name", ai_model),
                           ("reasoning_effort", ai_reasoning_effort), ("verbosity", ai_verbosity)):
         if override is not None:
@@ -4271,6 +4274,9 @@ def widget_data_contract(
                              "metadata_workspace_id": routing_workspace_id, "_spark_session": spark,
                              "_assessment_ai_settings": ai_enrichment, "_assessment_ai_usage": state["ai_usage"]},
                 )
+                if ("policy_version" in assessment
+                        and assessment["policy_version"] != sensitivity_publication.get("revision")):
+                    raise ValueError("The sensitivity policy changed. Reopen the Data Contract widget before staging results.")
                 assessment_state["result"] = assessment
                 label = html.escape(str(assessment["classification"] or "Unresolved"))
                 floor = html.escape(str(assessment["minimum_handling_classification"] or "Unresolved"))
@@ -4982,7 +4988,13 @@ def widget_data_contract(
         )
         sensitivity_panel = shared.form_section(
             widgets, title="Data Sensitivity Assessment",
-            children=[sensitivity_scope, sensitivity_category,
+            children=[widgets.HTML("<p>" + html.escape(
+                f"Sensitivity policy v{sensitivity_publication['revision']}"
+                if sensitivity_publication.get("revision")
+                else "Sensitivity policy from notebook settings"
+                if sensitivity_publication["source"] == "notebook"
+                else "Using FabricOps sensitivity defaults"
+            ) + "</p>"), sensitivity_scope, sensitivity_category,
                       sensitivity_linkage, sensitivity_target, sensitivity_assist, run_assessment, sensitivity_output,
                       apply_assessed_classification, apply_treatment],
         )
@@ -7191,6 +7203,14 @@ def widget_data_contract(
     selector_ai_information.value = ("<details><summary>AI-assisted authoring (optional)</summary>"
                                      + selector_ai_information.value + "</details>")
     editor_ai_information = ai_information()
+    authoring_preferences = shared.governance_settings_editor(
+        widgets, key="data_contract_widget", context=settings_context, spark=spark,
+        defaults=DEFAULT_AI_ENRICHMENT, current={**DEFAULT_AI_ENRICHMENT, **dict(authored_ai or {})},
+        publication={**(authoring_settings or {}), "source": (
+            "published" if authoring_settings and authoring_settings["settings"] is not None
+            else "notebook" if authoring_settings is None and authored_ai and authored_ai != DEFAULT_AI_ENRICHMENT else "default"
+        )}, validate=validate_ai_enrichment,
+    )
 
     open_button = widgets.Button(
         description="Open Data Contract",
@@ -7206,7 +7226,7 @@ def widget_data_contract(
 
     ai_availability = widgets.HTML(
         html.escape(ai_configuration_error) if ai_configuration_error else "" if ai_enrichment.get("enabled") else
-        "<span style='color:#666;font-size:12px;'>AI suggestions unavailable: disabled in 00_env_config.</span>"
+        "<span style='color:#666;font-size:12px;'>AI suggestions unavailable: disabled in effective settings.</span>"
     )
     change_table_button = widgets.Button(
         description="Back to datasets",
@@ -7251,7 +7271,7 @@ def widget_data_contract(
         layout=widgets.Layout(width="100%", align_items="center", gap="8px", margin="16px 0 0 0"),
     )
     selector_panel = widgets.VBox(
-        [selector, selector_ai_information, selector_actions, status],
+        [selector, selector_ai_information, authoring_preferences, selector_actions, status],
         layout=widgets.Layout(width="100%", height="auto", overflow="visible", display=""),
     )
     selector_panel.add_class("fabricops-contract-selector")

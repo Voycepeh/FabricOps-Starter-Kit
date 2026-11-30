@@ -77,6 +77,18 @@ See the [Microsoft Fabric Spark Warehouse connector documentation](https://learn
 
 ## Governance configuration
 
+Open **Sensitivity Settings** in 01 Governance to inspect, test, and publish the shared policy. Open **Settings** in the Data Steward, Data Agreement, or Data Contract widget to change its preferences. Until a settings version is published, FabricOps uses an existing explicit notebook configuration if present, then the package defaults.
+
+### Test the cumulative Fabric development branch
+
+```bash
+git fetch origin
+git switch --track origin/codex/governance-fabric-dev
+uv build --wheel --out-dir dist
+```
+
+Install the wheel from this checkout in the test Fabric Environment and start a fresh notebook session. Run **00 Environment Config** to set up routing, run **02A** once to populate the demo profiles, then open **01 Governance**. Try Sensitivity Settings and a Data Contract assessment before following Guided Demo steps 03–06. Use a test Governance Lakehouse for publishing and resetting settings versions.
+
 **Run simply → Govern deliberately → Enforce consistently.**
 
 `00_env_config` uses `ENGINEERING_WORKSPACES` and compiles `WORKSPACE_PATHS`, keyed by stable workspace ID. Store names such as Bronze, Silver and Gold are configurable aliases. Business stores belong to their Engineering workspace; Metadata always points to the same central Governance Lakehouse.

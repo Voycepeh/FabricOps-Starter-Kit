@@ -301,6 +301,7 @@ class _FakeWidgets:
     HBox = _FakeWidget
     GridBox = _FakeWidget
     Tab = _FakeWidget
+    Accordion = _FakeWidget
     Textarea = _FakeWidget
     DatePicker = _FakeWidget
     Checkbox = _FakeWidget

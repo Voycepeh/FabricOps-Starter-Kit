@@ -142,7 +142,7 @@ modify data, Contracts or classifications.
 
 `fabricops_kit/data_contract/assess_data_sensitivity.py:75`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/data_contract/assess_data_sensitivity.py#L75-L480">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/data_contract/assess_data_sensitivity.py#L75-L482">View on GitHub</a>
 </div>
 
 
