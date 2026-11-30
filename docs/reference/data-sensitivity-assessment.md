@@ -187,22 +187,6 @@ A combination rule matches when all its listed categories are present. If it spe
 
 For two or more columns tagged `quasi_identifier`, a matching Spark DataFrame lets FabricOps count rows in each group. A group below `small_group_minimum` raises the dataset assessment to the configured suspected-sensitive level even if linkage was declared absent. The default threshold is five, and larger groups can still be identifiable using other data. Without a matching DataFrame, group sizes go to review.
 
-## Tune sensitivity rules in Fabric { #turn-a-business-requirement-into-a-rule }
-
-1. In the Data Contract widget, open **Columns → Data Sensitivity Assessment → Draft a sensitivity rule**. Enter a business requirement and edit the rule JSON yourself or choose **Suggest sensitivity rule**. Fabric AI is available when AI Enrichment is enabled and `ai_endpoint_approved` is `true`. To update a seeded rule, select **Revise an existing rule** and use its category code or the same combination and linkage condition.
-2. Choose **Prepare policy JSON**, select **Test candidate policy**, then choose the relevant categories and run **Assess sensitivity** on the selected column or dataset. Compare the result with what you expect. Edit the draft and repeat the test until it behaves as intended. Candidate tests use deterministic rules.
-3. Choose **Save tested version**. FabricOps creates or appends to `misc.SENSITIVITY_RULES` in the shared Governance Lakehouse. On the first save it also records the package defaults as the seed version. Each saved version contains the full validated policy JSON. Governance can adopt a reviewed version by loading its JSON into `SENSITIVITY_POLICY` in **00 Environment Config**.
-
-Copy the candidate JSON from the widget, or retrieve it from the Lakehouse using the displayed version ID.
-
-```sql
-SELECT policy_json
-FROM misc.SENSITIVITY_RULES
-WHERE policy_version = '<version ID>'
-```
-
-For a future FabricOps defaults update, extract the tuned category or combination from `sensitivity_assessment` in that JSON. Review the rule and add a synthetic regression scenario before proposing it for the package defaults.
-
 ## Review treatment before release { #assess-treat-and-review }
 
 The calculator, notebook function, and Data Contract widget use the same assessment engine.

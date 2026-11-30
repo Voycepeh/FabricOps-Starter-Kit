@@ -1432,71 +1432,9 @@ def test_sensitive_ai_is_disabled_by_configuration(widget_runtime):
     state = widget_runtime["open"]()
     controls = state["_controls"]
     assert controls["sensitivity_assist"].disabled is True
-    assert controls["propose_sensitivity_rule"].disabled is True
     assert controls["column_description"].disabled is False
     assert "save_column_enrichment" not in controls
     assert all(not drafts for drafts in state["_column_drafts"].values())
-
-
-def test_sensitivity_rule_uses_widget_ai_and_requires_review_before_policy_export(widget_runtime, monkeypatch):
-    """Generate through Fabric AI with just intent and policy, then explicitly prepare a candidate."""
-    governance = module.GovernanceConfig(ai_enrichment={"enabled": True},
-                                         sensitivity_assessment={"ai_endpoint_approved": True})
-    widget_runtime["config"].governance_config = governance
-    calls = []
-
-    def invoke(prompt, **kwargs):
-        calls.append((prompt, kwargs))
-        return '{"rule_type":"category","category":"embargoed_fees","classification":"Confidential"}'
-
-    from fabricops_kit.widgets import enrichment_shared
-    monkeypatch.setattr(enrichment_shared, "invoke_fabric_ai", invoke)
-    controls = widget_runtime["open"]()["_controls"]
-    requirement = "Treat embargoed fee schedules as Confidential."
-    controls["sensitivity_requirement"].value = requirement
-    assert calls == []
-    assert controls["prepare_sensitivity_policy"].disabled
-    controls["propose_sensitivity_rule"].click()
-    assert len(calls) == 1
-    prompt, kwargs = calls[0]
-    assert requirement in prompt and "column_0" not in prompt
-    assert kwargs["operation"] == "sensitivity_rule_ai"
-    assert "embargoed_fees" in controls["sensitivity_rule"].value
-    assert controls["sensitivity_policy_json"].value == ""
-    controls["prepare_sensitivity_policy"].click()
-    assert "embargoed_fees" in controls["sensitivity_policy_json"].value
-    assert "embargoed_fees" not in governance.sensitivity_assessment["categories"]
-    saved = []
-    monkeypatch.setattr(module.contracts, "save_sensitivity_policy_version",
-                        lambda policy, *, seeded, **_kwargs: saved.append((policy, seeded)) or "version-a")
-
-    def assess(_profile, **kwargs):
-        assert kwargs["use_ai"] is False
-        assert kwargs["column_definitions"]["column_0"]["category"] == "embargoed_fees"
-        assert "embargoed_fees" in kwargs["policy_override"].sensitivity_assessment["categories"]
-        return {"classification": "Confidential", "minimum_handling_classification": "Confidential",
-                "scope": {"kind": "full_table"}, "human_review_required": False, "columns": [],
-                "limitations": [], "residual_risks": [], "dataset_findings": [], "recommended_treatments": []}
-
-    monkeypatch.setattr(module, "assess_data_sensitivity", assess)
-    assert controls["save_sensitivity_policy"].disabled
-    controls["preview_sensitivity_policy"].value = True
-    controls["sensitivity_category"].value = "embargoed_fees"
-    controls["run_assessment"].click()
-    assert "Candidate policy test" in controls["sensitivity_output"].value
-    assert controls["apply_treatment"].disabled
-    assert controls["apply_assessed_classification"].disabled
-    controls["save_sensitivity_policy"].click()
-    assert [seeded for _, seeded in saved] == [True, False]
-    assert "version-a" in controls["sensitivity_version_status"].value
-    controls["sensitivity_rule"].value = '{"rule_type":"category","category":"payroll","classification":"Restricted"}'
-    assert controls["sensitivity_policy_json"].value == ""
-    assert controls["save_sensitivity_policy"].disabled
-    assert not controls["preview_sensitivity_policy"].value
-    controls["prepare_sensitivity_policy"].click()
-    assert "already has a different rule" in controls["sensitivity_rule_status"].value
-    assert controls["sensitivity_policy_json"].layout.display == "none"
-    assert widget_runtime["calls"]["draft"] == []
 
 
 def test_opening_and_navigation_never_generate_ai(widget_runtime, monkeypatch):

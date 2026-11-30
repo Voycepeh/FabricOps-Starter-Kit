@@ -30,7 +30,6 @@ from fabricops_kit.widgets.enrichment_shared import (
     suggest_enrichment,
     suggest_grain_key,
     suggest_business_rule,
-    suggest_sensitivity_rule,
 )
 
 _SENSITIVE_TREATMENT_OPTIONS = (("Mask", "mask"), ("Tokenize", "tokenize"), ("Bucket numeric values", "bucket"), ("Remove column", "remove"))
@@ -898,7 +897,7 @@ def _ai_usage_html(records: list[dict[str, Any]], *, dataset_label: str = "Table
     rows = []
     labels = {"table_enrichment": f"{dataset_label} description", "column_enrichment": "Column description",
               "grain_key": "Grain and row key", "sensitive_data": "Sensitive Data",
-              "business_rule_ai": "Data Quality suggestions", "sensitivity_rule_ai": "Sensitivity rule suggestions"}
+              "business_rule_ai": "Data Quality suggestions"}
 
     def count(value: Any) -> int | None:
         if value is None or isinstance(value, bool):
@@ -1114,9 +1113,6 @@ def widget_data_contract(
     evidence. Governance can stage a reviewed column or table classification from
     this assessment, including a table result raised by combined evidence. Draft
     labels and treatments follow the existing save, freeze, and activation workflow.
-    Draft a sensitivity rule uses the business requirement and active policy to ask
-    Fabric AI for a category or dataset combination. Preparing the candidate policy
-    JSON leaves the shared Governance policy and current contract untouched.
     Sensitive Data offers Mask for categorical/text columns, Bucket for numeric
     columns, and Tokenize/Remove for either. Dates offer Tokenize/Remove; complex
     types offer Remove. Text defaults to full masking; partial preservation is optional.
@@ -3503,34 +3499,7 @@ def widget_data_contract(
         )
         apply_treatment = widgets.Button(description="Stage selected column treatment", disabled=True)
         apply_treatment.layout.width = "auto"
-        assessment_state = {"result": None, "categories": {}, "candidate": None}
-        sensitivity_requirement = widgets.Textarea(
-            value="", description="Business requirement", rows=3, continuous_update=False, disabled=not editable,
-            layout=widgets.Layout(width="100%"),
-        )
-        sensitivity_rule = widgets.Textarea(
-            value="", description="Draft rule", rows=7, continuous_update=False, disabled=not editable,
-            layout=widgets.Layout(width="100%"),
-        )
-        sensitivity_policy_json = widgets.HTML(value="", layout=widgets.Layout(width="100%", display="none"))
-        propose_sensitivity_rule = widgets.Button(
-            description="Suggest sensitivity rule",
-            disabled=not (editable and ai_available() and assessment_policy.get("ai_endpoint_approved")),
-            layout=widgets.Layout(width="auto"),
-        )
-        prepare_sensitivity_policy = widgets.Button(
-            description="Prepare policy JSON", disabled=True, layout=widgets.Layout(width="auto"),
-        )
-        replace_sensitivity_rule = widgets.Checkbox(value=False, description="Revise an existing rule", disabled=not editable)
-        preview_sensitivity_policy = widgets.Checkbox(
-            value=False, description="Test candidate policy", disabled=True, layout=widgets.Layout(display="none"),
-        )
-        save_sensitivity_policy = widgets.Button(
-            description="Save tested version", disabled=True, layout=widgets.Layout(width="auto", display="none"),
-        )
-        sensitivity_rule_status = widgets.HTML()
-        sensitivity_version_status = widgets.HTML(value="")
-        state["_ai_buttons"].append(propose_sensitivity_rule)
+        assessment_state = {"result": None, "categories": {}}
         for control in (sensitivity_scope, sensitivity_target, sensitivity_category, sensitivity_linkage):
             control.layout.width = "100%"
         for control in (
@@ -4147,9 +4116,6 @@ def widget_data_contract(
             apply_assessed_classification.disabled = True
             apply_assessed_classification.layout.display = "none"
             apply_treatment.disabled = True
-            save_sensitivity_policy.disabled = True
-            save_sensitivity_policy.layout.display = "none"
-            sensitivity_version_status.value = ""
 
         def mark_all_sensitive_stale() -> None:
             invalidate_assessment()
@@ -4209,8 +4175,6 @@ def widget_data_contract(
             render_column_ai(column_id)
 
         def selected_treatment():
-            if preview_sensitivity_policy.value:
-                return None
             assessment = assessment_state["result"] or {}
             selected_id = str(column_select.value or "")
             name = next((column["column_name"] for column in columns if column["column_id"] == selected_id), None)
@@ -4230,103 +4194,9 @@ def widget_data_contract(
                 assessment_state["categories"][cid] = change["new"]
                 invalidate_assessment()
 
-        def sensitivity_rule_input_changed(_change):
-            prepare_sensitivity_policy.disabled = not (
-                editable and sensitivity_requirement.value.strip() and sensitivity_rule.value.strip()
-            )
-            sensitivity_policy_json.value = ""
-            sensitivity_policy_json.layout.display = "none"
-            sensitivity_rule_status.value = ""
-            preview_sensitivity_policy.value = False
-            preview_sensitivity_policy.layout.display = "none"
-            preview_sensitivity_policy.disabled = True
-            assessment_state["candidate"] = None
-            save_sensitivity_policy.disabled = True
-
-        def change_sensitivity_policy_preview(change):
-            candidate = assessment_state["candidate"] if change["new"] else None
-            sensitivity_assist.disabled = not (
-                editable and ai_available() and assessment_policy.get("ai_endpoint_approved") and candidate is None
-            )
-            available = (candidate.sensitivity_assessment if candidate else assessment_policy).get("categories", {})
-            current = sensitivity_category.value
-            sensitivity_category.options = [
-                ("Unspecified", ""), *((name.replace("_", " ").capitalize(), name) for name in available)
-            ]
-            sensitivity_category.value = current if current in available else ""
-            assessment_state["categories"] = {
-                cid: category for cid, category in assessment_state["categories"].items() if category in available
-            }
-            invalidate_assessment()
-
-        @busy_action("Drafting sensitivity rule…", ai_request=True)
-        def draft_sensitivity_rule(_button):
-            if not (editable and ai_available() and assessment_policy.get("ai_endpoint_approved")):
-                return
-            sensitivity_rule_input_changed(None)
-            requirement = sensitivity_requirement.value
-            try:
-                sensitivity_rule.value = suggest_sensitivity_rule(
-                    governance_config, requirement=requirement, ai_config=ai_enrichment,
-                    replace_existing=replace_sensitivity_rule.value,
-                    spark_session=spark, usage=state["ai_usage"], runtime_context=ai_runtime_context(),
-                    operation="sensitivity_rule_ai",
-                )
-                sensitivity_rule_status.value = "<p role='status'>Review the draft and prepare the policy JSON when ready.</p>"
-            except ValueError as exc:
-                sensitivity_rule_status.value = f"<p role='status'>{html.escape(str(exc))}</p>"
-            except (TypeError, RuntimeError, ImportError) as exc:
-                message = ai_failure_message(exc, "sensitivity_rule_ai")
-                sensitivity_rule_status.value = f"<p role='status'>{html.escape(message)}</p>"
-            finally:
-                refresh_ai_usage()
-
-        def prepare_sensitivity_policy_clicked(_button):
-            if not editable or prepare_sensitivity_policy.disabled:
-                return
-            try:
-                policy = governance_config or GovernanceConfig()
-                candidate = policy.with_sensitivity_rule(
-                    sensitivity_rule.value, requirement=sensitivity_requirement.value,
-                    replace_existing=replace_sensitivity_rule.value,
-                )
-                policy_json = json.dumps(contracts.sensitivity_policy_settings(candidate), indent=2, ensure_ascii=False)
-                assessment_state["candidate"] = candidate
-                preview_sensitivity_policy.disabled = False
-                preview_sensitivity_policy.layout.display = ""
-                sensitivity_policy_json.value = (
-                    "<textarea aria-label='Candidate policy JSON' readonly rows='8' "
-                    "style='width:100%;box-sizing:border-box;'>"
-                    f"{html.escape(policy_json)}</textarea>"
-                )
-                sensitivity_policy_json.layout.display = ""
-                sensitivity_rule_status.value = (
-                    "<p role='status'>Select Test candidate policy, confirm the relevant categories, and run the assessment. "
-                    "Save the tested version when the result meets your expectations.</p>"
-                )
-            except ValueError as exc:
-                sensitivity_rule_status.value = f"<p role='status'>{html.escape(str(exc))}</p>"
-
-        @busy_action("Saving sensitivity policy version…")
-        def save_sensitivity_policy_clicked(_button):
-            candidate = assessment_state["candidate"]
-            if not editable or save_sensitivity_policy.disabled or candidate is None:
-                return
-            try:
-                runtime = ai_runtime_context()
-                contracts.save_sensitivity_policy_version(GovernanceConfig(), seeded=True, spark=spark, context=runtime)
-                version = contracts.save_sensitivity_policy_version(candidate, seeded=False, spark=spark, context=runtime)
-                sensitivity_version_status.value = f"<p role='status'>Saved candidate version <code>{html.escape(version)}</code>.</p>"
-                save_sensitivity_policy.disabled = True
-            except Exception as exc:
-                sensitivity_version_status.value = (
-                    f"<p role='status'>Could not save the candidate ({html.escape(type(exc).__name__)}). "
-                    "Check access to the Governance Lakehouse and try again.</p>"
-                )
-
         def assessed_classification_to_stage():
             assessment = assessment_state["result"]
-            if not editable or preview_sensitivity_policy.value or not assessment:
+            if not editable or not assessment:
                 return None
             scope = assessment["scope"]
             if set(assessment["limitations"]) & {"historical_profile", "standard_profile_unavailable"}:
@@ -4365,7 +4235,6 @@ def widget_data_contract(
             run_assessment.disabled = True
             invalidate_assessment()
             try:
-                candidate = assessment_state["candidate"] if preview_sensitivity_policy.value else None
                 selected_id = str(column_select.value or "")
                 single = sensitivity_scope.value == "column"
                 selection = [column for column in columns
@@ -4394,9 +4263,8 @@ def widget_data_contract(
                     {"assessment_reference": reference},
                     description=next(iter(definitions.values()))["description"] if single else table_description.value,
                     column_definitions=definitions, target_classification=sensitivity_target.value or None,
-                    use_ai=sensitivity_assist.value and candidate is None,
+                    use_ai=sensitivity_assist.value,
                     sensitive_linkage=None if single else sensitivity_linkage.value,
-                    policy_override=candidate,
                     context={**ai_runtime_context(selected_id if single else None),
                              "scope_workspace_id": resolved.get("scope_workspace_id") or routing_workspace_id,
                              "metadata_workspace_id": routing_workspace_id, "_spark_session": spark,
@@ -4428,20 +4296,17 @@ def widget_data_contract(
                 details.extend(item["code"] for item in assessment["dataset_findings"])
                 details.extend(f"{item['column_name']} · {item['parameters']['treatment']}"
                                for item in assessment["recommended_treatments"] if item.get("column_name"))
-                if sensitivity_assist.value and candidate is None:
+                if sensitivity_assist.value:
                     details.append(f"AI {assessment['ai_status'].replace('_', ' ')}")
                 rows.extend(f"<li>{html.escape(str(item).replace('_', ' '))}</li>" for item in details)
                 review = " · Review required" if assessment["human_review_required"] else ""
-                candidate_label = "<p><b>Candidate policy test</b></p>" if candidate is not None else ""
-                sensitivity_output.value = candidate_label + (
+                sensitivity_output.value = (
                     f"<p><b>{label}</b>{approved_text} · Minimum handling {floor} · {scope}{review}</p><ul>"
                     + "".join(rows) + "</ul>"
                 )
                 apply_treatment.disabled = selected_treatment() is None
                 apply_assessed_classification.disabled = assessed_classification_to_stage() is None
-                apply_assessed_classification.layout.display = "" if candidate is None else "none"
-                save_sensitivity_policy.disabled = candidate is None
-                save_sensitivity_policy.layout.display = "" if candidate is not None else "none"
+                apply_assessed_classification.layout.display = ""
                 refresh_ai_usage()
             except (ValueError, RuntimeError, TypeError) as exc:
                 sensitivity_output.value = f"<p>{html.escape(str(exc))}</p>"
@@ -4489,12 +4354,6 @@ def widget_data_contract(
         )
         run_assessment.on_click(assess_current)
         apply_assessed_classification.on_click(stage_assessed_classification)
-        propose_sensitivity_rule.on_click(draft_sensitivity_rule)
-        prepare_sensitivity_policy.on_click(prepare_sensitivity_policy_clicked)
-        save_sensitivity_policy.on_click(save_sensitivity_policy_clicked)
-        preview_sensitivity_policy.observe(change_sensitivity_policy_preview, names="value")
-        for field in (sensitivity_requirement, sensitivity_rule, replace_sensitivity_rule):
-            field.observe(sensitivity_rule_input_changed, names="value")
         apply_treatment.on_click(stage_assessed_treatment)
         column_select.observe(change_assessment_column, names="value")
         sensitivity_category.observe(change_assessment_category, names="value")
@@ -5120,16 +4979,11 @@ def widget_data_contract(
             ],
             layout=widgets.Layout(width="100%", min_width="0", gap="8px"),
         )
-        sensitivity_rule_editor = widgets.Accordion([widgets.VBox([
-            sensitivity_requirement, replace_sensitivity_rule, propose_sensitivity_rule, sensitivity_rule,
-            prepare_sensitivity_policy, sensitivity_rule_status, sensitivity_policy_json,
-        ], layout=widgets.Layout(width="100%"))], selected_index=None)
-        sensitivity_rule_editor.set_title(0, "Draft a sensitivity rule")
         sensitivity_panel = shared.form_section(
             widgets, title="Data Sensitivity Assessment",
-            children=[sensitivity_rule_editor, preview_sensitivity_policy, sensitivity_scope, sensitivity_category,
+            children=[sensitivity_scope, sensitivity_category,
                       sensitivity_linkage, sensitivity_target, sensitivity_assist, run_assessment, sensitivity_output,
-                      apply_assessed_classification, apply_treatment, save_sensitivity_policy, sensitivity_version_status],
+                      apply_assessed_classification, apply_treatment],
         )
         column_right = (
             column_header,
@@ -7253,11 +7107,6 @@ def widget_data_contract(
             "sensitivity_category": sensitivity_category, "sensitivity_target": sensitivity_target,
             "sensitivity_linkage": sensitivity_linkage,
             "sensitivity_assist": sensitivity_assist,
-            "sensitivity_requirement": sensitivity_requirement, "sensitivity_rule": sensitivity_rule,
-            "sensitivity_policy_json": sensitivity_policy_json, "sensitivity_rule_status": sensitivity_rule_status,
-            "propose_sensitivity_rule": propose_sensitivity_rule, "prepare_sensitivity_policy": prepare_sensitivity_policy,
-            "replace_sensitivity_rule": replace_sensitivity_rule, "preview_sensitivity_policy": preview_sensitivity_policy,
-            "save_sensitivity_policy": save_sensitivity_policy, "sensitivity_version_status": sensitivity_version_status,
             "mask_mode": mask_mode, "treatment_help": treatment_help,
             "bucket_mode": bucket_mode, "bucket_width": bucket_width, "bucket_origin": bucket_origin,
             "mask_start": mask_start,
@@ -7355,7 +7204,6 @@ def widget_data_contract(
             suggest_grain.disabled = not available
             accept_grain.disabled = not (available and ai_state["table"].get("grain_key"))
             resolve_business_rule.disabled = not available
-            propose_sensitivity_rule.disabled = not (available and assessment_policy.get("ai_endpoint_approved"))
 
         state["_refresh_ai_controls"] = refresh_ai_controls
         editor_roots = [node for panes in view_content.values() for pane in panes for node in pane]

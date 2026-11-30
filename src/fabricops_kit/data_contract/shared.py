@@ -2097,33 +2097,6 @@ def sensitivity_policy_fingerprint(governance):
     ).encode()).hexdigest()
 
 
-def sensitivity_policy_settings(governance):
-    """Return portable policy settings that preserve the exact reviewed category list."""
-    return {
-        "classification_levels": governance.classification_levels,
-        "sensitivity_assessment": {**governance.sensitivity_assessment, "include_default_categories": False},
-    }
-
-
-def save_sensitivity_policy_version(governance, *, seeded, spark, context):
-    """Append one content-addressed policy version to the shared Governance Lakehouse."""
-    settings = sensitivity_policy_settings(governance)
-    fingerprint = sensitivity_policy_fingerprint(governance)
-    schema = build_metadata_schema(
-        "SENSITIVITY_RULES",
-        [("policy_version", "string", False), ("policy_json", "string", False),
-         ("seeded", "boolean", False), ("saved_at", "timestamp", False)],
-    )
-    row = {"policy_version": fingerprint, "policy_json": json.dumps(settings, ensure_ascii=False),
-           "seeded": seeded, "saved_at": datetime.now(UTC)}
-    write_lakehouse_table(
-        spark.createDataFrame([row], schema=schema), "SENSITIVITY_RULES",
-        store="Metadata", schema="misc", mode="append", verbose=False,
-        options={"txnAppId": f"sensitivity-policy:{fingerprint}", "txnVersion": "0"}, context=context,
-    )
-    return fingerprint
-
-
 def _ai_usage_schema() -> Any:
     """Define the standalone widget telemetry table, outside canonical Metadata setup."""
     audit = audit_schema_fields()

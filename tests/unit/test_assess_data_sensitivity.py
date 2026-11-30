@@ -6,7 +6,6 @@ from itertools import product
 from types import SimpleNamespace
 
 import pytest
-import json
 
 from fabricops_kit import GovernanceConfig, assess_data_sensitivity
 from fabricops_kit.data_contract import shared
@@ -570,93 +569,15 @@ def test_category_only_custom_combination_still_applies():
     assert result["dataset_findings"][0]["code"] == "sensitive_combination"
 
 
-def test_business_requirement_draft_can_be_adopted_as_policy():
-    """Validate a candidate before the engine uses its new category."""
-    policy = GovernanceConfig()
-    requirement = "Treat licence fee schedules under an embargo as Confidential."
-    draft = '{"rule_type":"category","category":"embargoed_licence_fees","classification":"Confidential"}'
-    candidate = policy.with_sensitivity_rule(draft, requirement=requirement)
-    assert "embargoed_licence_fees" not in policy.sensitivity_assessment["categories"]
-    assert candidate.sensitivity_assessment["categories"]["embargoed_licence_fees"]["requirement"] == requirement
-    context = {"config": SimpleNamespace(governance_config=candidate), "scope_workspace_id": "test"}
-    result = assess_data_sensitivity(
-        _profile("licence_fee"), column_definitions={"licence_fee": {"category": "embargoed_licence_fees"}},
-        context=context,
-    )
-    assert result["classification"] == "Confidential"
-    assert requirement not in repr(result)
-
-
-def test_candidate_can_revise_a_seeded_rule_and_round_trip_through_version_storage(monkeypatch):
-    """Assess a candidate independently and use the same version ID for retries and export."""
-    base = GovernanceConfig()
-    candidate = base.with_sensitivity_rule(
-        {"rule_type": "category", "category": "internal_budget", "classification": "Confidential"},
-        requirement="Limit access to planned budgets.", replace_existing=True,
-    )
+def test_policy_override_applies_only_to_one_assessment():
+    """An explicit policy changes the assessed class without replacing the defaults."""
+    candidate = GovernanceConfig(sensitivity_assessment={
+        "categories": {"internal_budget": {"classification": "Confidential"}},
+    })
     definitions = {"amount": {"category": "internal_budget"}}
-    assert assess_data_sensitivity(_profile("amount"), column_definitions=definitions)["classification"] == "Restricted"
     result = assess_data_sensitivity(_profile("amount"), column_definitions=definitions, policy_override=candidate)
     assert result["classification"] == "Confidential"
-
-    writes = []
-    monkeypatch.setattr(shared, "write_lakehouse_table",
-                        lambda rows, table, **kwargs: writes.append((rows, table, kwargs)))
-    spark = SimpleNamespace(createDataFrame=lambda rows, **_: rows)
-    for _ in range(2):
-        version = shared.save_sensitivity_policy_version(candidate, seeded=False, spark=spark, context={})
-        assert version == result["policy_fingerprint"]
-    rows, table, kwargs = writes[0]
-    assert table == "SENSITIVITY_RULES" and kwargs["schema"] == "misc"
-    assert kwargs["options"] == writes[1][2]["options"]
-    assert not rows[0]["seeded"]
-    restored = GovernanceConfig(**json.loads(rows[0]["policy_json"]))
-    assert shared.sensitivity_policy_fingerprint(restored) == version
-
-
-def test_business_requirement_can_document_an_existing_linkage_rule():
-    """Retain the business requirement without duplicating a seeded combination."""
-    policy = GovernanceConfig()
-    requirement = "Protect identifiable employment statistics."
-    draft = {"rule_type": "combination", "categories": ["institutional_identifier",
-                                                        "deidentified_employment_statistics"],
-             "classification": "Confidential", "requires_linkage": True}
-    candidate = policy.with_sensitivity_rule(draft, requirement=requirement)
-    combinations = candidate.sensitivity_assessment["combinations"]
-    assert len(combinations) == len(policy.sensitivity_assessment["combinations"])
-    assert [rule["classification"] for rule in combinations if rule.get("requirement") == requirement] == ["Confidential"]
-
-
-def test_rule_revision_replaces_only_the_existing_combination_condition():
-    """Treat categories and linkage as the identity of the rule being revised."""
-    policy = GovernanceConfig()
-    draft = {"rule_type": "combination", "categories": ["institutional_identifier",
-                                                        "deidentified_employment_statistics"],
-             "classification": "Restricted", "requires_linkage": True}
-    candidate = policy.with_sensitivity_rule(draft, requirement="Revised rule.", replace_existing=True)
-    combinations = candidate.sensitivity_assessment["combinations"]
-    assert len(combinations) == len(policy.sensitivity_assessment["combinations"])
-    assert [rule["classification"] for rule in combinations if rule.get("requirement") == "Revised rule."] == ["Restricted"]
-    with pytest.raises(ValueError, match="No existing rule"):
-        policy.with_sensitivity_rule({**draft, "requires_linkage": False}, requirement="Revised rule.",
-                                     replace_existing=True)
-
-
-@pytest.mark.parametrize(("draft", "message"), [
-    (None, "could not express"),
-    ('{"rule_type":"category","classification":"Restricted","classification":"Confidential"}', "Duplicate JSON"),
-    ({"rule_type": "category", "category": "new_category", "classification": "Invented"}, "configured classification"),
-    ({"rule_type": "category", "category": "payroll", "classification": "Restricted"}, "already has a different rule"),
-    ({"rule_type": "category", "category": "payroll", "classification": "Confidential", "sql": "SELECT 1"},
-     "category draft supports"),
-    ({"rule_type": "combination", "categories": ["institutional_identifier", "deidentified_employment_statistics"],
-      "classification": "Restricted", "requires_linkage": True}, "Conflicting classifications"),
-])
-def test_sensitivity_rule_drafts_reject_invalid_or_conflicting_proposals(draft, message):
-    """Use the same policy checks for AI drafts and handwritten rules."""
-    policy = GovernanceConfig()
-    with pytest.raises(ValueError, match=message):
-        policy.with_sensitivity_rule(draft, requirement="Example requirement.")
+    assert assess_data_sensitivity(_profile("amount"), column_definitions=definitions)["classification"] == "Restricted"
 
 
 def test_policy_consolidates_duplicate_combinations_and_rejects_conflicting_outcomes():
