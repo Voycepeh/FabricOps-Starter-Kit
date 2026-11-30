@@ -43,9 +43,7 @@ def test_dataframe_only_profiles_without_metadata_writes_and_prints(spark_sessio
 
     result = profile_table(dataframe=source, frequency_enabled=True, frequency_columns=["status"])
 
-    assert {"profile", "frequency_profile", "row_count"} <= set(result)
-    assert result["profile_scope"] == "supplied_dataframe"
-    assert "table_id" not in result["assessment_reference"]
+    assert set(result) == {"profile", "frequency_profile", "row_count"}
     assert _rows(result["profile"])["amount"]["ROW_COUNT"] == 3
     frequency = result["frequency_profile"].collect()
     assert {(row.VALUE, row.FREQUENCY_COUNT) for row in frequency} == {(None, 1), ("A", 2)}
@@ -108,6 +106,13 @@ def test_dataframe_plus_identity_does_not_reread(spark_session, monkeypatch, cap
     result = profile_table(dataframe=source, table_id=identity["table_id"], frequency_columns=[])
 
     assert result["profile"].count() == 1
+    assert result["profile_scope"] == "supplied_dataframe"
+    assert result["assessment_reference"] == {
+        "profile_subject": "supplied_dataframe",
+        "table_id": identity["table_id"],
+        "asset_type": "TABLE",
+        "asset_workspace_id": "remote",
+    }
     assert canonical.call_args.kwargs["workspace_id"] == "remote"
     assert canonical.call_args.kwargs["active_workspace_id"] == "dev"
     output = capsys.readouterr().out
