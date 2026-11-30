@@ -14,7 +14,7 @@
 !!! note "First run: Observe for Governance"
     Run the complete initial Ungoverned run, ending with `pipeline_result = finalize_pipeline(pipeline)`. Read and Write calculate due profiles automatically; a successful Ungoverned execution publishes the target and persists source and target observations in workspace-scoped Catalogue/profile metadata for Data Contract authoring. It does not grant Governance approval. Governed execution continues to profile persisted targets after successful publication. No manual profiling calls or duplicated observation coordinates are needed.
 
-    Author and freeze global Contracts in `01_governance`, validate them in Dry Run where useful, then activate exact versions for that workspace. An Ungoverned run cannot activate itself, and it cannot write a target that is already governed. In Governance, set the two target Contract Processing strategies to **SCD1** and **SCD2**, with `product_id` as the key. For SCD2 use `modified_datetime` as the effective column and track `product_category` and `list_price`, matching the notebook Write parameters.
+    Author and save Contracts in `01_governance`, validate them in Dry Run where useful, then activate the exact versions for that workspace. An Ungoverned run cannot activate itself, and it cannot write a target that is already governed. In Governance, set the two target Contract Processing strategies to **SCD1** and **SCD2**, with `product_id` as the key. For SCD2 use `modified_datetime` as the effective column and track `product_category` and `list_price`, matching the notebook Write parameters.
 
 <div class="fabricops-section-banner" markdown="1">
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-carrying.png" alt="" loading="lazy">
@@ -217,4 +217,4 @@ The Read block displays the rows returned by the source Read. Both SCD Write pre
 
 Run Day 1, Day 2 and Day 3 in order. Do not restart Day 1 against targets containing later-day SCD history. Repeated Writes for the same day must preserve current rows and avoid duplicate versions; inspect the persisted target and publication receipts if those invariants fail. Keep accepted Processing State and its corresponding business targets together. For a complete replay, stop current/earlier demo executions and run the single reset cell with `RESET_DEMO = True` in [00C](00C-prepare-demo-data-with-fabricops-io.md#reset-rerun-and-validate-a-package) and wait for `RESET COMPLETE`. Start fresh scenario sessions, set both 02B and 02C to `DEMO_DAY = 1`, and repeat the engineering sequence. Governance and deployment history are retained; only demo processing progress and profile snapshots are cleared. Never delete the SCD targets or checkpoints separately.
 
-**Continue the main Guided Demo:** [Step 3. Author and freeze the Data Contract](03-author-and-freeze-data-contract.md)
+**Continue the main Guided Demo:** [Step 3. Author the Data Contract](03-author-and-freeze-data-contract.md)

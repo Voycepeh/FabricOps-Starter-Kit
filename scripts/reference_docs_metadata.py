@@ -1468,7 +1468,7 @@ PUBLIC_SYMBOL_DOCS = [
  'use_when': 'Call after setup_notebook() and before Read, Transform and Write. FabricOps resolves the logical Pipeline ID internally from the current notebook and Registry.',
  'related_functions': ['setup_notebook', 'finalize_pipeline', 'widget_data_contract', 'orchestrate_read', 'orchestrate_write'],
  'return_interpretation': 'Returns a context-local session exposing the Registry-resolved logical Pipeline ID, optional Dry Run Contract preview and execution reporting. finalize_pipeline records completion; interrupted runs remain incomplete. Governed is blocked pending signed-in Fabric validation.',
- 'expanded_purpose': 'Reuse initialized notebook configuration without rerunning 00_env_config. Dry Run may preview selected frozen Contracts. Ungoverned publishes without activated Contracts but cannot write protected assets. Governed cannot start until signed-in Fabric validation is integrated.',
+ 'expanded_purpose': 'Reuse initialized notebook configuration without rerunning 00_env_config. Dry Run can validate selected saved drafts and frozen Contracts. Ungoverned publishes without activated Contracts but cannot write protected assets. Governed cannot start until signed-in Fabric validation is integrated.',
  'common_failure_causes': ['Missing, failed or outdated setup_notebook() initialization.', 'Invalid frozen contract selections.', 'Missing explicit persistent Pipeline ID or pending Governed deployment verification.']},
 
 

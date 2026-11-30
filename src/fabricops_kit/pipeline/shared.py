@@ -2920,7 +2920,7 @@ def _select_table_guardrail_rule(rules_df, *, guardrail_type: str, dataset_name:
     return candidates[0]
 
 def _contract_payload(row: dict[str, Any]) -> dict[str, Any]:
-    """Return and minimally validate one frozen Data Contract payload."""
+    """Return and minimally validate one Data Contract payload."""
     try:
         payload = migrate_asset_references(json.loads(str(row.get("contract_payload_json") or "")))
     except (TypeError, json.JSONDecodeError) as exc:
@@ -2938,6 +2938,15 @@ def _contract_payload(row: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
+def dry_run_contract_snapshot(row: dict[str, Any]) -> dict[str, Any]:
+    """Use the activation payload for a draft without freezing the stored revision."""
+    if str(row.get("status") or "").lower() == "draft":
+        from fabricops_kit.data_contract.shared import freeze_contract_record
+
+        row = {**freeze_contract_record(draft=row, audit={}), "status": "draft"}
+    return {**row, "contract_payload": _contract_payload(row)}
+
+
 def resolve_data_contract_version(
     config,
     active_workspace_id: str,
@@ -2947,8 +2956,9 @@ def resolve_data_contract_version(
     *,
     spark_session=None,
     context: Mapping[str, Any] | None = None,
+    allow_draft: bool = False,
 ) -> dict[str, Any]:
-    """Resolve and validate one exact immutable Data Contract version."""
+    """Resolve an exact Data Contract, allowing saved draft snapshots for Dry Run."""
     try:
         requested_version = int(contract_version)
     except (TypeError, ValueError) as exc:
@@ -2985,7 +2995,10 @@ def resolve_data_contract_version(
         raise ValueError(
             f"Data Contract {contract_id!r} version {requested_version} does not belong to table_id {table_id!r}."
         )
-    if str(row.get("status") or "").strip().lower() != "frozen":
+    status = str(row.get("status") or "").strip().lower()
+    if allow_draft and status == "draft":
+        return dry_run_contract_snapshot(row)
+    if status != "frozen":
         raise ValueError(f"Data Contract {contract_id!r} version {requested_version} must be frozen before validation.")
     row["contract_payload"] = _contract_payload(row)
     return row
@@ -5965,7 +5978,7 @@ def build_pipeline_execution_plan(*, execution_mode, sources, targets, selection
             raise ValueError("Select exact contract_id/contract_version or explicit no_contract=True.")
         selected = resolve_data_contract_version(
             config, active_workspace_id, table_id, choice["contract_id"], choice["contract_version"],
-            spark_session=spark_session, context=runtime,
+            spark_session=spark_session, context=runtime, allow_draft=execution_mode == "dry_run",
         )
         validate_contract_definitions(selected["contract_payload"])
         contract_guardrail_rows(selected, workspace_id=active_workspace_id, table_id=table_id)
@@ -7156,7 +7169,7 @@ class PipelineSession:
         self.sources = []
         self.choices = {}
         self.selected_contracts = {}
-        self.frozen_rows = []
+        self.contract_rows = []
         self.controls = []
         self.reviews = {}
         self.report = None
@@ -7192,7 +7205,7 @@ class PipelineSession:
             raise
 
     def select_contract(self, table_id, contract_id=None, contract_version=None, *, no_contract=False):
-        """Freeze explicit exact contract choices before data operations start."""
+        """Pin explicit contract choices before data operations start."""
         if self.closed or self.plan.evidence["operations"] or self.plan.execution_mode not in {"dry_run"}:
             raise RuntimeError("Contract choices are locked; they are available only before a Dry Run starts.")
         if no_contract:
@@ -7201,13 +7214,14 @@ class PipelineSession:
             self.selected_contracts.pop(table_id, None)
             self.choices[table_id] = {"no_contract": True}
         else:
-            matches = [row for row in self.frozen_rows if participant_id(row) == table_id
+            matches = [row for row in self.contract_rows if participant_id(row) == table_id
                        and row["contract_id"] == contract_id and row["contract_version"] == contract_version]
             if not matches and self.shell is None:
                 matches = [resolve_data_contract_version(self.plan.runtime_context["config"], self.plan.workspace_id,
-                    table_id, contract_id, contract_version, spark_session=self.spark, context=self.plan.runtime_context)]
+                    table_id, contract_id, contract_version, spark_session=self.spark, context=self.plan.runtime_context,
+                    allow_draft=True)]
             if len(matches) != 1:
-                raise ValueError("Select an available exact frozen contract version.")
+                raise ValueError("Select an available exact saved Data Contract version.")
             self.selected_contracts[table_id] = dict(matches[0])
             self.choices[table_id] = {"contract_id": contract_id, "contract_version": contract_version}
         self.refresh()
@@ -7256,10 +7270,13 @@ class PipelineSession:
                         else:
                             selected = resolve_data_contract_version(self.plan.runtime_context["config"], self.plan.workspace_id,
                                 table_id, choice["contract_id"], choice["contract_version"],
-                                spark_session=self.spark, context=self.plan.runtime_context)
+                                spark_session=self.spark, context=self.plan.runtime_context, allow_draft=True)
                             reviewed = self.selected_contracts.get(table_id, {})
-                            if reviewed.get("contract_payload_json") is not None and reviewed["contract_payload_json"] != selected["contract_payload_json"]:
-                                raise RuntimeError("Frozen contract changed since selection; start a new execution.")
+                            reviewed_payload = reviewed.get("contract_payload_json")
+                            if reviewed.get("status") == "draft" and "contract_payload" not in reviewed:
+                                reviewed_payload = dry_run_contract_snapshot(reviewed)["contract_payload_json"]
+                            if reviewed_payload is not None and reviewed_payload != selected["contract_payload_json"]:
+                                raise RuntimeError("Data Contract changed since selection; start a new execution.")
                             from fabricops_kit.data_contract.shared import validate_contract_definitions
                             validate_contract_definitions(selected["contract_payload"])
                             contract_guardrail_rows(selected, workspace_id=self.plan.workspace_id, table_id=table_id)
@@ -7435,7 +7452,7 @@ def start_pipeline_session(pipeline_mode, *, inspector=None):
     session = PipelineSession(plan, spark, inspector=inspector)
     try:
         if shell is not None:
-            with startup.phase("form_loading", "Loading optional frozen Data Contracts…" if pipeline_mode == "Dry Run" else "Preparing pipeline controls…"):
+            with startup.phase("form_loading", "Loading optional saved Data Contracts…" if pipeline_mode == "Dry Run" else "Preparing pipeline controls…"):
                 from fabricops_kit.widgets.shared import require_ipywidgets, form_page
                 widgets = require_ipywidgets()
                 session.report = widgets.HTML()
@@ -7444,10 +7461,10 @@ def start_pipeline_session(pipeline_mode, *, inspector=None):
                     rows = read_lakehouse_table("METADATA_DATA_CONTRACT", store="Metadata",
                         schema=metadata_table_physical_schema(config, "METADATA_DATA_CONTRACT"),
                         context={**(runtime or {}), "_spark_session": spark}).collect()
-                    session.frozen_rows = [_row_to_dict(row) for row in rows if str(_row_to_dict(row).get("status", "")).lower() == "frozen"]
-                    for table_id in sorted({participant_id(row) for row in session.frozen_rows}):
-                        versions = [row for row in session.frozen_rows if participant_id(row) == table_id]
-                        options = [("No Contract", "")] + [(f"{row.get('contract_name') or row['contract_id']} · v{row['contract_version']}",
+                    session.contract_rows = [row for item in rows if (row := _row_to_dict(item)).get("status") in {"draft", "frozen"}]
+                    for table_id in sorted({participant_id(row) for row in session.contract_rows}):
+                        versions = [row for row in session.contract_rows if participant_id(row) == table_id]
+                        options = [("No Contract", "")] + [(f"{row.get('contract_name') or row['contract_id']} · v{row['contract_version']} · {row['status'].title()}",
                             f"{row['contract_id']}\n{row['contract_version']}") for row in versions]
                         payload = _contract_payload(versions[0])
                         label = payload.get("source", {}).get("relative_path") or payload.get("table", {}).get("table_name") or versions[0].get("contract_name") or "Dataset"

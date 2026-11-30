@@ -567,3 +567,52 @@ def test_file_authorization_survives_export_and_independent_policy_review(author
     changed['manifest']['file_authorizations'][0]['contract_version'] = 2
     with pytest.raises(ValueError, match='exact frozen file Contract'):
         POLICY_REVIEW(resign(changed), context=authority.gov)
+
+
+def test_file_draft_dry_run_exports_before_activation_and_requires_the_same_revision(authority, deployment_io, monkeypatch):
+    """Export the tested file snapshot without an active Contract, then enforce its digest."""
+    from fabricops_kit.data_contract.shared import file_source_identity, freeze_contract_record
+    from fabricops_kit.io import shared as io
+    from fabricops_kit.pipeline.shared import PipelineSession, dry_run_contract_snapshot, pipeline_physical_bindings
+    from tests.unit.test_activated_pipeline import contract_candidate
+
+    source = file_source_identity(asset_workspace_id="dev", item_id="files", relative_path="orders.csv", file_format="csv")
+    table_id = source["table_id"]
+    draft = dict(contract_id="files", contract_version=1, table_id=table_id, asset_type="FILE", status="draft",
+                 contract_payload_json=canonical_pipeline_json({"source": source, "table": {"table_id": table_id, "columns": []},
+                     "enrichment": {"table": [], "columns": []}, "guardrails": []}))
+    snapshot = dry_run_contract_snapshot(draft)
+    digest = service.hashlib.sha256(snapshot["contract_payload_json"].encode()).hexdigest()
+    binding = pipeline_physical_bindings({table_id: source}, config={}, workspace_id="DEV")[table_id]
+    op = {**operation(role="source", table=table_id, workspace="dev"), "asset_type": "FILE",
+          "operation_key": "source:Bronze/Files/orders.csv", "destination": binding, "requested_schema": None,
+          "contract_id": "files", "contract_version": 1, "payload_sha256": digest}
+    candidate = package_candidate()
+    run_op = {**candidate["dry_run"]["operations"][0], **op}
+    run_op.pop("requested_schema")
+    candidate["dry_run"]["operations"] = [run_op]
+    plan = SimpleNamespace(plan_id="dry-run", pipeline_id=PIPELINE_ID, workspace_id="DEV", notebook_id=PIPELINE_ID,
+        execution_mode="dry_run", runtime_context=authority.eng, contracts_json=canonical_pipeline_json({table_id: snapshot}),
+        evidence={"notebook_snapshot": base64.b64decode(candidate["executed_notebook_base64"]),
+            "pipeline_parameters": candidate["manifest"]["parameters"], "final_result": candidate["dry_run"], "sealed": True,
+            "operations": {op["operation_key"]: op}})
+    session = object.__new__(PipelineSession)
+    session.plan = plan
+    deployment_io.saved[PIPELINE_ID] = plan.evidence["notebook_snapshot"]
+    monkeypatch.setattr(service, "resolve_promoted_operations", lambda operations, **kw: operations)
+    monkeypatch.setattr(io, "resolve_configured_file_path", lambda *a, **kw:
+        (SimpleNamespace(workspace_id="dev", item_id="files"), "orders.csv", "unused"))
+
+    exported = service.export_pipeline_submission(session, destination_workspace_id="dev", context=authority.eng)
+    assert exported["contracts"][table_id]["status"] == "draft"
+    assert exported["manifest"]["file_authorizations"][0]["payload_sha256"] == digest
+
+    activation = {**contract_candidate("dev"), "table_id": table_id, "asset_type": "FILE", "contract_id": "files",
+                  "payload_sha256": digest, "destination_json": canonical_pipeline_json(source)}
+    authority.tables[service.ACTIVATION_TABLE] = [activation]
+    authority.tables["METADATA_DATA_CONTRACT"] = [freeze_contract_record(draft=draft, audit={})]
+    assert POLICY_REVIEW(exported, context=authority.gov)[table_id]["payload_sha256"] == digest
+    activation["payload_sha256"] = "a" * 64
+    monkeypatch.setattr(service, "reviewed_contracts", lambda *a, **kw: {table_id: draft})
+    with pytest.raises(ValueError, match="differs from the tested revision"):
+        POLICY_REVIEW(exported, context=authority.gov)

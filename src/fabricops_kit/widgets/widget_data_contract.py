@@ -1090,7 +1090,7 @@ def widget_data_contract(
     Long operations show an animated progress indicator and record elapsed seconds in
     ``_operation_timings``. Spark stays on the notebook thread. Text authoring updates
     on blur or Enter, while searches remain live. Full Review content is built on demand.
-    Save and Freeze validate pending editor input through both buttons and returned actions.
+    Save validates pending editor input. Freeze is part of Governance activation.
     Optional AI request failures do not block valid manually authored contracts.
     Manual Completeness, Uniqueness, Value Set, Range, and Pattern authoring can
     stage the same configuration as one independent rule per selected column.
@@ -1276,7 +1276,7 @@ def widget_data_contract(
                     candidates = [controls.get(key) for key in (
                         "top_nav", "table", "workspace_select", "store_select", "contract", "column_select",
                         "open", "save_data_contract", "discard_data_contract",
-                        "freeze", "freeze_confirm", "change_table", "confirm_exit_discard",
+                        "change_table", "confirm_exit_discard",
                         "confirm_discard_data_contract",
                     )] + state["_ai_buttons"]
                     seen = set()
@@ -1705,6 +1705,7 @@ def widget_data_contract(
         )
         state["contracts"] = latest["contracts"]
         select(str(state["dataset_id"]), int(state["contract_version"]))
+        render()
         return result
 
     state.update(
@@ -1923,7 +1924,7 @@ def widget_data_contract(
             return
         row = current["contract"]
         editable = str(row.get("status") or "").lower() == "draft"
-        table_exit_row.layout.display = ""
+        table_exit_row.layout.display = "none" if editable else ""
         enrichments, guardrails = current_rows()
 
         def session_guardrails() -> list[dict[str, Any]]:
@@ -6901,7 +6902,7 @@ def widget_data_contract(
             discard_contract_button = widgets.Button(
                 description="Discard",
                 layout=widgets.Layout(width="auto", min_width="110px"),
-                tooltip="Discard unsaved edits and return to the saved draft",
+                tooltip="Discard unsaved edits and return to datasets",
             )
             confirm_discard_contract = widgets.Button(
                 description="Discard unsaved changes",
@@ -6925,82 +6926,10 @@ def widget_data_contract(
                     display="none", gap="8px",
                 ),
             )
-            pending_engineering_review = any(
-                str(rule.get("rule_type") or "") == "custom_expression"
-                and rule.get("is_active", True)
-                and bool(_parameters(rule).get("engineering_review_required", True))
-                and str(_parameters(rule).get("engineering_review_status") or "pending").lower()
-                != "approved"
-                for rule in session_guardrails()
-            )
-            freeze_button = widgets.Button(
-                description=f"Freeze v{row['contract_version']}…",
-                disabled=pending_engineering_review,
-                layout=widgets.Layout(width="auto", min_width="130px"),
-                tooltip="Validate and make this version immutable; confirmation required",
-            )
-            freeze_confirm = widgets.VBox(layout=widgets.Layout(display="none"))
-            freeze_cancel = widgets.Button(description="Cancel")
-            freeze_confirm_message = widgets.HTML()
-            freeze_confirm_button = widgets.Button(button_style="primary")
-            freeze_confirm.children = (
-                freeze_confirm_message,
-                widgets.HBox(
-                    [freeze_cancel, freeze_confirm_button],
-                    layout=widgets.Layout(gap="8px"),
-                ),
-            )
-
             def save_contract_clicked(_button: Any) -> None:
                 try:
                     save_data_contract_session()
                 except (TypeError, ValueError, RuntimeError) as exc:
-                    set_status(str(exc), error=True)
-
-            def freeze_clicked(_button: Any) -> None:
-                pending_review = any(
-                    str(rule.get("rule_type") or "") == "custom_expression"
-                    and rule.get("is_active", True)
-                    and bool(_parameters(rule).get("engineering_review_required", True))
-                    and str(_parameters(rule).get("engineering_review_status") or "pending").lower()
-                    != "approved"
-                    for rule in session_guardrails()
-                )
-                if pending_review:
-                    set_status(
-                        "Complete Engineering review for all active Custom Expression Data Quality rules before freezing.",
-                        error=True,
-                    )
-                    return
-                if state.get("dirty"):
-                    freeze_confirm_message.value = (
-                        f"<b>Save and freeze Data Contract v{row['contract_version']}?</b><br>"
-                        "Your staged changes will be saved first, then this version will become immutable. "
-                        "Further changes require a new contract version."
-                    )
-                    freeze_confirm_button.description = f"Save & Freeze v{row['contract_version']}"
-                else:
-                    freeze_confirm_message.value = (
-                        f"<b>Freeze Data Contract v{row['contract_version']}?</b><br>"
-                        "This version will become immutable. Further changes require a new contract version."
-                    )
-                    freeze_confirm_button.description = f"Freeze v{row['contract_version']}"
-                freeze_confirm.layout.display = ""
-
-            def freeze_cancel_clicked(_button: Any) -> None:
-                freeze_confirm.layout.display = "none"
-
-            @busy_action("Saving and freezing Data Contract…")
-            def freeze_confirm_clicked(_button: Any) -> None:
-                try:
-                    freeze_confirm_button.disabled = True
-                    if state.get("dirty"):
-                        save_data_contract_session(return_to_selector_after=False)
-                    freeze()
-                    render()
-                    set_status(f"Data Contract v{row['contract_version']} is FROZEN.")
-                except (TypeError, ValueError, RuntimeError) as exc:
-                    freeze_confirm_button.disabled = False
                     set_status(str(exc), error=True)
 
             def discard_contract_clicked(_button: Any) -> None:
@@ -7026,11 +6955,8 @@ def widget_data_contract(
             discard_contract_button.on_click(discard_contract_clicked)
             confirm_discard_contract.on_click(confirm_discard_contract_clicked)
             cancel_discard_contract.on_click(cancel_discard_contract_clicked)
-            freeze_button.on_click(freeze_clicked)
-            freeze_cancel.on_click(freeze_cancel_clicked)
-            freeze_confirm_button.on_click(freeze_confirm_clicked)
-            action_buttons = shared.action_row(widgets, [save_contract_button, discard_contract_button, freeze_button])
-            sidebar_actions.children = (action_buttons, discard_contract_confirm, freeze_confirm)
+            action_buttons = shared.action_row(widgets, [save_contract_button, discard_contract_button])
+            sidebar_actions.children = (action_buttons, discard_contract_confirm)
 
             sidebar_actions.layout.display = ""
         else:
@@ -7193,8 +7119,6 @@ def widget_data_contract(
             "discard_data_contract_confirm": discard_contract_confirm,
             "confirm_discard_data_contract": confirm_discard_contract,
             "cancel_discard_data_contract": cancel_discard_contract,
-            "freeze": freeze_button if editable else None,
-            "freeze_confirm": freeze_confirm_button if editable else None,
         })
 
         def refresh_ai_controls() -> None:
@@ -7518,7 +7442,7 @@ def widget_data_contract(
     render()
     page = shared.form_page(
         widgets, title="Data Contract", tone="governance",
-        description="Select, author, review, and freeze one governed dataset contract.",
+        description="Select, author, and review a governed dataset contract.",
         children=[selector_panel, editor_shell],
     )
     page.layout.height = "auto"
