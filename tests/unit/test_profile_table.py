@@ -11,7 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from fabricops_kit import profile_table
+from fabricops_kit import assess_data_sensitivity, profile_table
 
 
 def _rows(dataframe):
@@ -25,7 +25,9 @@ def test_profile_table_public_signature_and_removed_symbols():
 
     assert str(inspect.signature(profile_table)) == (
         "(*, dataframe=None, store: 'str | None' = None, schema: 'str | None' = None, "
-        "table_name: 'str | None' = None, table_id: 'str | None' = None, grain_discovery_enabled: 'bool' = False, grain_discovery_max_columns: 'int' = 3, grain_discovery_max_candidates: 'int' = 8, frequency_columns=None, "
+        "table_name: 'str | None' = None, table_id: 'str | None' = None, relative_path: 'str | None' = None, "
+        "file_format: 'str | None' = None, read_options: 'dict[str, Any] | None' = None, "
+        "grain_discovery_enabled: 'bool' = False, grain_discovery_max_columns: 'int' = 3, grain_discovery_max_candidates: 'int' = 8, frequency_columns=None, "
         "frequency_enabled: 'bool' = False, frequency_top_n: 'int | None' = 5, frequency_max_distinct_percent: 'float | None' = 80.0, "
         "context=None, verbose: 'bool' = True)"
     )
@@ -68,12 +70,56 @@ def test_dataframe_only_raw_file_shape_does_not_invent_identity(spark_session):
     assert result["frequency_profile"] is None
 
 
+def test_profile_and_assess_lakehouse_file_with_the_same_coordinates(spark_session, monkeypatch, tmp_path, capsys):
+    """Use the Spark CSV reader and preserve a FILE selection without metadata writes."""
+    pipeline = importlib.import_module("fabricops_kit.pipeline.shared")
+    assessment = importlib.import_module("fabricops_kit.data_contract.assess_data_sensitivity")
+    csv_reader = importlib.import_module("fabricops_kit.io.read_lakehouse_csv")
+    io = importlib.import_module("fabricops_kit.io.shared")
+    source = tmp_path / "orders.csv"
+    source.write_text("contact;amount\ncustomer@example.test;20\n", encoding="utf-8")
+
+    def resolve_file(store, path, *, context):
+        assert (store, path) == ("Bronze", "incoming/orders.csv")
+        return Mock(kind="lakehouse", workspace_id="source-workspace", item_id="lakehouse"), path, str(source)
+
+    monkeypatch.setattr(io, "resolve_configured_file_path", resolve_file)
+    monkeypatch.setattr(csv_reader, "resolve_configured_file_path", resolve_file)
+    monkeypatch.setattr(pipeline, "write_lakehouse_table", lambda *a, **k: pytest.fail("must not write"))
+    monkeypatch.setattr(assessment, "assessment_contract_evidence", lambda *a: {})
+    context = {"config": Mock(governance_config=None), "scope_workspace_id": "dev", "_spark_session": spark_session}
+    coordinates = {"store": "Bronze", "relative_path": "incoming/orders.csv", "file_format": "csv",
+                   "read_options": {"sep": ";", "inferSchema": True}}
+    profile = profile_table(**coordinates, frequency_enabled=True, frequency_columns=["contact"], context=context)
+    assert _rows(profile["profile"])["amount"]["DATA_TYPE"] == "int"
+    assert profile["frequency_profile"].first().VALUE == "customer@example.test"
+    assert profile["assessment_reference"]["table_id"].startswith("file:")
+    capsys.readouterr()
+
+    direct = assess_data_sensitivity(**coordinates, context=context)
+    reused = assess_data_sensitivity(profile, context=context)
+    assert "customer@example.test" not in capsys.readouterr().out
+    assert direct["asset"] == reused["asset"] == {
+        "table_id": profile["assessment_reference"]["table_id"],
+        "asset_type": "FILE",
+        "asset_workspace_id": "source-workspace",
+    }
+    assert direct["scope"]["profile_subject"] == "file_selection"
+    assert direct["scope"]["kind"] == "supplied_dataframe"
+    assert direct["minimum_handling_classification"] == reused["minimum_handling_classification"] == "Confidential"
+
+
 @pytest.mark.parametrize(
     "kwargs,message",
     [
         ({}, "Provide dataframe"),
         ({"table_id": "x", "store": "source", "table_name": "orders"}, "cannot be combined"),
         ({"store": "source"}, "both store and table_name"),
+        ({"store": "source", "relative_path": "orders.csv"}, "store, relative_path, and file_format"),
+        ({"store": "source", "relative_path": "orders.csv", "file_format": "csv", "table_name": "orders"},
+         "cannot be combined"),
+        ({"store": "source", "relative_path": "orders.csv", "file_format": "csv", "dataframe": object()},
+         "cannot be combined"),
     ],
 )
 def test_profile_table_rejects_invalid_identity_forms(kwargs, message):

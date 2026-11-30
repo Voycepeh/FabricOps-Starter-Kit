@@ -73,13 +73,20 @@ def _scan(dataframe, columns, detectors, expected_rows):
 
 
 def assess_data_sensitivity(
-    profile_result,
+    profile_result=None,
     description=None,
     column_definitions=None,
     target_classification=None,
     use_ai=False,
     *,
     dataframe=None,
+    store: str | None = None,
+    schema: str | None = None,
+    table_name: str | None = None,
+    table_id: str | None = None,
+    relative_path: str | None = None,
+    file_format: str | None = None,
+    read_options: dict | None = None,
     sensitive_linkage=None,
     show_policy=False,
     policy_override=None,
@@ -87,8 +94,10 @@ def assess_data_sensitivity(
 ) -> dict:
     """Assess profile evidence and applicable Data Contract protections.
 
-    Accept a table profile result, an orchestration profile result, or a single
-    column profile row. Column definitions can be descriptions or objects with
+    Reuse an existing profile or run standard profiling on a configured table
+    or Lakehouse file selection. Direct table profiling can write normal Catalogue
+    and profile metadata. File profiling returns an in-memory profile. Column
+    definitions can be descriptions or objects with
     ``description`` and a policy-defined ``category``. An optional Spark DataFrame
     supplies explicit local scan evidence and must represent the assessed scope.
     AI assistance requires opt-in and configured access. The returned findings
@@ -97,9 +106,9 @@ def assess_data_sensitivity(
 
     Parameters
     ----------
-    profile_result : dict or pyspark.sql.Row
+    profile_result : dict or pyspark.sql.Row, optional
         A canonical column profile, a profile_table() result, or the profile_result
-        from an orchestrated Read or Write.
+        from an orchestrated Read or Write. Omit when supplying a direct source.
     description : str, optional
         Current business description of the selected column or dataset.
     column_definitions : mapping, optional
@@ -110,7 +119,22 @@ def assess_data_sensitivity(
     use_ai : bool, default=False
         Request optional assistance when the configured Fabric AI endpoint is approved.
     dataframe : pyspark.sql.DataFrame, optional
-        Data within the assessed scope for explicit local detector and group checks.
+        Data within the scope of a supplied profile for explicit local detector
+        and group checks.
+    store : str, optional
+        Configured store key for a direct table or file source.
+    schema : str, optional
+        Physical schema for a direct table when the store uses schemas.
+    table_name : str, optional
+        Physical table name. Supply with ``store`` and optional ``schema``.
+    table_id : str, optional
+        Canonical governed table identity. Supply instead of physical coordinates.
+    relative_path : str, optional
+        File, folder, or wildcard selector beneath the configured Lakehouse Files root.
+    file_format : {"csv", "json", "parquet", "excel"}, optional
+        Required with ``relative_path`` and ``store``.
+    read_options : dict, optional
+        Format-specific reader options for the file selection.
     sensitive_linkage : bool, optional
         Dataset evidence that sensitive information can (True) or cannot
         (False) be attributed to individuals or a sensitive group. Omit when
@@ -144,7 +168,16 @@ def assess_data_sensitivity(
     True
 
     """
-    if context is None:
+    has_source = any(value is not None for value in (
+        store, schema, table_name, table_id, relative_path, file_format, read_options,
+    ))
+    if has_source and (profile_result is not None or dataframe is not None):
+        raise ValueError("Supply direct source arguments or profile_result with an optional dataframe.")
+    if not has_source and profile_result is None:
+        raise ValueError("Supply profile_result, a table identity, or a Lakehouse file selection.")
+    if sensitive_linkage is not None and type(sensitive_linkage) is not bool:
+        raise ValueError("sensitive_linkage must be a Boolean for a dataset assessment.")
+    if context is None and not has_source:
         try:
             config, _, runtime = resolve_fabric_context()
         except RuntimeError:
@@ -174,8 +207,16 @@ def assess_data_sensitivity(
 
     if target_classification is not None and (not isinstance(target_classification, str) or target_classification not in rank):
         raise ValueError("target_classification must be a configured classification label.")
+    if has_source:
+        from fabricops_kit.pipeline.shared import execute_table_profile
+
+        profile_result = execute_table_profile(
+            store=store, schema=schema, table_name=table_name, table_id=table_id,
+            relative_path=relative_path, file_format=file_format, read_options=read_options,
+            context=runtime, verbose=False, include_presentation=False,
+        )
     profile, scope, asset, single, limitations = assessment_profile_evidence(profile_result, runtime)
-    if sensitive_linkage is not None and (type(sensitive_linkage) is not bool or single):
+    if sensitive_linkage is not None and single:
         raise ValueError("sensitive_linkage must be a Boolean for a dataset assessment.")
     approved = assessment_contract_evidence(asset, runtime)
     if approved.get("unavailable"):

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fabricops_kit.pipeline.shared import execute_table_profile
 
 
@@ -12,6 +14,9 @@ def profile_table(
     schema: str | None = None,
     table_name: str | None = None,
     table_id: str | None = None,
+    relative_path: str | None = None,
+    file_format: str | None = None,
+    read_options: dict[str, Any] | None = None,
     grain_discovery_enabled: bool = False,
     grain_discovery_max_columns: int = 3,
     grain_discovery_max_candidates: int = 8,
@@ -21,7 +26,7 @@ def profile_table(
     context=None,
     verbose: bool = True,
 ):
-    """Profile a Spark DataFrame or a complete governed physical table.
+    """Profile a Spark DataFrame, a governed physical table, or Lakehouse files.
 
     Spark is resolved automatically from the existing execution session (or the
     supplied DataFrame). No session is created; Spark-dependent work raises
@@ -36,18 +41,18 @@ def profile_table(
     canonical ``table_id`` or as ``store``, optional ``schema``, and
     ``table_name``. When an identity is present, FabricOps associates the
     result with that governed table and persists Catalogue, profile, and
-    frequency metadata. Without an identity, the exact supplied DataFrame is
-    profiled without creating an identity or writing metadata.
+    frequency metadata. A Lakehouse file selection uses the configured Files
+    root and returns the file asset identity without writing Catalogue or profile
+    metadata. A DataFrame supplied on its own is profiled without metadata writes.
 
     Parameters
     ----------
     dataframe : pyspark.sql.DataFrame, optional
-        Required unless a complete governed identity is provided. With no
-        DataFrame and no identity, the call raises ValueError. If an identity is also
-        supplied, FabricOps does not re-read the physical table.
+        Supply a Spark DataFrame, a physical table identity, or a file selection.
+        A DataFrame supplied with a table identity replaces the physical table read.
     store : str, optional
         Configured physical store key. Supply with ``table_name`` and optional
-        ``schema`` instead of ``table_id``.
+        ``schema``, or with ``relative_path`` and ``file_format`` for Lakehouse files.
     schema : str, optional
         Physical schema when the configured store uses schemas.
     table_name : str, optional
@@ -56,6 +61,14 @@ def profile_table(
     table_id : str, optional
         Canonical governed table identity, mutually exclusive with physical
         coordinates.
+    relative_path : str, optional
+        File, folder, or wildcard selector beneath the configured Lakehouse Files
+        root. File inputs are mutually exclusive with a DataFrame or table identity.
+    file_format : {"csv", "json", "parquet", "excel"}, optional
+        Required with ``relative_path``. Uses the corresponding Lakehouse reader.
+    read_options : dict, optional
+        Format-specific reader options. The configured file location and context
+        cannot be overridden.
     grain_discovery_enabled : bool, default=False
         Whether to discover candidate Grain keys for a governed table. False
         skips discovery queries and preserves saved Catalogue candidates.
@@ -93,7 +106,7 @@ def profile_table(
         ``frequency_profile`` contains the applicable canonical frequency
         Spark DataFrame, or ``None`` when no columns were selected. Governed
         ``profile`` rows additionally contain persisted snapshot identities
-        and audit fields. When a table identity is supplied, ``profile_scope``,
+        and audit fields. When a table identity or file selector is supplied, ``profile_scope``,
         ``profiling_max_rows`` and ``assessment_reference`` identify the coverage,
         limit and subject for Data Sensitivity Assessment. When a physical
         Lakehouse read can be pinned, ``delta_version`` identifies the version
@@ -161,6 +174,10 @@ def profile_table(
 
     >>> result = profile_table(store="Bronze", schema="dbo", table_name="orders")
 
+    Profile a CSV selection without writing profiling metadata:
+
+    >>> result = profile_table(store="Bronze", relative_path="incoming/orders.csv", file_format="csv")
+
     Profile a transformed DataFrame against an explicit governed identity:
 
     >>> result = profile_table(dataframe=transformed_df, table_id=target_table_id)
@@ -192,6 +209,9 @@ def profile_table(
         schema=schema,
         table_name=table_name,
         table_id=table_id,
+        relative_path=relative_path,
+        file_format=file_format,
+        read_options=read_options,
         grain_discovery_enabled=grain_discovery_enabled,
         grain_discovery_max_columns=grain_discovery_max_columns,
         grain_discovery_max_candidates=grain_discovery_max_candidates,

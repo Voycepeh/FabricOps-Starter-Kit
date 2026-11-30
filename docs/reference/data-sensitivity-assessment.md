@@ -181,6 +181,28 @@ Engineering can supply the matching Spark DataFrame for local checks that profil
 
 Pass `show_policy=True` to print the same guide as the calculator using the active Fabric policy.
 
+### Assess a table or file from a notebook
+
+Pass a configured table directly for a one-off assessment. FabricOps profiles it before applying the policy.
+
+```python
+from fabricops_kit import assess_data_sensitivity, profile_table
+
+assessment = assess_data_sensitivity(store="Bronze", schema="demo", table_name="orders")
+```
+
+For Lakehouse files, use `relative_path` and `file_format` with either function. If a profile is already available, pass the whole result so the assessment can use its recorded source and scope.
+
+```python
+profile = profile_table(store="Bronze", relative_path="incoming/orders.csv", file_format="csv")
+assessment = assess_data_sensitivity(
+    profile,
+    column_definitions={"contact": {"description": "Customer's personal email address"}},
+)
+```
+
+A direct file assessment describes the selected files. It runs without writing profiling metadata, while a direct table assessment follows normal table profiling persistence. Both apply the seeded policy by default.
+
 ## When the dataset needs more protection
 
 A combination rule matches when all its listed categories are present. If it specifies `requires_linkage`, confirm that the sensitive information can identify a person or a sensitive group. For example, a report owner’s email and unrelated aggregate salary bands have no linkage. Use the calculator’s linkage field or pass `sensitive_linkage=True` when the link is confirmed. Identical rules are consolidated. Rules with identical conditions and different classifications block policy application. If different conditions match the same dataset and assign different levels, the assessment uses the more protective level and flags both rules for review.

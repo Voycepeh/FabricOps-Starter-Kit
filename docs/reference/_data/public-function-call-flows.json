@@ -4532,10 +4532,10 @@
       "live_impact_level": "preview_only",
       "parameters": [
         {
-          "description": "A canonical column profile, a profile_table() result, or the profile_result from an orchestrated Read or Write.",
+          "description": "A canonical column profile, a profile_table() result, or the profile_result from an orchestrated Read or Write. Omit when supplying a direct source.",
           "name": "profile_result",
-          "required": "Yes",
-          "type": "dict or pyspark.sql.Row"
+          "required": "No",
+          "type": "dict or pyspark.sql.Row, optional"
         },
         {
           "description": "Current business description of the selected column or dataset.",
@@ -4562,10 +4562,52 @@
           "type": "bool, default=False"
         },
         {
-          "description": "Data within the assessed scope for explicit local detector and group checks.",
+          "description": "Data within the scope of a supplied profile for explicit local detector and group checks.",
           "name": "dataframe",
           "required": "No",
           "type": "pyspark.sql.DataFrame, optional"
+        },
+        {
+          "description": "Configured store key for a direct table or file source.",
+          "name": "store",
+          "required": "No",
+          "type": "str | None"
+        },
+        {
+          "description": "Physical schema for a direct table when the store uses schemas.",
+          "name": "schema",
+          "required": "No",
+          "type": "str | None"
+        },
+        {
+          "description": "Physical table name. Supply with ``store`` and optional ``schema``.",
+          "name": "table_name",
+          "required": "No",
+          "type": "str | None"
+        },
+        {
+          "description": "Canonical governed table identity. Supply instead of physical coordinates.",
+          "name": "table_id",
+          "required": "No",
+          "type": "str | None"
+        },
+        {
+          "description": "File, folder, or wildcard selector beneath the configured Lakehouse Files root.",
+          "name": "relative_path",
+          "required": "No",
+          "type": "str | None"
+        },
+        {
+          "description": "Required with ``relative_path`` and ``store``.",
+          "name": "file_format",
+          "required": "No",
+          "type": "str | None"
+        },
+        {
+          "description": "Format-specific reader options for the file selection.",
+          "name": "read_options",
+          "required": "No",
+          "type": "dict | None"
         },
         {
           "description": "Dataset evidence that sensitive information can (True) or cannot (False) be attributed to individuals or a sensitive group. Omit when unknown. A negative declaration does not override scan findings.",
@@ -4596,8 +4638,8 @@
       "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
       "raises_documentation": "ValueError\n    If definitions, target classification, profile coverage, or scan scope are invalid.",
       "returns_documentation": "dict\n    Findings include observed scope, nullable classification, approved\n    dataset classification, minimum handling, review flags, provenance,\n    and conditional treatments. The assessed classification describes the\n    observed data. The approved classification remains a handling floor.",
-      "signature": "def assess_data_sensitivity(profile_result, description=None, column_definitions=None, target_classification=None, use_ai=False, *, dataframe=None, sensitive_linkage=None, show_policy=False, policy_override=None, context=None) -> dict",
-      "source_end_line": 439,
+      "signature": "def assess_data_sensitivity(profile_result=None, description=None, column_definitions=None, target_classification=None, use_ai=False, *, dataframe=None, store: str | None=None, schema: str | None=None, table_name: str | None=None, table_id: str | None=None, relative_path: str | None=None, file_format: str | None=None, read_options: dict | None=None, sensitive_linkage=None, show_policy=False, policy_override=None, context=None) -> dict",
+      "source_end_line": 480,
       "source_path": "src/fabricops_kit/data_contract/assess_data_sensitivity.py",
       "source_start_line": 75,
       "summary": "Assess profile evidence and applicable Data Contract protections.",
@@ -9407,7 +9449,7 @@
       "architecture_classification": "capability",
       "contract_classification": "live_public_function",
       "contract_risk": "live",
-      "examples": "Profile an arbitrary DataFrame without persistence:\n\n>>> result = profile_table(dataframe=raw_df)\n>>> statistical_profile = result[\"profile\"]\n>>> frequencies = result[\"frequency_profile\"]\n\nProfile a governed complete physical table without knowing its store kind:\n\n>>> result = profile_table(store=\"Bronze\", schema=\"dbo\", table_name=\"orders\")\n\nProfile a transformed DataFrame against an explicit governed identity:\n\n>>> result = profile_table(dataframe=transformed_df, table_id=target_table_id)\n\nLimit discovery to single columns and pairs, retaining up to two candidates:\n\n>>> result = profile_table(\n...     table_id=target_table_id,\n...     grain_discovery_enabled=True,\n...     grain_discovery_max_columns=2, grain_discovery_max_candidates=2,\n... )\n\nRefresh statistics while retaining saved key candidates and skipping frequency:\n\n>>> result = profile_table(\n...     table_id=target_table_id,\n...     grain_discovery_enabled=False, frequency_enabled=False,\n... )",
+      "examples": "Profile an arbitrary DataFrame without persistence:\n\n>>> result = profile_table(dataframe=raw_df)\n>>> statistical_profile = result[\"profile\"]\n>>> frequencies = result[\"frequency_profile\"]\n\nProfile a governed complete physical table without knowing its store kind:\n\n>>> result = profile_table(store=\"Bronze\", schema=\"dbo\", table_name=\"orders\")\n\nProfile a CSV selection without writing profiling metadata:\n\n>>> result = profile_table(store=\"Bronze\", relative_path=\"incoming/orders.csv\", file_format=\"csv\")\n\nProfile a transformed DataFrame against an explicit governed identity:\n\n>>> result = profile_table(dataframe=transformed_df, table_id=target_table_id)\n\nLimit discovery to single columns and pairs, retaining up to two candidates:\n\n>>> result = profile_table(\n...     table_id=target_table_id,\n...     grain_discovery_enabled=True,\n...     grain_discovery_max_columns=2, grain_discovery_max_candidates=2,\n... )\n\nRefresh statistics while retaining saved key candidates and skipping frequency:\n\n>>> result = profile_table(\n...     table_id=target_table_id,\n...     grain_discovery_enabled=False, frequency_enabled=False,\n... )",
       "function_name": "profile_table",
       "function_type": "public_function",
       "inbound_source_references": [
@@ -9418,13 +9460,13 @@
       "live_since": "0.2.0",
       "parameters": [
         {
-          "description": "Required unless a complete governed identity is provided. With no DataFrame and no identity, the call raises ValueError. If an identity is also supplied, FabricOps does not re-read the physical table.",
+          "description": "Supply a Spark DataFrame, a physical table identity, or a file selection. A DataFrame supplied with a table identity replaces the physical table read.",
           "name": "dataframe",
           "required": "No",
           "type": "pyspark.sql.DataFrame, optional"
         },
         {
-          "description": "Configured physical store key. Supply with ``table_name`` and optional ``schema`` instead of ``table_id``.",
+          "description": "Configured physical store key. Supply with ``table_name`` and optional ``schema``, or with ``relative_path`` and ``file_format`` for Lakehouse files.",
           "name": "store",
           "required": "No",
           "type": "str | None"
@@ -9446,6 +9488,24 @@
           "name": "table_id",
           "required": "No",
           "type": "str | None"
+        },
+        {
+          "description": "File, folder, or wildcard selector beneath the configured Lakehouse Files root. File inputs are mutually exclusive with a DataFrame or table identity.",
+          "name": "relative_path",
+          "required": "No",
+          "type": "str | None"
+        },
+        {
+          "description": "Required with ``relative_path``. Uses the corresponding Lakehouse reader.",
+          "name": "file_format",
+          "required": "No",
+          "type": "str | None"
+        },
+        {
+          "description": "Format-specific reader options. The configured file location and context cannot be overridden.",
+          "name": "read_options",
+          "required": "No",
+          "type": "dict[str, Any] | None"
         },
         {
           "description": "Whether to discover candidate Grain keys for a governed table. False skips discovery queries and preserves saved Catalogue candidates. The caller controls when to enable discovery; no scheduling is applied. This option does not disable contract Grain checks. DataFrame-only profiling does not discover or persist candidates.",
@@ -9539,12 +9599,12 @@
           "version": "0.5.1"
         }
       ],
-      "returns_documentation": "dict\n    ``profile`` contains the canonical statistical Spark DataFrame and\n    ``frequency_profile`` contains the applicable canonical frequency\n    Spark DataFrame, or ``None`` when no columns were selected. Governed\n    ``profile`` rows additionally contain persisted snapshot identities\n    and audit fields. When a table identity is supplied, ``profile_scope``,\n    ``profiling_max_rows`` and ``assessment_reference`` identify the coverage,\n    limit and subject for Data Sensitivity Assessment. When a physical\n    Lakehouse read can be pinned, ``delta_version`` identifies the version\n    used to calculate the profile.",
-      "signature": "def profile_table(*, dataframe=None, store: str | None=None, schema: str | None=None, table_name: str | None=None, table_id: str | None=None, grain_discovery_enabled: bool=False, grain_discovery_max_columns: int=3, grain_discovery_max_candidates: int=8, frequency_columns=None, frequency_enabled: bool=False, frequency_top_n: int | None=5, frequency_max_distinct_percent: float | None=80.0, context=None, verbose: bool=True)",
-      "source_end_line": 204,
+      "returns_documentation": "dict\n    ``profile`` contains the canonical statistical Spark DataFrame and\n    ``frequency_profile`` contains the applicable canonical frequency\n    Spark DataFrame, or ``None`` when no columns were selected. Governed\n    ``profile`` rows additionally contain persisted snapshot identities\n    and audit fields. When a table identity or file selector is supplied, ``profile_scope``,\n    ``profiling_max_rows`` and ``assessment_reference`` identify the coverage,\n    limit and subject for Data Sensitivity Assessment. When a physical\n    Lakehouse read can be pinned, ``delta_version`` identifies the version\n    used to calculate the profile.",
+      "signature": "def profile_table(*, dataframe=None, store: str | None=None, schema: str | None=None, table_name: str | None=None, table_id: str | None=None, relative_path: str | None=None, file_format: str | None=None, read_options: dict[str, Any] | None=None, grain_discovery_enabled: bool=False, grain_discovery_max_columns: int=3, grain_discovery_max_candidates: int=8, frequency_columns=None, frequency_enabled: bool=False, frequency_top_n: int | None=5, frequency_max_distinct_percent: float | None=80.0, context=None, verbose: bool=True)",
+      "source_end_line": 224,
       "source_path": "src/fabricops_kit/pipeline/profile_table.py",
-      "source_start_line": 8,
-      "summary": "Profile a Spark DataFrame or a complete governed physical table.",
+      "source_start_line": 10,
+      "summary": "Profile a Spark DataFrame, a governed physical table, or Lakehouse files.",
       "supports_live_contract": true,
       "usage": "public_flow_reachable",
       "usage_notes": "Statistical results display automatically using native Fabric notebook display\nwhen available, with a text-table fallback. The preview contains at most 100\ncolumn rows and 120 characters per text cell; returned DataFrames are complete.\nCoverage is labelled as a complete table, supplied DataFrame, or bounded\nselection, with Dry Run identified separately. Display failures do not fail\nsuccessful profiling. Grain discovery and frequency remain opt-in.\n\nThe result also includes ``row_count``, reused from an existing aggregate\nwhen available (None otherwise). No additional Spark job is run for this\nmetric. It describes the profiled dataset, not rows committed by a writer."
@@ -11288,9 +11348,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._persist_grain_candidates",
-      "source_end_line": 9190,
+      "source_end_line": 9219,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9171,
+      "source_start_line": 9200,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -11310,9 +11370,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._persist_profile_observation",
-      "source_end_line": 9168,
+      "source_end_line": 9197,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9051,
+      "source_start_line": 9080,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -13179,6 +13239,7 @@
       "function_name": "execute_table_profile",
       "function_type": "shared_function",
       "inbound_source_references": [
+        "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
         "fabricops_kit.pipeline.profile_table.profile_table",
         "fabricops_kit.pipeline.profile_table::<module>",
         "fabricops_kit.pipeline.shared.schedule_table_profiling"
@@ -13186,7 +13247,7 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile",
-      "source_end_line": 9048,
+      "source_end_line": 9077,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
       "source_start_line": 8832,
       "supports_live_contract": true,
@@ -14023,7 +14084,8 @@
       "function_type": "shared_function",
       "inbound_source_references": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
-        "fabricops_kit.pipeline.orchestrate_read::<module>"
+        "fabricops_kit.pipeline.orchestrate_read::<module>",
+        "fabricops_kit.pipeline.shared.execute_table_profile"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
@@ -14032,6 +14094,10 @@
       "source_path": "src/fabricops_kit/pipeline/shared.py",
       "source_start_line": 5729,
       "supports_live_contract": true,
+      "transitive_live_dependents": [
+        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table"
+      ],
       "usage": "public_flow_reachable"
     },
     {
@@ -14236,6 +14302,7 @@
         "fabricops_kit.activated_pipeline.shared::<module>",
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
         "fabricops_kit.pipeline.orchestrate_read::<module>",
+        "fabricops_kit.pipeline.shared.execute_table_profile",
         "fabricops_kit.pipeline.shared.resolve_file_write_participant",
         "fabricops_kit.pipeline.shared.resolve_pipeline_participants",
         "fabricops_kit.pipeline.shared::<module>"
@@ -17495,7 +17562,9 @@
   },
   "public_analysis": [
     {
+      "architecture_violation_count": 1,
       "files_touched": [
+        "src/fabricops_kit/access_scanner/shared.py",
         "src/fabricops_kit/activated_pipeline/shared.py",
         "src/fabricops_kit/config/audit.py",
         "src/fabricops_kit/config/metadata_schemas.py",
@@ -17503,26 +17572,50 @@
         "src/fabricops_kit/data_contract/assess_data_sensitivity.py",
         "src/fabricops_kit/data_contract/shared.py",
         "src/fabricops_kit/io/read_lakehouse_table.py",
+        "src/fabricops_kit/io/read_warehouse_query.py",
         "src/fabricops_kit/io/shared.py",
-        "src/fabricops_kit/io/write_lakehouse_table.py"
+        "src/fabricops_kit/io/write_lakehouse_table.py",
+        "src/fabricops_kit/pipeline/shared.py"
       ],
       "metrics": {
-        "depth": 8,
-        "scope": 53,
-        "width": 12
+        "depth": 18,
+        "scope": 176,
+        "width": 13
       },
       "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
       "refactor_signals": [
         {
           "evidence": [
             {
-              "depth": 8,
-              "width": 12
+              "depth": 18,
+              "width": 13
             }
           ],
           "message": "Large width/depth rule triggered: Width > 10 or Depth > 5.",
           "severity": "warning",
           "signal": "large_width_or_depth"
+        },
+        {
+          "evidence": [
+            {
+              "depth": 3,
+              "function_name": "_require_catalogue_assets",
+              "function_type": "private_function",
+              "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
+              "source_end_line": 283,
+              "source_path": "src/fabricops_kit/config/metadata_schemas.py",
+              "source_start_line": 258,
+              "violation_details": [
+                "Private function calls a private function from another file."
+              ],
+              "violation_types": [
+                "Type 5"
+              ]
+            }
+          ],
+          "message": "Public flow contains deterministic architecture violation edges.",
+          "severity": "error",
+          "signal": "architecture_violation"
         }
       ]
     },
@@ -18465,6 +18558,7 @@
         "fabricops_kit.pipeline.shared.profiling_completion_history",
         "fabricops_kit.pipeline.shared.profiling_context_key",
         "fabricops_kit.pipeline.shared.profiling_due",
+        "fabricops_kit.pipeline.shared.read_file_participant",
         "fabricops_kit.pipeline.shared.record_pipeline_publication",
         "fabricops_kit.pipeline.shared.record_profiling_outcome",
         "fabricops_kit.pipeline.shared.resolve_catalogue_table_identity",
@@ -18505,7 +18599,7 @@
       ],
       "metrics": {
         "depth": 19,
-        "scope": 313,
+        "scope": 314,
         "width": 22
       },
       "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
@@ -18726,6 +18820,7 @@
         "fabricops_kit.pipeline.shared.persistence_permitted",
         "fabricops_kit.pipeline.shared.pipeline_physical_bindings",
         "fabricops_kit.pipeline.shared.pipeline_record_content",
+        "fabricops_kit.pipeline.shared.read_file_participant",
         "fabricops_kit.pipeline.shared.resolve_catalogue_table_identity",
         "fabricops_kit.pipeline.shared.resolve_file_participant",
         "fabricops_kit.pipeline.shared.resolve_physical_table_identity",
@@ -18742,7 +18837,7 @@
       ],
       "metrics": {
         "depth": 18,
-        "scope": 150,
+        "scope": 151,
         "width": 1
       },
       "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
@@ -19673,7 +19768,9 @@
       ]
     },
     {
+      "architecture_violation_count": 1,
       "files_touched": [
+        "src/fabricops_kit/access_scanner/shared.py",
         "src/fabricops_kit/activated_pipeline/shared.py",
         "src/fabricops_kit/config/audit.py",
         "src/fabricops_kit/config/metadata_schemas.py",
@@ -19681,6 +19778,7 @@
         "src/fabricops_kit/data_contract/assess_data_sensitivity.py",
         "src/fabricops_kit/data_contract/shared.py",
         "src/fabricops_kit/io/read_lakehouse_table.py",
+        "src/fabricops_kit/io/read_warehouse_query.py",
         "src/fabricops_kit/io/shared.py",
         "src/fabricops_kit/io/write_lakehouse_table.py",
         "src/fabricops_kit/pipeline/shared.py",
@@ -19689,8 +19787,8 @@
         "src/fabricops_kit/widgets/widget_data_contract.py"
       ],
       "metrics": {
-        "depth": 9,
-        "scope": 154,
+        "depth": 19,
+        "scope": 250,
         "width": 48
       },
       "qualified_name": "fabricops_kit.widgets.widget_data_contract.widget_data_contract",
@@ -19698,13 +19796,35 @@
         {
           "evidence": [
             {
-              "depth": 9,
+              "depth": 19,
               "width": 48
             }
           ],
           "message": "Large width/depth rule triggered: Width > 10 or Depth > 5.",
           "severity": "warning",
           "signal": "large_width_or_depth"
+        },
+        {
+          "evidence": [
+            {
+              "depth": 4,
+              "function_name": "_require_catalogue_assets",
+              "function_type": "private_function",
+              "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
+              "source_end_line": 283,
+              "source_path": "src/fabricops_kit/config/metadata_schemas.py",
+              "source_start_line": 258,
+              "violation_details": [
+                "Private function calls a private function from another file."
+              ],
+              "violation_types": [
+                "Type 5"
+              ]
+            }
+          ],
+          "message": "Public flow contains deterministic architecture violation edges.",
+          "severity": "error",
+          "signal": "architecture_violation"
         }
       ]
     },
@@ -22116,6 +22236,10 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.data_contract.shared.validate_sensitive_data_parameters",
+      "caller_qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile",
       "caller_qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity"
     },
     {
@@ -25711,7 +25835,15 @@
       "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
     },
     {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.read_file_participant",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
+    },
+    {
       "callee_qualified_name": "fabricops_kit.pipeline.shared.resolve_catalogue_table_identity",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.resolve_file_participant",
       "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
     },
     {

@@ -22,6 +22,38 @@ def _context(**options):
         governance_config=GovernanceConfig(**options))}
 
 
+def test_direct_table_profiles_once_and_existing_profile_skips_profiling(monkeypatch):
+    """Route physical table inputs through the profiler exactly once."""
+    profile = _profile("salary")
+    calls = []
+
+    def execute(**kwargs):
+        calls.append(kwargs)
+        return profile
+
+    monkeypatch.setattr(pipeline, "execute_table_profile", execute)
+    definitions = {"salary": {"category": "payroll"}}
+    result = assess_data_sensitivity(store="Bronze", schema="demo", table_name="staff",
+                                     column_definitions=definitions, context=_context())
+    reused = assess_data_sensitivity(profile, column_definitions=definitions)
+    assert result == reused
+    assert len(calls) == 1
+    call = calls[0]
+    assert call.pop("context")["scope_workspace_id"] == "dev"
+    assert call == {
+        "store": "Bronze", "schema": "demo", "table_name": "staff", "table_id": None,
+        "relative_path": None, "file_format": None, "read_options": None,
+        "verbose": False, "include_presentation": False,
+    }
+
+
+@pytest.mark.parametrize("kwargs", [{"profile_result": _profile("value")}, {"dataframe": object()}])
+def test_direct_source_rejects_another_source(kwargs):
+    """Reject source inputs that could misattribute profile or scan evidence."""
+    with pytest.raises(ValueError, match="direct source arguments or profile_result"):
+        assess_data_sensitivity(store="Bronze", table_name="orders", **kwargs)
+
+
 def test_frequency_evidence_must_match_the_profile_snapshot():
     """Ignore frequency values from a different physical profile snapshot."""
     profile = {

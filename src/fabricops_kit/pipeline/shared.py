@@ -8836,6 +8836,9 @@ def execute_table_profile(
     schema: str | None = None,
     table_name: str | None = None,
     table_id: str | None = None,
+    relative_path: str | None = None,
+    file_format: str | None = None,
+    read_options: dict[str, Any] | None = None,
     grain_discovery_enabled: bool = False,
     grain_discovery_max_columns: int = 3,
     grain_discovery_max_candidates: int = 8,
@@ -8847,8 +8850,9 @@ def execute_table_profile(
     verbose: bool = True,
     activities=None,
     presentations=None,
+    include_presentation: bool = True,
 ):
-    """Execute selected persisted-table profiling activities without public workflow calls."""
+    """Profile a Spark DataFrame, a physical table, or a Lakehouse file selection."""
     for name, value in (
         ("grain_discovery_max_columns", grain_discovery_max_columns),
         ("grain_discovery_max_candidates", grain_discovery_max_candidates),
@@ -8859,12 +8863,18 @@ def execute_table_profile(
         if not isinstance(value, bool):
             raise ValueError(f"{name} must be a boolean.")
     coordinates = (store, schema, table_name)
-    has_coordinates = any(value is not None for value in coordinates)
+    file_requested = any(value is not None for value in (relative_path, file_format, read_options))
+    if file_requested:
+        if store is None or relative_path is None or file_format is None:
+            raise ValueError("Provide store, relative_path, and file_format when profiling files.")
+        if any(value is not None for value in (dataframe, schema, table_name, table_id)):
+            raise ValueError("File profiling cannot be combined with a DataFrame or table identity.")
+    has_coordinates = not file_requested and any(value is not None for value in coordinates)
     if table_id is not None and has_coordinates:
         raise ValueError("table_id cannot be combined with store, schema, or table_name.")
     if has_coordinates and (store is None or table_name is None):
         raise ValueError("Provide both store and table_name when using physical identity.")
-    if dataframe is None and table_id is None and not has_coordinates:
+    if dataframe is None and table_id is None and not has_coordinates and not file_requested:
         raise ValueError("Provide dataframe, table_id, or both store and table_name.")
     if frequency_max_distinct_percent is not None and (
         not math.isfinite(frequency_max_distinct_percent)
@@ -8883,6 +8893,7 @@ def execute_table_profile(
         raise ValueError("frequency_top_n must be greater than zero when supplied.")
     spark_session = get_spark_session(spark_session, dataframe=dataframe, context=context)
     identity = None
+    file_identity = None
     delta_version = None
     config = active_workspace_id = None
     warehouse_fields = None
@@ -8890,7 +8901,16 @@ def execute_table_profile(
     profile_input_label = "supplied DataFrame"
     backend_label = "PySpark"
 
-    if table_id is not None or has_coordinates:
+    if file_requested:
+        _, _, context = resolve_fabric_context(context=context)
+        file_identity = resolve_file_participant(
+            store=store, relative_path=relative_path, file_format=file_format, read_options=read_options, context=context,
+        )
+        dataframe = read_file_participant(file_identity, context=context, spark_session=spark_session)["dataframe"]
+        emit("FabricOps Profile")
+        emit(f"1. File selection → {file_identity['logical_id']}")
+        emit(f"2. Profiling backend → {backend_label}")
+    elif table_id is not None or has_coordinates:
         config, active_workspace_id, context = resolve_fabric_context() if context is None else (context["config"], context["scope_workspace_id"], context)
         if table_id is not None:
             identity = resolve_catalogue_table_identity(config, active_workspace_id, table_id, spark_session=spark_session, context=context)
@@ -9006,8 +9026,12 @@ def execute_table_profile(
 
 
         if identity is None or not persistence_permitted(context):
-            emit("5. Metadata persistence → disabled by Dry Run policy" if identity is not None else
-                  "5. Metadata persistence → skipped; DataFrame-only profiling does not invent a table_id")
+            if file_identity is not None:
+                emit("5. Metadata persistence → skipped for standalone file selections")
+            elif identity is not None:
+                emit("5. Metadata persistence → disabled by Dry Run policy")
+            else:
+                emit("5. Metadata persistence → skipped; DataFrame-only profiling does not invent a table_id")
             emit("Result → profile outputs returned; no Catalogue or profiling metadata was written.")
             result = {"profile": statistical_profile, "frequency_profile": frequency_profile, **({"grain_candidates": profile_key_candidates} if activities is not None else {}), **profile_metrics}
         else:
@@ -9021,7 +9045,7 @@ def execute_table_profile(
             result = _persist_profile_observation(observation,
                 context={**context, "config": config, "scope_workspace_id": active_workspace_id},
                 spark_session=spark_session, emit=emit)
-        if "standard" in selected_activities and result.get("profile") is not None:
+        if include_presentation and "standard" in selected_activities and result.get("profile") is not None:
             presentation = capture_profile_presentation(result["profile"], scope=scope,
                 dry_run=not persistence_permitted(context), table=physical_identity if identity is not None else None)
             if presentations is None:
@@ -9040,6 +9064,11 @@ def execute_table_profile(
                 "asset_workspace_id": identity.get("asset_workspace_id") or get_store(
                     config, active_workspace_id, identity["store"]).workspace_id,
             }
+        elif file_identity is not None:
+            result.update(scope, assessment_reference={
+                "profile_subject": "file_selection",
+                **{key: file_identity[key] for key in ("table_id", "asset_type", "asset_workspace_id")},
+            })
         return result
     finally:
         if transient_profile is not None:

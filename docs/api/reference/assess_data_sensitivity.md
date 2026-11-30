@@ -11,7 +11,7 @@ Assess personal and non-personal data sensitivity using profile and verified gov
 
 ## Usage notes
 
-Use after profiling, during Data Contract authoring, or when reviewing the actual output of a treatment.
+Use with a configured table or file selection, after profiling, or during Data Contract authoring.
 
 
 ## Example usage
@@ -34,13 +34,20 @@ assessment = assess_data_sensitivity(profile_result, column_definitions={'salary
 
 ```python
 def assess_data_sensitivity(
-    profile_result,
+    profile_result=None,
     description=None,
     column_definitions=None,
     target_classification=None,
     use_ai=False,
     *,
     dataframe=None,
+    store: str | None=None,
+    schema: str | None=None,
+    table_name: str | None=None,
+    table_id: str | None=None,
+    relative_path: str | None=None,
+    file_format: str | None=None,
+    read_options: dict | None=None,
     sensitive_linkage=None,
     show_policy=False,
     policy_override=None,
@@ -60,12 +67,19 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `profile_result` | `dict or pyspark.sql.Row` | Yes | `—` | A canonical column profile, a profile_table() result, or the profile_result from an orchestrated Read or Write. |
+| `profile_result` | `dict or pyspark.sql.Row` | No | `None` | A canonical column profile, a profile_table() result, or the profile_result from an orchestrated Read or Write. Omit when supplying a direct source. |
 | `description` | `str` | No | `None` | Current business description of the selected column or dataset. |
 | `column_definitions` | `mapping` | No | `None` | Column names mapped to draft descriptions or objects with a description and a configured category. |
 | `target_classification` | `str` | No | `None` | A configured label. A lower target can produce treatment recommendations. |
 | `use_ai` | `bool` | No | `False` | Request optional assistance when the configured Fabric AI endpoint is approved. |
-| `dataframe` | `pyspark.sql.DataFrame` | No | `None` | Data within the assessed scope for explicit local detector and group checks. |
+| `dataframe` | `pyspark.sql.DataFrame` | No | `None` | Data within the scope of a supplied profile for explicit local detector and group checks. |
+| `store` | `str \| None` | No | `None` | Configured store key for a direct table or file source. |
+| `schema` | `str \| None` | No | `None` | Physical schema for a direct table when the store uses schemas. |
+| `table_name` | `str \| None` | No | `None` | Physical table name. Supply with ``store`` and optional ``schema``. |
+| `table_id` | `str \| None` | No | `None` | Canonical governed table identity. Supply instead of physical coordinates. |
+| `relative_path` | `str \| None` | No | `None` | File, folder, or wildcard selector beneath the configured Lakehouse Files root. |
+| `file_format` | `str \| None` | No | `None` | Required with ``relative_path`` and ``store``. |
+| `read_options` | `dict \| None` | No | `None` | Format-specific reader options for the file selection. |
 | `sensitive_linkage` | `bool` | No | `None` | Dataset evidence that sensitive information can (True) or cannot (False) be attributed to individuals or a sensitive group. Omit when unknown. A negative declaration does not override scan findings. |
 | `show_policy` | `bool` | No | `False` | Print the active classification and review table before assessment. |
 | `policy_override` | `GovernanceConfig` | No | `None` | Test an explicit candidate policy for this call. This does not adopt or save the policy. |
@@ -107,8 +121,10 @@ ValueError
 
 <div class="reference-docstring-intro" markdown="1">
 
-Accept a table profile result, an orchestration profile result, or a single
-column profile row. Column definitions can be descriptions or objects with
+Reuse an existing profile or run standard profiling on a configured table
+or Lakehouse file selection. Direct table profiling can write normal Catalogue
+and profile metadata. File profiling returns an in-memory profile. Column
+definitions can be descriptions or objects with
 ``description`` and a policy-defined ``category``. An optional Spark DataFrame
 supplies explicit local scan evidence and must represent the assessed scope.
 AI assistance requires opt-in and configured access. The returned findings
@@ -126,7 +142,7 @@ modify data, Contracts or classifications.
 
 `fabricops_kit/data_contract/assess_data_sensitivity.py:75`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/data_contract/assess_data_sensitivity.py#L75-L439">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/data_contract/assess_data_sensitivity.py#L75-L480">View on GitHub</a>
 </div>
 
 

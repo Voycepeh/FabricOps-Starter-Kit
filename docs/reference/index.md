@@ -68,9 +68,9 @@ Expand a group to browse its public functions. Engineering Functions is open by 
   <p class="reference-catalogue-item-purpose">Run the observable standard governed source lifecycle.</p>
   <p class="reference-catalogue-item-meta reference-catalogue-item-badges"><span class="reference-chip reference-lifecycle-chip reference-lifecycle-live reference-lifecycle-chip-prominent">Live</span><span class="reference-chip reference-lifecycle-chip reference-lifecycle-live">Live since 0.2.5</span><span class="reference-chip">02_pipeline, 02A_full_refresh_demo, 02B_incremental_append_demo, 02C_scd_demo</span></p>
 </article>
-<article id="pipeline.profile_table-profile_table" class="reference-catalogue-item" data-callable-row="true" data-callable-name="profile_table" data-callable-module="pipeline" data-function-type="public-starter-kit" data-callable-purpose="Profile a Spark DataFrame or complete governed table and return statistical and frequency results.">
+<article id="pipeline.profile_table-profile_table" class="reference-catalogue-item" data-callable-row="true" data-callable-name="profile_table" data-callable-module="pipeline" data-function-type="public-starter-kit" data-callable-purpose="Profile a Spark DataFrame, governed table, or Lakehouse file selection.">
   <h3 class="reference-catalogue-item-name"><a class="reference-catalogue-item-title" href="../api/reference/profile_table/"><code>profile_table</code></a></h3>
-  <p class="reference-catalogue-item-purpose">Profile a Spark DataFrame or complete governed table and return statistical and frequency results.</p>
+  <p class="reference-catalogue-item-purpose">Profile a Spark DataFrame, governed table, or Lakehouse file selection.</p>
   <p class="reference-catalogue-item-meta">Optional standalone profiling</p>
   <p class="reference-catalogue-item-meta reference-catalogue-item-badges"><span class="reference-chip reference-lifecycle-chip reference-lifecycle-live reference-lifecycle-chip-prominent">Live</span><span class="reference-chip reference-lifecycle-chip reference-lifecycle-live">Live since 0.2.0</span></p>
 </article>

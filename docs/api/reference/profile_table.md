@@ -7,12 +7,12 @@
 
 > This function is part of the supported FabricOps public contract. Changes to its signature, behaviour, public export, or Live-critical dependencies require Live-contract review.
 
-Profile a Spark DataFrame or complete governed table and return statistical and frequency results.
+Profile a Spark DataFrame, governed table, or Lakehouse file selection.
 
 
 ## Usage notes
 
-Use for non-persistent DataFrame profiling or governed table profiling and metadata persistence.
+Use for in-memory DataFrame or file profiling, or to persist a governed table profile.
 
 
 ## Example usage
@@ -42,6 +42,9 @@ def profile_table(
     schema: str | None=None,
     table_name: str | None=None,
     table_id: str | None=None,
+    relative_path: str | None=None,
+    file_format: str | None=None,
+    read_options: dict[str, Any] | None=None,
     grain_discovery_enabled: bool=False,
     grain_discovery_max_columns: int=3,
     grain_discovery_max_candidates: int=8,
@@ -66,11 +69,14 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `dataframe` | `pyspark.sql.DataFrame` | No | `None` | Required unless a complete governed identity is provided. With no DataFrame and no identity, the call raises ValueError. If an identity is also supplied, FabricOps does not re-read the physical table. |
-| `store` | `str \| None` | No | `None` | Configured physical store key. Supply with ``table_name`` and optional ``schema`` instead of ``table_id``. |
+| `dataframe` | `pyspark.sql.DataFrame` | No | `None` | Supply a Spark DataFrame, a physical table identity, or a file selection. A DataFrame supplied with a table identity replaces the physical table read. |
+| `store` | `str \| None` | No | `None` | Configured physical store key. Supply with ``table_name`` and optional ``schema``, or with ``relative_path`` and ``file_format`` for Lakehouse files. |
 | `schema` | `str \| None` | No | `None` | Physical schema when the configured store uses schemas. |
 | `table_name` | `str \| None` | No | `None` | Physical table name. Required with ``store`` when ``table_id`` is omitted. |
 | `table_id` | `str \| None` | No | `None` | Canonical governed table identity, mutually exclusive with physical coordinates. |
+| `relative_path` | `str \| None` | No | `None` | File, folder, or wildcard selector beneath the configured Lakehouse Files root. File inputs are mutually exclusive with a DataFrame or table identity. |
+| `file_format` | `str \| None` | No | `None` | Required with ``relative_path``. Uses the corresponding Lakehouse reader. |
+| `read_options` | `dict[str, Any] \| None` | No | `None` | Format-specific reader options. The configured file location and context cannot be overridden. |
 | `grain_discovery_enabled` | `bool` | No | `False` | Whether to discover candidate Grain keys for a governed table. False skips discovery queries and preserves saved Catalogue candidates. The caller controls when to enable discovery; no scheduling is applied. This option does not disable contract Grain checks. DataFrame-only profiling does not discover or persist candidates. |
 | `grain_discovery_max_columns` | `int` | No | `3` | Maximum columns in a candidate key. 1 checks single columns only; 2 also checks pairs. Must be a positive integer. Wider searches can be costly. |
 | `grain_discovery_max_candidates` | `int` | No | `8` | Maximum candidate keys to retain at the smallest valid key width. Must be a positive integer. Discovery stops after enough keys are found; this limit does not cap work when no valid key exists. |
@@ -99,6 +105,12 @@ Profile a governed complete physical table without knowing its store kind:
 
 ```python
 result = profile_table(store="Bronze", schema="dbo", table_name="orders")
+```
+
+Profile a CSV selection without writing profiling metadata:
+
+```python
+result = profile_table(store="Bronze", relative_path="incoming/orders.csv", file_format="csv")
 ```
 
 Profile a transformed DataFrame against an explicit governed identity:
@@ -135,7 +147,7 @@ dict
     ``frequency_profile`` contains the applicable canonical frequency
     Spark DataFrame, or ``None`` when no columns were selected. Governed
     ``profile`` rows additionally contain persisted snapshot identities
-    and audit fields. When a table identity is supplied, ``profile_scope``,
+    and audit fields. When a table identity or file selector is supplied, ``profile_scope``,
     ``profiling_max_rows`` and ``assessment_reference`` identify the coverage,
     limit and subject for Data Sensitivity Assessment. When a physical
     Lakehouse read can be pinned, ``delta_version`` identifies the version
@@ -143,7 +155,7 @@ dict
 
 ### Return interpretation
 
-Use result["profile"] for statistical rows and result["frequency_profile"] for selected frequency distributions. Governed rows include snapshot identities and audit fields; DataFrame-only calls do not write metadata.
+Use result["profile"] for statistical rows and result["frequency_profile"] for selected frequency distributions. Governed table rows include snapshot identities and audit fields. Direct file profiles include the FILE asset reference and selection scope.
 
 ## Raises / Errors
 
@@ -156,7 +168,7 @@ RuntimeError
 
 ### Common failure causes
 
-- Supply dataframe or a complete governed identity; do not mix table_id and physical coordinates.
+- Supply a DataFrame, complete table identity, or complete file selection. File and table selectors are mutually exclusive.
 - Selected frequency columns must exist. frequency_top_n limits retained values, not grouping cost.
 - Governed profiling requires configured metadata routing, write permission, and Delta support.
 
@@ -194,8 +206,9 @@ checks. An identity may be supplied as a
 canonical ``table_id`` or as ``store``, optional ``schema``, and
 ``table_name``. When an identity is present, FabricOps associates the
 result with that governed table and persists Catalogue, profile, and
-frequency metadata. Without an identity, the exact supplied DataFrame is
-profiled without creating an identity or writing metadata.
+frequency metadata. A Lakehouse file selection uses the configured Files
+root and returns the file asset identity without writing Catalogue or profile
+metadata. A DataFrame supplied on its own is profiled without metadata writes.
 
 </div>
 
@@ -206,9 +219,9 @@ profiled without creating an identity or writing metadata.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/profile_table.py:8`
+`fabricops_kit/pipeline/profile_table.py:10`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L8-L204">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L10-L224">View on GitHub</a>
 </div>
 
 
@@ -250,7 +263,7 @@ distinct snapshot identity.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 148 |
+| Live-critical dependencies | 149 |
 
 ### Release history
 
@@ -403,6 +416,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared.persistence_permitted</code></li>
 <li><code>fabricops_kit.pipeline.shared.pipeline_physical_bindings</code></li>
 <li><code>fabricops_kit.pipeline.shared.pipeline_record_content</code></li>
+<li><code>fabricops_kit.pipeline.shared.read_file_participant</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_catalogue_table_identity</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_file_participant</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_physical_table_identity</code></li>
