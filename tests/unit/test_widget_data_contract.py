@@ -1485,6 +1485,7 @@ def test_sensitivity_rule_uses_widget_ai_and_requires_review_before_policy_expor
     controls["run_assessment"].click()
     assert "Candidate policy test" in controls["sensitivity_output"].value
     assert controls["apply_treatment"].disabled
+    assert controls["apply_assessed_classification"].disabled
     controls["save_sensitivity_policy"].click()
     assert [seeded for _, seeded in saved] == [True, False]
     assert "version-a" in controls["sensitivity_version_status"].value
@@ -2088,6 +2089,54 @@ def test_assessment_preserves_existing_unsaved_column_draft(widget_runtime, monk
     assert controls["column_classification"].value == "Confidential"
     assert controls["table_classification"].value == "Highly Sensitive"
     assert widget_runtime["calls"]["draft"] == []
+
+
+def test_widget_stages_shared_engine_column_and_combination_classification(widget_runtime, monkeypatch):
+    """Carry a Confidential dataset decision into the draft even when both column decisions are Restricted."""
+    actual_assess = module.assess_data_sensitivity
+    policy = module.GovernanceConfig()
+    widget_runtime["config"].governance_config = policy
+    widget_runtime["enrichment"][:] = [
+        row for row in widget_runtime["enrichment"] if row["enrichment_type"] != "Classification"
+    ]
+    state = widget_runtime["open"]()
+    controls = state["_controls"]
+
+    def assess(_profile, **kwargs):
+        definitions = kwargs["column_definitions"]
+        rows = [{"COLUMN_NAME": name, "DATA_TYPE": "string"} for name in definitions]
+        kwargs["context"] = {"scope_workspace_id": "dev", "config": types.SimpleNamespace(governance_config=policy)}
+        profile = rows[0] if _profile["assessment_reference"].get("column_id") else {
+            "profile": rows, "profile_scope": "full_table",
+        }
+        return actual_assess(profile, **kwargs)
+
+    monkeypatch.setattr(module, "assess_data_sensitivity", assess)
+    controls["sensitivity_category"].value = "institutional_identifier"
+    controls["run_assessment"].click()
+    controls["apply_assessed_classification"].click()
+    assert controls["column_classification"].value == "Restricted"
+    controls["column_select"].value = "col-1"
+    controls["sensitivity_category"].value = "internal_financial_record"
+    controls["run_assessment"].click()
+    controls["apply_assessed_classification"].click()
+    assert controls["column_classification"].value == "Restricted"
+    assert controls["table_classification"].value == "Restricted"
+
+    controls["sensitivity_scope"].value = "table"
+    controls["sensitivity_linkage"].value = True
+    controls["run_assessment"].click()
+    assert "identifiable sensitive information" in controls["sensitivity_output"].value
+    assert controls["table_classification"].value == "Restricted"
+    controls["apply_assessed_classification"].click()
+    assert controls["table_classification"].value == "Confidential"
+    assert controls["column_classification"].value == "Restricted"
+    assert any(row.get("enrichment_level") == "table" and row.get("value") == "Confidential"
+               for row in state["current"]["enrichment"])
+    assert widget_runtime["calls"]["draft"] == []
+    controls["save_data_contract"].click()
+    assert any(row.get("enrichment_level") == "table" and row.get("value") == "Confidential"
+               for row in widget_runtime["enrichment"])
 
 
 def test_switching_columns_preserves_suggestions_and_drafts(widget_runtime, monkeypatch):

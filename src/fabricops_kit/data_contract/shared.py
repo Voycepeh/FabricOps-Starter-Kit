@@ -2042,6 +2042,11 @@ def ai_failure_diagnostic(exc: Exception) -> dict[str, Any]:
     }
 
 
+def highest_sensitivity_classification(values, rank):
+    """Return the most protective configured classification in the supplied values."""
+    return max((value for value in values if value in rank), key=rank.get, default=None)
+
+
 def sensitivity_policy_fingerprint(governance):
     """Identify the normalized policy while retaining the order of ranked levels."""
     return hashlib.sha256(json.dumps(
@@ -2446,7 +2451,7 @@ class _SensitivityLineage:
         self.payloads = {}
 
     def highest(self, values):
-        return max((label for label in values if label in self.rank), key=self.rank.get, default=None)
+        return highest_sensitivity_classification(values, self.rank)
 
     def history(self, asset, destination=None, *, past=False):
         from pyspark.sql import functions as F

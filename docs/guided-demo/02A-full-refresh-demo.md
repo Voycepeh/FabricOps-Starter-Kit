@@ -112,8 +112,10 @@ Run **3. Transform**. Unlike the single-source example in Step 2, this transform
 1. summarizes historical orders by `customer_id`;
 2. joins Orders, Products, and the history summary;
 3. calculates `order_net_amount`;
-4. creates `transformed_df` at order level; and
+4. creates `transformed_df` at order level, with a synthetic `customer_personal_email` under `example.test`; and
 5. creates `customer_summary_df` at customer level.
+
+If you have a frozen 02A contract from before the contact column was added, observe the new Silver schema and approve a new contract version before running the Governed Write.
 
 The optional displays show:
 
@@ -193,7 +195,7 @@ The notebook now displays each Read and Write DataFrame in the same code cell as
 
 **Gold Warehouse**
 
-`demo.customer_summary` contains the customer-level aggregation.
+`demo.customer_summary` contains the customer-level aggregation, including the customer ID and historical order total. Step 03 uses it to compare separate column classifications with the combined dataset classification. [Sensitivity exercise](03-author-and-freeze-data-contract.md#assess-sensitivity-of-the-02a-outputs)
 
 ![Customer Summary saved in the Gold Warehouse](../assets/2a/Gold_Table_WH.png)
 

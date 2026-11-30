@@ -4498,9 +4498,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity._identifier_checksum",
-      "source_end_line": 43,
+      "source_end_line": 44,
       "source_path": "src/fabricops_kit/data_contract/assess_data_sensitivity.py",
-      "source_start_line": 34,
+      "source_start_line": 35,
       "usage": "detached"
     },
     {
@@ -4514,9 +4514,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity._luhn",
-      "source_end_line": 31,
+      "source_end_line": 32,
       "source_path": "src/fabricops_kit/data_contract/assess_data_sensitivity.py",
-      "source_start_line": 26,
+      "source_start_line": 27,
       "usage": "detached"
     },
     {
@@ -4530,9 +4530,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity._scan",
-      "source_end_line": 112,
+      "source_end_line": 113,
       "source_path": "src/fabricops_kit/data_contract/assess_data_sensitivity.py",
-      "source_start_line": 93,
+      "source_start_line": 94,
       "usage": "public_flow_reachable"
     },
     {
@@ -4546,9 +4546,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity._spark_detector",
-      "source_end_line": 90,
+      "source_end_line": 91,
       "source_path": "src/fabricops_kit/data_contract/assess_data_sensitivity.py",
-      "source_start_line": 61,
+      "source_start_line": 62,
       "usage": "public_flow_reachable"
     },
     {
@@ -4630,9 +4630,9 @@
       "raises_documentation": "ValueError\n    If definitions, target classification, profile coverage, or scan scope are invalid.",
       "returns_documentation": "dict\n    Findings include observed scope, nullable classification, approved\n    dataset classification, minimum handling, review flags, provenance,\n    and conditional treatments. The assessed classification describes the\n    observed data. The approved classification remains a handling floor.",
       "signature": "def assess_data_sensitivity(profile_result, description=None, column_definitions=None, target_classification=None, use_ai=False, *, dataframe=None, sensitive_linkage=None, show_policy=False, policy_override=None, context=None) -> dict",
-      "source_end_line": 479,
+      "source_end_line": 480,
       "source_path": "src/fabricops_kit/data_contract/assess_data_sensitivity.py",
-      "source_start_line": 115,
+      "source_start_line": 116,
       "summary": "Assess profile evidence and applicable Data Contract protections.",
       "usage": "public_flow_reachable"
     },
@@ -4647,9 +4647,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assessment_value_signals",
-      "source_end_line": 58,
+      "source_end_line": 59,
       "source_path": "src/fabricops_kit/data_contract/assess_data_sensitivity.py",
-      "source_start_line": 46,
+      "source_start_line": 47,
       "usage": "public_flow_reachable"
     },
     {
@@ -4763,9 +4763,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared._ai_usage_schema",
-      "source_end_line": 2114,
+      "source_end_line": 2119,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2079,
+      "source_start_line": 2084,
       "usage": "public_flow_reachable"
     },
     {
@@ -4849,9 +4849,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.data_contract.shared._assessment_instant",
-      "source_end_line": 2430,
+      "source_end_line": 2435,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2423,
+      "source_start_line": 2428,
       "usage": "detached"
     },
     {
@@ -5086,9 +5086,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared._persist_ai_usage",
-      "source_end_line": 2151,
+      "source_end_line": 2156,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2117,
+      "source_start_line": 2122,
       "usage": "public_flow_reachable"
     },
     {
@@ -5197,9 +5197,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.assess_lineage_protection",
-      "source_end_line": 2728,
+      "source_end_line": 2733,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2674,
+      "source_start_line": 2679,
       "usage": "public_flow_reachable"
     },
     {
@@ -5571,6 +5571,25 @@
     {
       "architecture_classification": "internal",
       "contract_classification": "preview_only_internal",
+      "function_name": "highest_sensitivity_classification",
+      "function_type": "shared_function",
+      "inbound_source_references": [
+        "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
+        "fabricops_kit.data_contract.assess_data_sensitivity::<module>",
+        "fabricops_kit.data_contract.shared::<module>",
+        "fabricops_kit.widgets.widget_data_contract.widget_data_contract"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "preview_only",
+      "qualified_name": "fabricops_kit.data_contract.shared.highest_sensitivity_classification",
+      "source_end_line": 2047,
+      "source_path": "src/fabricops_kit/data_contract/shared.py",
+      "source_start_line": 2045,
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "preview_only_internal",
       "function_name": "invoke_assessment_ai",
       "function_type": "shared_function",
       "inbound_source_references": [
@@ -5580,9 +5599,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.invoke_assessment_ai",
-      "source_end_line": 2361,
+      "source_end_line": 2366,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2285,
+      "source_start_line": 2290,
       "usage": "public_flow_reachable"
     },
     {
@@ -5602,9 +5621,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.invoke_fabric_ai",
-      "source_end_line": 2271,
+      "source_end_line": 2276,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2154,
+      "source_start_line": 2159,
       "usage": "public_flow_reachable"
     },
     {
@@ -5681,9 +5700,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.parse_ai_json",
-      "source_end_line": 2282,
+      "source_end_line": 2287,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2274,
+      "source_start_line": 2279,
       "usage": "public_flow_reachable"
     },
     {
@@ -5760,9 +5779,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.save_sensitivity_policy_version",
-      "source_end_line": 2076,
+      "source_end_line": 2081,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2060,
+      "source_start_line": 2065,
       "usage": "public_flow_reachable"
     },
     {
@@ -5813,9 +5832,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.sensitivity_policy_fingerprint",
-      "source_end_line": 2049,
+      "source_end_line": 2054,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2045,
+      "source_start_line": 2050,
       "usage": "public_flow_reachable"
     },
     {
@@ -5830,9 +5849,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.sensitivity_policy_settings",
-      "source_end_line": 2057,
+      "source_end_line": 2062,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2052,
+      "source_start_line": 2057,
       "usage": "public_flow_reachable"
     },
     {
@@ -17389,12 +17408,12 @@
       ],
       "returns_documentation": "dict\n    Current selector, editor, lifecycle state, and callable authoring actions.\n    Retain this exact instance for ``ai_settings``, ``ai_usage``, and\n    ``_ai_diagnostics`` (keyed by contract/version and operation). Raw exception\n    chains in diagnostics are for maintainers and can include provider context;\n    review before sharing. Opening makes no AI requests.",
       "signature": "def widget_data_contract(*, table_id: str | None=None, contract_version: int | None=None, context: Any=None, ai_model: str | None=None, ai_reasoning_effort: str | None=None, ai_verbosity: str | None=None) -> dict[str, Any]",
-      "source_end_line": 7677,
+      "source_end_line": 7719,
       "source_path": "src/fabricops_kit/widgets/widget_data_contract.py",
       "source_start_line": 1012,
       "summary": "Open the unified governance authoring and lifecycle experience for Data Contracts.",
       "usage": "public_flow_reachable",
-      "usage_notes": "Authoring, review, and freezing route through the configured central Governance\nMetadata Lakehouse even when the notebook workspace is not a pipeline environment.\nTables retain their selected Catalogue observation. Named file datasets share\nthe selector; enter a validated configured Files path and reader settings to\nobserve a new file schema without registering a table. File contracts preserve\ncommon Table ID, asset type and exact format/options through Save, Freeze and Activation.\nReturned state uses table_id and asset_type for either kind;\ndataset_id identifies either selection. File column profiles load by the shared asset and Column IDs from the configured Metadata Lakehouse when available.\nActivation and governed execution still require configured environment mapping.\nSave overwrites the complete canonical JSON for the selected draft version, then reloads\nthat exact version. A new draft is seeded from the previous frozen version when one exists.\nEngineering processing is reviewed through Pipeline Activation and is not authored in contracts.\nProfile context remains read-only and is never added\nto the canonical payload. Immutable versions are review-only. Grain description, selected key combination, and\noptional enforcement are independent. Enabling Grain defaults to Block.\nReview includes collapsible read-only summaries of configured Read and Write\nrules. These summaries do not execute validation or navigate authoring controls.\nThe Data Quality section is the single DQ authoring surface. Governance can add\nany supported deterministic rule manually, or generate transient proposals\nfrom business language when AI is enabled. Proposals require explicit review\nand addition. Both paths create the same editable Guardrail records; the\nColumns section contains column metadata and non-DQ settings only.\nOpen Data Contract loads a manual-first editor without AI inference or AI-only\nprofile reads. Top navigation keeps Table (File for file sources), Columns, Data Quality, Review,\nand Logs above one full-height scrolling work pane; lifecycle actions remain in a compact header.\nTable or File context appears at the top of Table or File and Review only. Logs combines\nkernel performance timings, AI configuration, and AI usage.\nEntry selects Workspace, Store, dataset, then version. Upstream changes clear dependent\nselections. Searchable dropdowns wrap long dataset names. Optional profile and\nparticipation context loads when expanded.\nEvery AI request requires an explicit Generate, Suggest or Re-run action.\nSuggestions persist during navigation and require explicit acceptance.\nSwitching columns reuses cached profile reads and suggestions.\nLong operations show an animated progress indicator and record elapsed seconds in\n``_operation_timings``. Spark stays on the notebook thread. Text authoring updates\non blur or Enter, while searches remain live. Full Review content is built on demand.\nSave and Freeze validate pending editor input through both buttons and returned actions.\nOptional AI request failures do not block valid manually authored contracts.\nManual Completeness, Uniqueness, Value Set, Range, and Pattern authoring can\nstage the same configuration as one independent rule per selected column.\nUniqueness can instead treat selected columns as one composite key.\nDQ authoring uses Warn/Block and accepted failure rate percent.\nCompleteness counts missing rows; Uniqueness counts all duplicate-group rows.\nLegacy distinct-key limits retain their runtime meaning and require an explicit\nfailure rate when edited.\nAllowed values, range, pattern, relationship, and custom row rules can use\nmaximum failure percent. Conditional rules use matching applicable rows;\nnull values ignored by value checks are not counted as passing rows.\nProhibited-value lists remain strict. Required/Schema, Grain, Sensitive\nData and Freshness do not gain a DQ row-percentage setting.\nActual violation counts remain visible even when within the authored limit.\nMissing AI configuration disables AI actions for the widget session while\nmanual authoring remains available. Execution and provider failures show a\nretryable message. Technical failure details are retained in the returned\nstate rather than shown in the editor.\nData Sensitivity Assessment uses current draft descriptions and existing governed\nevidence. AI assistance is optional. Explicitly stage a reviewed treatment in the\ndraft editor and use the existing save, freeze, and activation workflow.\nDraft a sensitivity rule uses the business requirement and active policy to ask\nFabric AI for a category or dataset combination. Preparing the candidate policy\nJSON leaves the shared Governance policy and current contract untouched.\nSensitive Data offers Mask for categorical/text columns, Bucket for numeric\ncolumns, and Tokenize/Remove for either. Dates offer Tokenize/Remove; complex\ntypes offer Remove. Text defaults to full masking; partial preservation is optional.\nNumeric buckets use approved fixed ranges or an anchored interval width.\nText grouping and distribution-derived boundaries belong in Engineering\nexploration and transformations. Description and grain suggestions use governed\nschema, contract metadata, and available profile summaries.\nTreatment failures always block.\n\nFabricOps AI helper requests automatically append measured token usage to\n``misc.AI_TOKEN_USAGE`` in the configured Metadata Lakehouse. This standalone\nwidget telemetry table is created on its first write; it is excluded from\n``setup_metadata_tables()`` and the canonical Metadata model.\n``gpt-5-mini`` is the default; ``ai_model`` can explicitly select ``gpt-5.1``.\nPrompts and generated text are not stored. Missing usage statistics remain\nunavailable. Audit write failures are shown in AI usage without replaying requests."
+      "usage_notes": "Authoring, review, and freezing route through the configured central Governance\nMetadata Lakehouse even when the notebook workspace is not a pipeline environment.\nTables retain their selected Catalogue observation. Named file datasets share\nthe selector; enter a validated configured Files path and reader settings to\nobserve a new file schema without registering a table. File contracts preserve\ncommon Table ID, asset type and exact format/options through Save, Freeze and Activation.\nReturned state uses table_id and asset_type for either kind;\ndataset_id identifies either selection. File column profiles load by the shared asset and Column IDs from the configured Metadata Lakehouse when available.\nActivation and governed execution still require configured environment mapping.\nSave overwrites the complete canonical JSON for the selected draft version, then reloads\nthat exact version. A new draft is seeded from the previous frozen version when one exists.\nEngineering processing is reviewed through Pipeline Activation and is not authored in contracts.\nProfile context remains read-only and is never added\nto the canonical payload. Immutable versions are review-only. Grain description, selected key combination, and\noptional enforcement are independent. Enabling Grain defaults to Block.\nReview includes collapsible read-only summaries of configured Read and Write\nrules. These summaries do not execute validation or navigate authoring controls.\nThe Data Quality section is the single DQ authoring surface. Governance can add\nany supported deterministic rule manually, or generate transient proposals\nfrom business language when AI is enabled. Proposals require explicit review\nand addition. Both paths create the same editable Guardrail records; the\nColumns section contains column metadata and non-DQ settings only.\nOpen Data Contract loads a manual-first editor without AI inference or AI-only\nprofile reads. Top navigation keeps Table (File for file sources), Columns, Data Quality, Review,\nand Logs above one full-height scrolling work pane; lifecycle actions remain in a compact header.\nTable or File context appears at the top of Table or File and Review only. Logs combines\nkernel performance timings, AI configuration, and AI usage.\nEntry selects Workspace, Store, dataset, then version. Upstream changes clear dependent\nselections. Searchable dropdowns wrap long dataset names. Optional profile and\nparticipation context loads when expanded.\nEvery AI request requires an explicit Generate, Suggest or Re-run action.\nSuggestions persist during navigation and require explicit acceptance.\nSwitching columns reuses cached profile reads and suggestions.\nLong operations show an animated progress indicator and record elapsed seconds in\n``_operation_timings``. Spark stays on the notebook thread. Text authoring updates\non blur or Enter, while searches remain live. Full Review content is built on demand.\nSave and Freeze validate pending editor input through both buttons and returned actions.\nOptional AI request failures do not block valid manually authored contracts.\nManual Completeness, Uniqueness, Value Set, Range, and Pattern authoring can\nstage the same configuration as one independent rule per selected column.\nUniqueness can instead treat selected columns as one composite key.\nDQ authoring uses Warn/Block and accepted failure rate percent.\nCompleteness counts missing rows; Uniqueness counts all duplicate-group rows.\nLegacy distinct-key limits retain their runtime meaning and require an explicit\nfailure rate when edited.\nAllowed values, range, pattern, relationship, and custom row rules can use\nmaximum failure percent. Conditional rules use matching applicable rows;\nnull values ignored by value checks are not counted as passing rows.\nProhibited-value lists remain strict. Required/Schema, Grain, Sensitive\nData and Freshness do not gain a DQ row-percentage setting.\nActual violation counts remain visible even when within the authored limit.\nMissing AI configuration disables AI actions for the widget session while\nmanual authoring remains available. Execution and provider failures show a\nretryable message. Technical failure details are retained in the returned\nstate rather than shown in the editor.\nData Sensitivity Assessment uses current draft descriptions and existing governed\nevidence. Governance can stage a reviewed column or table classification from\nthis assessment, including a table result raised by combined evidence. Draft\nlabels and treatments follow the existing save, freeze, and activation workflow.\nDraft a sensitivity rule uses the business requirement and active policy to ask\nFabric AI for a category or dataset combination. Preparing the candidate policy\nJSON leaves the shared Governance policy and current contract untouched.\nSensitive Data offers Mask for categorical/text columns, Bucket for numeric\ncolumns, and Tokenize/Remove for either. Dates offer Tokenize/Remove; complex\ntypes offer Remove. Text defaults to full masking; partial preservation is optional.\nNumeric buckets use approved fixed ranges or an anchored interval width.\nText grouping and distribution-derived boundaries belong in Engineering\nexploration and transformations. Description and grain suggestions use governed\nschema, contract metadata, and available profile summaries.\nTreatment failures always block.\n\nFabricOps AI helper requests automatically append measured token usage to\n``misc.AI_TOKEN_USAGE`` in the configured Metadata Lakehouse. This standalone\nwidget telemetry table is created on its first write; it is excluded from\n``setup_metadata_tables()`` and the canonical Metadata model.\n``gpt-5-mini`` is the default; ``ai_model`` can explicitly select ``gpt-5.1``.\nPrompts and generated text are not stored. Missing usage statistics remain\nunavailable. Audit write failures are shown in AI usage without replaying requests."
     },
     {
       "architecture_classification": "internal",
@@ -17542,8 +17561,8 @@
       ],
       "metrics": {
         "depth": 8,
-        "scope": 52,
-        "width": 11
+        "scope": 53,
+        "width": 12
       },
       "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
       "refactor_signals": [
@@ -17551,7 +17570,7 @@
           "evidence": [
             {
               "depth": 8,
-              "width": 11
+              "width": 12
             }
           ],
           "message": "Large width/depth rule triggered: Width > 10 or Depth > 5.",
@@ -19724,8 +19743,8 @@
       ],
       "metrics": {
         "depth": 9,
-        "scope": 156,
-        "width": 50
+        "scope": 157,
+        "width": 51
       },
       "qualified_name": "fabricops_kit.widgets.widget_data_contract.widget_data_contract",
       "refactor_signals": [
@@ -19733,7 +19752,7 @@
           "evidence": [
             {
               "depth": 9,
-              "width": 50
+              "width": 51
             }
           ],
           "message": "Large width/depth rule triggered: Width > 10 or Depth > 5.",
@@ -22130,6 +22149,10 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.data_contract.shared.assessment_profile_evidence",
+      "caller_qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.data_contract.shared.highest_sensitivity_classification",
       "caller_qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity"
     },
     {
@@ -27488,6 +27511,10 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.data_contract.shared.get_contract_review_state",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_data_contract.widget_data_contract"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.data_contract.shared.highest_sensitivity_classification",
       "caller_qualified_name": "fabricops_kit.widgets.widget_data_contract.widget_data_contract"
     },
     {

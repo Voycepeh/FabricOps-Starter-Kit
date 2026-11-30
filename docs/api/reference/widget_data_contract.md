@@ -154,8 +154,9 @@ manual authoring remains available. Execution and provider failures show a
 retryable message. Technical failure details are retained in the returned
 state rather than shown in the editor.
 Data Sensitivity Assessment uses current draft descriptions and existing governed
-evidence. AI assistance is optional. Explicitly stage a reviewed treatment in the
-draft editor and use the existing save, freeze, and activation workflow.
+evidence. Governance can stage a reviewed column or table classification from
+this assessment, including a table result raised by combined evidence. Draft
+labels and treatments follow the existing save, freeze, and activation workflow.
 Draft a sensitivity rule uses the business requirement and active policy to ask
 Fabric AI for a category or dataset combination. Preparing the candidate policy
 JSON leaves the shared Governance policy and current contract untouched.
@@ -197,7 +198,7 @@ No related guides documented.
 
 `fabricops_kit/widgets/widget_data_contract.py:1012`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L1012-L7677">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L1012-L7719">View on GitHub</a>
 </div>
 
 

@@ -12,6 +12,43 @@ ROOT = Path(__file__).resolve().parents[2]
 DEMOS = [ROOT/'templates/notebooks/02_pipeline.ipynb', *sorted((ROOT/'templates/DemoData').glob('02*.ipynb'))]
 
 
+def test_full_refresh_demo_exercises_seeded_sensitivity_on_both_outputs(spark_session):
+    """Reuse the actual 02A transform and shipped fixtures for the two sensitivity scenarios."""
+    from pyspark.sql import functions as F
+
+    from fabricops_kit import assess_data_sensitivity
+
+    directory = ROOT / "templates/DemoData"
+    notebook = nbformat.read(directory / "02A_full_refresh_demo.ipynb", as_version=4)
+    transform = next(cell.source for cell in notebook.cells if cell.id == "transform")
+    sources = {
+        name: {"dataframe": spark_session.read.csv(str(directory / filename), header=True, inferSchema=True)}
+        for name, filename in {"orders": "orders.csv", "products": "products.csv", "history": "order_history.csv"}.items()
+    }
+    namespace = {"F": F, "sources": sources}
+    exec(compile(transform, "02A_full_refresh_demo.ipynb:transform", "exec"), namespace)
+    detail = namespace["transformed_df"]
+    summary = namespace["customer_summary_df"]
+    email = detail.select("customer_personal_email").first()[0]
+    assert email.endswith("@example.test")
+    assert "customer_personal_email" not in summary.columns
+    contact = assess_data_sensitivity(
+        {"COLUMN_NAME": "customer_personal_email", "DATA_TYPE": "string", "MIN_VALUE": email},
+        column_definitions={"customer_personal_email": {"category": "personal_contact"}},
+    )
+    assert contact["classification"] == "Confidential"
+
+    profile = {"profile_scope": "full_table", "profile": [
+        {"COLUMN_NAME": field.name, "DATA_TYPE": field.dataType.simpleString()} for field in summary.schema
+    ]}
+    definitions = {"customer_id": {"category": "institutional_identifier"},
+                   "historical_net_amount": {"category": "internal_financial_record"}}
+    unverified = assess_data_sensitivity(profile, column_definitions=definitions)
+    linked = assess_data_sensitivity(profile, column_definitions=definitions, sensitive_linkage=True)
+    assert unverified["classification"] == "Restricted"
+    assert linked["classification"] == "Confidential"
+    assert {column["classification"] for column in linked["columns"] if column["column_name"] in definitions} == {"Restricted"}
+
 
 @pytest.mark.parametrize('path', DEMOS, ids=lambda path: path.stem)
 def test_four_stage_pipeline_executes_all_reads_and_writes(path):

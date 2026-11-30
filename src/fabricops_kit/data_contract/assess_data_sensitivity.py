@@ -10,6 +10,7 @@ from fabricops_kit.data_contract.shared import (
     assessment_profile_evidence,
     assess_lineage_protection,
     assessment_contract_evidence,
+    highest_sensitivity_classification,
     invoke_assessment_ai,
     sensitive_data_treatments_for_type,
     sensitivity_policy_fingerprint,
@@ -210,7 +211,7 @@ def assess_data_sensitivity(
     most_protective = next(reversed(rank))
 
     def highest(values):
-        return max((value for value in values if value in rank), key=rank.get, default=None)
+        return highest_sensitivity_classification(values, rank)
 
     if target_classification is not None and (not isinstance(target_classification, str) or target_classification not in rank):
         raise ValueError("target_classification must be a configured classification label.")

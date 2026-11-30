@@ -213,6 +213,8 @@ For a future FabricOps defaults update, extract the tuned category or combinatio
 
 ## Review treatment before release { #assess-treat-and-review }
 
+The calculator, Fabric notebook function, and Data Contract widget use the same assessment engine for column and dataset classifications. In the widget, **Stage assessed classification** carries a reviewed result into the draft. A table result can incorporate linkage across columns. Governance approves the classification through the Data Contract workflow. [02A sensitivity exercise](../guided-demo/03-author-and-freeze-data-contract.md#assess-sensitivity-of-the-02a-outputs)
+
 1. In the Data Contract widget, open **Columns → Data Sensitivity Assessment**, choose a category for each relevant column and select **All columns** to assess the dataset. Engineering can pass the table profile or orchestration `profile_result` and set categories through `column_definitions`. Review the result's scope before applying its findings to the whole table. [Assessment function reference](../api/reference/assess_data_sensitivity.md)
 2. If you want to assess a lower target, enter it explicitly. For an internal budget extract with a personal email column, removing the email could support a Restricted output if the remaining data cannot be linked back to individuals. If the remaining information stays sensitive, the higher protection still applies.
 3. Stage the reviewed treatment through the Data Contract and verify that it ran on the actual published output. Reassess that output and obtain Governance approval before lowering its handling or sharing it more broadly. [Sensitive Data Treatments](sensitive-data-treatments.md) · [Author and freeze a Data Contract](../guided-demo/03-author-and-freeze-data-contract.md)

@@ -105,7 +105,19 @@ For `orders.csv`, enable **Freshness** and **Schema**. Freshness automatically u
 
 For `products`, `order_history`, and the `customer_summary` target, a Schema rule is sufficient for this exercise. Their purpose is to make both source → target paths Guardrail-ready without inventing unrelated business rules.
 
-For `curated_orders`, enable **Schema**, add one **Sensitive Data** treatment on `customer_id` (Mask is the easiest treatment to inspect), and author the complete DQ rules below. Keep DQ on **Warn** for the first dirty run. Schema always blocks missing Required columns, uncontracted additional columns and normalized datatype mismatches. Sensitive Data treatment failures always block. Sensitive Data is a treatment guardrail: the integration proof is that the treatment is actually applied before DQ/publication, not that valid sensitive data is rejected.
+For `curated_orders`, enable **Schema**, add a **Sensitive Data** Mask treatment on both `customer_id` and `customer_personal_email`, and author the complete DQ rules below. Keep DQ on **Warn** for the first dirty run. Schema always blocks missing Required columns, uncontracted additional columns and normalized datatype mismatches. Sensitive Data treatment failures always block. Verify both treatments on the output after Write.
+
+### Assess sensitivity of the 02A outputs
+
+Use the saved profiles from the initial [02A Ungoverned run](02A-full-refresh-demo.md) before the first approval. Open **Columns → Data Sensitivity Assessment**.
+
+| Dataset | Assess | Expected result |
+| --- | --- | --- |
+| Silver `demo.curated_orders` | Select `customer_personal_email`, choose **Personal contact**, and assess the selected column. The addresses use the synthetic `example.test` domain. | **Confidential** for the column. |
+| Gold `demo.customer_summary` | Assess `customer_id` as **Institutional identifier** and `historical_net_amount` as **Internal financial record**. Assess each separately. | **Restricted** for each column. |
+| Gold `demo.customer_summary` | Select **All columns**. Compare **Sensitive linkage → Unknown** and **Confirmed**. The customer ID links the summary amount to the synthetic contact in the detailed orders. | **Restricted** with unknown linkage. **Confidential** for the dataset once linkage is confirmed, while both columns retain **Restricted**. |
+
+Choose **Stage assessed classification** to take a reviewed result into the draft Data Contract. Review and save the draft using the same workflow as the other Enrichment. Assess the actual output again if you want to lower handling after treatment.
 
 ??? example "Optional: test a sensitivity rule on the existing 02A orders"
 
