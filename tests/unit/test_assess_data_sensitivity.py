@@ -53,7 +53,9 @@ def test_no_contract_and_no_ai_defaults(monkeypatch):
     monkeypatch.setattr(shared, "invoke_fabric_ai", lambda *a, **k: pytest.fail("AI ran without opt-in"))
     value = assess_sensitivity_profile({"COLUMN_NAME": "amount", "DATA_TYPE": "long"})
     assert value["classification"] is None
+    assert value["suggested_classification"] == "Restricted"
     assert value["minimum_handling_classification"] == "Restricted"
+    assert "classification_unresolved" in value["suggestion_reasons"]
     assert value["human_review_required"] and value["contains_personal_data"] is None
 
 
@@ -187,6 +189,11 @@ def test_joint_small_groups_escalate_context(spark_session):
     assert result["classification"] == "Confidential"
     assert {finding["code"] for finding in result["dataset_findings"]} == {"small_joint_groups"}
     assert {column["classification"] for column in result["columns"]} == {"Restricted"}
+    finding = result["dataset_findings"][0]
+    assert finding["columns"] == ["birth_year", "group"]
+    assert finding["minimum_group_size"] == 1 and finding["threshold"] == 5
+    assert result["suggested_classification"] == "Confidential"
+    assert not result["human_review_required"]
 
 
 def _graph(source, target, source_column, output_column):
@@ -301,15 +308,14 @@ def test_scheduled_profile_reuses_exact_scoped_snapshot(spark_session, monkeypat
     assert requests == ["METADATA_DATA_PROFILED"]
 
 
-def test_configured_identifier_checksum_preserves_uncertainty():
-    """A valid synthetic identifier is positive evidence without confirming business meaning."""
-    result = assess_sensitivity_profile(
-        _profile("identifier", MIN_VALUE="S0000000J"),
-        context=_context(sensitivity_assessment={"detectors": ["nric_fin"]}),
-    )
+def test_validated_identifier_is_conclusively_confidential():
+    """Checksum-validated government identifiers support a Confidential suggestion."""
+    result = assess_sensitivity_profile(_profile("identifier", MIN_VALUE="S0000000J"))
     assert "pattern_match:nric_fin" in result["columns"][0]["evidence"]
     assert result["minimum_handling_classification"] == "Confidential"
-    assert result["classification"] is None
+    assert result["suggested_classification"] == result["classification"] == "Confidential"
+    assert result["columns"][0]["assessment_method"] == "deterministic_pattern"
+    assert not result["human_review_required"]
     assert "S0000000J" not in repr(result)
 
 
@@ -481,7 +487,7 @@ def test_default_combination_escalates_two_restricted_columns():
     result = assess_sensitivity_profile(_profile(*definitions), column_definitions=definitions, sensitive_linkage=True)
     assert {column["classification"] for column in result["columns"]} == {"Restricted"}
     assert result["classification"] == result["minimum_handling_classification"] == "Confidential"
-    assert result["human_review_required"]
+    assert not result["human_review_required"]
     assert result["dataset_findings"][0]["code"] == "sensitive_combination"
 
 
@@ -521,9 +527,12 @@ def test_report_contact_and_salary_band_require_confirmed_linkage(linkage, label
                    "salary_band": {"category": "deidentified_employment_statistics"}}
     result = assess_sensitivity_profile(_profile(*definitions), column_definitions=definitions,
                                      sensitive_linkage=linkage)
-    assert result["classification"] == result["minimum_handling_classification"] == label
+    assert result["classification"] == label
+    assert result["minimum_handling_classification"] == (
+        "Confidential" if linkage is None else label
+    )
     assert {column["classification"] for column in result["columns"]} == {"Restricted"}
-    assert result["human_review_required"] is (linkage is not False)
+    assert result["human_review_required"] is (linkage is None)
     assert (result["dataset_findings"][0]["code"] if result["dataset_findings"] else None) == finding
 
 
@@ -638,3 +647,37 @@ def test_default_policy_distinguishes_documented_business_uses(category, label):
     )
     assert result["classification"] == result["minimum_handling_classification"] == label
     assert not result["human_review_required"]
+
+
+@pytest.mark.parametrize(("name", "value", "expected", "review"), [
+    ("personal_email", "person@example.test", "Confidential", False),
+    ("work_email", "office@example.test", "Restricted", False),
+    ("credit_card_number", "4111111111111111", "Confidential", False),
+    ("monthly_salary", "4200", "Confidential", True),
+    ("amount", "4200", "Restricted", True),
+])
+def test_header_and_pattern_suggestions_are_explainable(name, value, expected, review):
+    """Corroborated patterns resolve confidently; names alone suggest and request review."""
+    result = assess_sensitivity_profile(_profile(name, MIN_VALUE=value))
+    column = result["columns"][0]
+    assert column["suggested_classification"] == expected
+    assert result["suggested_classification"] == expected
+    assert result["human_review_required"] is review
+    assert bool(result["suggestion_reasons"])
+
+
+def test_stronger_suggestion_does_not_overwrite_approved_contract(monkeypatch):
+    """Review a contradictory value pattern without changing the approved class."""
+    monkeypatch.setattr(shared, "assessment_contract_evidence", lambda *_: {
+        "classification": "Restricted",
+        "columns": {"payment_reference": {"classification": "Restricted"}},
+    })
+    result = assess_sensitivity_profile(_profile("payment_reference", MIN_VALUE="4111111111111111"))
+    assert result["approved_classification"] == "Restricted"
+    assert result["classification"] == "Restricted"
+    assert result["suggested_classification"] == "Confidential"
+    assert result["human_review_required"]
+
+
+def test_default_detectors_include_validated_government_identifiers():
+    assert "nric_fin" in GovernanceConfig().sensitivity_assessment["detectors"]
