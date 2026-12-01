@@ -23,6 +23,22 @@
   margin-block: 0.6rem;
 }
 
+.sensitivity-calculator__try {
+  margin-block: 1.5rem;
+  padding: clamp(0.9rem, 3vw, 1.35rem);
+  border: 1px solid color-mix(in srgb, var(--md-primary-fg-color) 36%, var(--md-default-bg-color));
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--md-primary-fg-color) 7%, var(--md-default-bg-color));
+}
+
+.sensitivity-calculator .sensitivity-calculator__try > h2 {
+  margin-block-start: 0;
+}
+
+.sensitivity-calculator__try > p {
+  margin-block-end: 0.75rem;
+}
+
 .sensitivity-calculator__source-options {
   display: grid;
   gap: 0.8rem;
