@@ -290,6 +290,7 @@
       picker.replaceChildren(new Option("Choose a dataset", ""), ...choices);
       picker.disabled = false;
       renderDatasetStories(datasetStories, [...sampleDatasets.values()], (dataset) => {
+        if (loading) return;
         picker.value = dataset.id;
         loadProfile({ dataset });
       });
