@@ -609,20 +609,10 @@ def _manifest_sections(
 
     def example_values(column_id: str) -> str:
         profile = dict(profiles.get(column_id) or {})
-        values = [
-            value for value in list(profile.get("example_values") or [])
-            if value not in (None, "")
-        ][:3]
-        if not values:
-            fallback = []
-            for name in ("min_value", "max_value"):
-                value = profile.get(name)
-                if value not in (None, "") and value not in fallback:
-                    fallback.append(value)
-            values = fallback[:2]
+        values = list(profile.get("example_values") or [])[:8]
         if not values:
             return "<span style='color:#667085;'>—</span>"
-        return "<br>".join(html.escape(str(value)) for value in values)
+        return "<br>".join(html.escape("null" if value is None else str(value)) for value in values)
 
     active = [row for row in guardrails if row.get("is_active", True)]
     business_rules = [
@@ -856,10 +846,9 @@ def _profile_html(context: dict[str, Any]) -> str:
 
     if values:
         frequencies = []
-        for item in values[:3]:
+        for item in values[:8]:
             parts = []
-            if item.get("value") is not None:
-                parts.append(f"Value: {bold_value(item.get('value'))}")
+            parts.append("Value: null" if item.get("value") is None else f"Value: {bold_value(item.get('value'))}")
             if item.get("count") is not None:
                 parts.append(f"Count: {bold_value(item.get('count'))}")
             if item.get("percent") is not None:
@@ -867,13 +856,9 @@ def _profile_html(context: dict[str, Any]) -> str:
             if parts:
                 frequencies.append(" · ".join(parts))
         lines.extend(frequencies)
-    elif (
-        profile.get("distinct_percent") is not None
-        and float(profile["distinct_percent"]) >= 80.0
-        and "date" not in str(profile.get("data_type") or "").lower()
-        and "timestamp" not in str(profile.get("data_type") or "").lower()
-    ):
-        lines.append("Values are highly unique, so value frequency profiling was skipped.")
+    elif lines:
+        reason = (context.get("sample") or {}).get("reason") or "not published"
+        lines.append("Shared sample unavailable: " + html.escape(str(reason)) + ".")
 
     if not lines:
         return "<p>A profile record exists, but no metrics were recorded for this column.</p>"
@@ -2563,6 +2548,19 @@ def widget_data_contract(
                     "<div style='color:#667085;font-size:12px;margin-top:3px;'>Not yet profiled</div></div>"
                 )
 
+            sample = runtime_context.get("data_sample") or {}
+            if sample.get("capture_status") == "captured":
+                names = [column["name"] for column in sample["columns"]]
+                headings = "".join("<th>" + html.escape(name) + "</th>" for name in names)
+                rows_html = "".join("<tr>" + "".join("<td>" + html.escape(
+                    "null" if row[name] is None else str(row[name])) + "</td>" for name in names) + "</tr>"
+                    for row in sample["rows"])
+                profile_html += ("<details><summary>Dataset sample · up to eight complete rows</summary>"
+                    "<p>Bounded preview; not population statistics.</p><div style='overflow:auto'>"
+                    f"<table><thead><tr>{headings}</tr></thead><tbody>{rows_html}</tbody></table></div></details>")
+            else:
+                profile_html += "<p>Dataset sample unavailable: " + html.escape(str(sample.get("reason") or "not published")) + ".</p>"
+
             writer_count = int(runtime_context.get("writer_count") or 0)
             reader_count = int(runtime_context.get("reader_count") or 0)
             writer_label = "write" if writer_count == 1 else "writes"
@@ -2975,6 +2973,16 @@ def widget_data_contract(
                 spark_session=spark, **identity_arguments,
                 metadata_workspace_id=routing_workspace_id,
             )
+            sample = loaded.get("data_sample") or {}
+            if sample.get("capture_status") == "captured" and {
+                    column["name"] for column in sample.get("columns", [])} != {
+                    column["column_name"] for column in authoring_columns}:
+                loaded["data_sample"] = {"capture_status": "unavailable", "reason": "schema_changed", "rows": []}
+                for profile in loaded.get("column_profiles", {}).values():
+                    profile["example_values"] = []
+                for profile in loaded.get("profile_contexts", {}).values():
+                    profile["sample"] = loaded["data_sample"]
+                    profile["values"] = []
             if is_file:
                 from fabricops_kit.config.shared import build_column_id
                 columns = {build_column_id(source["table_id"], column["column_name"]): column["column_id"] for column in authoring_columns}
@@ -4263,16 +4271,20 @@ def widget_data_contract(
                         reference["column_id"] = build_column_id(state["dataset_id"], selection[0]["column_name"])
                 if single and not selection:
                     raise ValueError("Select a column to assess.")
+                ensure_runtime_context()
                 assessment = assess_sensitivity_profile(
                     {"assessment_reference": reference},
                     description=next(iter(definitions.values()))["description"] if single else table_description.value,
                     column_definitions=definitions, target_classification=sensitivity_target.value or None,
                     use_ai=sensitivity_assist.value,
+                    ai_sample_values=sensitivity_assist.value and assessment_policy.get("ai_allow_value_samples", False)
+                        and assessment_policy.get("ai_endpoint_approved", False),
                     sensitive_linkage=None if single else sensitivity_linkage.value,
                     context={**ai_runtime_context(selected_id if single else None),
                              "scope_workspace_id": resolved.get("scope_workspace_id") or routing_workspace_id,
                              "metadata_workspace_id": routing_workspace_id, "_spark_session": spark,
-                             "_assessment_ai_settings": ai_enrichment, "_assessment_ai_usage": state["ai_usage"]},
+                             "_assessment_ai_settings": ai_enrichment, "_assessment_ai_usage": state["ai_usage"],
+                             "_sample_expected_columns": [column["column_name"] for column in columns]},
                 )
                 if ("policy_version" in assessment
                         and assessment["policy_version"] != sensitivity_publication.get("revision")):
@@ -4301,11 +4313,14 @@ def widget_data_contract(
                     for finding in assessment["columns"]
                 ]
                 details = [*assessment["limitations"], *assessment["residual_risks"]]
+                details.extend(f"{item['column_name']}: suggested business category {item['suggested_business_category']}"
+                               for item in assessment["columns"] if item.get("suggested_business_category"))
                 details.extend(item["code"] for item in assessment["dataset_findings"])
                 details.extend(f"{item['column_name']} · {item['parameters']['treatment']}"
                                for item in assessment["recommended_treatments"] if item.get("column_name"))
                 if sensitivity_assist.value:
                     details.append(f"AI {assessment['ai_status'].replace('_', ' ')}")
+                    details.append("AI sample " + assessment.get("ai_sample_status", "disabled"))
                 rows.extend(f"<li>{html.escape(str(item).replace('_', ' '))}</li>" for item in details)
                 review = " · Review required" if assessment["human_review_required"] else ""
                 sensitivity_output.value = (
@@ -6113,6 +6128,9 @@ def widget_data_contract(
             try:
                 ensure_runtime_context()
                 profiles = dict(runtime_context.get("column_profiles") or {})
+                if not assessment_policy.get("ai_allow_value_samples", False):
+                    profiles = {name: {key: value for key, value in profile.items() if key != "example_values"}
+                                for name, profile in profiles.items()}
                 context_payload = build_ai_business_rule_context({
                     "table_name": table.get("table_name"),
                     "schema_name": table.get("schema_name"),
@@ -6134,6 +6152,8 @@ def widget_data_contract(
                         }
                         for column in authoring_columns
                     ],
+                    "sample_rows": (runtime_context.get("data_sample") or {}).get("rows", [])
+                        if assessment_policy.get("ai_allow_value_samples", False) else [],
                     "existing_dq_rules": current_rule_context(),
                 })
                 proposals = suggest_business_rule(

@@ -684,60 +684,34 @@ def test_default_detectors_include_validated_government_identifiers():
     assert "nric_fin" in GovernanceConfig().sensitivity_assessment["detectors"]
 
 
-def test_ai_sample_requires_explicit_approval_and_dataframe(spark_session):
-    """Samples are disabled without caller opt-in and separate Governance approval."""
-    frame = spark_session.createDataFrame([("4100",)], "sal_z string")
+def test_ai_sample_requires_explicit_governance_approval():
+    """Metadata samples retain a separate endpoint and value-use approval gate."""
     with pytest.raises(ValueError, match="Governance approval"):
-        assess_sensitivity_profile(
-            _profile("sal_z"), use_ai=True, ai_sample_values=True,
-            sample_dataframe=frame,
+        assess_sensitivity_profile(_profile("sal_z"), use_ai=True, ai_sample_values=True,
             context=_context(ai_enrichment={"enabled": True},
-                             sensitivity_assessment={"ai_endpoint_approved": True}),
-        )
-    with pytest.raises(ValueError, match="sample DataFrame"):
-        assess_sensitivity_profile(
-            _profile("sal_z"), use_ai=True, ai_sample_values=True,
-            context=_context(ai_enrichment={"enabled": True},
-                             sensitivity_assessment={
-                                 "ai_endpoint_approved": True, "ai_allow_value_samples": True,
-                             }),
-        )
+                             sensitivity_assessment={"ai_endpoint_approved": True}))
 
 
-def test_ai_sample_uses_first_eight_without_distributed_sort_or_detector_rescan(
-        spark_session, monkeypatch):
-    """An explicit small AI preview does not enable the expensive full value scan."""
+def test_ai_reuses_metadata_rows_without_source_collection(monkeypatch):
+    """Reuse published complete rows, including nulls; never scan an Engineering source."""
     import json
-
     prompts = []
-
+    sample_rows = [{"sal_z": "4100", "notes": None}, {"sal_z": "4200", "notes": "sensitive"}]
+    from unittest.mock import Mock
+    loader = Mock(return_value={"capture_status": "captured", "rows": sample_rows})
+    monkeypatch.setattr(shared, "load_profile_sample", loader)
+    monkeypatch.setattr(shared, "assessment_contract_evidence", lambda *_: {})
+    monkeypatch.setattr(shared, "assess_lineage_protection", lambda *_: {})
+    monkeypatch.setattr(shared, "_scan_sensitivity_values", lambda *_: pytest.fail("source scan"))
     def model(prompt, **_kwargs):
         prompts.append(json.loads(prompt.rsplit("\n", 1)[-1]))
-        return ('{"columns":[{"ref":"c0","classification":"Confidential","personal":null},'
-                '{"ref":"c1","classification":null,"personal":null}],'
-                '"dataset_classification":null}')
-
-    frame = spark_session.createDataFrame(
-        [(f"{4000 + index}", "person@example.test" if index % 2 else "ordinary")
-         for index in range(24)],
-        "sal_z string, notes string",
-    )
+        return '{"columns":[{"ref":"c0","classification":"Confidential","personal":null,"business_category":"payroll"}],"dataset_classification":null}'
     monkeypatch.setattr(shared, "invoke_fabric_ai", model)
-    monkeypatch.setattr(
-        shared, "_scan_sensitivity_values",
-        lambda *_args, **_kwargs: pytest.fail("AI preview triggered a full detector scan"),
-    )
-    result = assess_sensitivity_profile(
-        _profile("sal_z", "notes"), use_ai=True, ai_sample_values=True,
-        sample_dataframe=frame,
-        context=_context(
-            ai_enrichment={"enabled": True},
-            sensitivity_assessment={"ai_endpoint_approved": True, "ai_allow_value_samples": True},
-        ),
-    )
-    assert len(prompts) == 1 and result["ai_status"] == "completed"
-    columns = {item["column_name"]: item for item in prompts[0]["columns"]}
-    assert 1 <= len(columns["sal_z"]["sample_values"]) <= 8
-    assert columns["sal_z"]["sample_values"][0].isdigit()
-    assert all("@" not in value for value in columns["notes"]["sample_values"])
-    assert "person@example.test" not in repr(result)
+    result = assess_sensitivity_profile(_profile("sal_z", "notes"), use_ai=True, ai_sample_values=True,
+        context=_context(ai_enrichment={"enabled": True}, sensitivity_assessment={
+            "ai_endpoint_approved": True, "ai_allow_value_samples": True}))
+    assert prompts[0]["sample_rows"] == [{"c0": "4100", "c1": None}, {"c0": "4200", "c1": "sensitive"}]
+    assert result["ai_status"] == "completed" and result["ai_sample_status"] == "captured"
+    assert result["columns"][0]["suggested_business_category"] == "payroll"
+    assert "sensitive" not in repr(result["columns"][1].get("observations"))
+    loader.assert_called_once()

@@ -1798,9 +1798,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas._canonical_profiling_workspaces",
-      "source_end_line": 67,
+      "source_end_line": 69,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 62,
+      "source_start_line": 64,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -1826,9 +1826,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas._coerce_metadata_field",
-      "source_end_line": 788,
+      "source_end_line": 802,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 780,
+      "source_start_line": 794,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -1851,9 +1851,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas._coerce_metadata_value",
-      "source_end_line": 777,
+      "source_end_line": 791,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 752,
+      "source_start_line": 766,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -1875,9 +1875,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.config.metadata_schemas._metadata_json_default",
-      "source_end_line": 1023,
+      "source_end_line": 1039,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 1019,
+      "source_start_line": 1035,
       "usage": "detached"
     },
     {
@@ -1890,14 +1890,16 @@
         "fabricops_kit.access_scanner.shared::<module>",
         "fabricops_kit.pipeline.shared._persist_file_profile",
         "fabricops_kit.pipeline.shared._persist_profile_observation",
+        "fabricops_kit.pipeline.shared.execute_table_profile",
+        "fabricops_kit.pipeline.shared.publish_profile_sample",
         "fabricops_kit.pipeline.shared::<module>"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-      "source_end_line": 283,
+      "source_end_line": 285,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 258,
+      "source_start_line": 260,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -1921,9 +1923,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.audit_schema_fields",
-      "source_end_line": 474,
+      "source_end_line": 477,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 472,
+      "source_start_line": 475,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
@@ -1954,9 +1956,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.build_metadata_schema",
-      "source_end_line": 469,
+      "source_end_line": 472,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 373,
+      "source_start_line": 376,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
@@ -1995,9 +1997,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.coerce_metadata_row_types",
-      "source_end_line": 854,
+      "source_end_line": 868,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 846,
+      "source_start_line": 860,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -2022,9 +2024,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.coerce_schema_row_types",
-      "source_end_line": 877,
+      "source_end_line": 891,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 857,
+      "source_start_line": 871,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -2049,9 +2051,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.decode_metadata_dataframe",
-      "source_end_line": 1049,
+      "source_end_line": 1065,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 1026,
+      "source_start_line": 1042,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -2091,9 +2093,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.decode_metadata_row",
-      "source_end_line": 996,
+      "source_end_line": 1012,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 908,
+      "source_start_line": 922,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2125,9 +2127,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.encode_metadata_row",
-      "source_end_line": 1016,
+      "source_end_line": 1032,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 999,
+      "source_start_line": 1015,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2151,9 +2153,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.has_retained_asset_workspaces",
-      "source_end_line": 82,
+      "source_end_line": 84,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 70,
+      "source_start_line": 72,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2187,9 +2189,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_json_schema",
-      "source_end_line": 884,
+      "source_end_line": 898,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 880,
+      "source_start_line": 894,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.io.read_lakehouse_table.read_lakehouse_table",
@@ -2219,9 +2221,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_schema_type_name",
-      "source_end_line": 1073,
+      "source_end_line": 1089,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 1052,
+      "source_start_line": 1068,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
@@ -2252,9 +2254,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_table_field_names",
-      "source_end_line": 1090,
+      "source_end_line": 1106,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 1088,
+      "source_start_line": 1104,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -2269,9 +2271,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_table_owner",
-      "source_end_line": 242,
+      "source_end_line": 244,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 237,
+      "source_start_line": 239,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
@@ -2350,9 +2352,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_table_physical_schema",
-      "source_end_line": 256,
+      "source_end_line": 258,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 245,
+      "source_start_line": 247,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
@@ -2396,6 +2398,7 @@
         "fabricops_kit.pipeline.shared.check_dq_runtime",
         "fabricops_kit.pipeline.shared.merge_catalogue_asset",
         "fabricops_kit.pipeline.shared.publish_column_lineage",
+        "fabricops_kit.pipeline.shared.publish_profile_sample",
         "fabricops_kit.pipeline.shared.write_guardrail_result_row",
         "fabricops_kit.pipeline.shared::<module>",
         "fabricops_kit.widgets.shared.write_widget_metadata_row",
@@ -2404,9 +2407,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_table_schema_registry",
-      "source_end_line": 749,
+      "source_end_line": 763,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 477,
+      "source_start_line": 480,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
@@ -2433,9 +2436,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_table_schema_rows",
-      "source_end_line": 1085,
+      "source_end_line": 1101,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 1076,
+      "source_start_line": 1092,
       "usage": "unused"
     },
     {
@@ -2485,9 +2488,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.migrate_asset_references",
-      "source_end_line": 152,
+      "source_end_line": 154,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 85,
+      "source_start_line": 87,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2521,9 +2524,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.operation_physical_binding",
-      "source_end_line": 160,
+      "source_end_line": 162,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 155,
+      "source_start_line": 157,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2570,9 +2573,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.parse_metadata_json",
-      "source_end_line": 905,
+      "source_end_line": 919,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 887,
+      "source_start_line": 901,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2599,9 +2602,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.validate_metadata_value",
-      "source_end_line": 843,
+      "source_end_line": 857,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 791,
+      "source_start_line": 805,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -3971,6 +3974,7 @@
         "fabricops_kit.data_contract.shared._latest",
         "fabricops_kit.data_contract.shared.get_asset_runtime_context",
         "fabricops_kit.data_contract.shared.get_column_profile_context",
+        "fabricops_kit.data_contract.shared.load_profile_sample",
         "fabricops_kit.data_contract.shared::<module>",
         "fabricops_kit.pipeline.shared._latest_source_target_observation",
         "fabricops_kit.pipeline.shared._select_rule",
@@ -3997,6 +4001,7 @@
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
         "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table",
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
         "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
       ],
@@ -4173,6 +4178,7 @@
         "fabricops_kit.pipeline.shared.prepare_pipeline_execution",
         "fabricops_kit.pipeline.shared.profiling_completion_history",
         "fabricops_kit.pipeline.shared.profiling_context_key",
+        "fabricops_kit.pipeline.shared.publish_profile_sample",
         "fabricops_kit.pipeline.shared.resolve_incremental_source_scope",
         "fabricops_kit.pipeline.shared.stage_pipeline_write_observations",
         "fabricops_kit.pipeline.shared.table_catalogue_observation",
@@ -4678,7 +4684,9 @@
       "source_start_line": 106,
       "supports_live_contract": true,
       "transitive_live_dependents": [
-        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
+        "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
+        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table"
       ],
       "usage": "public_flow_reachable"
     },
@@ -4698,7 +4706,9 @@
       "source_start_line": 18,
       "supports_live_contract": true,
       "transitive_live_dependents": [
-        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
+        "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
+        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table"
       ],
       "usage": "public_flow_reachable"
     },
@@ -4718,7 +4728,9 @@
       "source_start_line": 78,
       "supports_live_contract": true,
       "transitive_live_dependents": [
-        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
+        "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
+        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table"
       ],
       "usage": "public_flow_reachable"
     },
@@ -4738,7 +4750,9 @@
       "source_start_line": 120,
       "supports_live_contract": true,
       "transitive_live_dependents": [
-        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
+        "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
+        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table"
       ],
       "usage": "public_flow_reachable"
     },
@@ -4758,26 +4772,6 @@
       "source_start_line": 31,
       "supports_live_contract": true,
       "transitive_live_dependents": [
-        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
-      ],
-      "usage": "public_flow_reachable"
-    },
-    {
-      "architecture_classification": "internal",
-      "contract_classification": "live_critical_internal",
-      "function_name": "_ai_sample_evidence",
-      "function_type": "private_function",
-      "inbound_source_references": [
-        "fabricops_kit.data_contract.shared.invoke_assessment_ai"
-      ],
-      "lifecycle_status": "internal",
-      "live_impact_level": "transitive_live_dependency",
-      "qualified_name": "fabricops_kit.data_contract.shared._ai_sample_evidence",
-      "source_end_line": 2379,
-      "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2342,
-      "supports_live_contract": true,
-      "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
         "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
         "fabricops_kit.pipeline.profile_table.profile_table"
@@ -4795,9 +4789,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared._ai_usage_schema",
-      "source_end_line": 2171,
+      "source_end_line": 2104,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2136,
+      "source_start_line": 2069,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -4813,14 +4807,15 @@
       "function_type": "private_function",
       "inbound_source_references": [
         "fabricops_kit.data_contract.shared._assessment_contracts",
-        "fabricops_kit.data_contract.shared._assessment_snapshot"
+        "fabricops_kit.data_contract.shared._assessment_snapshot",
+        "fabricops_kit.data_contract.shared.load_profile_sample"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared._assessment_asset_filter",
-      "source_end_line": 1812,
+      "source_end_line": 1745,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1807,
+      "source_start_line": 1740,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -4841,9 +4836,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared._assessment_contract_payload",
-      "source_end_line": 1978,
+      "source_end_line": 1911,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1944,
+      "source_start_line": 1877,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -4864,9 +4859,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared._assessment_contracts",
-      "source_end_line": 1941,
+      "source_end_line": 1874,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1935,
+      "source_start_line": 1868,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -4885,14 +4880,15 @@
         "fabricops_kit.data_contract.shared._assessment_contracts",
         "fabricops_kit.data_contract.shared._assessment_snapshot",
         "fabricops_kit.data_contract.shared.assessment_profile_choices",
+        "fabricops_kit.data_contract.shared.load_profile_sample",
         "fabricops_kit.data_contract.shared::<module>"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared._assessment_frame",
-      "source_end_line": 1800,
+      "source_end_line": 1733,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1796,
+      "source_start_line": 1729,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -4912,9 +4908,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.data_contract.shared._assessment_instant",
-      "source_end_line": 2538,
+      "source_end_line": 2431,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2531,
+      "source_start_line": 2424,
       "usage": "detached"
     },
     {
@@ -4933,9 +4929,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared._assessment_key",
-      "source_end_line": 1804,
+      "source_end_line": 1737,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1803,
+      "source_start_line": 1736,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -4955,9 +4951,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared._assessment_snapshot",
-      "source_end_line": 1851,
+      "source_end_line": 1784,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1829,
+      "source_start_line": 1762,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5064,9 +5060,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.data_contract.shared._identifier_checksum",
-      "source_end_line": 2106,
+      "source_end_line": 2039,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2097,
+      "source_start_line": 2030,
       "usage": "detached"
     },
     {
@@ -5138,9 +5134,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.data_contract.shared._luhn",
-      "source_end_line": 2094,
+      "source_end_line": 2027,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2089,
+      "source_start_line": 2022,
       "usage": "detached"
     },
     {
@@ -5199,9 +5195,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared._persist_ai_usage",
-      "source_end_line": 2208,
+      "source_end_line": 2141,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2174,
+      "source_start_line": 2107,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5216,8 +5212,7 @@
       "function_name": "_profile_workspace",
       "function_type": "private_function",
       "inbound_source_references": [
-        "fabricops_kit.data_contract.shared.get_asset_runtime_context",
-        "fabricops_kit.data_contract.shared.get_column_profile_context"
+        "fabricops_kit.data_contract.shared.get_asset_runtime_context"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
@@ -5238,9 +5233,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared._scan_sensitivity_values",
-      "source_end_line": 2890,
+      "source_end_line": 2783,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2871,
+      "source_start_line": 2764,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5280,9 +5275,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared._spark_detector",
-      "source_end_line": 2868,
+      "source_end_line": 2761,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2839,
+      "source_start_line": 2732,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5301,7 +5296,6 @@
         "fabricops_kit.data_contract.shared._confirm_contract_mutation",
         "fabricops_kit.data_contract.shared._draft_revision_condition",
         "fabricops_kit.data_contract.shared.create_contract_draft",
-        "fabricops_kit.data_contract.shared.get_asset_runtime_context",
         "fabricops_kit.data_contract.shared.get_column_profile_context",
         "fabricops_kit.data_contract.shared.get_contract_authoring_state",
         "fabricops_kit.data_contract.shared.get_contract_review_state"
@@ -5327,9 +5321,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.ai_failure_diagnostic",
-      "source_end_line": 2060,
+      "source_end_line": 1993,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2006,
+      "source_start_line": 1939,
       "usage": "public_flow_reachable"
     },
     {
@@ -5343,9 +5337,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.assemble_contract_payload",
-      "source_end_line": 1722,
+      "source_end_line": 1655,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1594,
+      "source_start_line": 1527,
       "usage": "public_flow_reachable"
     },
     {
@@ -5359,9 +5353,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.assess_lineage_protection",
-      "source_end_line": 2836,
+      "source_end_line": 2729,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2782,
+      "source_start_line": 2675,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5389,9 +5383,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.assess_sensitivity_profile",
-      "source_end_line": 3293,
+      "source_end_line": 3190,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2893,
+      "source_start_line": 2786,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5411,9 +5405,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.assessment_contract_evidence",
-      "source_end_line": 1991,
+      "source_end_line": 1924,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1981,
+      "source_start_line": 1914,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5433,9 +5427,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.assessment_profile_choices",
-      "source_end_line": 1826,
+      "source_end_line": 1759,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1815,
+      "source_start_line": 1748,
       "usage": "public_flow_reachable"
     },
     {
@@ -5450,9 +5444,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.assessment_profile_evidence",
-      "source_end_line": 1932,
+      "source_end_line": 1865,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1854,
+      "source_start_line": 1787,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5467,15 +5461,14 @@
       "function_name": "assessment_value_signals",
       "function_type": "shared_function",
       "inbound_source_references": [
-        "fabricops_kit.data_contract.shared._ai_sample_evidence",
         "fabricops_kit.data_contract.shared.assess_sensitivity_profile"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.assessment_value_signals",
-      "source_end_line": 2121,
+      "source_end_line": 2054,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2109,
+      "source_start_line": 2042,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5496,9 +5489,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.data_contract.shared.build_enrichment_records",
-      "source_end_line": 1536,
+      "source_end_line": 1469,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1466,
+      "source_start_line": 1399,
       "usage": "unused"
     },
     {
@@ -5717,9 +5710,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.freeze_contract",
-      "source_end_line": 1793,
+      "source_end_line": 1726,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1725,
+      "source_start_line": 1658,
       "usage": "public_flow_reachable"
     },
     {
@@ -5735,9 +5728,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.freeze_contract_record",
-      "source_end_line": 1592,
+      "source_end_line": 1525,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1561,
+      "source_start_line": 1494,
       "usage": "public_flow_reachable"
     },
     {
@@ -5767,7 +5760,7 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.get_asset_runtime_context",
-      "source_end_line": 1416,
+      "source_end_line": 1368,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
       "source_start_line": 1215,
       "usage": "public_flow_reachable"
@@ -5783,9 +5776,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.get_column_profile_context",
-      "source_end_line": 1463,
+      "source_end_line": 1396,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1419,
+      "source_start_line": 1371,
       "usage": "public_flow_reachable"
     },
     {
@@ -5833,9 +5826,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.highest_sensitivity_classification",
-      "source_end_line": 2126,
+      "source_end_line": 2059,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2124,
+      "source_start_line": 2057,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5855,9 +5848,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.invoke_assessment_ai",
-      "source_end_line": 2469,
+      "source_end_line": 2362,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2382,
+      "source_start_line": 2275,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5883,9 +5876,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.invoke_fabric_ai",
-      "source_end_line": 2328,
+      "source_end_line": 2261,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2211,
+      "source_start_line": 2144,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5908,6 +5901,30 @@
       "source_end_line": 1078,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
       "source_start_line": 1049,
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "live_critical_internal",
+      "function_name": "load_profile_sample",
+      "function_type": "shared_function",
+      "inbound_source_references": [
+        "fabricops_kit.data_contract.shared.assess_sensitivity_profile",
+        "fabricops_kit.data_contract.shared.get_asset_runtime_context",
+        "fabricops_kit.data_contract.shared.get_column_profile_context"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "transitive_live_dependency",
+      "qualified_name": "fabricops_kit.data_contract.shared.load_profile_sample",
+      "source_end_line": 3282,
+      "source_path": "src/fabricops_kit/data_contract/shared.py",
+      "source_start_line": 3193,
+      "supports_live_contract": true,
+      "transitive_live_dependents": [
+        "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
+        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table"
+      ],
       "usage": "public_flow_reachable"
     },
     {
@@ -5968,9 +5985,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.parse_ai_json",
-      "source_end_line": 2339,
+      "source_end_line": 2272,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2331,
+      "source_start_line": 2264,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -6016,6 +6033,7 @@
         "fabricops_kit.data_contract.shared.get_asset_pipeline_participation",
         "fabricops_kit.data_contract.shared.get_contract_authoring_state",
         "fabricops_kit.data_contract.shared.list_contract_governance_state",
+        "fabricops_kit.data_contract.shared.load_profile_sample",
         "fabricops_kit.data_contract.shared::<module>",
         "fabricops_kit.pipeline.shared.assess_pipeline_profile"
       ],
@@ -6100,9 +6118,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.sensitivity_header_hint",
-      "source_end_line": 2086,
+      "source_end_line": 2019,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2082,
+      "source_start_line": 2015,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -6123,9 +6141,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.sensitivity_policy_fingerprint",
-      "source_end_line": 2133,
+      "source_end_line": 2066,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 2129,
+      "source_start_line": 2062,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -6232,9 +6250,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.validate_grain_contract",
-      "source_end_line": 1558,
+      "source_end_line": 1491,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 1539,
+      "source_start_line": 1472,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -7612,6 +7630,7 @@
         "fabricops_kit.pipeline.shared.execute_table_profile",
         "fabricops_kit.pipeline.shared.persist_file_catalogue",
         "fabricops_kit.pipeline.shared.publish_column_lineage",
+        "fabricops_kit.pipeline.shared.publish_profile_sample",
         "fabricops_kit.pipeline.shared.read_processing_state",
         "fabricops_kit.pipeline.shared.start_pipeline_session",
         "fabricops_kit.pipeline.shared::<module>",
@@ -9811,6 +9830,12 @@
           "type": "sequence of str, optional"
         },
         {
+          "description": "Publish a bounded eight-row Metadata sample with a successful Standard profile when snapshot identity is safe. Disabled pending workload verification. Unsupported paths record an omission; no sample-size setting is exposed. Raw sensitive values may be retained in METADATA_DATA_SAMPLE. Configure scoped sample-table access before opting in. Capture failures are isolated.",
+          "name": "data_sample_enabled",
+          "required": "No",
+          "type": "bool"
+        },
+        {
           "description": "Whether to calculate frequency distributions for this call. False skips all frequency columns. The caller controls when to enable frequency profiling.",
           "name": "frequency_enabled",
           "required": "No",
@@ -9835,13 +9860,13 @@
           "type": "bool"
         },
         {
-          "description": "Optional assessment settings. Supported keys are ``description``, ``column_definitions``, ``target_classification``, ``sensitive_linkage``, ``show_policy``, ``use_ai``, ``scan_values``, and ``ai_sample_values``. Column definitions map names to descriptions or objects with a description and category. ``scan_values=True`` uses a supplied DataFrame for extra local checks. ``use_ai=True`` requires an approved and configured endpoint. ``ai_sample_values=True`` additionally requires a supplied DataFrame and explicit Governance permission for sample values. It sends at most eight first-row examples per unresolved column, without random sorting or a separate full-table detector scan. Never enabled by default.",
+          "description": "Optional assessment settings. Supported keys are ``description``, ``column_definitions``, ``target_classification``, ``sensitive_linkage``, ``show_policy``, ``use_ai``, ``scan_values``, and ``ai_sample_values``. Column definitions map names to descriptions or objects with a description and category. ``scan_values=True`` uses a supplied DataFrame for extra local checks. ``use_ai=True`` requires an approved and configured endpoint. ``ai_sample_values=True`` requires explicit Governance permission for the AI endpoint and value use. It reads the exact matching Metadata sample; it never collects source rows for AI. Never enabled by default.",
           "name": "sensitivity_options",
           "required": "No",
           "type": "dict[str, Any] | None"
         },
         {
-          "description": "Explicit pipeline context; Testing returns profiles without persistence.",
+          "description": "Explicit pipeline context; Dry Run returns profiles without persistence.",
           "name": "context",
           "required": "No",
           "type": "dict, optional"
@@ -9890,9 +9915,9 @@
           "version": "0.5.1"
         }
       ],
-      "returns_documentation": "dict\n    ``profile`` contains the canonical statistical Spark DataFrame and\n    ``frequency_profile`` contains the applicable canonical frequency\n    Spark DataFrame, or ``None`` when no columns were selected. Governed\n    ``profile`` rows additionally contain persisted snapshot identities\n    and audit fields. When a table identity or file selector is supplied, ``profile_scope``,\n    ``profiling_max_rows`` and ``assessment_reference`` identify the coverage,\n    limit and subject for Data Sensitivity Assessment. When a physical\n    Lakehouse read can be pinned, ``delta_version`` identifies the version\nused to calculate the profile. ``delta_table_id`` additionally identifies\nthe Delta table when available, distinguishing a recreated table from its\npredecessor even when version numbers match.\n    ``sensitivity_assessment`` is present when requested.",
-      "signature": "def profile_table(*, dataframe=None, store: str | None=None, schema: str | None=None, table_name: str | None=None, table_id: str | None=None, relative_path: str | None=None, file_format: str | None=None, read_options: dict[str, Any] | None=None, grain_discovery_enabled: bool=False, grain_discovery_max_columns: int=3, grain_discovery_max_candidates: int=8, frequency_columns=None, frequency_enabled: bool=False, frequency_top_n: int | None=5, frequency_max_distinct_percent: float | None=80.0, assess_sensitivity: bool=False, sensitivity_options: dict[str, Any] | None=None, context=None, verbose: bool=True)",
-      "source_end_line": 299,
+      "returns_documentation": "dict\n    ``profile`` contains the canonical statistical Spark DataFrame and\n    ``frequency_profile`` contains the applicable canonical frequency\n    Spark DataFrame, or ``None`` when no columns were selected. Governed\n    ``profile`` rows additionally contain persisted snapshot identities\n    and audit fields. When a table identity or file selector is supplied, ``profile_scope``,\n    ``profiling_max_rows`` and ``assessment_reference`` identify the coverage,\n    limit and subject for Data Sensitivity Assessment. When a physical\n    Lakehouse read can be pinned, ``delta_version`` identifies the version\nused to calculate the profile. ``delta_table_id`` additionally identifies\nthe Delta table when available, distinguishing a recreated table from its\npredecessor even when version numbers match.\n    ``sensitivity_assessment`` is present when requested.\n    With sample publication enabled, ``data_sample`` contains only its Metadata\n    reference, status and omission/failure reason; raw rows are stored separately.",
+      "signature": "def profile_table(*, dataframe=None, store: str | None=None, schema: str | None=None, table_name: str | None=None, table_id: str | None=None, relative_path: str | None=None, file_format: str | None=None, read_options: dict[str, Any] | None=None, grain_discovery_enabled: bool=False, grain_discovery_max_columns: int=3, grain_discovery_max_candidates: int=8, frequency_columns=None, data_sample_enabled: bool=False, frequency_enabled: bool=False, frequency_top_n: int | None=5, frequency_max_distinct_percent: float | None=80.0, assess_sensitivity: bool=False, sensitivity_options: dict[str, Any] | None=None, context=None, verbose: bool=True)",
+      "source_end_line": 307,
       "source_path": "src/fabricops_kit/pipeline/profile_table.py",
       "source_start_line": 13,
       "summary": "Profile a Spark DataFrame, a governed physical table, or Lakehouse files.",
@@ -10057,6 +10082,12 @@
           "type": "bool"
         },
         {
+          "description": "Publish up to eight complete sample rows with due Standard profiles. Opt in only after validating Metadata access and workload overhead. Unsupported snapshots record an omission without blocking execution.",
+          "name": "data_sample_enabled",
+          "required": "No",
+          "type": "bool"
+        },
+        {
           "description": "Observe complete physical sources automatically during Read, independently of profiling limits and incremental checkpoints. Read every source before any Write; the first Write closes the participating Read set.",
           "name": "source_drift_enabled",
           "required": "No",
@@ -10105,8 +10136,8 @@
         }
       ],
       "returns_documentation": "PipelineSession\n    Context-local Read/Write execution and in-memory report. Call\n    finalize_pipeline after every Read, transformation and Write completes.",
-      "signature": "def setup_pipeline(*, pipeline_mode: str='Ungoverned', profiling_enabled: bool=True, profiling_interval_days: int=1, profiling_max_rows: int | None=None, grain_discovery_enabled: bool=False, frequency_enabled: bool=False, source_drift_enabled: bool=False, source_drift_interval_days: int=1, source_drift_block: bool=True)",
-      "source_end_line": 235,
+      "signature": "def setup_pipeline(*, pipeline_mode: str='Ungoverned', profiling_enabled: bool=True, profiling_interval_days: int=1, profiling_max_rows: int | None=None, grain_discovery_enabled: bool=False, frequency_enabled: bool=False, data_sample_enabled: bool=False, source_drift_enabled: bool=False, source_drift_interval_days: int=1, source_drift_block: bool=True)",
+      "source_end_line": 240,
       "source_path": "src/fabricops_kit/pipeline/setup_pipeline.py",
       "source_start_line": 123,
       "summary": "Start a pipeline using the current Fabric notebook identity and one execution mode.",
@@ -10206,9 +10237,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._audit_literal_columns",
-      "source_end_line": 8884,
+      "source_end_line": 8899,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8870,
+      "source_start_line": 8885,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -10229,9 +10260,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._automatic_frequency_columns",
-      "source_end_line": 8856,
+      "source_end_line": 8871,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8842,
+      "source_start_line": 8857,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -10309,14 +10340,15 @@
       "function_type": "private_function",
       "inbound_source_references": [
         "fabricops_kit.pipeline.shared._persist_file_profile",
-        "fabricops_kit.pipeline.shared._persist_profile_observation"
+        "fabricops_kit.pipeline.shared._persist_profile_observation",
+        "fabricops_kit.pipeline.shared.execute_table_profile"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._canonical_profiled_dataframe",
-      "source_end_line": 8953,
+      "source_end_line": 8968,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8887,
+      "source_start_line": 8902,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -10337,9 +10369,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._catalogue_columns",
-      "source_end_line": 9133,
+      "source_end_line": 9148,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9128,
+      "source_start_line": 9143,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -10428,9 +10460,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._collect_pipeline_metadata_rows",
-      "source_end_line": 6784,
+      "source_end_line": 6797,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6766,
+      "source_start_line": 6779,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -10451,9 +10483,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._column_lineage_snapshot",
-      "source_end_line": 6599,
+      "source_end_line": 6612,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6594,
+      "source_start_line": 6607,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline"
@@ -10604,9 +10636,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._delete_profile_snapshot",
-      "source_end_line": 9081,
+      "source_end_line": 9096,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9067,
+      "source_start_line": 9082,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -10921,9 +10953,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._format_value",
-      "source_end_line": 7697,
+      "source_end_line": 7710,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7687,
+      "source_start_line": 7700,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -10944,9 +10976,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._frequency_metadata_dataframe",
-      "source_end_line": 9006,
+      "source_end_line": 9021,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8956,
+      "source_start_line": 8971,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -11093,9 +11125,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._key_candidate_evidence",
-      "source_end_line": 8634,
+      "source_end_line": 8649,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8623,
+      "source_start_line": 8638,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -11116,9 +11148,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._key_candidate_payload",
-      "source_end_line": 8646,
+      "source_end_line": 8661,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8637,
+      "source_start_line": 8652,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -11159,9 +11191,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._lineage_ancestors",
-      "source_end_line": 6501,
+      "source_end_line": 6514,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6473,
+      "source_start_line": 6486,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
@@ -11179,9 +11211,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.pipeline.shared._lineage_digest",
-      "source_end_line": 6242,
+      "source_end_line": 6255,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6241,
+      "source_start_line": 6254,
       "usage": "detached"
     },
     {
@@ -11195,9 +11227,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._lineage_graph",
-      "source_end_line": 6519,
+      "source_end_line": 6532,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6504,
+      "source_start_line": 6517,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
@@ -11215,9 +11247,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.pipeline.shared._lineage_key",
-      "source_end_line": 6234,
+      "source_end_line": 6247,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6232,
+      "source_start_line": 6245,
       "usage": "detached"
     },
     {
@@ -11231,9 +11263,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.pipeline.shared._lineage_option",
-      "source_end_line": 6229,
+      "source_end_line": 6242,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6228,
+      "source_start_line": 6241,
       "usage": "detached"
     },
     {
@@ -11247,9 +11279,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.pipeline.shared._lineage_plan",
-      "source_end_line": 6238,
+      "source_end_line": 6251,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6237,
+      "source_start_line": 6250,
       "usage": "detached"
     },
     {
@@ -11263,9 +11295,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.pipeline.shared._lineage_seq",
-      "source_end_line": 6225,
+      "source_end_line": 6238,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6224,
+      "source_start_line": 6237,
       "usage": "detached"
     },
     {
@@ -11281,9 +11313,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._lineage_tracker",
-      "source_end_line": 6523,
+      "source_end_line": 6536,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6522,
+      "source_start_line": 6535,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
@@ -11362,9 +11394,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._merge_pipeline_run_row",
-      "source_end_line": 6851,
+      "source_end_line": 6864,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6802,
+      "source_start_line": 6815,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -11412,9 +11444,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._metadata_hash",
-      "source_end_line": 6058,
+      "source_end_line": 6071,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6057,
+      "source_start_line": 6070,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -11626,9 +11658,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.pipeline.shared._persist_file_profile",
-      "source_end_line": 5921,
+      "source_end_line": 5934,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 5863,
+      "source_start_line": 5869,
       "usage": "detached"
     },
     {
@@ -11642,9 +11674,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._persist_grain_candidates",
-      "source_end_line": 9598,
+      "source_end_line": 9657,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9579,
+      "source_start_line": 9638,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -11664,9 +11696,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._persist_profile_observation",
-      "source_end_line": 9576,
+      "source_end_line": 9635,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9457,
+      "source_start_line": 9515,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -11730,9 +11762,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.pipeline.shared._pipeline_execution_owner",
-      "source_end_line": 7163,
+      "source_end_line": 7176,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7156,
+      "source_start_line": 7169,
       "usage": "detached"
     },
     {
@@ -11746,9 +11778,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.pipeline.shared._pipeline_json_default",
-      "source_end_line": 6048,
+      "source_end_line": 6061,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6045,
+      "source_start_line": 6058,
       "usage": "detached"
     },
     {
@@ -11763,9 +11795,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._pipeline_run_publication_content",
-      "source_end_line": 6799,
+      "source_end_line": 6812,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6795,
+      "source_start_line": 6808,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -11805,9 +11837,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._previous_sensitivity_assessment",
-      "source_end_line": 7748,
+      "source_end_line": 7761,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7730,
+      "source_start_line": 7743,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -11920,9 +11952,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._profile_snapshot_id",
-      "source_end_line": 9125,
+      "source_end_line": 9140,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9118,
+      "source_start_line": 9133,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12010,9 +12042,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._read_pipeline_run_rows",
-      "source_end_line": 6792,
+      "source_end_line": 6805,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6787,
+      "source_start_line": 6800,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12075,9 +12107,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._replace_frequency_rows",
-      "source_end_line": 9064,
+      "source_end_line": 9079,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9039,
+      "source_start_line": 9054,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12094,14 +12126,16 @@
       "inbound_source_references": [
         "fabricops_kit.pipeline.shared._persist_file_profile",
         "fabricops_kit.pipeline.shared._persist_profile_observation",
-        "fabricops_kit.pipeline.shared._replace_frequency_rows"
+        "fabricops_kit.pipeline.shared._replace_frequency_rows",
+        "fabricops_kit.pipeline.shared.execute_table_profile",
+        "fabricops_kit.pipeline.shared.publish_profile_sample"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._replace_snapshot_rows",
-      "source_end_line": 9036,
+      "source_end_line": 9051,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9009,
+      "source_start_line": 9024,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12175,9 +12209,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._scalar_frequency_columns",
-      "source_end_line": 8839,
+      "source_end_line": 8854,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8830,
+      "source_start_line": 8845,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12242,9 +12276,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._selected_frequency_columns",
-      "source_end_line": 8867,
+      "source_end_line": 8882,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8859,
+      "source_start_line": 8874,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12264,9 +12298,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._sensitivity_evidence_hash",
-      "source_end_line": 7727,
+      "source_end_line": 7740,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7704,
+      "source_start_line": 7717,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12286,9 +12320,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._sensitivity_presentation",
-      "source_end_line": 7965,
+      "source_end_line": 7978,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7920,
+      "source_start_line": 7933,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12308,9 +12342,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._sensitivity_reasons",
-      "source_end_line": 7896,
+      "source_end_line": 7909,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7863,
+      "source_start_line": 7876,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12330,9 +12364,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._show_previous_table_profile",
-      "source_end_line": 8185,
+      "source_end_line": 8198,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8120,
+      "source_start_line": 8133,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12435,9 +12469,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._spark_profile_key_candidates",
-      "source_end_line": 8714,
+      "source_end_line": 8729,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8649,
+      "source_start_line": 8664,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12490,9 +12524,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._sql_identifier",
-      "source_end_line": 8381,
+      "source_end_line": 8396,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8379,
+      "source_start_line": 8394,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12513,9 +12547,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._sql_string",
-      "source_end_line": 8386,
+      "source_end_line": 8401,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8384,
+      "source_start_line": 8399,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12535,9 +12569,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._stage_catalogue_profile_retry",
-      "source_end_line": 9115,
+      "source_end_line": 9130,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9084,
+      "source_start_line": 9099,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12622,9 +12656,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._table_assessment_reference",
-      "source_end_line": 8194,
+      "source_end_line": 8207,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8188,
+      "source_start_line": 8201,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12762,9 +12796,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._warehouse_columns",
-      "source_end_line": 8442,
+      "source_end_line": 8457,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8426,
+      "source_start_line": 8441,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12784,9 +12818,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._warehouse_frequency_query",
-      "source_end_line": 8562,
+      "source_end_line": 8577,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8544,
+      "source_start_line": 8559,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12826,9 +12860,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._warehouse_percentile_query",
-      "source_end_line": 8489,
+      "source_end_line": 8504,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8479,
+      "source_start_line": 8494,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12848,9 +12882,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._warehouse_profile_dataframes",
-      "source_end_line": 8620,
+      "source_end_line": 8635,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8565,
+      "source_start_line": 8580,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12870,9 +12904,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._warehouse_profile_key_candidates",
-      "source_end_line": 8827,
+      "source_end_line": 8842,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8717,
+      "source_start_line": 8732,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12892,9 +12926,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._warehouse_statistical_dataframe",
-      "source_end_line": 8541,
+      "source_end_line": 8556,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8492,
+      "source_start_line": 8507,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12914,9 +12948,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._warehouse_statistical_query",
-      "source_end_line": 8476,
+      "source_end_line": 8491,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8445,
+      "source_start_line": 8460,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -12936,9 +12970,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared._warehouse_type_name",
-      "source_end_line": 8423,
+      "source_end_line": 8438,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8389,
+      "source_start_line": 8404,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -13049,9 +13083,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.annotate_profile_sensitivity",
-      "source_end_line": 7917,
+      "source_end_line": 7930,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7899,
+      "source_start_line": 7912,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -13072,9 +13106,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.assess_pipeline_profile",
-      "source_end_line": 7860,
+      "source_end_line": 7873,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7751,
+      "source_start_line": 7764,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -13095,9 +13129,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.bridge_write_snapshot",
-      "source_end_line": 6591,
+      "source_end_line": 6604,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6584,
+      "source_start_line": 6597,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
@@ -13139,6 +13173,7 @@
         "fabricops_kit.pipeline.shared.commit_pipeline_write_success",
         "fabricops_kit.pipeline.shared.observe_full_source",
         "fabricops_kit.pipeline.shared.persist_file_catalogue",
+        "fabricops_kit.pipeline.shared.publish_profile_sample",
         "fabricops_kit.pipeline.shared.resolve_incremental_source_scope",
         "fabricops_kit.pipeline.shared.resolve_target_audit_fields",
         "fabricops_kit.pipeline.shared.stage_pipeline_write_observations",
@@ -13148,9 +13183,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.build_pipeline_audit_fields",
-      "source_end_line": 7518,
+      "source_end_line": 7531,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7515,
+      "source_start_line": 7528,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -13171,9 +13206,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.pipeline.shared.build_pipeline_execution_plan",
-      "source_end_line": 6006,
+      "source_end_line": 6019,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 5957,
+      "source_start_line": 5970,
       "usage": "unused"
     },
     {
@@ -13228,9 +13263,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.canonical_pipeline_json",
-      "source_end_line": 6054,
+      "source_end_line": 6067,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6051,
+      "source_start_line": 6064,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -13238,6 +13273,29 @@
         "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
         "fabricops_kit.pipeline.profile_table.profile_table",
         "fabricops_kit.pipeline.setup_pipeline.setup_pipeline"
+      ],
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "live_critical_internal",
+      "function_name": "capture_data_sample",
+      "function_type": "shared_function",
+      "inbound_source_references": [
+        "fabricops_kit.pipeline.shared.publish_profile_sample",
+        "fabricops_kit.pipeline.shared.schedule_file_profiling"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "transitive_live_dependency",
+      "qualified_name": "fabricops_kit.pipeline.shared.capture_data_sample",
+      "source_end_line": 9703,
+      "source_path": "src/fabricops_kit/pipeline/shared.py",
+      "source_start_line": 9660,
+      "supports_live_contract": true,
+      "transitive_live_dependents": [
+        "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
+        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table"
       ],
       "usage": "public_flow_reachable"
     },
@@ -13254,9 +13312,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.capture_profile_presentation",
-      "source_end_line": 8025,
+      "source_end_line": 8038,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7982,
+      "source_start_line": 7995,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -13299,9 +13357,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.capture_write_lineage",
-      "source_end_line": 6581,
+      "source_end_line": 6594,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6540,
+      "source_start_line": 6553,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
@@ -13384,9 +13442,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.close_current_pipeline_session",
-      "source_end_line": 7380,
+      "source_end_line": 7393,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7376,
+      "source_start_line": 7389,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_notebook.setup_notebook",
@@ -13426,9 +13484,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.column_lineage_rows",
-      "source_end_line": 6642,
+      "source_end_line": 6655,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6602,
+      "source_start_line": 6615,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline"
@@ -13522,9 +13580,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.current_pipeline_session",
-      "source_end_line": 7391,
+      "source_end_line": 7404,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7383,
+      "source_start_line": 7396,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -13551,9 +13609,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.display_profile_presentations",
-      "source_end_line": 8117,
+      "source_end_line": 8130,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8028,
+      "source_start_line": 8041,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -13573,9 +13631,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.display_sensitivity_assessment",
-      "source_end_line": 7979,
+      "source_end_line": 7992,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7968,
+      "source_start_line": 7981,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -13726,9 +13784,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile",
-      "source_end_line": 9454,
+      "source_end_line": 9512,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9194,
+      "source_start_line": 9209,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -13778,9 +13836,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.file_binding_source",
-      "source_end_line": 5935,
+      "source_end_line": 5948,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 5930,
+      "source_start_line": 5943,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -13806,9 +13864,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.file_participant_source",
-      "source_end_line": 5927,
+      "source_end_line": 5940,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 5924,
+      "source_start_line": 5937,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -13851,9 +13909,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.pipeline.shared.finalize_pipeline_run",
-      "source_end_line": 7153,
+      "source_end_line": 7166,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7094,
+      "source_start_line": 7107,
       "usage": "detached"
     },
     {
@@ -14005,9 +14063,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.merge_catalogue_asset",
-      "source_end_line": 9191,
+      "source_end_line": 9206,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9157,
+      "source_start_line": 9172,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -14107,19 +14165,26 @@
     },
     {
       "architecture_classification": "internal",
-      "contract_classification": "internal_function",
+      "contract_classification": "live_critical_internal",
       "function_name": "persist_file_catalogue",
       "function_type": "shared_function",
       "inbound_source_references": [
+        "fabricops_kit.pipeline.shared.execute_table_profile",
         "fabricops_kit.pipeline.shared::<module>"
       ],
       "lifecycle_status": "internal",
-      "live_impact_level": "none",
+      "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.persist_file_catalogue",
       "source_end_line": 5739,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
       "source_start_line": 5707,
-      "usage": "detached"
+      "supports_live_contract": true,
+      "transitive_live_dependents": [
+        "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
+        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table"
+      ],
+      "usage": "public_flow_reachable"
     },
     {
       "architecture_classification": "internal",
@@ -14135,9 +14200,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.persist_pipeline_run",
-      "source_end_line": 6885,
+      "source_end_line": 6898,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6854,
+      "source_start_line": 6867,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -14166,6 +14231,7 @@
         "fabricops_kit.pipeline.shared.observe_full_source",
         "fabricops_kit.pipeline.shared.persist_file_catalogue",
         "fabricops_kit.pipeline.shared.publish_column_lineage",
+        "fabricops_kit.pipeline.shared.publish_profile_sample",
         "fabricops_kit.pipeline.shared.schedule_table_profiling",
         "fabricops_kit.pipeline.shared.write_guardrail_result_row"
       ],
@@ -14221,9 +14287,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.pipeline.shared.pipeline_participation",
-      "source_end_line": 6163,
+      "source_end_line": 6176,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6134,
+      "source_start_line": 6147,
       "usage": "public_flow_reachable"
     },
     {
@@ -14246,9 +14312,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.pipeline_physical_bindings",
-      "source_end_line": 5954,
+      "source_end_line": 5967,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 5938,
+      "source_start_line": 5951,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -14271,9 +14337,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.pipeline_profiling_policy",
-      "source_end_line": 7552,
+      "source_end_line": 7565,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7544,
+      "source_start_line": 7557,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -14297,9 +14363,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.pipeline_record_content",
-      "source_end_line": 6069,
+      "source_end_line": 6082,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6061,
+      "source_start_line": 6074,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -14321,9 +14387,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.pipeline_run_row",
-      "source_end_line": 6763,
+      "source_end_line": 6776,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6721,
+      "source_start_line": 6734,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -14478,9 +14544,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.profiling_completion_history",
-      "source_end_line": 7634,
+      "source_end_line": 7647,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7586,
+      "source_start_line": 7599,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -14502,9 +14568,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.profiling_context_key",
-      "source_end_line": 7583,
+      "source_end_line": 7596,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7569,
+      "source_start_line": 7582,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -14524,9 +14590,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.profiling_due",
-      "source_end_line": 7566,
+      "source_end_line": 7579,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7555,
+      "source_start_line": 7568,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -14545,12 +14611,35 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.publish_column_lineage",
-      "source_end_line": 6697,
+      "source_end_line": 6710,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6645,
+      "source_start_line": 6658,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline"
+      ],
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "live_critical_internal",
+      "function_name": "publish_profile_sample",
+      "function_type": "shared_function",
+      "inbound_source_references": [
+        "fabricops_kit.pipeline.shared._persist_file_profile",
+        "fabricops_kit.pipeline.shared.execute_table_profile"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "transitive_live_dependency",
+      "qualified_name": "fabricops_kit.pipeline.shared.publish_profile_sample",
+      "source_end_line": 9759,
+      "source_path": "src/fabricops_kit/pipeline/shared.py",
+      "source_start_line": 9723,
+      "supports_live_contract": true,
+      "transitive_live_dependents": [
+        "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
+        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table"
       ],
       "usage": "public_flow_reachable"
     },
@@ -14618,9 +14707,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.pipeline.shared.reconcile_pipeline_participation",
-      "source_end_line": 6195,
+      "source_end_line": 6208,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6166,
+      "source_start_line": 6179,
       "usage": "unused"
     },
     {
@@ -14657,9 +14746,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.record_profiling_outcome",
-      "source_end_line": 7648,
+      "source_end_line": 7661,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7637,
+      "source_start_line": 7650,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -14678,9 +14767,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.pipeline.shared.register_read_lineage",
-      "source_end_line": 6537,
+      "source_end_line": 6550,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6526,
+      "source_start_line": 6539,
       "usage": "detached"
     },
     {
@@ -14926,9 +15015,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.resolve_pipeline_participants",
-      "source_end_line": 6042,
+      "source_end_line": 6055,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6009,
+      "source_start_line": 6022,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.setup_pipeline.setup_pipeline"
@@ -15110,7 +15199,7 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.schedule_file_profiling",
-      "source_end_line": 5860,
+      "source_end_line": 5866,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
       "source_start_line": 5777,
       "supports_live_contract": true,
@@ -15137,9 +15226,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.schedule_table_profiling",
-      "source_end_line": 8323,
+      "source_end_line": 8338,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 8197,
+      "source_start_line": 8210,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -15162,6 +15251,28 @@
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
         "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
+      ],
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "live_critical_internal",
+      "function_name": "select_sample_rows",
+      "function_type": "shared_function",
+      "inbound_source_references": [
+        "fabricops_kit.pipeline.shared.capture_data_sample"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "transitive_live_dependency",
+      "qualified_name": "fabricops_kit.pipeline.shared.select_sample_rows",
+      "source_end_line": 9720,
+      "source_path": "src/fabricops_kit/pipeline/shared.py",
+      "source_start_line": 9706,
+      "supports_live_contract": true,
+      "transitive_live_dependents": [
+        "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
+        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table"
       ],
       "usage": "public_flow_reachable"
     },
@@ -15205,9 +15316,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.skip_table_profiling",
-      "source_end_line": 7662,
+      "source_end_line": 7675,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7651,
+      "source_start_line": 7664,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -15309,6 +15420,7 @@
         "fabricops_kit.pipeline.shared._verify_retry_observations",
         "fabricops_kit.pipeline.shared.capture_source_observation",
         "fabricops_kit.pipeline.shared.commit_pipeline_write_success",
+        "fabricops_kit.pipeline.shared.publish_profile_sample",
         "fabricops_kit.pipeline.shared.resolve_incremental_source_scope",
         "fabricops_kit.pipeline.shared::<module>"
       ],
@@ -15321,7 +15433,8 @@
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
-        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
+        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table"
       ],
       "usage": "public_flow_reachable"
     },
@@ -15399,9 +15512,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.start_pipeline_session",
-      "source_end_line": 7512,
+      "source_end_line": 7525,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7406,
+      "source_start_line": 7419,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -15438,9 +15551,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.sync_pipeline_lineage",
-      "source_end_line": 6718,
+      "source_end_line": 6731,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6700,
+      "source_start_line": 6713,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -15459,9 +15572,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.table_catalogue_observation",
-      "source_end_line": 9154,
+      "source_end_line": 9169,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 9136,
+      "source_start_line": 9151,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -15565,9 +15678,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.validate_pipeline_id",
-      "source_end_line": 7403,
+      "source_end_line": 7416,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7394,
+      "source_start_line": 7407,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -15589,6 +15702,7 @@
       "inbound_source_references": [
         "fabricops_kit.activated_pipeline.shared.promoted_notebook",
         "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
+        "fabricops_kit.pipeline.shared.execute_table_profile",
         "fabricops_kit.pipeline.shared.pipeline_profiling_policy",
         "fabricops_kit.pipeline.shared.profiling_completion_history",
         "fabricops_kit.pipeline.shared.schedule_file_profiling",
@@ -15597,9 +15711,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.validate_pipeline_profiling",
-      "source_end_line": 7541,
+      "source_end_line": 7554,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 7524,
+      "source_start_line": 7537,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -15629,9 +15743,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.shared.validate_pipeline_run",
-      "source_end_line": 6131,
+      "source_end_line": 6144,
       "source_path": "src/fabricops_kit/pipeline/shared.py",
-      "source_start_line": 6072,
+      "source_start_line": 6085,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -15858,7 +15972,9 @@
       "source_start_line": 5682,
       "supports_live_contract": true,
       "transitive_live_dependents": [
-        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
+        "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
+        "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+        "fabricops_kit.pipeline.profile_table.profile_table"
       ],
       "usage": "public_flow_reachable"
     },
@@ -15904,9 +16020,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.widgets.enrichment_shared._enrichment_values",
-      "source_end_line": 673,
+      "source_end_line": 674,
       "source_path": "src/fabricops_kit/widgets/enrichment_shared.py",
-      "source_start_line": 659,
+      "source_start_line": 660,
       "usage": "detached"
     },
     {
@@ -15940,9 +16056,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.enrichment_shared._rows",
-      "source_end_line": 601,
+      "source_end_line": 602,
       "source_path": "src/fabricops_kit/widgets/enrichment_shared.py",
-      "source_start_line": 598,
+      "source_start_line": 599,
       "usage": "public_flow_reachable"
     },
     {
@@ -15974,7 +16090,7 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.enrichment_shared.build_ai_business_rule_context",
-      "source_end_line": 352,
+      "source_end_line": 353,
       "source_path": "src/fabricops_kit/widgets/enrichment_shared.py",
       "source_start_line": 299,
       "usage": "public_flow_reachable"
@@ -16025,9 +16141,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.widgets.enrichment_shared.catalogue_table_browser_state",
-      "source_end_line": 713,
+      "source_end_line": 714,
       "source_path": "src/fabricops_kit/widgets/enrichment_shared.py",
-      "source_start_line": 676,
+      "source_start_line": 677,
       "usage": "unused"
     },
     {
@@ -16042,9 +16158,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.widgets.enrichment_shared.catalogue_table_options",
-      "source_end_line": 629,
+      "source_end_line": 630,
       "source_path": "src/fabricops_kit/widgets/enrichment_shared.py",
-      "source_start_line": 604,
+      "source_start_line": 605,
       "usage": "unused"
     },
     {
@@ -16059,9 +16175,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.widgets.enrichment_shared.latest_enrichment_values",
-      "source_end_line": 656,
+      "source_end_line": 657,
       "source_path": "src/fabricops_kit/widgets/enrichment_shared.py",
-      "source_start_line": 632,
+      "source_start_line": 633,
       "usage": "unused"
     },
     {
@@ -16076,9 +16192,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.enrichment_shared.suggest_business_rule",
-      "source_end_line": 596,
+      "source_end_line": 597,
       "source_path": "src/fabricops_kit/widgets/enrichment_shared.py",
-      "source_start_line": 365,
+      "source_start_line": 366,
       "usage": "public_flow_reachable"
     },
     {
@@ -16144,9 +16260,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.enrichment_shared.suggest_sensitivity_rule",
-      "source_end_line": 362,
+      "source_end_line": 363,
       "source_path": "src/fabricops_kit/widgets/enrichment_shared.py",
-      "source_start_line": 355,
+      "source_start_line": 356,
       "usage": "public_flow_reachable"
     },
     {
@@ -17680,9 +17796,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_data_contract._ai_usage_html",
-      "source_end_line": 1008,
+      "source_end_line": 993,
       "source_path": "src/fabricops_kit/widgets/widget_data_contract.py",
-      "source_start_line": 882,
+      "source_start_line": 867,
       "usage": "public_flow_reachable"
     },
     {
@@ -17778,9 +17894,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.widgets.widget_data_contract._manifest_html",
-      "source_end_line": 792,
+      "source_end_line": 782,
       "source_path": "src/fabricops_kit/widgets/widget_data_contract.py",
-      "source_start_line": 786,
+      "source_start_line": 776,
       "usage": "unused"
     },
     {
@@ -17795,7 +17911,7 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_data_contract._manifest_sections",
-      "source_end_line": 784,
+      "source_end_line": 774,
       "source_path": "src/fabricops_kit/widgets/widget_data_contract.py",
       "source_start_line": 493,
       "usage": "public_flow_reachable"
@@ -17844,9 +17960,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_data_contract._profile_html",
-      "source_end_line": 880,
+      "source_end_line": 865,
       "source_path": "src/fabricops_kit/widgets/widget_data_contract.py",
-      "source_start_line": 795,
+      "source_start_line": 785,
       "usage": "public_flow_reachable"
     },
     {
@@ -17995,9 +18111,9 @@
       ],
       "returns_documentation": "dict\n    Current selector, editor, lifecycle state, and callable authoring actions.\n    Retain this exact instance for ``ai_settings``, ``ai_usage``, and\n    ``_ai_diagnostics`` (keyed by contract/version and operation). Raw exception\n    chains in diagnostics are for maintainers and can include provider context;\n    review before sharing. Opening makes no AI requests.",
       "signature": "def widget_data_contract(*, table_id: str | None=None, contract_version: int | None=None, context: Any=None, ai_model: str | None=None, ai_reasoning_effort: str | None=None, ai_verbosity: str | None=None) -> dict[str, Any]",
-      "source_end_line": 7480,
+      "source_end_line": 7500,
       "source_path": "src/fabricops_kit/widgets/widget_data_contract.py",
-      "source_start_line": 1011,
+      "source_start_line": 996,
       "summary": "Open the unified governance authoring and lifecycle experience for Data Contracts.",
       "usage": "public_flow_reachable",
       "usage_notes": "Authoring, review, and freezing route through the configured central Governance\nMetadata Lakehouse even when the notebook workspace is not a pipeline environment.\nTables retain their selected Catalogue observation. Named file datasets share\nthe selector; enter a validated configured Files path and reader settings to\nobserve a new file schema without registering a table. File contracts preserve\ncommon Table ID, asset type and exact format/options through Save, Freeze and Activation.\nReturned state uses table_id and asset_type for either kind;\ndataset_id identifies either selection. File column profiles load by the shared asset and Column IDs from the configured Metadata Lakehouse when available.\nActivation and governed execution still require configured environment mapping.\nSave overwrites the complete canonical JSON for the selected draft version, then reloads\nthat exact version. A new draft is seeded from the previous frozen version when one exists.\nEngineering processing is reviewed through Pipeline Activation and is not authored in contracts.\nProfile context remains read-only and is never added\nto the canonical payload. Immutable versions are review-only. Grain description, selected key combination, and\noptional enforcement are independent. Enabling Grain defaults to Block.\nReview includes collapsible read-only summaries of configured Read and Write\nrules. These summaries do not execute validation or navigate authoring controls.\nThe Data Quality section is the single DQ authoring surface. Governance can add\nany supported deterministic rule manually, or generate transient proposals\nfrom business language when AI is enabled. Proposals require explicit review\nand addition. Both paths create the same editable Guardrail records; the\nColumns section contains column metadata and non-DQ settings only.\nOpen Data Contract loads a manual-first editor without AI inference or AI-only\nprofile reads. Top navigation keeps Table (File for file sources), Columns, Data Quality, Review,\nand Logs above one full-height scrolling work pane; lifecycle actions remain in a compact header.\nTable or File context appears at the top of Table or File and Review only. Logs combines\nkernel performance timings, AI configuration, and AI usage.\nEntry selects Workspace, Store, dataset, then version. Upstream changes clear dependent\nselections. Searchable dropdowns wrap long dataset names. Optional profile and\nparticipation context loads when expanded.\nEvery AI request requires an explicit Generate, Suggest or Re-run action.\nSuggestions persist during navigation and require explicit acceptance.\nSwitching columns reuses cached profile reads and suggestions.\nLong operations show an animated progress indicator and record elapsed seconds in\n``_operation_timings``. Spark stays on the notebook thread. Text authoring updates\non blur or Enter, while searches remain live. Full Review content is built on demand.\nSave validates pending editor input. Freeze is part of Governance activation.\nOptional AI request failures do not block valid manually authored contracts.\nManual Completeness, Uniqueness, Value Set, Range, and Pattern authoring can\nstage the same configuration as one independent rule per selected column.\nUniqueness can instead treat selected columns as one composite key.\nDQ authoring uses Warn/Block and accepted failure rate percent.\nCompleteness counts missing rows; Uniqueness counts all duplicate-group rows.\nLegacy distinct-key limits retain their runtime meaning and require an explicit\nfailure rate when edited.\nAllowed values, range, pattern, relationship, and custom row rules can use\nmaximum failure percent. Conditional rules use matching applicable rows;\nnull values ignored by value checks are not counted as passing rows.\nProhibited-value lists remain strict. Required/Schema, Grain, Sensitive\nData and Freshness do not gain a DQ row-percentage setting.\nActual violation counts remain visible even when within the authored limit.\nMissing AI configuration disables AI actions for the widget session while\nmanual authoring remains available. Execution and provider failures show a\nretryable message. Technical failure details are retained in the returned\nstate rather than shown in the editor.\nData Sensitivity Assessment uses current draft descriptions and existing governed\nevidence. Governance can stage a reviewed column or table classification from\nthis assessment, including a table result raised by combined evidence. Draft\nlabels and treatments follow the existing save, freeze, and activation workflow.\nSensitive Data offers Mask for categorical/text columns, Bucket for numeric\ncolumns, and Tokenize/Remove for either. Dates offer Tokenize/Remove; complex\ntypes offer Remove. Text defaults to full masking; partial preservation is optional.\nNumeric buckets use approved fixed ranges or an anchored interval width.\nText grouping and distribution-derived boundaries belong in Engineering\nexploration and transformations. Description and grain suggestions use governed\nschema, contract metadata, and available profile summaries.\nTreatment failures always block.\n\nFabricOps AI helper requests automatically append measured token usage to\n``misc.AI_TOKEN_USAGE`` in the configured Metadata Lakehouse. This standalone\nwidget telemetry table is created on its first write; it is excluded from\n``setup_metadata_tables()`` and the canonical Metadata model.\n``gpt-5-mini`` is the default; ``ai_model`` can explicitly select ``gpt-5.1``.\nPrompts and generated text are not stored. Missing usage statistics remain\nunavailable. Audit write failures are shown in AI usage without replaying requests."
@@ -18457,13 +18573,14 @@
       ]
     },
     {
-      "architecture_violation_count": 1,
+      "architecture_violation_count": 3,
       "files_touched": [
         "src/fabricops_kit/access_scanner/shared.py",
         "src/fabricops_kit/activated_pipeline/shared.py",
         "src/fabricops_kit/config/audit.py",
         "src/fabricops_kit/config/metadata_schemas.py",
         "src/fabricops_kit/config/shared.py",
+        "src/fabricops_kit/data_contract/scheduled_refresh.py",
         "src/fabricops_kit/data_contract/shared.py",
         "src/fabricops_kit/io/read_lakehouse_table.py",
         "src/fabricops_kit/io/read_warehouse_query.py",
@@ -18556,7 +18673,11 @@
         "fabricops_kit.config.shared.sensitivity_policy_settings",
         "fabricops_kit.config.shared.stable_metadata_id",
         "fabricops_kit.config.shared.validate_ai_enrichment",
-        "fabricops_kit.data_contract.shared._ai_sample_evidence",
+        "fabricops_kit.data_contract.scheduled_refresh._fabric_schedules_json",
+        "fabricops_kit.data_contract.scheduled_refresh._time_value",
+        "fabricops_kit.data_contract.scheduled_refresh.canonical_scheduled_refresh",
+        "fabricops_kit.data_contract.scheduled_refresh.discover_scheduled_refresh",
+        "fabricops_kit.data_contract.scheduled_refresh.normalize_scheduled_refresh",
         "fabricops_kit.data_contract.shared._ai_usage_schema",
         "fabricops_kit.data_contract.shared._assessment_asset_filter",
         "fabricops_kit.data_contract.shared._assessment_contract_payload",
@@ -18577,6 +18698,7 @@
         "fabricops_kit.data_contract.shared.highest_sensitivity_classification",
         "fabricops_kit.data_contract.shared.invoke_assessment_ai",
         "fabricops_kit.data_contract.shared.invoke_fabric_ai",
+        "fabricops_kit.data_contract.shared.load_profile_sample",
         "fabricops_kit.data_contract.shared.normalize_guardrail_action",
         "fabricops_kit.data_contract.shared.parse_ai_json",
         "fabricops_kit.data_contract.shared.row_dicts",
@@ -18738,6 +18860,7 @@
         "fabricops_kit.pipeline.shared.build_pipeline_audit_fields",
         "fabricops_kit.pipeline.shared.build_profile_dataframe",
         "fabricops_kit.pipeline.shared.canonical_pipeline_json",
+        "fabricops_kit.pipeline.shared.capture_data_sample",
         "fabricops_kit.pipeline.shared.capture_profile_presentation",
         "fabricops_kit.pipeline.shared.capture_source_observation",
         "fabricops_kit.pipeline.shared.check_dq_runtime",
@@ -18761,6 +18884,7 @@
         "fabricops_kit.pipeline.shared.observation_rows",
         "fabricops_kit.pipeline.shared.observe_full_source",
         "fabricops_kit.pipeline.shared.participant_id",
+        "fabricops_kit.pipeline.shared.persist_file_catalogue",
         "fabricops_kit.pipeline.shared.persist_pipeline_run",
         "fabricops_kit.pipeline.shared.persistence_permitted",
         "fabricops_kit.pipeline.shared.pipeline_guardrail_types",
@@ -18776,6 +18900,7 @@
         "fabricops_kit.pipeline.shared.profiling_completion_history",
         "fabricops_kit.pipeline.shared.profiling_context_key",
         "fabricops_kit.pipeline.shared.profiling_due",
+        "fabricops_kit.pipeline.shared.publish_profile_sample",
         "fabricops_kit.pipeline.shared.read_file_participant",
         "fabricops_kit.pipeline.shared.read_processing_state",
         "fabricops_kit.pipeline.shared.record_profiling_outcome",
@@ -18791,6 +18916,7 @@
         "fabricops_kit.pipeline.shared.schedule_file_profiling",
         "fabricops_kit.pipeline.shared.schedule_table_profiling",
         "fabricops_kit.pipeline.shared.schema_check_core",
+        "fabricops_kit.pipeline.shared.select_sample_rows",
         "fabricops_kit.pipeline.shared.select_table_guardrail_rule",
         "fabricops_kit.pipeline.shared.source_drift_investigation_query",
         "fabricops_kit.pipeline.shared.source_drift_requires_intervention",
@@ -18806,11 +18932,12 @@
         "fabricops_kit.pipeline.shared.validate_source_drift_configuration",
         "fabricops_kit.pipeline.shared.validated_pipeline_processing",
         "fabricops_kit.pipeline.shared.validated_processing",
-        "fabricops_kit.pipeline.shared.write_guardrail_result_row"
+        "fabricops_kit.pipeline.shared.write_guardrail_result_row",
+        "fabricops_kit.pipeline.shared.writer_scheduled_refresh"
       ],
       "metrics": {
         "depth": 19,
-        "scope": 332,
+        "scope": 342,
         "width": 16
       },
       "qualified_name": "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -18829,18 +18956,48 @@
         {
           "evidence": [
             {
+              "depth": 3,
+              "function_name": "_require_catalogue_assets",
+              "function_type": "private_function",
+              "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
+              "source_end_line": 285,
+              "source_path": "src/fabricops_kit/config/metadata_schemas.py",
+              "source_start_line": 260,
+              "violation_details": [
+                "Shared function calls a private function from another file."
+              ],
+              "violation_types": [
+                "Type 4"
+              ]
+            },
+            {
               "depth": 4,
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 283,
+              "source_end_line": 285,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 258,
+              "source_start_line": 260,
               "violation_details": [
                 "Private function calls a private function from another file."
               ],
               "violation_types": [
                 "Type 5"
+              ]
+            },
+            {
+              "depth": 4,
+              "function_name": "_require_catalogue_assets",
+              "function_type": "private_function",
+              "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
+              "source_end_line": 285,
+              "source_path": "src/fabricops_kit/config/metadata_schemas.py",
+              "source_start_line": 260,
+              "violation_details": [
+                "Shared function calls a private function from another file."
+              ],
+              "violation_types": [
+                "Type 4"
               ]
             }
           ],
@@ -18851,7 +19008,7 @@
       ]
     },
     {
-      "architecture_violation_count": 3,
+      "architecture_violation_count": 5,
       "files_touched": [
         "src/fabricops_kit/access_scanner/shared.py",
         "src/fabricops_kit/activated_pipeline/shared.py",
@@ -18958,7 +19115,6 @@
         "fabricops_kit.data_contract.scheduled_refresh.canonical_scheduled_refresh",
         "fabricops_kit.data_contract.scheduled_refresh.discover_scheduled_refresh",
         "fabricops_kit.data_contract.scheduled_refresh.normalize_scheduled_refresh",
-        "fabricops_kit.data_contract.shared._ai_sample_evidence",
         "fabricops_kit.data_contract.shared._ai_usage_schema",
         "fabricops_kit.data_contract.shared._assessment_asset_filter",
         "fabricops_kit.data_contract.shared._assessment_contract_payload",
@@ -18979,6 +19135,7 @@
         "fabricops_kit.data_contract.shared.highest_sensitivity_classification",
         "fabricops_kit.data_contract.shared.invoke_assessment_ai",
         "fabricops_kit.data_contract.shared.invoke_fabric_ai",
+        "fabricops_kit.data_contract.shared.load_profile_sample",
         "fabricops_kit.data_contract.shared.normalize_guardrail_action",
         "fabricops_kit.data_contract.shared.parse_ai_json",
         "fabricops_kit.data_contract.shared.row_dicts",
@@ -19145,6 +19302,7 @@
         "fabricops_kit.pipeline.shared.build_pipeline_audit_fields",
         "fabricops_kit.pipeline.shared.build_profile_dataframe",
         "fabricops_kit.pipeline.shared.canonical_pipeline_json",
+        "fabricops_kit.pipeline.shared.capture_data_sample",
         "fabricops_kit.pipeline.shared.capture_profile_presentation",
         "fabricops_kit.pipeline.shared.capture_write_lineage",
         "fabricops_kit.pipeline.shared.catalogue_authored_processing",
@@ -19170,6 +19328,7 @@
         "fabricops_kit.pipeline.shared.merge_catalogue_asset",
         "fabricops_kit.pipeline.shared.observation_rows",
         "fabricops_kit.pipeline.shared.participant_id",
+        "fabricops_kit.pipeline.shared.persist_file_catalogue",
         "fabricops_kit.pipeline.shared.persist_pipeline_run",
         "fabricops_kit.pipeline.shared.persistence_permitted",
         "fabricops_kit.pipeline.shared.pipeline_guardrail_types",
@@ -19185,6 +19344,7 @@
         "fabricops_kit.pipeline.shared.profiling_completion_history",
         "fabricops_kit.pipeline.shared.profiling_context_key",
         "fabricops_kit.pipeline.shared.profiling_due",
+        "fabricops_kit.pipeline.shared.publish_profile_sample",
         "fabricops_kit.pipeline.shared.read_file_participant",
         "fabricops_kit.pipeline.shared.record_pipeline_publication",
         "fabricops_kit.pipeline.shared.record_profiling_outcome",
@@ -19202,6 +19362,7 @@
         "fabricops_kit.pipeline.shared.schedule_file_profiling",
         "fabricops_kit.pipeline.shared.schedule_table_profiling",
         "fabricops_kit.pipeline.shared.schema_check_core",
+        "fabricops_kit.pipeline.shared.select_sample_rows",
         "fabricops_kit.pipeline.shared.select_table_guardrail_rule",
         "fabricops_kit.pipeline.shared.skip_table_profiling",
         "fabricops_kit.pipeline.shared.snapshot_pipeline_write_observations",
@@ -19226,7 +19387,7 @@
       ],
       "metrics": {
         "depth": 19,
-        "scope": 353,
+        "scope": 357,
         "width": 22
       },
       "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
@@ -19275,18 +19436,48 @@
               ]
             },
             {
+              "depth": 3,
+              "function_name": "_require_catalogue_assets",
+              "function_type": "private_function",
+              "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
+              "source_end_line": 285,
+              "source_path": "src/fabricops_kit/config/metadata_schemas.py",
+              "source_start_line": 260,
+              "violation_details": [
+                "Shared function calls a private function from another file."
+              ],
+              "violation_types": [
+                "Type 4"
+              ]
+            },
+            {
               "depth": 4,
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 283,
+              "source_end_line": 285,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 258,
+              "source_start_line": 260,
               "violation_details": [
                 "Private function calls a private function from another file."
               ],
               "violation_types": [
                 "Type 5"
+              ]
+            },
+            {
+              "depth": 4,
+              "function_name": "_require_catalogue_assets",
+              "function_type": "private_function",
+              "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
+              "source_end_line": 285,
+              "source_path": "src/fabricops_kit/config/metadata_schemas.py",
+              "source_start_line": 260,
+              "violation_details": [
+                "Shared function calls a private function from another file."
+              ],
+              "violation_types": [
+                "Type 4"
               ]
             }
           ],
@@ -19297,13 +19488,14 @@
       ]
     },
     {
-      "architecture_violation_count": 1,
+      "architecture_violation_count": 3,
       "files_touched": [
         "src/fabricops_kit/access_scanner/shared.py",
         "src/fabricops_kit/activated_pipeline/shared.py",
         "src/fabricops_kit/config/audit.py",
         "src/fabricops_kit/config/metadata_schemas.py",
         "src/fabricops_kit/config/shared.py",
+        "src/fabricops_kit/data_contract/scheduled_refresh.py",
         "src/fabricops_kit/data_contract/shared.py",
         "src/fabricops_kit/io/read_lakehouse_table.py",
         "src/fabricops_kit/io/read_warehouse_query.py",
@@ -19374,6 +19566,7 @@
         "fabricops_kit.config.shared.get_current_audit_timestamp",
         "fabricops_kit.config.shared.get_default_fabric_context",
         "fabricops_kit.config.shared.get_store",
+        "fabricops_kit.config.shared.metadata_timestamp_sort_key",
         "fabricops_kit.config.shared.normalize_audit_datetime",
         "fabricops_kit.config.shared.read_governance_settings",
         "fabricops_kit.config.shared.resolve_asset_workspace_name",
@@ -19384,7 +19577,11 @@
         "fabricops_kit.config.shared.sensitivity_policy_settings",
         "fabricops_kit.config.shared.stable_metadata_id",
         "fabricops_kit.config.shared.validate_ai_enrichment",
-        "fabricops_kit.data_contract.shared._ai_sample_evidence",
+        "fabricops_kit.data_contract.scheduled_refresh._fabric_schedules_json",
+        "fabricops_kit.data_contract.scheduled_refresh._time_value",
+        "fabricops_kit.data_contract.scheduled_refresh.canonical_scheduled_refresh",
+        "fabricops_kit.data_contract.scheduled_refresh.discover_scheduled_refresh",
+        "fabricops_kit.data_contract.scheduled_refresh.normalize_scheduled_refresh",
         "fabricops_kit.data_contract.shared._ai_usage_schema",
         "fabricops_kit.data_contract.shared._assessment_asset_filter",
         "fabricops_kit.data_contract.shared._assessment_contract_payload",
@@ -19405,6 +19602,7 @@
         "fabricops_kit.data_contract.shared.highest_sensitivity_classification",
         "fabricops_kit.data_contract.shared.invoke_assessment_ai",
         "fabricops_kit.data_contract.shared.invoke_fabric_ai",
+        "fabricops_kit.data_contract.shared.load_profile_sample",
         "fabricops_kit.data_contract.shared.normalize_guardrail_action",
         "fabricops_kit.data_contract.shared.parse_ai_json",
         "fabricops_kit.data_contract.shared.row_dicts",
@@ -19479,6 +19677,7 @@
         "fabricops_kit.pipeline.shared.build_pipeline_audit_fields",
         "fabricops_kit.pipeline.shared.build_profile_dataframe",
         "fabricops_kit.pipeline.shared.canonical_pipeline_json",
+        "fabricops_kit.pipeline.shared.capture_data_sample",
         "fabricops_kit.pipeline.shared.capture_profile_presentation",
         "fabricops_kit.pipeline.shared.display_profile_presentations",
         "fabricops_kit.pipeline.shared.display_sensitivity_assessment",
@@ -19487,14 +19686,18 @@
         "fabricops_kit.pipeline.shared.file_participant_source",
         "fabricops_kit.pipeline.shared.merge_catalogue_asset",
         "fabricops_kit.pipeline.shared.participant_id",
+        "fabricops_kit.pipeline.shared.persist_file_catalogue",
         "fabricops_kit.pipeline.shared.persistence_permitted",
         "fabricops_kit.pipeline.shared.pipeline_physical_bindings",
         "fabricops_kit.pipeline.shared.pipeline_record_content",
+        "fabricops_kit.pipeline.shared.publish_profile_sample",
         "fabricops_kit.pipeline.shared.read_file_participant",
         "fabricops_kit.pipeline.shared.resolve_catalogue_table_identity",
         "fabricops_kit.pipeline.shared.resolve_file_participant",
         "fabricops_kit.pipeline.shared.resolve_physical_table_identity",
         "fabricops_kit.pipeline.shared.resolve_profiled_columns",
+        "fabricops_kit.pipeline.shared.select_sample_rows",
+        "fabricops_kit.pipeline.shared.source_observation_run_id",
         "fabricops_kit.pipeline.shared.table_catalogue_observation",
         "fabricops_kit.pipeline.shared.validate_freshness_parameters",
         "fabricops_kit.pipeline.shared.validate_grain_parameters",
@@ -19503,11 +19706,12 @@
         "fabricops_kit.pipeline.shared.validate_pipeline_run",
         "fabricops_kit.pipeline.shared.validate_source_drift_configuration",
         "fabricops_kit.pipeline.shared.validated_pipeline_processing",
-        "fabricops_kit.pipeline.shared.validated_processing"
+        "fabricops_kit.pipeline.shared.validated_processing",
+        "fabricops_kit.pipeline.shared.writer_scheduled_refresh"
       ],
       "metrics": {
         "depth": 18,
-        "scope": 194,
+        "scope": 206,
         "width": 5
       },
       "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
@@ -19526,18 +19730,48 @@
         {
           "evidence": [
             {
+              "depth": 2,
+              "function_name": "_require_catalogue_assets",
+              "function_type": "private_function",
+              "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
+              "source_end_line": 285,
+              "source_path": "src/fabricops_kit/config/metadata_schemas.py",
+              "source_start_line": 260,
+              "violation_details": [
+                "Shared function calls a private function from another file."
+              ],
+              "violation_types": [
+                "Type 4"
+              ]
+            },
+            {
               "depth": 3,
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 283,
+              "source_end_line": 285,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 258,
+              "source_start_line": 260,
               "violation_details": [
                 "Private function calls a private function from another file."
               ],
               "violation_types": [
                 "Type 5"
+              ]
+            },
+            {
+              "depth": 3,
+              "function_name": "_require_catalogue_assets",
+              "function_type": "private_function",
+              "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
+              "source_end_line": 285,
+              "source_path": "src/fabricops_kit/config/metadata_schemas.py",
+              "source_start_line": 260,
+              "violation_details": [
+                "Shared function calls a private function from another file."
+              ],
+              "violation_types": [
+                "Type 4"
               ]
             }
           ],
@@ -19963,9 +20197,9 @@
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 283,
+              "source_end_line": 285,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 258,
+              "source_start_line": 260,
               "violation_details": [
                 "Shared function calls a private function from another file."
               ],
@@ -20611,7 +20845,7 @@
       ],
       "metrics": {
         "depth": 10,
-        "scope": 96,
+        "scope": 97,
         "width": 18
       },
       "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
@@ -22944,10 +23178,6 @@
       "caller_qualified_name": "fabricops_kit.data_contract.scheduled_refresh.normalize_scheduled_refresh"
     },
     {
-      "callee_qualified_name": "fabricops_kit.data_contract.shared.assessment_value_signals",
-      "caller_qualified_name": "fabricops_kit.data_contract.shared._ai_sample_evidence"
-    },
-    {
       "callee_qualified_name": "fabricops_kit.config.metadata_schemas.audit_schema_fields",
       "caller_qualified_name": "fabricops_kit.data_contract.shared._ai_usage_schema"
     },
@@ -23209,6 +23439,10 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.data_contract.shared.invoke_assessment_ai",
+      "caller_qualified_name": "fabricops_kit.data_contract.shared.assess_sensitivity_profile"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.data_contract.shared.load_profile_sample",
       "caller_qualified_name": "fabricops_kit.data_contract.shared.assess_sensitivity_profile"
     },
     {
@@ -23566,11 +23800,11 @@
       "caller_qualified_name": "fabricops_kit.data_contract.shared.get_asset_runtime_context"
     },
     {
-      "callee_qualified_name": "fabricops_kit.data_contract.shared._sql_literal",
+      "callee_qualified_name": "fabricops_kit.data_contract.shared.get_asset_pipeline_participation",
       "caller_qualified_name": "fabricops_kit.data_contract.shared.get_asset_runtime_context"
     },
     {
-      "callee_qualified_name": "fabricops_kit.data_contract.shared.get_asset_pipeline_participation",
+      "callee_qualified_name": "fabricops_kit.data_contract.shared.load_profile_sample",
       "caller_qualified_name": "fabricops_kit.data_contract.shared.get_asset_runtime_context"
     },
     {
@@ -23582,11 +23816,11 @@
       "caller_qualified_name": "fabricops_kit.data_contract.shared.get_column_profile_context"
     },
     {
-      "callee_qualified_name": "fabricops_kit.data_contract.shared._profile_workspace",
+      "callee_qualified_name": "fabricops_kit.data_contract.shared._sql_literal",
       "caller_qualified_name": "fabricops_kit.data_contract.shared.get_column_profile_context"
     },
     {
-      "callee_qualified_name": "fabricops_kit.data_contract.shared._sql_literal",
+      "callee_qualified_name": "fabricops_kit.data_contract.shared.load_profile_sample",
       "caller_qualified_name": "fabricops_kit.data_contract.shared.get_column_profile_context"
     },
     {
@@ -23686,10 +23920,6 @@
       "caller_qualified_name": "fabricops_kit.data_contract.shared.invoke_assessment_ai"
     },
     {
-      "callee_qualified_name": "fabricops_kit.data_contract.shared._ai_sample_evidence",
-      "caller_qualified_name": "fabricops_kit.data_contract.shared.invoke_assessment_ai"
-    },
-    {
       "callee_qualified_name": "fabricops_kit.data_contract.shared.invoke_fabric_ai",
       "caller_qualified_name": "fabricops_kit.data_contract.shared.invoke_assessment_ai"
     },
@@ -23726,6 +23956,22 @@
       ],
       "callee_qualified_name": "fabricops_kit.io.read_lakehouse_table.read_lakehouse_table",
       "caller_qualified_name": "fabricops_kit.data_contract.shared.list_contract_governance_state"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.config.shared.metadata_timestamp_sort_key",
+      "caller_qualified_name": "fabricops_kit.data_contract.shared.load_profile_sample"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.data_contract.shared._assessment_asset_filter",
+      "caller_qualified_name": "fabricops_kit.data_contract.shared.load_profile_sample"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.data_contract.shared._assessment_frame",
+      "caller_qualified_name": "fabricops_kit.data_contract.shared.load_profile_sample"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.data_contract.shared.row_dicts",
+      "caller_qualified_name": "fabricops_kit.data_contract.shared.load_profile_sample"
     },
     {
       "callee_qualified_name": "fabricops_kit.data_contract.shared.current_catalogue_observations",
@@ -25558,6 +25804,10 @@
       "caller_qualified_name": "fabricops_kit.pipeline.shared._persist_file_profile"
     },
     {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.publish_profile_sample",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared._persist_file_profile"
+    },
+    {
       "callee_qualified_name": "fabricops_kit.config.audit.build_runtime_audit_fields",
       "caller_qualified_name": "fabricops_kit.pipeline.shared._persist_grain_candidates"
     },
@@ -26264,6 +26514,10 @@
       "caller_qualified_name": "fabricops_kit.pipeline.shared.build_profile_dataframe"
     },
     {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.select_sample_rows",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.capture_data_sample"
+    },
+    {
       "callee_qualified_name": "fabricops_kit.pipeline.shared._format_value",
       "caller_qualified_name": "fabricops_kit.pipeline.shared.capture_profile_presentation"
     },
@@ -26622,6 +26876,16 @@
       "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_lakehouse_processing"
     },
     {
+      "architecture_violations": [
+        {
+          "detail": "Shared function calls a private function from another file.",
+          "type": "Type 4"
+        }
+      ],
+      "callee_qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
+    },
+    {
       "callee_qualified_name": "fabricops_kit.config.shared.get_store",
       "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
     },
@@ -26658,7 +26922,15 @@
       "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
     },
     {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared._canonical_profiled_dataframe",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
+    },
+    {
       "callee_qualified_name": "fabricops_kit.pipeline.shared._persist_profile_observation",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared._replace_snapshot_rows",
       "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
     },
     {
@@ -26710,7 +26982,15 @@
       "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
     },
     {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.persist_file_catalogue",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
+    },
+    {
       "callee_qualified_name": "fabricops_kit.pipeline.shared.persistence_permitted",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.publish_profile_sample",
       "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
     },
     {
@@ -26727,6 +27007,10 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.pipeline.shared.resolve_physical_table_identity",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.validate_pipeline_profiling",
       "caller_qualified_name": "fabricops_kit.pipeline.shared.execute_table_profile"
     },
     {
@@ -27186,6 +27470,48 @@
       "caller_qualified_name": "fabricops_kit.pipeline.shared.publish_column_lineage"
     },
     {
+      "architecture_violations": [
+        {
+          "detail": "Shared function calls a private function from another file.",
+          "type": "Type 4"
+        }
+      ],
+      "callee_qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.publish_profile_sample"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.config.metadata_schemas.metadata_table_schema_registry",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.publish_profile_sample"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.config.shared.resolve_fabric_context",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.publish_profile_sample"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.io.shared.get_spark_session",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.publish_profile_sample"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared._replace_snapshot_rows",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.publish_profile_sample"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.build_pipeline_audit_fields",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.publish_profile_sample"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.capture_data_sample",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.publish_profile_sample"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.persistence_permitted",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.publish_profile_sample"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.source_observation_run_id",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.publish_profile_sample"
+    },
+    {
       "callee_qualified_name": "fabricops_kit.io.shared.resolve_configured_file_path",
       "caller_qualified_name": "fabricops_kit.pipeline.shared.read_file_participant"
     },
@@ -27417,6 +27743,10 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.pipeline.shared.build_profile_dataframe",
+      "caller_qualified_name": "fabricops_kit.pipeline.shared.schedule_file_profiling"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.pipeline.shared.capture_data_sample",
       "caller_qualified_name": "fabricops_kit.pipeline.shared.schedule_file_profiling"
     },
     {

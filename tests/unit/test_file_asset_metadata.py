@@ -168,6 +168,8 @@ def test_profile_consumers_load_file_columns_and_activity_participation(monkeypa
     monkeypatch.setattr(contracts, 'get_asset_pipeline_participation', lambda **kw: participation)
     monkeypatch.setattr(contracts, 'read_lakehouse_table', lambda name, **kw: metadata[name])
     monkeypatch.setattr(contracts, '_scoped_rows', lambda rows, *filters: rows)
+    monkeypatch.setattr(contracts, 'load_profile_sample', lambda **kw: {
+        'capture_status': 'captured', 'profile_snapshot_id': 'snapshot', 'rows': [{'id': '1'}]})
     arguments = dict(config={}, active_workspace_id='physical', spark_session=object(), table_id=source_id)
     column = contracts.get_column_profile_context(**arguments, column_id=column_id)
     assert column['profile'] == profile and column['values'][0]['value'] == '1'

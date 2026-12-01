@@ -349,6 +349,7 @@ def build_ai_business_rule_context(state: dict[str, Any]) -> dict[str, Any]:
         "table_classification": str(state.get("table_classification") or ""),
         "columns": columns,
         "existing_dq_rules": existing_dq_rules,
+        **({"sample_rows": list(state["sample_rows"])[:8]} if state.get("sample_rows") else {}),
     }
 
 

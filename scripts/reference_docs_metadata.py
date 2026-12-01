@@ -228,6 +228,17 @@ METADATA_TABLE_MODELS = {
             {"cardinality": "1:N", "statement": "FabricOps requires an active Catalogue parent for new Profile, Frequency and Access records using the full physical key. Retained observations may carry legacy execution scope. Use exact retained Run evidence to resolve historical Profile references across workspaces."},
         ],
     },
+    "METADATA_DATA_SAMPLE": {
+        "purpose": "Stores one bounded Engineering-owned dataset sample for a successful Standard profile snapshot.",
+        "grain": "One physical asset and profile snapshot, with at most eight intact rows.",
+        "implementation_notes": "Opt-in only pending workload benchmarks. Captures at most 32 candidates in one bounded action and selects eight diverse rows locally. Nulls and column names are preserved; raw sensitive values may be retained. Oversize and unsupported captures store an omission reason without partial rows. Governance reads only this separately access-controlled Metadata table. Reads and writes route to the configured Engineering Metadata schema. Profile, asset and Run identities must match; retries cannot reuse earlier values. METADATA_PIPELINE_RUN stores references only. Grant Engineering scoped publication rights and authorized Governance reviewers read access; do not grant broad access to raw samples.",
+        "primary_key": list(METADATA_PRIMARY_KEYS["METADATA_DATA_SAMPLE"]),
+        "foreign_keys": [],
+        "relationships": [
+            {"related_table": "METADATA_DATA_CATALOGUE", "fields": ["asset_workspace_id", "table_id", "asset_type"], "cardinality": "N:1", "statement": "Publication requires one active physical Catalogue parent."},
+            {"related_table": "METADATA_DATA_PROFILED", "fields": ["profile_snapshot_id"], "cardinality": "1:N", "statement": "Every sample belongs to one exact successful Standard profile and its column rows, scoped by physical asset and Run."},
+        ],
+    },
     "METADATA_DATA_PROFILED": {
         "purpose": "Stores column statistics for table or file profiling snapshots, with an explicit asset type and canonical identity.",
         "grain": "One column's statistics from one profiling snapshot.",
@@ -286,6 +297,7 @@ METADATA_EXPLORER_WRITE_ENTRYPOINTS = {
     "METADATA_PIPELINE_REGISTRY": ["finalize_pipeline"],
     "METADATA_PIPELINE_RUN": ["setup_pipeline", "orchestrate_read", "orchestrate_write", "finalize_pipeline"],
     "METADATA_DATA_CATALOGUE": ["orchestrate_read", "orchestrate_write", "profile_table"],
+    "METADATA_DATA_SAMPLE": ["orchestrate_read", "orchestrate_write", "profile_table"],
     "METADATA_DATA_PROFILED": ["orchestrate_read", "orchestrate_write", "profile_table"],
     "METADATA_DATA_PROFILED_FREQUENCY": ["orchestrate_read", "orchestrate_write", "profile_table"],
     "METADATA_GUARDRAIL_RESULTS": ["orchestrate_read", "orchestrate_write"],
@@ -304,6 +316,7 @@ METADATA_REFERENCE_ORDER = [
     "METADATA_DATA_CATALOGUE",
     "METADATA_DATA_PROFILED",
     "METADATA_DATA_PROFILED_FREQUENCY",
+    "METADATA_DATA_SAMPLE",
     "METADATA_DATA_ACCESS",
     "METADATA_DATA_LINEAGE",
     "METADATA_GUARDRAIL_RESULTS",
@@ -390,6 +403,10 @@ METADATA_COLUMN_OWNERS = {
             "writer_notebook_name", "scheduled_refresh_json")},
         "__audit__": ["fabricops_kit.config.audit.build_runtime_audit_fields"],
         "profile_key_candidates_json": ["fabricops_kit.pipeline.shared._persist_profile_observation", "fabricops_kit.pipeline.shared._persist_grain_candidates", "fabricops_kit.pipeline.shared.persist_file_catalogue"],
+    },
+    "METADATA_DATA_SAMPLE": {
+        "__default__": ["fabricops_kit.pipeline.shared.publish_profile_sample"],
+        "__audit__": ["fabricops_kit.config.audit.build_runtime_audit_fields"],
     },
     "METADATA_DATA_PROFILED": {
         "__default__": [
@@ -1226,7 +1243,7 @@ PUBLIC_SYMBOL_DOCS = [
   'ai_verification': 'Verify whether persistence is intended and provide table_id explicitly when associating a supplied DataFrame with a governed table.',
   'preferred_example': 'result = profile_table(dataframe=orders_df)\nstatistical_profile = result["profile"]',
   'related_functions': ['orchestrate_read', 'orchestrate_write'],
-  'expanded_purpose': 'Profiles a Spark DataFrame, a physical table, or a Lakehouse file selection. Governed table profiles can persist METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY. File selections and DataFrame-only profiles stay in memory.',
+  'expanded_purpose': 'Profiles a Spark DataFrame, a physical table, or a Lakehouse file selection. Governed table profiles can persist METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY. File selections stay in memory unless sample publication is explicitly enabled; DataFrame-only profiles remain transient. Unsupported sample captures record omission reasons.',
   'when_to_use': 'Supply a DataFrame for exploration, table coordinates for governed profiling, or a configured store and file selector. Enable frequency profiling explicitly.',
   'glossary_terms': ['Data Catalogue', 'Profile', 'source table', 'target table'],
   'return_interpretation': 'Use result["profile"] for statistical rows and result["frequency_profile"] for selected frequency distributions. Governed table rows include snapshot identities and audit fields. Direct file profiles include the FILE asset reference and selection scope.',
@@ -1562,7 +1579,7 @@ FOCUSED_FUNCTION_DOC_UPDATES = {
 
 
     "profile_table": {
-        "expanded_purpose": 'Profiles a Spark DataFrame, a physical table, or a Lakehouse file selection. Governed table profiles can persist METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY. File selections and DataFrame-only profiles stay in memory.',
+        "expanded_purpose": 'Profiles a Spark DataFrame, a physical table, or a Lakehouse file selection. Governed table profiles can persist METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY. File selections stay in memory unless sample publication is explicitly enabled; DataFrame-only profiles remain transient. Unsupported sample captures record omission reasons.',
         "when_to_use": 'Supply a DataFrame for exploration, table coordinates for governed profiling, or a configured store and file selector. Enable frequency profiling explicitly.',
         "returns": 'Dictionary with profile (statistical Spark DataFrame) and frequency_profile (frequency Spark DataFrame or None).',
         "return_interpretation": 'Use result["profile"] for statistical rows and result["frequency_profile"] for selected frequency distributions. Governed table rows include snapshot identities and audit fields. Direct file profiles include the FILE asset reference and selection scope.',
@@ -1786,7 +1803,7 @@ PUBLIC_SYMBOL_DOCS_SUPPLEMENTAL = {'setup_notebook': {'expanded_purpose': 'Valid
                                                      'invalid.',
                                                      'Warehouse connector support is unavailable.',
                                                      'The caller lacks write permission.']},
- 'profile_table': {'expanded_purpose': 'Profiles a Spark DataFrame, a physical table, or a Lakehouse file selection. Governed table profiles can persist METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY. File selections and DataFrame-only profiles stay in memory.',
+ 'profile_table': {'expanded_purpose': 'Profiles a Spark DataFrame, a physical table, or a Lakehouse file selection. Governed table profiles can persist METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY. File selections stay in memory unless sample publication is explicitly enabled; DataFrame-only profiles remain transient. Unsupported sample captures record omission reasons.',
                        'when_to_use': 'Supply a DataFrame for exploration, table coordinates for governed profiling, or a configured store and file selector. Enable frequency profiling explicitly.',
                        'glossary_terms': ['evidence', 'source data', 'target table'],
                        'return_interpretation': 'Use result["profile"] for statistical rows and result["frequency_profile"] for selected frequency distributions. Governed table rows include snapshot identities and audit fields. Direct file profiles include the FILE asset reference and selection scope.',

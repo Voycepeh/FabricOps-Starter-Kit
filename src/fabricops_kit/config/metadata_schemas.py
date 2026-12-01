@@ -17,6 +17,7 @@ METADATA_PRIMARY_KEYS = {
     "METADATA_DATA_AGREEMENT": ('agreement_id', 'agreement_version'),
     "METADATA_DATA_CONTRACT": ('contract_id', 'contract_version'),
     "METADATA_DATA_CATALOGUE": ('asset_workspace_id', 'table_id', 'asset_type'),
+    "METADATA_DATA_SAMPLE": ('sample_id',),
     "METADATA_DATA_PROFILED": ('profile_id',),
     "METADATA_DATA_PROFILED_FREQUENCY": ('frequency_id',),
     "METADATA_DATA_ACCESS": ('access_id',),
@@ -31,6 +32,7 @@ CANONICAL_METADATA_TABLES = [
     "METADATA_DATA_CATALOGUE",
     "METADATA_DATA_PROFILED",
     "METADATA_DATA_PROFILED_FREQUENCY",
+    "METADATA_DATA_SAMPLE",
     "METADATA_DATA_ACCESS",
     "METADATA_DATA_LINEAGE",
     "METADATA_PIPELINE_ACTIVATION",
@@ -335,6 +337,7 @@ PROFILE_EVENT_FIELDS = [("context_key", "string", False), ("activity", "string",
                         ("row_count", "long"), ("asset_workspace_id", "string"), ("profile_scope", "string"), ("profiling_max_rows", "long"), ("trigger", "string"), ("workspace_id", "string"), ("pipeline_run_id", "string"), ("executed_at", "string"),
                         ("physical", {"struct": [(n,t,z) for n,t,z in BINDING_FIELDS if n != "table_id"]}),
                         ("delta_version", "long"),
+                        ("data_sample", {"struct": [("sample_id", "string"), ("capture_status", "string"), ("reason", "string")]}),
                         ("sensitivity_assessment", {"struct": SENSITIVITY_ASSESSMENT_FIELDS})]
 # Dicts denote structs; tuples denote native arrays. Lists retain the existing
 # array-of-struct contract used by other metadata tables.
@@ -529,6 +532,17 @@ def metadata_table_schema_registry(*, logical: bool = False) -> dict[str, Any]:
                 ("is_active", "boolean"),
                 *audit,
             ],
+        ),
+        "METADATA_DATA_SAMPLE": build_metadata_schema(
+            "METADATA_DATA_SAMPLE",
+            [("sample_id", "string", False), ("asset_workspace_id", "string", False),
+             ("table_id", "string", False), ("asset_type", "string", False),
+             ("profile_snapshot_id", "string", False), ("run_id", "string"),
+             ("captured_at", "timestamp", False), ("sampling_method", "string", False),
+             ("candidate_count", "integer", False), ("sample_count", "integer", False),
+             ("rows_json", "string"), ("columns_json", "string"),
+             ("capture_status", "string", False), ("reason", "string"),
+             ("snapshot_provenance_json", "string", False), *audit],
         ),
         "METADATA_DATA_PROFILED": build_metadata_schema(
             "METADATA_DATA_PROFILED",
@@ -968,6 +982,8 @@ def decode_metadata_row(table_name: str, row: dict[str, Any]) -> dict[str, Any]:
             for original, decoded in zip(value, result[name]):
                 if "delta_version" not in original:
                     decoded.pop("delta_version", None)
+                if "data_sample" not in original:
+                    decoded.pop("data_sample", None)
                 if "sensitivity_assessment" not in original:
                     decoded.pop("sensitivity_assessment", None)
                 advisory = decoded.get("sensitivity_assessment")

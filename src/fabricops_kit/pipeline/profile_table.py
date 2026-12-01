@@ -24,6 +24,7 @@ def profile_table(
     grain_discovery_max_columns: int = 3,
     grain_discovery_max_candidates: int = 8,
     frequency_columns=None,
+    data_sample_enabled: bool = False,
     frequency_enabled: bool = False, frequency_top_n: int | None = 5,
     frequency_max_distinct_percent: float | None = 80.0,
     assess_sensitivity: bool = False,
@@ -92,6 +93,12 @@ def profile_table(
     frequency_columns : sequence of str, optional
         Columns to frequency profile. ``None`` automatically selects eligible
         scalar columns; an empty sequence skips frequency profiling.
+    data_sample_enabled : bool, default=False
+        Publish a bounded eight-row Metadata sample with a successful Standard
+        profile when snapshot identity is safe. Disabled pending workload verification.
+        Unsupported paths record an omission; no sample-size setting is exposed.
+        Raw sensitive values may be retained in METADATA_DATA_SAMPLE. Configure
+        scoped sample-table access before opting in. Capture failures are isolated.
     frequency_enabled : bool, default=False
         Whether to calculate frequency distributions for this call. False skips all
         frequency columns. The caller controls when to enable frequency profiling.
@@ -110,12 +117,11 @@ def profile_table(
         Column definitions map names to descriptions or objects with a description
         and category. ``scan_values=True`` uses a supplied DataFrame for extra local
         checks. ``use_ai=True`` requires an approved and configured endpoint.
-        ``ai_sample_values=True`` additionally requires a supplied DataFrame and
-        explicit Governance permission for sample values. It sends at most eight
-        first-row examples per unresolved column, without random sorting or a
-        separate full-table detector scan. Never enabled by default.
+        ``ai_sample_values=True`` requires explicit Governance permission for the
+        AI endpoint and value use. It reads the exact matching Metadata sample;
+        it never collects source rows for AI. Never enabled by default.
     context : dict, optional
-        Explicit pipeline context; Testing returns profiles without persistence.
+        Explicit pipeline context; Dry Run returns profiles without persistence.
     verbose : bool, optional
         Expand the PROFILE execution summary when True. Statistical results display
         automatically even when False. With sensitivity assessment enabled, show
@@ -137,6 +143,8 @@ def profile_table(
     the Delta table when available, distinguishing a recreated table from its
     predecessor even when version numbers match.
         ``sensitivity_assessment`` is present when requested.
+        With sample publication enabled, ``data_sample`` contains only its Metadata
+        reference, status and omission/failure reason; raw rows are stored separately.
 
     Notes
     -----
@@ -251,8 +259,8 @@ def profile_table(
     if not isinstance(scan_values, bool) or (scan_values and dataframe is None):
         raise ValueError("scan_values must be a boolean and requires a supplied DataFrame when enabled.")
     if type(options.get("ai_sample_values", False)) is not bool or (
-            options.get("ai_sample_values") and (not options.get("use_ai") or dataframe is None)):
-        raise ValueError("ai_sample_values requires use_ai=True and a supplied DataFrame.")
+            options.get("ai_sample_values") and not options.get("use_ai")):
+        raise ValueError("ai_sample_values requires use_ai=True; value evidence is loaded only from Metadata.")
     summary = ExecutionSummary("PROFILE", verbose=verbose)
     presentations = []
     result = execute_table_profile(
@@ -268,6 +276,7 @@ def profile_table(
         grain_discovery_max_columns=grain_discovery_max_columns,
         grain_discovery_max_candidates=grain_discovery_max_candidates,
         frequency_columns=frequency_columns,
+        data_sample_enabled=data_sample_enabled,
         frequency_enabled=frequency_enabled,
         frequency_top_n=frequency_top_n,
         frequency_max_distinct_percent=frequency_max_distinct_percent,
@@ -282,7 +291,6 @@ def profile_table(
         evidence = result if "profile_scope" in result else {"profile_scope": "supplied_dataframe", **result}
         result["sensitivity_assessment"] = assess_sensitivity_profile(
             evidence, dataframe=dataframe if scan_values else None,
-            sample_dataframe=dataframe if options.get("ai_sample_values") else None,
             context=context, **options,
         )
     summary.finish([

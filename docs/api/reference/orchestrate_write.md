@@ -241,7 +241,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 347 |
+| Live-critical dependencies | 351 |
 
 ### Release history
 
@@ -340,7 +340,6 @@ No related guides documented.
 <li><code>fabricops_kit.data_contract.scheduled_refresh.canonical_scheduled_refresh</code></li>
 <li><code>fabricops_kit.data_contract.scheduled_refresh.discover_scheduled_refresh</code></li>
 <li><code>fabricops_kit.data_contract.scheduled_refresh.normalize_scheduled_refresh</code></li>
-<li><code>fabricops_kit.data_contract.shared._ai_sample_evidence</code></li>
 <li><code>fabricops_kit.data_contract.shared._ai_usage_schema</code></li>
 <li><code>fabricops_kit.data_contract.shared._assessment_asset_filter</code></li>
 <li><code>fabricops_kit.data_contract.shared._assessment_contract_payload</code></li>
@@ -361,6 +360,7 @@ No related guides documented.
 <li><code>fabricops_kit.data_contract.shared.highest_sensitivity_classification</code></li>
 <li><code>fabricops_kit.data_contract.shared.invoke_assessment_ai</code></li>
 <li><code>fabricops_kit.data_contract.shared.invoke_fabric_ai</code></li>
+<li><code>fabricops_kit.data_contract.shared.load_profile_sample</code></li>
 <li><code>fabricops_kit.data_contract.shared.normalize_guardrail_action</code></li>
 <li><code>fabricops_kit.data_contract.shared.parse_ai_json</code></li>
 <li><code>fabricops_kit.data_contract.shared.row_dicts</code></li>
@@ -527,6 +527,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.build_pipeline_audit_fields</code></li>
 <li><code>fabricops_kit.pipeline.shared.build_profile_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared.canonical_pipeline_json</code></li>
+<li><code>fabricops_kit.pipeline.shared.capture_data_sample</code></li>
 <li><code>fabricops_kit.pipeline.shared.capture_profile_presentation</code></li>
 <li><code>fabricops_kit.pipeline.shared.capture_write_lineage</code></li>
 <li><code>fabricops_kit.pipeline.shared.catalogue_authored_processing</code></li>
@@ -552,6 +553,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.merge_catalogue_asset</code></li>
 <li><code>fabricops_kit.pipeline.shared.observation_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.participant_id</code></li>
+<li><code>fabricops_kit.pipeline.shared.persist_file_catalogue</code></li>
 <li><code>fabricops_kit.pipeline.shared.persist_pipeline_run</code></li>
 <li><code>fabricops_kit.pipeline.shared.persistence_permitted</code></li>
 <li><code>fabricops_kit.pipeline.shared.pipeline_guardrail_types</code></li>
@@ -567,6 +569,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.profiling_completion_history</code></li>
 <li><code>fabricops_kit.pipeline.shared.profiling_context_key</code></li>
 <li><code>fabricops_kit.pipeline.shared.profiling_due</code></li>
+<li><code>fabricops_kit.pipeline.shared.publish_profile_sample</code></li>
 <li><code>fabricops_kit.pipeline.shared.read_file_participant</code></li>
 <li><code>fabricops_kit.pipeline.shared.record_pipeline_publication</code></li>
 <li><code>fabricops_kit.pipeline.shared.record_profiling_outcome</code></li>
@@ -584,6 +587,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.schedule_file_profiling</code></li>
 <li><code>fabricops_kit.pipeline.shared.schedule_table_profiling</code></li>
 <li><code>fabricops_kit.pipeline.shared.schema_check_core</code></li>
+<li><code>fabricops_kit.pipeline.shared.select_sample_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.select_table_guardrail_rule</code></li>
 <li><code>fabricops_kit.pipeline.shared.skip_table_profiling</code></li>
 <li><code>fabricops_kit.pipeline.shared.snapshot_pipeline_write_observations</code></li>

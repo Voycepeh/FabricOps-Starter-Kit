@@ -201,6 +201,12 @@ Terms are grouped by where their meaning comes from: FabricOps, Microsoft Fabric
 <p>setup_pipeline configures Standard enablement and interval, optional bounded selection, and opt-in first-completion Grain Discovery and Frequency Profiling. Approved notebook packages retain these settings. METADATA_PIPELINE_RUN records shared physical-table completion history linked to METADATA_DATA_PROFILED and METADATA_DATA_PROFILED_FREQUENCY snapshots. Saved bounded results identify their sample scope and never drive Guardrails, Source Observation or checkpoints. Data Contracts contain governance definitions without profiling schedules.</p>
 </details>
 
+<details id="data-sample">
+<summary><strong>data sample</strong> — A bounded set of up to eight intact rows published into METADATA_DATA_SAMPLE for one Standard profile snapshot.</summary>
+<p>Engineering can capture at most 32 candidates only when Standard profiling runs, then select up to eight diverse complete rows locally. Governance reuses the exact matching Metadata sample for previews, Data Quality authoring and reviewer-triggered AI. Samples may contain sensitive raw values and require scoped Metadata access. They are previews, never population statistics.</p>
+<p><strong>Also known as:</strong> dataset sample</p>
+</details>
+
 <details id="lineage">
 <summary><strong>Lineage</strong> — Source-to-output dependencies captured for each prepared Write within a pipeline Run.</summary>
 <p>FabricOps stores automatic Spark column dependencies and expression/operator steps in METADATA_PIPELINE_RUN.operations[].lineage. Each output records complete, partial or unknown coverage and explicit gaps. The graph describes the Write input; operation publication status determines whether it was published. Typed table/file participation remains separate in operations and source_assets. Finalization materializes scalar dependency facts in METADATA_DATA_LINEAGE for reporting; lineage_version=1 distinguishes them from unchanged historical participation rows.</p>

@@ -255,3 +255,11 @@ Freshness compares the age of **physical update evidence** with the frozen maxim
 The implementation filters table commits to data-changing operations rather than treating any metadata inspection as a refresh. For file folders and wildcards, it resolves the selected members and excludes hidden/control files. Missing or invalid metadata is **unavailable/invalid evidence**, not proof of freshness; configured **Warn** or **Block** determines continuation. No row scan or timestamp-column fallback is performed. Governance authors a separate Data Quality rule when the requirement concerns dates *inside* the data. See [Engineering's Under the Hood explanation](engineering.md#how-does-metadata-driven-freshness-detect-changes) for exact operations and evidence limitations.
 
 </div>
+
+## Shared dataset sample
+
+The Data Contract widget reads `METADATA_DATA_SAMPLE` from the configured Metadata Lakehouse. Engineering publishes it alongside Standard profiling; Governance does not query Bronze, Silver, Gold, Warehouse or Lakehouse Files to populate sample previews. Expand the existing dataset profile context for the row preview; column previews and Data Quality authoring reuse those same rows.
+
+A sample must match the latest profile's physical asset, snapshot, Run and observed schema. Failed, partial, stale, mismatched or inaccessible captures show as unavailable. There is no fallback to an older sample or to an Engineering source. An eight-row preview cannot establish frequency, uniqueness, population coverage or the absence of sensitive information.
+
+Deterministic sensitivity assessment remains automatic in ordinary profiling. AI runs only after an explicit reviewer action. AI sensitivity assessment and business-category suggestions reuse the matching Metadata sample when the approved endpoint and value-use policy permit it. AI output remains provisional; the Data Steward approves classification through the existing Contract lifecycle. Sample access does not grant access to Engineering sources.

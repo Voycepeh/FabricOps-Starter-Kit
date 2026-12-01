@@ -53,6 +53,7 @@ GLOSSARY_GROUPS = [
             "processing-state",
             "source-observation",
             "table-profiling-policy",
+            "data-sample",
             "lineage",
             "table-id",
             "effective-data-access",
