@@ -29,25 +29,64 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function renderPolicyGuide(table, guide) {
+  function renderPolicyGuide(table, guide, levels) {
     const body = table.tBodies[0];
+    const classifications = new Set(levels);
     body.replaceChildren();
     for (const [decision, guidance] of guide) {
+      // The reference table lists classifications only, not separate review conditions.
+      if (!classifications.has(decision)) continue;
       const row = body.insertRow();
       const heading = element("th", decision);
       heading.scope = "row";
       row.append(heading);
-      row.insertCell().textContent = guidance;
+      const cell = row.insertCell();
+      cell.textContent = guidance;
+      const levelExamples = {
+        Unclassified: "Authorised public information",
+        Restricted: "Internal budgets, work contacts, staff IDs",
+        Confidential: "Payroll, personal identifiers, medical or academic records",
+      };
+      if (levelExamples[decision]) {
+        const example = element("small", `Typical categories: ${levelExamples[decision]}`);
+        example.className = "sensitivity-calculator__policy-example";
+        cell.append(example);
+      }
     }
     table.hidden = false;
   }
 
+  function columnEvidence(column) {
+    const source = {
+      approved: "Approved Data Contract",
+      inherited: "Verified upstream lineage",
+      deterministic: column.category ? `Business category: ${label(column.category)}` : "Configured rule",
+      corroborated_name_pattern: "Column name corroborated by value pattern",
+      deterministic_pattern: "Validated sensitive value pattern",
+      inconclusive: "Business meaning not yet established",
+    }[column.assessment_method] ?? "Classification evidence unavailable";
+    const evidence = column.evidence ?? [];
+    const patterns = evidence.filter((code) => code.startsWith("pattern_match:"))
+      .map((code) => label(code.slice("pattern_match:".length)));
+    const reasons = [source];
+    if (patterns.length) reasons.push(`Value pattern: ${patterns.join(", ")}`);
+    if (column.guardrail_input_pii_type) reasons.push(`Contract PII: ${column.guardrail_input_pii_type}`);
+    if (column.category === "quasi_identifier") reasons.push("Indirect identification needs context");
+    const review = evidence.filter((code) => !code.startsWith("pattern_match:"));
+    if (review.length) reasons.push(`Review: ${review.map(label).join(", ")}`);
+    return reasons.join(" · ");
+  }
+
   function assessmentSummary(assessment) {
     const assessed = assessment.classification;
-    const handling = assessment.minimum_handling_classification ?? assessed;
+    const handling = assessment.suggested_classification ??
+      assessment.minimum_handling_classification ?? assessed;
     const columns = assessment.columns ?? [assessment];
-    const businessContact = (column) => column.category === "business_contact" &&
-      column.is_personal_data === false && column.evidence.every((code) =>
+    const businessContact = (column) => (
+      column.category === "business_contact" ||
+      (column.header_category_hint === "business_contact" &&
+       column.assessment_method === "corroborated_name_pattern")
+    ) && column.is_personal_data === false && column.evidence.every((code) =>
         !code.startsWith("pattern_match:") || ["pattern_match:email", "pattern_match:phone"].includes(code));
     const evidence = columns.filter((column) => !businessContact(column)).flatMap((column) => column.evidence);
     const patterns = [...new Set(evidence.filter((code) => code.startsWith("pattern_match:")))]
@@ -56,7 +95,9 @@
         return detector === "nric_fin" ? "NRIC/FIN" : detector.replaceAll("_", " ");
       });
     const classified = assessment.is_personal_data ?? assessment.contains_personal_data;
-    const personalData = classified === true ? "PII indicated by category"
+    const explicitPII = columns.find((column) => column.guardrail_input_pii_type)?.guardrail_input_pii_type;
+    const personalData = explicitPII ? `Contract PII type: ${explicitPII}`
+      : classified === true ? "Personal data indicated by category"
       : patterns.length ? `Possible PII (${patterns.join(", ")})`
         : columns.length && columns.every(businessContact) ? "Business contact information"
           : classified === false ? "Category indicates non-personal data" : "PII status unknown";
@@ -106,20 +147,18 @@
     verdict.className = "sensitivity-calculator__verdict";
     verdict.append(element("strong", handling ?? "Review"));
     if (review && handling) {
-      const status = element("small", "Review");
+      const status = element("small", "Human review required");
       status.className = "sensitivity-calculator__review";
       verdict.append(status);
     }
     destination.append(verdict);
-    if (assessed && assessed !== handling) {
-      context.append(element("small", `Assessed as ${assessed}.`));
-    }
     context.append(element("small", personalData));
     if (reason) context.append(element("small", reason));
+    else if (review) context.append(element("small", "Human review required to resolve incomplete evidence."));
   }
 
   function renderResults(result, summary, container) {
-    const title = result.scope.column_only ? "Suggested column handling" : "Suggested dataset handling";
+    const title = result.scope.column_only ? "Suggested column classification" : "Suggested dataset classification";
     const recommendation = element("div");
     recommendation.append(element("h4", title));
     const context = element("div");
@@ -133,11 +172,14 @@
     summary.hidden = false;
 
     container.replaceChildren();
+    if (result.scope.column_only && result.columns?.[0]) {
+      context.append(element("small", columnEvidence(result.columns[0])));
+    }
     if (!result.scope.column_only) {
       const table = element("table");
       table.className = "sensitivity-calculator__table";
       const headings = table.createTHead().insertRow();
-      for (const title of ["Column", "Suggested handling"]) {
+      for (const title of ["Column", "Suggested classification", "Evidence / rule"]) {
         const head = element("th", title);
         head.scope = "col";
         headings.append(head);
@@ -149,6 +191,7 @@
         heading.scope = "row";
         row.append(heading);
         renderHandling(column, row.insertCell());
+        row.insertCell().textContent = columnEvidence(column);
       }
       const tableRegion = element("div");
       tableRegion.className = "sensitivity-calculator__results-table";
@@ -227,17 +270,12 @@
     const file = root.querySelector("[data-dataset-file]");
     const dictionary = root.querySelector("[data-dictionary-file]");
     const picker = root.querySelector("[data-scenario]");
-    const loadScenario = root.querySelector("[data-load-scenario]");
     const sparkReference = root.querySelector("[data-spark-reference]");
-    const showcase = root.querySelector("[data-scenario-showcase]");
-    const slides = [...showcase.querySelectorAll("[data-slide]")];
-    const showcaseButtons = showcase.querySelectorAll("[data-showcase-scenario]");
     const inputs = root.querySelector("[data-calculator-inputs]");
     const fields = root.querySelector("[data-column-fields]");
     const exportDictionary = root.querySelector("[data-export-dictionary]");
     const profileName = root.querySelector("[data-profile-name]");
     const sampleData = root.querySelector("[data-sample-data]");
-    const sampleCSV = sampleData.querySelector("code");
     const sampleRows = sampleData.querySelector("[data-sample-rows]");
     const policyGuide = root.querySelector("[data-policy-guide]");
     const target = root.querySelector("[data-target]");
@@ -279,6 +317,7 @@
       const previousFocus = document.activeElement;
       form.inert = true;
       form.setAttribute("aria-busy", "true");
+      status.classList.remove("sensitivity-calculator__sr-only");
       status.textContent = message;
       try {
         return await action();
@@ -368,8 +407,8 @@
         sensitiveLinkage: linkage.value ? linkage.value === "yes" : null,
       });
       renderResults(result, summary, results);
-      const scope = label(result.scope.kind).toLowerCase();
-      status.textContent = `Assessment complete for ${profileName.textContent}. Profile scope is ${scope}.`;
+      status.textContent = `Assessment ready for ${profileName.textContent}.`;
+      status.classList.add("sensitivity-calculator__sr-only");
       return true;
     }
 
@@ -380,7 +419,7 @@
 
     function showDefaultPolicy(policy) {
       defaultPolicy = policy;
-      renderPolicyGuide(policyGuide, policy.policyGuide);
+      renderPolicyGuide(policyGuide, policy.policyGuide, policy.classificationLevels);
     }
 
     async function loadProfile({ upload, scenario }) {
@@ -403,17 +442,13 @@
         results.hidden = true;
         profileName.textContent = upload ? upload.name : scenario.title;
         sampleData.hidden = !data.exampleRows;
-        sampleCSV.textContent = scenario?.csv ?? "";
         renderExampleRows(data.exampleRows, data.columns, sampleRows);
         sparkReference.hidden = !scenario?.spark;
         if (scenario?.spark) {
           const { classification, handling } = scenario.spark.expected;
           sparkReference.textContent = `With the default policy and a Spark scan, this scenario assessed as ${classification}, with ${handling} handling. The browser assesses the CSV using the available profile evidence.`;
         }
-        if (upload) {
-          picker.value = "";
-          loadScenario.disabled = true;
-        }
+        if (upload) picker.value = "";
         return assess();
       });
       file.value = "";
@@ -430,30 +465,6 @@
       }
     });
 
-    let currentSlide = 0;
-    const showcasePosition = showcase.querySelector("[data-showcase-position]");
-
-    function moveShowcase(offset) {
-      slides[currentSlide].hidden = true;
-      currentSlide = (currentSlide + offset + slides.length) % slides.length;
-      const slide = slides[currentSlide];
-      slide.hidden = false;
-      const title = slide.querySelector("figcaption strong").textContent;
-      showcasePosition.textContent = `${currentSlide + 1} of ${slides.length}`;
-      showcasePosition.setAttribute("aria-label", `${currentSlide + 1} of ${slides.length}. ${title}`);
-    }
-
-    showcase.querySelector("[data-showcase-previous]").addEventListener("click", () => moveShowcase(-1));
-    showcase.querySelector("[data-showcase-next]").addEventListener("click", () => moveShowcase(1));
-    showcase.querySelector("[data-showcase-nav]").hidden = false;
-    for (const button of showcaseButtons) {
-      button.addEventListener("click", () => {
-        picker.value = button.dataset.showcaseScenario;
-        loadScenario.disabled = false;
-        loadProfile({ scenario: scenarios.get(picker.value) });
-      });
-    }
-
     fetch(policyURL).then(async (response) => {
       if (response.ok && !defaultPolicy) showDefaultPolicy(await response.json());
     }).catch(() => {
@@ -462,29 +473,43 @@
 
     fetch(scenariosURL).then(async (response) => {
       if (!response.ok) throw new Error("Scenario library is unavailable.");
-      const groups = { C: "Single columns", T: "Datasets", S: "Spark group-size checks" };
-      const options = Object.fromEntries(Object.entries(groups).map(([prefix, title]) => {
+      const examples = {
+        "Three classifications": [
+          ["C14", "Unclassified: approved public map"],
+          ["C04", "Restricted: internal budget"],
+          ["C03", "Confidential: payroll"],
+        ],
+        "Detect sensitive values": [
+          ["C07", "Email pattern, business use unknown"],
+          ["C24", "Payment-card pattern"],
+        ],
+        "Combined and indirect identification": [
+          ["T04", "Staff number linked to salary band"],
+          ["T10", "Age band + department: group sizes unavailable"],
+        ],
+        "Conflicts needing review": [
+          ["T15", "Public release tag contradicts email pattern"],
+        ],
+      };
+      for (const scenario of await response.json()) scenarios.set(scenario.id, scenario);
+      const choices = Object.entries(examples).map(([heading, entries]) => {
         const group = element("optgroup");
-        group.label = title;
-        return [prefix, group];
-      }));
-      for (const scenario of await response.json()) {
-        scenarios.set(scenario.id, scenario);
-        options[scenario.id[0]].append(new Option(scenario.title, scenario.id));
-      }
-      picker.replaceChildren(new Option("Choose a scenario", ""), ...Object.values(options));
+        group.label = heading;
+        for (const [id, title] of entries) {
+          if (!scenarios.has(id)) throw new Error(`Missing sensitivity demo: ${id}`);
+          group.append(new Option(title, id));
+        }
+        return group;
+      });
+      picker.replaceChildren(new Option("Choose a learning example", ""), ...choices);
       picker.disabled = false;
-      for (const button of showcaseButtons) {
-        button.hidden = !scenarios.has(button.dataset.showcaseScenario);
-      }
     }).catch(() => {
       picker.replaceChildren(new Option("Scenarios unavailable", ""));
     });
 
     picker.addEventListener("change", () => {
-      loadScenario.disabled = !scenarios.has(picker.value);
+      if (scenarios.has(picker.value)) loadProfile({ scenario: scenarios.get(picker.value) });
     });
-    loadScenario.addEventListener("click", () => loadProfile({ scenario: scenarios.get(picker.value) }));
     file.addEventListener("change", () => {
       if (file.files[0]) loadProfile({ upload: file.files[0] });
     });

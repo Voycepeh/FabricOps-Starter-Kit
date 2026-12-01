@@ -210,7 +210,7 @@ def handle_message(request_json):
             request["text"], request["csv"], request["columns"], DEFAULT.sensitivity_assessment["categories"],
         )})
     if action in {"dataset", "sample"}:
-        example_rows = [] if action == "sample" else None
+        example_rows = []  # Preview the first 10 rows for uploads and demos alike.
         profile, definitions = _dataset_profile(request["text"], example_rows=example_rows)
         rows = profile["profile"]
         column_only = action == "sample" and bool(request.get("columnOnly"))

@@ -4,7 +4,6 @@ import csv
 import io
 import json
 from pathlib import Path
-from xml.etree import ElementTree
 
 import pytest
 
@@ -43,7 +42,7 @@ def test_csv_profiles_rows_and_scans_values_beyond_the_first_five():
     rows.append('10,"Synthetic note, contact person@example.org",2000-01-01')
     csv_text = "\ufeffmonthly_salary,remarks,start_date\n" + "\n".join(rows)
     loaded = _message(action="dataset", text=csv_text)
-    assert loaded["exampleRows"] is None
+    assert loaded["exampleRows"] == list(csv.reader(io.StringIO(csv_text.removeprefix("\ufeff"))))[1:11]
     assert loaded["columns"] == [
         {"column_name": "monthly_salary", "data_type": "long", "row_count": 10, "null_count": 0, "distinct_count": 10},
         {"column_name": "remarks", "data_type": "string", "row_count": 10, "null_count": 0, "distinct_count": 10},
@@ -195,19 +194,42 @@ def test_scenario_spark_reference_matches_fabricops(case, spark_session):
     assert result["minimum_handling_classification"] == spark["expected"]["handling"]
 
 
-@pytest.mark.parametrize(("case_id", "image"), [
-    ("C07", "email-signal.svg"),
-    ("T04", "linked-salary.svg"),
-    ("T12", "public-sample.svg"),
-])
-def test_showcase_rows_match_the_assessed_csv(case_id, image):
-    """Render the same synthetic values the calculator profiles for each featured example."""
+@pytest.mark.parametrize("case_id", ["C07", "T04", "T12"])
+def test_scenario_preview_matches_assessed_rows(case_id):
+    """Use one data preview rather than duplicated example CSVs or a showcase."""
     case = next(case for case in SCENARIOS if case["id"] == case_id)
     rows = list(csv.reader(io.StringIO(case["csv"])))
-    drawing = ElementTree.parse(ASSETS / "sensitivity" / image).getroot()
-    labels = {label.text for label in drawing.iter("{http://www.w3.org/2000/svg}text")}
-    assert {value for row in rows[1:] for value in row} <= labels
     loaded = _load_scenario(case)
+    assert loaded["exampleRows"] == rows[1:11]
     assert loaded["columnOnly"] is case.get("columnOnly", False)
     assert all(column["row_count"] == len(rows) - 1 for column in loaded["columns"])
     assert loaded["profile"]["profile_scope"] == case.get("profileScope", "full_table")
+
+
+def test_upload_preview_is_bounded_but_assessment_covers_all_rows():
+    """Uploading shows only ten preview rows without shortening profiling coverage."""
+    uploaded = _message(action="dataset", text="amount\n" + "\n".join(str(i) for i in range(15)))
+    assert uploaded["exampleRows"] == [[str(i)] for i in range(10)]
+    assert uploaded["columns"][0]["row_count"] == 15
+
+
+def test_calculator_has_one_preview_and_no_svg_showcase():
+    """Keep the main reader journey compact and avoid redundant demo display."""
+    page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
+    script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
+    assert "data-sample-rows" in page
+    assert "View the example CSV" not in page
+    assert "data-scenario-showcase" not in page
+    assert "data-load-scenario" not in page
+    assert "showcaseButtons" not in script
+
+
+def test_guided_examples_are_distinct_lessons_not_the_full_regression_library():
+    """Keep the public selector concise while retaining all 58 regression fixtures."""
+    script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
+    guided = script.split("const examples = {", 1)[1].split("\n      };", 1)[0]
+    choices = [line.split('"')[1] for line in guided.splitlines()
+               if line.strip().startswith('["')]
+    assert len(choices) == len(set(choices)) == 8
+    assert set(choices) <= {case["id"] for case in SCENARIOS}
+    assert len(SCENARIOS) == 58
