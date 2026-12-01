@@ -7923,10 +7923,13 @@ def annotate_profile_sensitivity(presentations, assessment):
                 reason += " Review required."
             suggested = (column.get("suggested_classification") or column.get("minimum_handling_classification")
                          or column.get("classification") or "Unresolved")
+            unresolved = column.get("classification") is None
+            if unresolved and suggested != "Unresolved":
+                reason = f"Use at least {suggested} until reviewed. {reason}"
             approved = column.get("approved_classification")
             if approved and approved != suggested:
                 reason = f"Approved {approved}. {reason}"
-            extra = (suggested, reason[:120])
+            extra = ("Needs review" if unresolved else suggested, reason[:120])
             rows.append((*row[:1], *extra, *row[1:]))
         presentation["headers"] = [*presentation["headers"][:1], "Suggested classification", "Assessment reason",
                                    *presentation["headers"][1:]]
@@ -7953,8 +7956,8 @@ def sensitivity_presentation(assessment):
                  or assessment.get("classification"))
     assessed = assessment.get("classification")
     fields = []
-    if assessed != suggested or assessed is None:
-        fields.append(("Assessed classification", assessed or "Unresolved"))
+    if assessed is not None and assessed != suggested:
+        fields.append(("Assessed classification", assessed))
     if scope.get("kind") != "full_table" or "historical_profile" in assessment.get("limitations", []):
         fields.append(("Coverage", coverage))
     status = "Review required." if assessment.get("human_review_required") else ""
@@ -7973,6 +7976,16 @@ def sensitivity_presentation(assessment):
         else:
             reason_text = [f"All {len(columns)} profiled columns are {suggested}."]
     reasons = "".join(f"<p>{text(reason)}</p>" for reason in reason_text)
+    if assessed is None:
+        reasons = (f"<p><strong>Use at least {text(suggested)} until reviewed.</strong></p>" if suggested else "")
+        unknown = [column["column_name"] for column in columns if column.get("classification") is None]
+        if unknown:
+            reasons += (f"<p><strong>Columns needing review ({len(unknown)}):</strong></p>"
+                "<ul>" + "".join(f"<li><strong>{text(name)}</strong></li>" for name in unknown) + "</ul>"
+                "<p>Confirm what each column contains and how it is used. "
+                "The available information does not yet establish its classification.</p>")
+        else:
+            reasons += "<p>The available information does not yet establish the dataset classification.</p>"
     notes = [str(item).replace("_", " ") for item in assessment.get("limitations") or []]
     for finding in assessment.get("dataset_findings") or []:
         notes.append(str(finding.get("rationale") or finding.get("reason") or finding.get("code")
@@ -7984,12 +7997,14 @@ def sensitivity_presentation(assessment):
         '<section class="fops-sensitivity" aria-label="Data Sensitivity Assessment">'
         "<style>.fops-sensitivity{font:13px 'Segoe UI',Arial,sans-serif;color:#19243A;background:#FFFFFF;"
         "border:1px solid #DDE3F3;padding:16px;margin:12px 0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
-        ".fops-sensitivity h3{font-size:18px;margin:0 0 8px}.fops-sensitivity p{margin:8px 0}"
+        ".fops-sensitivity h3{font-size:18px;margin:0 0 16px}.fops-sensitivity p{margin:12px 0;line-height:1.55}"
+        ".fops-sensitivity ul{padding-left:24px;margin:12px 0 16px;line-height:1.55}"
         ".fops-sensitivity dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px 16px;margin:16px 0}"
         ".fops-sensitivity dt{color:#52627A}.fops-sensitivity dd{margin:0;font-weight:600}"
         ".fops-sensitivity li{margin:6px 0}</style>"
-        f"<h3>Suggested dataset classification: {text(suggested)}</h3>{reasons}"
-        + (f"<p>{text(status)}</p>" if status else "")
+        + ("<h3>Dataset classification: <strong>Needs review</strong></h3>" if assessed is None
+           else f"<h3>Suggested dataset classification: {text(suggested)}</h3>") + reasons
+        + (f"<p><strong>{text(status)}</strong></p>" if status and assessed is not None else "")
         + (f"<dl>{summary}</dl>" if summary else "") + f"{notes_html}</section>"
     )
 

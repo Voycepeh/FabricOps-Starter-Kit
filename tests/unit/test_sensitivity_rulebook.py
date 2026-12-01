@@ -252,3 +252,66 @@ def test_integrated_ai_draft_uses_the_same_validator_without_publication(monkeyp
     invoke.return_value = json.dumps(rule(match_type="regex"))
     with pytest.raises(ValueError, match="supported matcher"):
         enrichment_shared.suggest_sensitivity_rule(GovernanceConfig(), requirement="Protect embargoed names")
+
+
+@pytest.mark.parametrize(("match", "terms", "text"), [
+    ("exact", ["work_email"], "a column name matches any of ‘work_email’"),
+    ("contains_token", ["salary"], "contains any of these whole words"),
+    ("prefix", ["private"], "starts with"),
+    ("suffix", ["private"], "ends with"),
+    ("detector", ["payment_card", "nric_fin"], "payment card numbers, singapore nric or fin identifiers"),
+    ("risk_signal", ["unknown_identifiability"], "it is unclear whether sensitive information can be linked to a person"),
+    ("risk_signal", ["small_groups"], "fewer than 7 people"),
+])
+def test_rule_descriptions_explain_conditions_without_internal_codes(match, terms, text):
+    """Readable conditions retain custom labels and the configured group threshold."""
+    from fabricops_kit.config.shared import sensitivity_rule_description
+    description = sensitivity_rule_description({"match_type": match, "terms": terms,
+        "suggested_classification": "Secret"}, small_group_minimum=7)
+    assert text in description and "suggest Secret." in description
+    if match in {"detector", "risk_signal"}:
+        assert all(term not in description for term in terms if "_" in term)
+    if "small_groups" in terms:
+        assert "not proof of anonymity" in description
+
+
+def test_widget_readable_choices_round_trip_codes_and_invalidate_test(monkeypatch):
+    """Checkbox labels remain readable while persisted rules keep validated codes."""
+    module = importlib.import_module("fabricops_kit.widgets.widget_sensitivity_settings")
+    monkeypatch.setattr(module, "resolve_fabric_context", lambda **_: ({}, "gov", {}))
+    monkeypatch.setattr(module, "resolve_sensitivity_policy", lambda *_, **__: (GovernanceConfig(), {"source": "default"}))
+    monkeypatch.setattr(module, "read_governance_settings", lambda *_, **__: None)
+    monkeypatch.setattr(module, "get_spark_session", lambda **_: object())
+    monkeypatch.setattr(module.shared.WidgetStartup, "display", lambda *args: None)
+    assess = Mock(return_value={"limitations": [], "columns": [], "minimum_handling_classification": "Confidential",
+        "human_review_required": True, "dataset_findings": []})
+    monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
+    ui = module.widget_sensitivity_settings(profile_result=profile("work_email"))
+    c, a = ui["controls"], ui["actions"]
+    a["edit"]("default_salary")
+    assert c["matcher"].value == "contains_token"
+    a["edit"]("default_email")
+    choices = c["condition_choices"]
+    assert choices["email"].value and choices["email"].description == "Email addresses"
+    assert c["terms"].layout.display == "none" and c["matcher"].layout.display == "none"
+    choices["payment_card"].value = True
+    a["add"]()
+    a["test"]()
+    draft = assess.call_args.kwargs["policy_override"]
+    updated = next(rule for rule in draft.sensitivity_assessment["rules"] if rule["rule_id"] == "default_email")
+    assert updated["terms"] == ["email", "payment_card"]
+    assert not c["publish"].disabled
+    a["edit"]("default_unknown_identifiability")
+    assert choices["unknown_identifiability"].value and c["publish"].disabled
+    assert choices["email"].layout.display == "none"
+    assert "unknown_identifiability" not in choices["unknown_identifiability"].description
+    choices["unknown_identifiability"].value = False
+    with pytest.raises(ValueError, match="Choose at least one"):
+        a["add"]()
+    choices["unknown_identifiability"].value = True
+    choices["small_groups"].value = True
+    a["add"]()
+    a["test"]()
+    draft = assess.call_args.kwargs["policy_override"]
+    updated = next(rule for rule in draft.sensitivity_assessment["rules"] if rule["rule_id"] == "default_unknown_identifiability")
+    assert updated["terms"] == ["unknown_identifiability", "small_groups"]

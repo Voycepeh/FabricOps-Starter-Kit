@@ -9,7 +9,7 @@ from datetime import date
 from types import SimpleNamespace
 
 from fabricops_kit import GovernanceConfig
-from fabricops_kit.config.shared import sensitivity_policy_guide
+from fabricops_kit.config.shared import sensitivity_policy_guide, sensitivity_rule_description
 from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 from fabricops_kit.pipeline.shared import (
     annotate_profile_sensitivity, build_profile_presentation_rows, resolve_profiled_columns, sensitivity_presentation,
@@ -123,6 +123,9 @@ def default_policy_payload():
             ) if DEFAULT.sensitivity_assessment[key] == level],
         } for level in DEFAULT.classification_levels},
         "smallGroupMinimum": DEFAULT.sensitivity_assessment["small_group_minimum"],
+        "ruleDescriptions": {rule["rule_id"]: sensitivity_rule_description(
+            rule, DEFAULT.sensitivity_assessment["small_group_minimum"])
+            for rule in DEFAULT.sensitivity_assessment["rules"]},
     }
 
 

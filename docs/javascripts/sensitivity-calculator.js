@@ -23,7 +23,10 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function renderPolicyGuide(table, guide, levels, defaultRules, smallGroupMinimum) {
+  function renderPolicyGuide(container, guide, levels, defaultRules, ruleDescriptions) {
+    const table = container.querySelector("table");
+    const details = container.querySelector("[data-policy-details]");
+    details.replaceChildren();
     const body = table.tBodies[0];
     const classifications = new Set(levels);
     body.replaceChildren();
@@ -36,39 +39,42 @@
       row.append(heading);
       const cell = row.insertCell();
       cell.textContent = guidance;
-      const evidence = row.insertCell();
+      const evidence = element("section");
+      evidence.append(element("h3", decision));
+      details.append(evidence);
       const defaults = defaultRules[decision];
       const list = element("ul");
       for (const rule of defaults.rules) {
         const item = element("li");
         item.dataset.defaultRule = rule.rule_id;
-        item.append(element("strong", rule.name), document.createTextNode(" — "));
-        const match = {exact: "Exact column name", contains_token: "Column name contains token",
-          prefix: "Column name starts with", suffix: "Column name ends with",
-          detector: "Value detector", risk_signal: "Dataset risk signal"}[rule.match_type];
-        item.append(document.createTextNode(`${match}: ${rule.terms.join(", ")}.`));
-        if (rule.terms.includes("small_groups")) item.append(document.createTextNode(
-          ` Review groups below ${smallGroupMinimum}; this threshold does not prove anonymity.`));
+        item.append(document.createTextNode(ruleDescriptions[rule.rule_id]));
         list.append(item);
       }
-      for (const floor of defaults.handlingFloors) list.append(element("li", `${floor}: minimum handling.`));
+      for (const floor of defaults.handlingFloors) list.append(element("li",
+        floor === "Missing or ambiguous evidence"
+          ? `If there is not enough information to classify the data, use at least ${decision} until reviewed.`
+          : `If the evidence suggests sensitive information, use at least ${decision} until reviewed.`));
       if (defaults.categories.length) {
-        const item = element("li", "Known business categories: ");
-        defaults.categories.forEach((category, index) => {
-          if (index) item.append(document.createTextNode(", "));
+        const item = element("li", `When a column is described as one of these categories, its default classification is ${decision}: `);
+        const categories = element("ul");
+        defaults.categories.forEach((category) => {
+          const categoryItem = element("li");
           const name = element("strong", label(category));
           name.dataset.defaultCategory = category;
-          item.append(name);
+          categoryItem.append(name);
+          categories.append(categoryItem);
         });
+        item.append(categories);
         list.append(item);
       }
       for (const combination of defaults.combinations) {
-        const item = element("li", "Retained category combination: ");
+        const item = element("li", `Keep at least ${decision} when the dataset contains both `);
         combination.categories.forEach((category, index) => {
-          if (index) item.append(document.createTextNode(" + "));
+          if (index) item.append(document.createTextNode(" and "));
           item.append(element("strong", label(category)));
         });
-        if (combination.requires_linkage) item.append(document.createTextNode(" (confirmed linkage required)"));
+        item.append(document.createTextNode(combination.requires_linkage
+          ? ", and the records are confirmed to be linked to the same people." : "."));
         list.append(item);
       }
       evidence.append(list);
@@ -210,7 +216,7 @@
 
     function showDefaultPolicy(policy) {
       defaultPolicy = policy;
-      renderPolicyGuide(policyGuide, policy.policyGuide, policy.classificationLevels, policy.defaultRules, policy.smallGroupMinimum);
+      renderPolicyGuide(policyGuide, policy.policyGuide, policy.classificationLevels, policy.defaultRules, policy.ruleDescriptions);
     }
 
     async function loadProfile({ upload, dataset }) {
