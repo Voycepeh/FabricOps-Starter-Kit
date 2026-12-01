@@ -3,20 +3,21 @@
 from dataclasses import replace
 from html import escape
 import json
+from base64 import b64encode
 
 from fabricops_kit.config.shared import (
     DEFAULT_AI_ENRICHMENT, GovernanceConfig, publish_governance_settings, read_governance_settings,
     resolve_fabric_context, resolve_sensitivity_policy, sensitivity_policy_settings, validate_ai_enrichment,
     validate_sensitivity_rule, sensitivity_rule_description, SENSITIVITY_VALUE_CHOICES, SENSITIVITY_RISK_CHOICES,
 )
-from fabricops_kit.data_contract.shared import assess_sensitivity_profile, classification_levels_in_use
+from fabricops_kit.data_contract.shared import assess_sensitivity_profile, classification_levels_in_use, load_sensitivity_assessment_skill
 from fabricops_kit.io.shared import get_spark_session
 from fabricops_kit.widgets import shared
 from fabricops_kit.widgets.enrichment_shared import suggest_sensitivity_rule
 
 
 def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
-    """Edit a deterministic rulebook, test Metadata evidence and explicitly publish.
+    """Review defaults, author sensitivity requirements, test and explicitly publish.
 
     Manual, imported and optional AI drafts use the same safe validator. Names
     and patterns suggest handling; the Data Steward approves the Data Contract.
@@ -61,6 +62,8 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
     rows = widgets.VBox(layout=widgets.Layout(width="100%", height="320px", max_height="460px", overflow="auto"))
     status = widgets.HTML()
     changes = widgets.HTML()
+    defaults_view = widgets.HTML()
+    skill = load_sensitivity_assessment_skill()
     name = widgets.Text(description="Rule name", placeholder="Salary information")
     signal = widgets.Dropdown(description="What should this rule check?", options=[("Column names", "column_name"),
         ("Value patterns", "value_detector"), ("Information combined across columns", "dataset_risk")])
@@ -81,13 +84,15 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         shared.form_grid(widgets, [name, signal, matcher, terms, classification]), match_help, conditions, explanation,
         enabled, shared.action_row(widgets, [add, cancel])])
     editor.layout.display = "none"
-    new = widgets.Button(description="Add rule", button_style="primary")
-    describe = widgets.Button(description="Describe with AI")
+    new = widgets.Button(description="Add Manually", button_style="primary")
+    describe = widgets.Button(description="Draft via AI")
+    download_prompt = widgets.Button(description="Download Prompt")
     import_button = widgets.Button(description="Import rule")
     requirement = widgets.Textarea(description="Describe the rule", rows=2,
         placeholder="Suggest Confidential handling for column names containing salary.")
-    copy_prompt = widgets.Button(description="Copy prompt")
-    prompt = widgets.Textarea(description="Prompt to copy to your approved assistant", rows=7)
+    copy_prompt = widgets.Button(description="Prepare Prompt")
+    prompt_download = widgets.HTML()
+    prompt = widgets.Textarea(description="Prompt preview", rows=7, disabled=True)
     prompt.layout.display = "none"
     imported = widgets.Textarea(description="Paste rule JSON", rows=6)
     validate = widgets.Button(description="Validate draft")
@@ -97,8 +102,8 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         description="Approve the Fabric AI endpoint for optional rule drafting")
     ai = widgets.Button(description="Suggest with Fabric AI", disabled=not (
         active.sensitivity_assessment["ai_endpoint_approved"] and ai_config["enabled"]))
-    import_panel = shared.form_section(widgets, title="Review a draft", children=[requirement,
-        shared.action_row(widgets, [copy_prompt, ai]), prompt, imported,
+    import_panel = shared.form_section(widgets, title="Rule authoring", children=[requirement,
+        shared.action_row(widgets, [copy_prompt, ai]), prompt_download, prompt, imported,
         shared.action_row(widgets, [validate, adopt, widgets.Button(description="Back to rules")])])
     import_panel.layout.display = "none"
     dataset = widgets.Dropdown(description="Dataset", options=[("Select a profiled dataset", None), *sorted(
@@ -139,6 +144,34 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         changes.value = (f"<p>Published version {revision} · Draft: {added} added, {edited} edited, {removed} deleted."
             + (" Classification levels changed (least to most protective): "
                + escape(" → ".join(draft_policy.classification_levels)) + "." if level_changes else "") + "</p>")
+        policy = active.sensitivity_assessment
+        using_defaults = sensitivity_policy_settings(active) == sensitivity_policy_settings(GovernanceConfig())
+        label = "Defaults in use" if using_defaults else "Active policy settings"
+        levels_html = "".join(f"<li><b>{escape(level)}</b>: {escape(meaning)}</li>"
+                              for level, meaning in active.classification_levels.items())
+        formats = ", ".join(SENSITIVITY_VALUE_CHOICES[key] for key in policy["detectors"])
+        strongest = next(reversed(active.classification_levels))
+        defaults_view.value = (
+            f"<details open><summary><b>{label}</b></summary><ul>{levels_html}</ul>"
+            f"<p><b>Meaning unclear:</b> use at least {escape(policy['unresolved_handling'])} until reviewed.<br>"
+            f"<b>Possible sensitive information:</b> use at least {escape(policy['suspected_handling'])} until reviewed.<br>"
+            f"<b>Format observations:</b> {escape(formats or 'None')}. These are clues, not classifications.<br>"
+            f"<b>Automatic AI:</b> Off. Reviewer-triggered AI requires endpoint approval.<br>"
+            f"<b>AI endpoint:</b> {'Approved' if policy['ai_endpoint_approved'] else 'Not approved'}.<br>"
+            f"<b>AI descriptions:</b> {'Permitted' if policy['ai_allow_descriptions'] else 'Not permitted'}.<br>"
+            f"<b>AI sample values:</b> {'Permitted' if policy['ai_allow_value_samples'] else 'Not permitted'}.<br>"
+            f"<b>Explicit requirements:</b> {len(policy['rules'])} rules, {len(policy['categories'])} category mappings, "
+            f"{len(policy['combinations'])} combinations.</p>"
+            f"<p><b>Assessment skill:</b> version {skill['version']}, "
+            f"{sum(len(group['examples']) for group in skill['groups'])} teaching examples in {len(skill['groups'])} groups. "
+            '<a href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/data-sensitivity-assessment/#sensitivity-policy-guide" '
+            'target="_blank" rel="noopener">Read the principles and examples</a>.</p>'
+            "<p><b>Example rule to mimic — not active:</b><br>"
+            "<b>Rule name:</b> Export embargo<br><b>Check:</b> Column names<br>"
+            "<b>Match:</b> Contains a whole word<br><b>Words:</b> embargo<br>"
+            f"<b>Classification:</b> {escape(strongest)}<br>"
+            "<b>Why:</b> Protect unpublished information until its release is reviewed.</p></details>")
+        rows.layout.height = "320px" if current else "auto"
         items = [widgets.HTML("<p>These rules express organization-specific Governance requirements. "
             "The AI assessment skill uses teaching examples to reason about unfamiliar data; examples are not rules.</p>"
             + ("<p>No organization-specific rules have been added.</p>" if not current else ""))]
@@ -259,13 +292,25 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         rulebook.layout.display = ""
         refresh()
 
-    def show_import():
+    def show_import(mode="import"):
         rulebook.layout.display = "none"
         import_panel.layout.display = ""
         editor.layout.display = "none"
+        requirement.layout.display = "none" if mode == "import" else ""
+        ai.layout.display = "" if mode == "ai" else "none"
+        copy_prompt.layout.display = "" if mode == "prompt" else "none"
+        prompt_download.layout.display = "" if mode == "prompt" else "none"
+        prompt.layout.display = "none"
+        imported.layout.display = validate.layout.display = adopt.layout.display = "none" if mode == "prompt" else ""
+        if mode == "prompt":
+            make_prompt()
 
     def make_prompt():
-        prompt.value = draft_policy.sensitivity_rule_prompt(requirement.value)
+        prompt.value = draft_policy.sensitivity_rule_prompt(requirement.value or
+            "Replace this sentence with your organization-specific sensitivity requirement before drafting a rule.")
+        encoded = b64encode(prompt.value.encode("utf-8")).decode("ascii")
+        prompt_download.value = (f'<a download="fabricops-sensitivity-rule-prompt.txt" '
+            f'href="data:text/plain;charset=utf-8;base64,{encoded}">Download sensitivity rule prompt (.txt)</a>')
         prompt.layout.display = ""
         return prompt.value
 
@@ -411,7 +456,7 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         rulebook.layout.display = ""
 
     bindings = [(new, edit_rule), (add, add_rule), (cancel, cancel_edit),
-        (describe, show_import), (import_button, show_import),
+        (describe, lambda: show_import("ai")), (download_prompt, lambda: show_import("prompt")), (import_button, show_import),
         (import_panel.children[-1].children[-1], cancel_edit), (copy_prompt, make_prompt), (ai, suggest),
         (validate, validate_import), (adopt, adopt_import), (test, test_policy), (publish, save),
         (apply_legacy, apply_legacy_edits), (reset, lambda: save(True))]
@@ -425,8 +470,8 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
             shared.action_row(widgets, [level_add, level_save, up, down]), reviewed, migration, retire]),
         shared.form_section(widgets, title="Category requirements and optional AI", children=[legacy, apply_legacy, mappings,
             allow_ai, confirm_reset, reset])])
-    rulebook = shared.form_section(widgets, title="Rulebook", children=[changes, rows,
-        shared.action_row(widgets, [new, describe, import_button])])
+    rulebook = shared.form_section(widgets, title="Rulebook", children=[changes,
+        shared.action_row(widgets, [describe, new, download_prompt, import_button]), defaults_view, rows])
     refresh()
     signal_changed()
     root = shared.form_page(widgets, title="Sensitivity Settings", tone="governance",
@@ -439,7 +484,8 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         "requirement": requirement, "name": name, "signal": signal, "matcher": matcher, "terms": terms,
         "condition_choices": condition_choices,
         "classification": classification, "explanation": explanation, "enabled": enabled, "imported": imported,
-        "prompt": prompt, "adopt": adopt, "ai": ai, "mappings": mappings, "confirm_reset": confirm_reset,
+        "prompt": prompt, "prompt_download": prompt_download, "defaults": defaults_view,
+        "authoring_actions": (describe, new, download_prompt, import_button), "adopt": adopt, "ai": ai, "mappings": mappings, "confirm_reset": confirm_reset,
         "level": level, "level_name": level_name, "level_description": level_description, "migration": migration,
         "reviewed": reviewed, "status": status, "changes": changes}, "actions": {
             "test": test_policy, "publish": save, "new": edit_rule, "edit": edit_rule, "add": add_rule,

@@ -316,3 +316,38 @@ def test_widget_readable_choices_round_trip_codes_and_invalidate_test(monkeypatc
     draft = assess.call_args.kwargs["policy_override"]
     updated = next(rule for rule in draft.sensitivity_assessment["rules"] if rule["rule_id"] == "default_unknown_identifiability")
     assert updated["terms"] == ["unknown_identifiability", "small_groups"]
+
+
+def test_rulebook_defaults_actions_and_prompt_download_are_readable_and_do_not_call_ai(monkeypatch):
+    """Expose real defaults, a labelled example and four separate authoring choices."""
+    import base64
+    import re
+    module = importlib.import_module("fabricops_kit.widgets.widget_sensitivity_settings")
+    monkeypatch.setattr(module, "resolve_fabric_context", lambda **_: ({}, "gov", {}))
+    monkeypatch.setattr(module, "resolve_sensitivity_policy", lambda *_, **__: (GovernanceConfig(), {"source": "default"}))
+    monkeypatch.setattr(module, "read_governance_settings", lambda *_, **__: None)
+    monkeypatch.setattr(module, "get_spark_session", lambda **_: object())
+    monkeypatch.setattr(module.shared.WidgetStartup, "display", lambda *args: None)
+    ai = Mock(side_effect=AssertionError("Preparing a prompt must not call AI"))
+    monkeypatch.setattr(module, "suggest_sensitivity_rule", ai)
+    ui = module.widget_sensitivity_settings(profile_result=profile("opaque"))
+    c = ui["controls"]
+    assert [button.description for button in c["authoring_actions"]] == [
+        "Draft via AI", "Add Manually", "Download Prompt", "Import rule"]
+    defaults = c["defaults"].value
+    assert "Defaults in use" in defaults and "Example rule to mimic — not active" in defaults
+    assert "0 rules, 0 category mappings, 0 combinations" in defaults
+    assert "58 teaching examples in 6 groups" in defaults
+    assert "Meaning unclear:</b> use at least Restricted" in defaults
+    assert "AI descriptions:</b> Not permitted" in defaults
+    c["authoring_actions"][2].click()
+    href = re.search(r'base64,([^\"]+)', c["prompt_download"].value)[1]
+    text = base64.b64decode(href).decode("utf-8")
+    assert "schema" in text and "Confidential" in text and "organization-specific" in text
+    assert 'download="fabricops-sensitivity-rule-prompt.txt"' in c["prompt_download"].value
+    c["requirement"].value = "Protect unpublished procurement bids until the embargo ends."
+    assert "procurement bids" in ui["actions"]["prompt"]()
+    c["authoring_actions"][3].click()
+    assert c["requirement"].layout.display == "none" and c["imported"].layout.display != "none"
+    ai.assert_not_called()
+    assert c["publish"].disabled

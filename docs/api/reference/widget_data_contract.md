@@ -153,8 +153,8 @@ Missing AI configuration disables AI actions for the widget session while
 manual authoring remains available. Execution and provider failures show a
 retryable message. Technical failure details are retained in the returned
 state rather than shown in the editor.
-Data Sensitivity Assessment uses current draft descriptions and existing governed
-evidence. Governance can stage a reviewed column or table classification from
+Data Sensitivity Assessment follows the active Table or Columns tab and uses
+the existing table or selected-column description with governed Metadata evidence. Governance can stage a reviewed column or table classification from
 this assessment, including a table result raised by combined evidence. Draft
 labels and treatments follow the existing save, freeze, and activation workflow.
 Sensitive Data offers Mask for categorical/text columns, Bucket for numeric
@@ -195,7 +195,7 @@ No related guides documented.
 
 `fabricops_kit/widgets/widget_data_contract.py:996`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L996-L7503">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L996-L7493">View on GitHub</a>
 </div>
 
 

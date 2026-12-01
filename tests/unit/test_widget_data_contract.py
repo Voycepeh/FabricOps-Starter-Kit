@@ -1020,6 +1020,7 @@ def test_sidebar_navigation_switches_content_and_retains_identity(widget_runtime
     assert [section.children[0].value for section in table_sections[:4]] == [
         "<div class=\"fabricops-section-heading\">Grain &amp; Row Key</div>",
         "<div class=\"fabricops-section-heading\">Table definition</div>",
+        "<div class=\"fabricops-section-heading\">Data Sensitivity Assessment</div>",
         "<div class=\"fabricops-section-heading\">Freshness</div>",
     ]
 
@@ -1977,6 +1978,7 @@ def test_assessment_preserves_existing_unsaved_column_draft(widget_runtime, monk
     widget_runtime["config"].governance_config.classification_levels["Highly Sensitive"] = "Custom top tier"
     state = widget_runtime["open"]()
     controls = state["_controls"]
+    controls["top_nav"].value = "Columns"
     controls["column_description"].value = "Unsaved description"
     controls["column_classification"].value = "Confidential"
     controls["table_classification"].value = "Highly Sensitive"
@@ -2009,12 +2011,15 @@ def test_assessment_preserves_existing_unsaved_column_draft(widget_runtime, monk
     assert widget_runtime["calls"]["draft"] == []
     controls["column_description"].value = "Revised unsaved description"
     assert controls["apply_treatment"].disabled
-    controls["sensitivity_scope"].value = "table"
+    controls["top_nav"].value = "Table"
     controls["sensitivity_linkage"].value = True
     controls["run_assessment"].click()
     assert "column_id" not in calls[-1][0]["assessment_reference"]
     assert calls[-1][1]["sensitive_linkage"] is True
     assert {"column_0", "column_1"} <= calls[-1][1]["column_definitions"].keys()
+    assert controls["apply_treatment"].disabled
+    controls["top_nav"].value = "Columns"
+    controls["run_assessment"].click()
     controls["required"].value = False
     controls["apply_treatment"].click()
     assert controls["sensitive_treatment"].value == "remove"
@@ -2027,6 +2032,7 @@ def test_widget_displays_and_stages_conservative_suggestion_only_on_review(widge
     """Keep an approved label visible while a stronger suggestion awaits reviewer action."""
     state = widget_runtime["open"]()
     controls = state["_controls"]
+    controls["top_nav"].value = "Columns"
     controls["column_classification"].value = "Restricted"
     monkeypatch.setattr(module, "assess_sensitivity_profile", lambda *_args, **_kwargs: {
         "classification": "Restricted", "suggested_classification": "Confidential",
@@ -2058,6 +2064,7 @@ def test_widget_stages_shared_engine_column_and_combination_classification(widge
     ]
     state = widget_runtime["open"]()
     controls = state["_controls"]
+    controls["top_nav"].value = "Columns"
 
     def assess(_profile, **kwargs):
         definitions = kwargs["column_definitions"]
@@ -2069,18 +2076,16 @@ def test_widget_stages_shared_engine_column_and_combination_classification(widge
         return actual_assess(profile, **kwargs)
 
     monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
-    controls["sensitivity_category"].value = "institutional_identifier"
     controls["run_assessment"].click()
     controls["apply_assessed_classification"].click()
     assert controls["column_classification"].value == "Restricted"
     controls["column_select"].value = "col-1"
-    controls["sensitivity_category"].value = "internal_financial_record"
     controls["run_assessment"].click()
     controls["apply_assessed_classification"].click()
     assert controls["column_classification"].value == "Restricted"
     assert controls["table_classification"].value == "Restricted"
 
-    controls["sensitivity_scope"].value = "table"
+    controls["top_nav"].value = "Table"
     controls["sensitivity_linkage"].value = True
     controls["run_assessment"].click()
     assert "identifiable sensitive information" in controls["sensitivity_output"].value
@@ -4782,3 +4787,41 @@ def test_logs_timing_widget_survives_reopening_editor(widget_runtime, monkeypatc
     assert not getattr(timings, "closed", False)
     if real_widgets:
         assert timings.comm is not None
+
+
+def test_sensitivity_assessment_uses_the_current_tab_and_existing_descriptions(widget_runtime, monkeypatch):
+    """Table and column actions share one panel without redundant scope/meaning inputs."""
+    state = widget_runtime["open"]()
+    c = state["_controls"]
+    assert "sensitivity_scope" not in c and "sensitivity_category" not in c
+    assert c["sensitivity_panel"] in c["right_pane"].children
+    c["table_description"].value = "Unsaved dataset purpose"
+    calls = []
+    def assess(reference, **request):
+        calls.append((reference, request))
+        return {"classification": None, "minimum_handling_classification": "Restricted",
+            "scope": {"kind": "full_table"}, "human_review_required": True,
+            "columns": [{"column_name": name, "classification": None, "assessment_method": "inconclusive",
+                         "human_review_required": True, "evidence": [], "rationale": "Needs review."}
+                        for name in request["column_definitions"]],
+            "limitations": [], "residual_risks": [], "dataset_findings": [], "recommended_treatments": []}
+    monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
+    c["run_assessment"].click()
+    assert "column_id" not in calls[-1][0]["assessment_reference"]
+    assert calls[-1][1]["description"] == "Unsaved dataset purpose"
+    assert set(calls[-1][1]["column_definitions"]) == {"column_0", "column_1"}
+    c["top_nav"].value = "Columns"
+    assert c["sensitivity_panel"] in c["right_pane"].children
+    assert c["apply_assessed_classification"].disabled
+    assert c["sensitivity_linkage"].layout.display == "none"
+    c["column_description"].value = "Unsaved selected-column purpose"
+    c["run_assessment"].click()
+    assert calls[-1][0]["assessment_reference"]["column_id"] == "col-0"
+    assert calls[-1][1]["description"] == "Unsaved selected-column purpose"
+    assert calls[-1][1]["column_definitions"] == {"column_0": {"description": "Unsaved selected-column purpose"}}
+    assert calls[-1][1]["sensitive_linkage"] is None
+    c["top_nav"].value = "Table"
+    assert c["apply_assessed_classification"].disabled
+    assert c["sensitivity_linkage"].layout.display == ""
+    assert "Run the assessment again" in c["sensitivity_output"].value
+    assert widget_runtime["calls"]["draft"] == []

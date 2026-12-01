@@ -1094,8 +1094,8 @@ def widget_data_contract(
     manual authoring remains available. Execution and provider failures show a
     retryable message. Technical failure details are retained in the returned
     state rather than shown in the editor.
-    Data Sensitivity Assessment uses current draft descriptions and existing governed
-    evidence. Governance can stage a reviewed column or table classification from
+    Data Sensitivity Assessment follows the active Table or Columns tab and uses
+    the existing table or selected-column description with governed Metadata evidence. Governance can stage a reviewed column or table classification from
     this assessment, including a table result raised by combined evidence. Draft
     labels and treatments follow the existing save, freeze, and activation workflow.
     Sensitive Data offers Mask for categorical/text columns, Bucket for numeric
@@ -1359,6 +1359,8 @@ def widget_data_contract(
 
     def apply_view(*_args: Any) -> None:
         selected_view = str(top_nav.value)
+        if _args and callable(on_assessment_view := state.get("_assessment_view_changed")):
+            on_assessment_view()
         selected_label = next((option[0] for option in top_nav.options if isinstance(option, tuple) and option[1] == selected_view), selected_view)
         left_children, right_children = view_content.get(selected_view, ((), ()))
         left.children = sidebar_content
@@ -3482,19 +3484,11 @@ def widget_data_contract(
         dq_enabled = dq_family_controls["completeness"]["enabled"]
         dq_block = dq_family_controls["completeness"]["block"]
         sensitivity_output = widgets.HTML()
-        sensitivity_scope = widgets.Dropdown(
-            options=[("Selected column", "column"), ("All columns", "table")],
-            description="Scope", disabled=not editable,
-        )
         sensitivity_target = widgets.Dropdown(
             options=[("No target", ""), *((label, label) for label in classification_levels)],
             description="Target", disabled=not editable,
         )
         assessment_policy = getattr(governance_config, "sensitivity_assessment", {}) or {}
-        sensitivity_category = widgets.Combobox(
-            options=list(assessment_policy.get("categories", {})), ensure_option=False,
-            description="Business meaning", placeholder="For example, employee travel expenses", disabled=not editable,
-        )
         sensitivity_linkage = widgets.Dropdown(
             options=[("Unknown", None), ("Confirmed", True), ("Ruled out", False)],
             description="Sensitive linkage", disabled=True,
@@ -3510,8 +3504,8 @@ def widget_data_contract(
         )
         apply_treatment = widgets.Button(description="Stage selected column treatment", disabled=True)
         apply_treatment.layout.width = "auto"
-        assessment_state = {"result": None, "categories": {}}
-        for control in (sensitivity_scope, sensitivity_target, sensitivity_category, sensitivity_linkage):
+        assessment_state = {"result": None}
+        for control in (sensitivity_target, sensitivity_linkage):
             control.layout.width = "100%"
         for control in (
             table_description, table_classification,
@@ -4193,17 +4187,9 @@ def widget_data_contract(
                          if item.get("column_name") == name and item.get("kind") == "guardrail"), None)
 
         def change_assessment_column(change):
-            selected_id = str(change.get("new") or "")
-            sensitivity_category.value = assessment_state["categories"].get(selected_id, "")
-            if sensitivity_scope.value == "column":
+            if top_nav.value == "Columns":
                 invalidate_assessment()
-            apply_treatment.disabled = not editable or selected_treatment() is None
-
-        def change_assessment_category(change):
-            cid = str(column_select.value or "")
-            if cid and assessment_state["categories"].get(cid, "") != change["new"]:
-                assessment_state["categories"][cid] = change["new"]
-                invalidate_assessment()
+            apply_treatment.disabled = not editable or top_nav.value != "Columns" or selected_treatment() is None
 
         def assessed_classification_to_stage():
             assessment = assessment_state["result"]
@@ -4212,7 +4198,7 @@ def widget_data_contract(
             scope = assessment["scope"]
             if set(assessment["limitations"]) & {"historical_profile", "standard_profile_unavailable"}:
                 return None
-            if sensitivity_scope.value == "column":
+            if top_nav.value == "Columns":
                 control = column_classification
                 selected_id = str(column_select.value or "")
                 name = next((col["column_name"] for col in columns if col["column_id"] == selected_id), None)
@@ -4247,7 +4233,7 @@ def widget_data_contract(
             invalidate_assessment()
             try:
                 selected_id = str(column_select.value or "")
-                single = sensitivity_scope.value == "column"
+                single = top_nav.value == "Columns"
                 selection = [column for column in columns
                              if not single or column["column_id"] == selected_id]
                 definitions = {}
@@ -4255,8 +4241,6 @@ def widget_data_contract(
                     cid = column["column_id"]
                     description_value, _ = _column_editable_values(cid)
                     definition = {"description": description_value}
-                    if category := assessment_state["categories"].get(cid):
-                        definition["category"] = category
                     definitions[column["column_name"]] = definition
                 source = state["manifest"].get("source") or {}
                 asset_type = "FILE" if str(state["dataset_id"]).startswith("file:") else "TABLE"
@@ -4292,7 +4276,8 @@ def widget_data_contract(
                 suggestion = assessment.get("suggested_classification") or assessment["classification"]
                 label = html.escape(str(suggestion or "Unresolved"))
                 floor = html.escape(str(assessment["minimum_handling_classification"] or "Unresolved"))
-                scope = html.escape(str(assessment["scope"]["kind"]).replace("_", " "))
+                scope = (" · Coverage " + html.escape(str(assessment["scope"]["kind"]).replace("_", " "))
+                         if assessment["scope"]["kind"] != "full_table" else "")
                 approved = assessment.get("approved_classification")
                 approved_text = (
                     f" · Approved {html.escape(approved)}"
@@ -4327,10 +4312,10 @@ def widget_data_contract(
                 rows.extend(f"<li>{html.escape(str(item).replace('_', ' '))}</li>" for item in details)
                 review = " · Review required" if assessment["human_review_required"] else ""
                 sensitivity_output.value = (
-                    f"<p><b>Suggested classification: {label}</b>{approved_text} · Minimum handling {floor} · {scope}{review}</p><ul>"
+                    f"<p><b>Suggested classification: {label}</b>{approved_text} · Minimum handling {floor}{scope}{review}</p><ul>"
                     + "".join(rows) + "</ul>"
                 )
-                apply_treatment.disabled = selected_treatment() is None
+                apply_treatment.disabled = top_nav.value != "Columns" or selected_treatment() is None
                 apply_assessed_classification.disabled = assessed_classification_to_stage() is None
                 apply_assessed_classification.layout.display = ""
                 refresh_ai_usage()
@@ -4382,14 +4367,15 @@ def widget_data_contract(
         apply_assessed_classification.on_click(stage_assessed_classification)
         apply_treatment.on_click(stage_assessed_treatment)
         column_select.observe(change_assessment_column, names="value")
-        sensitivity_category.observe(change_assessment_category, names="value")
-        def change_assessment_scope(change):
-            table_scope = change["new"] == "table"
+        def change_assessment_scope():
+            table_scope = top_nav.value == "Table"
             sensitivity_linkage.layout.display = "" if table_scope else "none"
             sensitivity_linkage.disabled = not editable or not table_scope
+            apply_treatment.layout.display = "none" if table_scope else ""
             invalidate_assessment()
 
-        sensitivity_scope.observe(change_assessment_scope, names="value")
+        state["_assessment_view_changed"] = change_assessment_scope
+        change_assessment_scope()
         for field in (sensitivity_target, sensitivity_assist, sensitivity_linkage):
             field.observe(invalidate_assessment, names="value")
 
@@ -5013,10 +4999,12 @@ def widget_data_contract(
                 else "Sensitivity policy from notebook settings"
                 if sensitivity_publication["source"] == "notebook"
                 else "Using FabricOps sensitivity defaults"
-            ) + "</p>"), sensitivity_scope, sensitivity_category,
+            ) + "</p>"),
                       sensitivity_linkage, sensitivity_target, sensitivity_assist, run_assessment, sensitivity_output,
                       apply_assessed_classification, apply_treatment],
         )
+        table_right = (*table_right[:2], sensitivity_panel, *table_right[2:])
+        view_content["Table"] = (table_left, table_right)
         column_right = (
             column_header,
             column_definition,
@@ -7065,8 +7053,8 @@ def widget_data_contract(
             "pii_type": pii_type, "pii_reason": pii_reason,
             "sensitivity_output": sensitivity_output, "apply_treatment": apply_treatment,
             "apply_assessed_classification": apply_assessed_classification,
-            "run_assessment": run_assessment, "sensitivity_scope": sensitivity_scope,
-            "sensitivity_category": sensitivity_category, "sensitivity_target": sensitivity_target,
+            "run_assessment": run_assessment, "sensitivity_target": sensitivity_target,
+            "sensitivity_panel": sensitivity_panel,
             "sensitivity_linkage": sensitivity_linkage,
             "sensitivity_assist": sensitivity_assist,
             "mask_mode": mask_mode, "treatment_help": treatment_help,
@@ -7180,6 +7168,8 @@ def widget_data_contract(
                             if value is not previous_controls.get(key))
 
         def dispose_editor() -> None:
+            if state.get("_assessment_view_changed") is change_assessment_scope:
+                state.pop("_assessment_view_changed", None)
             close_sidebar_widgets(editor_roots, preserve=(
                 table_exit_row, table_exit_confirm, ai_usage_view, timing_panel,
                 contract_nav_row, top_nav, sidebar_actions, operation_progress, status, section_heading,

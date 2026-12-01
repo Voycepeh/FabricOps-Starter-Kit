@@ -144,7 +144,7 @@ Expand a Guardrail to inspect its columns, rules, parameters, and policy, then c
 
 ## Assess sensitivity of the 02A outputs
 
-Use the saved profiles from the initial [02A Ungoverned run](02A-full-refresh-demo.md) before the first approval. Open **Columns → Data Sensitivity Assessment**.
+Use the saved profiles from the initial [02A Ungoverned run](02A-full-refresh-demo.md) before the first approval. Open **Table → Data Sensitivity Assessment** for the dataset, or **Columns → Data Sensitivity Assessment** for the selected column. The tab determines scope, and the assessment reuses the descriptions already entered.
 
 | Dataset | Assess | Expected result |
 | --- | --- | --- |
