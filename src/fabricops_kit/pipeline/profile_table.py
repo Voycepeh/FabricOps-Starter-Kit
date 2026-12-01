@@ -106,10 +106,14 @@ def profile_table(
     sensitivity_options : dict, optional
         Optional assessment settings. Supported keys are ``description``,
         ``column_definitions``, ``target_classification``, ``sensitive_linkage``,
-        ``show_policy``, ``use_ai``, and ``scan_values``. Column definitions map
-        names to descriptions or objects with a description and category.
-        ``scan_values=True`` uses the supplied ``dataframe`` for extra local checks.
-        ``use_ai=True`` requires an approved and configured endpoint.
+        ``show_policy``, ``use_ai``, ``scan_values``, and ``ai_sample_values``.
+        Column definitions map names to descriptions or objects with a description
+        and category. ``scan_values=True`` uses a supplied DataFrame for extra local
+        checks. ``use_ai=True`` requires an approved and configured endpoint.
+        ``ai_sample_values=True`` additionally requires a supplied DataFrame and
+        explicit Governance permission for sample values. It sends at most eight
+        first-row examples per unresolved column, without random sorting or a
+        separate full-table detector scan. Never enabled by default.
     context : dict, optional
         Explicit pipeline context; Testing returns profiles without persistence.
     verbose : bool, optional
