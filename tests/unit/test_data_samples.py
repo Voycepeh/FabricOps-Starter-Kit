@@ -285,3 +285,14 @@ def test_standalone_file_publishes_profile_or_isolates_optional_metadata_failure
         assert result['data_sample']['reason'] == 'unversioned_file_selection'
         assert publisher.call_args.kwargs['profile_snapshot_id'] == result['profile_snapshot_id']
         assert write.call_args.kwargs['table_name'] == 'METADATA_DATA_PROFILED'
+
+
+def test_file_governance_reuses_published_checkpoint_sample(sample_metadata, spark_session):
+    for row in [*sample_metadata.profiles, sample_metadata.sample, *sample_metadata.events]:
+        row.update(table_id='file:orders', asset_type='FILE')
+    sample_metadata.sample['snapshot_provenance_json'] = '{"profile_subject":"published_write_batch"}'
+    result = contracts.load_profile_sample(config={}, active_workspace_id='asset', spark_session=spark_session,
+        table_id='file:orders', profile_snapshot_id='snapshot', metadata_workspace_id='metadata-route')
+    assert result['capture_status'] == 'captured'
+    assert result['rows'][0] == {'id': 1, 'value': None}
+    assert all(arguments['store'] == 'Metadata' for _, arguments in sample_metadata.requests)

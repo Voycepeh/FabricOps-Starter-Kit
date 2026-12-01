@@ -5905,7 +5905,7 @@ def _persist_file_profile(identity, *, operation, context):
                 "last_profiled_at": audit["_committed_at"], **audit}, context=context, spark_session=spark)
         if pending.get("data_sample") is not None:
             pending["result"]["data_sample"] = publish_profile_sample(
-                None, identity=identity, profile_snapshot_id=snapshot, context=runtime,
+                None, identity=identity, profile_snapshot_id=snapshot, context={**runtime, "_spark_session": spark},
                 provenance={"profile_subject": "published_write_batch" if operation == "write" else "file_selection"},
                 captured=pending["data_sample"])
         pending["profile_snapshot_id"] = snapshot
@@ -9468,7 +9468,7 @@ def execute_table_profile(
                       "delta_identity_unavailable" if not delta_table_id else None)
             result["data_sample"] = publish_profile_sample(
                 dataframe, identity=sample_identity, profile_snapshot_id=result.get("profile_snapshot_id"),
-                context=context, provenance=provenance, omission_reason=reason)
+                context={**context, "_spark_session": spark_session}, provenance=provenance, omission_reason=reason)
         if delta_version is not None:
             result["delta_version"] = delta_version
         if delta_table_id is not None:

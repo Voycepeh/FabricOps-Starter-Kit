@@ -19,13 +19,13 @@ function renderMetadataSvg(layout, models) {
     ["DATA_CATALOGUE","DATA_PROFILED","1-N","physical","M475 598V642Q475 650 467 650H193Q185 650 185 658V735",[475,598],[185,735],"Catalogue asset to column statistics"],
     ["DATA_CATALOGUE","DATA_PROFILED_FREQUENCY","1-N","physical","M575 598V735",[575,598],[575,735],"Catalogue asset to frequency observations"],
     ["DATA_CATALOGUE","GUARDRAIL_RESULTS","1-N","reference","M650 423V398Q650 390 658 390H1272Q1280 390 1280 398V423",[650,423],[1280,423],"Guardrail asset reference when resolved: asset_workspace_id + table_id + asset_type; not a separate Catalogue parent check"],
-    ["DATA_CATALOGUE","DATA_LINEAGE","1-N","reference","M625 598V702Q625 710 633 710H767Q775 710 775 718V967Q775 975 783 975H1422Q1430 975 1430 967V959",[625,598],[1430,959],"Each source or target asset reference is 1:N separately: join source_asset_workspace_id + source_table_id + source_asset_type and target_asset_workspace_id + target_table_id + target_asset_type separately to the Catalogue asset key; null sources represent constants or gaps"],
+    ["DATA_CATALOGUE","DATA_LINEAGE","1-N","reference","M625 598V702Q625 710 633 710H767Q775 710 775 718V967Q775 975 783 975H1812Q1820 975 1820 967V959",[625,598],[1820,959],"Each source or target asset reference is 1:N separately: join source_asset_workspace_id + source_table_id + source_asset_type and target_asset_workspace_id + target_table_id + target_asset_type separately to the Catalogue asset key; null sources represent constants or gaps"],
     ["DATA_CATALOGUE","DATA_ACCESS","1-N","physical","M675 598V642Q675 650 683 650H957Q965 650 965 658V735",[675,598],[965,735],"Catalogue table to observed permissions"],
     ["DATA_PROFILED","DATA_PROFILED_FREQUENCY","1-N","physical","M335 821H425",[335,821],[425,821],"Optional statistical profile reference on frequency rows"],
     ["DATA_CONTRACT","GUARDRAIL_RESULTS","1-N","physical","M335 194H395V352Q395 360 403 360H1347Q1355 360 1355 368V423",[335,194],[1355,423],"Contract versions to their Guardrail results"],
     ["DATA_CATALOGUE","PIPELINE_RUN","N-N","nested","M725 515H815",[725,515],[815,515],"Run asset participation via operations: asset_workspace_id + table_id + asset_type; participation does not prove transformation dependencies"],
-    ["PIPELINE_RUN","DATA_LINEAGE","1-N","physical","M1080 598V687Q1080 695 1088 695H1247Q1255 695 1255 703V735",[1080,598],[1255,735],"Finalized Run to scalar output/source dependency facts; detailed graph retained in Run"],
-    ["DATA_CATALOGUE","DATA_SAMPLE","1-N","physical","M715 598V630Q715 638 723 638H1068Q1080 656 1092 638H1737Q1745 638 1745 646V735",[715,598],[1745,735],"Catalogue asset to bounded profile sample; exact profile snapshot and Run identity required"],
+    ["PIPELINE_RUN","DATA_LINEAGE","1-N","physical","M1080 598V687Q1080 695 1088 695H1637Q1645 695 1645 703V735",[1080,598],[1645,735],"Finalized Run to scalar output/source dependency facts; detailed graph retained in Run"],
+    ["DATA_CATALOGUE","DATA_SAMPLE","1-N","physical","M715 598V630Q715 638 723 638H1068Q1080 656 1092 638H1347Q1355 638 1355 646V683Q1373 695 1355 707V735",[715,598],[1355,735],"Catalogue asset to bounded profile sample; exact profile snapshot and Run identity required"],
   ];
   const esc = value => String(value).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const source = layout.indexOf("<a ");
@@ -171,7 +171,7 @@ function renderMetadataSvg(layout, models) {
     }
     const [one,many]=card ? card.split("-") : ["", ""];
     const crossingBridge = to === "DATA_SAMPLE"
-      ? '<path d="M1068 638Q1080 656 1092 638" fill="none" stroke="#EFF6FF" stroke-width="8"/>' : "";
+      ? '<path d="M1068 638Q1080 656 1092 638M1355 683Q1373 695 1355 707" fill="none" stroke="#EFF6FF" stroke-width="8"/>' : "";
     const relationshipLabel = from === "DATA_CATALOGUE" && to === "PIPELINE_RUN"
       ? '<text x="770" y="482" text-anchor="middle" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">via</text><text x="770" y="497" text-anchor="middle" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">operations</text>'
       : from === "DATA_CATALOGUE" && to === "DATA_CONTRACT"
