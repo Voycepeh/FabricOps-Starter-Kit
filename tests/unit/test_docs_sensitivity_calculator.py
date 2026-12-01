@@ -42,7 +42,7 @@ def test_csv_profiles_rows_and_scans_values_beyond_the_first_five():
     rows.append('10,"Synthetic note, contact person@example.org",2000-01-01')
     csv_text = "\ufeffmonthly_salary,remarks,start_date\n" + "\n".join(rows)
     loaded = _message(action="dataset", text=csv_text)
-    assert loaded["exampleRows"] == list(csv.reader(io.StringIO(csv_text.removeprefix("\\ufeff"))))[1:11]
+    assert loaded["exampleRows"] == list(csv.reader(io.StringIO(csv_text.removeprefix("\ufeff"))))[1:11]
     assert loaded["columns"] == [
         {"column_name": "monthly_salary", "data_type": "long", "row_count": 10, "null_count": 0, "distinct_count": 10},
         {"column_name": "remarks", "data_type": "string", "row_count": 10, "null_count": 0, "distinct_count": 10},
@@ -208,7 +208,7 @@ def test_scenario_preview_matches_assessed_rows(case_id):
 
 def test_upload_preview_is_bounded_but_assessment_covers_all_rows():
     """Uploading shows only ten preview rows without shortening profiling coverage."""
-    uploaded = _message(action="dataset", text="amount\\n" + "\\n".join(str(i) for i in range(15)))
+    uploaded = _message(action="dataset", text="amount\n" + "\n".join(str(i) for i in range(15)))
     assert uploaded["exampleRows"] == [[str(i)] for i in range(10)]
     assert uploaded["columns"][0]["row_count"] == 15
 
