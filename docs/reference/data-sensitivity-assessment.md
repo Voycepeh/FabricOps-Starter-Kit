@@ -12,7 +12,7 @@ FabricOps has **three classifications**. Try its rules on your own CSV or one of
     <h2 id="sensitivity-how-it-works">How FabricOps classifies data</h2>
     <ol>
       <li><strong>Rules first.</strong> <code>profile_table(assess_sensitivity=True)</code> and <code>orchestrate_read()/write()</code> evaluate available metadata and profile evidence against published Governance rules, or FabricOps defaults.</li>
-      <li><strong>Optional AI review.</strong> When explicitly opted in and approved, Fabric AI examines bounded profile evidence, categories and rule findings to flag potential gaps. It does not receive raw rows. Orchestrated Read/Write do not run AI automatically today.</li>
+      <li><strong>Optional AI in 01 Governance.</strong> In the Data Contract widget, the reviewer may enable AI assistance and click <strong>Assess sensitivity</strong>. The approved AI endpoint examines bounded metadata and rule findings to flag potential gaps. Normal Read/Write never invokes AI; sending raw example values is not part of the current widget flow.</li>
       <li><strong>Human approval.</strong> FabricOps suggests a classification and shows why. Clear results can be reviewed quickly; incomplete or conflicting evidence is flagged for closer review. The Data Steward approves the Data Contract.</li>
     </ol>
     <p><small>Review flags indicate uncertainty; they are not numerical confidence scores or automatic approvals.</small></p>
