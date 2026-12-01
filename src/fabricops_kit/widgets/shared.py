@@ -1582,6 +1582,13 @@ def stewardship_editor(widgets, *, context, spark):
 
     def refresh():
         registry, publication = contracts.stewardship_registry(context=context, spark_session=spark)
+        if state["registry"] is not None:
+            people = list_data_stewards(config, workspace, spark_session=spark, missing_ok=True)
+            options = [("Select steward", "")] + [(person["steward_name"], person["steward_id"]) for person in people]
+            for selector in (steward, approval_steward):
+                selected = selector.value
+                selector.options = options
+                selector.value = selected if selected in {value for _, value in options} else ""
         state.update(registry=registry, publication=publication)
         administrators.value = "\n".join(registry["administrators"])
         previous = domains.value
@@ -1662,8 +1669,9 @@ def stewardship_editor(widgets, *, context, spark):
         domain = change["new"]
         if domain:
             domain_name.value = domain
-            steward.value = state["registry"]["domains"][domain]
-            principals.value = '\n'.join(state["registry"]["memberships"].get(steward.value, []))
+            owner = state["registry"]["domains"][domain]
+            steward.value = owner if owner in {value for _, value in steward.options} else ""
+            principals.value = '\n'.join(state["registry"]["memberships"].get(owner, []))
         state["proposal"] = None
         proposal.value = json.dumps(state["registry"]["guidance"].get(domain, {}).get("items", []), indent=2)
         confirmed.value = False

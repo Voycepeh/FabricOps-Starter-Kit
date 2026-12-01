@@ -346,3 +346,27 @@ def test_inactive_steward_cannot_publish_guidance_or_approve_agreements(governed
         change(governed, "approve_agreement", agreement_id=agreement, steward_id="hr", confirmed=True)
     with pytest.raises(PermissionError, match="inactive"):
         change(governed, "guidance", domain="HR", items=[], review_confirmed=True, review_rationale="Reviewed")
+
+
+def test_stewardship_refresh_loads_new_people_and_handles_inactive_domain_owner(monkeypatch):
+    """New steward intake becomes selectable on refresh without reopening the notebook widget."""
+    import ipywidgets as widgets
+    from fabricops_kit.widgets import shared as ui
+    root = registry()
+    people = []
+    monkeypatch.setattr(ui.config_shared, "resolve_fabric_context", lambda **_: ({}, "gov", {}))
+    monkeypatch.setattr(ui, "list_data_stewards", lambda *a, **k: list(people))
+    monkeypatch.setattr(shared, "stewardship_registry", lambda **_: (root, {"revision": 1}))
+    editor = ui.stewardship_editor(widgets, context={"config": {}}, spark=Mock())
+    assert "hr" not in {value for _, value in editor["steward"].options}
+    people.append({"steward_id": "hr", "steward_name": "Domain steward"})
+    people.append({"steward_id": "finance", "steward_name": "Domain steward"})
+    editor["controls"]["refresh"].click()
+    assert "hr" in {value for _, value in editor["steward"].options}
+    editor["domain"].value = "HR"
+    assert editor["steward"].value == "hr"
+    people.clear()
+    editor["controls"]["refresh"].click()
+    editor["domain"].value = "Finance"
+    editor["domain"].value = "HR"
+    assert editor["steward"].value == "" and editor["principals"].value == "alice"

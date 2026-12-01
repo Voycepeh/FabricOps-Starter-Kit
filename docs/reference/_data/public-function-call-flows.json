@@ -17319,9 +17319,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.shared.sensitivity_review_editor",
-      "source_end_line": 1780,
+      "source_end_line": 1788,
       "source_path": "src/fabricops_kit/widgets/shared.py",
-      "source_start_line": 1699,
+      "source_start_line": 1707,
       "usage": "public_flow_reachable"
     },
     {
@@ -17415,7 +17415,7 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.widgets.shared.stewardship_editor",
-      "source_end_line": 1696,
+      "source_end_line": 1704,
       "source_path": "src/fabricops_kit/widgets/shared.py",
       "source_start_line": 1532,
       "supports_live_contract": true,
