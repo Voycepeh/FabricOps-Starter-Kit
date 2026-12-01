@@ -19,7 +19,6 @@ from .config import (
     setup_notebook,
 )
 from .data_agent import create_data_agent
-from .data_contract import assess_data_sensitivity
 
 from .io import (
     read_lakehouse_csv,

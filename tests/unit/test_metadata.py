@@ -258,7 +258,6 @@ def test_public_callable_list_uses_compact_contract_authoring_surface():
         'setup_notebook',
         'setup_metadata_tables',
         'orchestrate_demo_reset',
-        'assess_data_sensitivity',
         'create_data_agent',
         'read_lakehouse_table',
         'read_lakehouse_query',
