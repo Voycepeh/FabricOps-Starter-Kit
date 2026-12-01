@@ -34389,6 +34389,18 @@
           "signature_before": "create_data_agent(table_id: str, target_workspace_id: str, display_name: str, *, description: str = 'FabricOps governed single-table Data Agent', config: Any = None, context: Mapping[str, Any] | None = None, token_provider: Callable[[], str] = default_token_provider, transport: Callable[[str, str, Mapping[str, Any] | None, str], FabricResponse] = http_request) -> dict[str, Any]"
         },
         {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, policy_override = None, context = None) -> dict"
+        },
+        {
           "change_type": "modified",
           "classification": "potentially_breaking",
           "lifecycle_after": "Live",
@@ -34955,6 +34967,18 @@
           "signature_before": "create_data_agent(table_id: str, target_workspace_id: str, display_name: str, *, description: str = 'FabricOps governed single-table Data Agent', config: Any = None, context: Mapping[str, Any] | None = None, token_provider: Callable[[], str] = default_token_provider, transport: Callable[[str, str, Mapping[str, Any] | None, str], FabricResponse] = http_request) -> dict[str, Any]"
         },
         {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, policy_override = None, context = None) -> dict"
+        },
+        {
           "change_type": "modified",
           "classification": "potentially_breaking",
           "lifecycle_after": "Live",
@@ -35514,6 +35538,18 @@
           "signature_before": "create_data_agent(table_id: str, target_workspace_id: str, display_name: str, *, description: str = 'FabricOps governed single-table Data Agent', config: Any = None, context: Mapping[str, Any] | None = None, token_provider: Callable[[], str] = default_token_provider, transport: Callable[[str, str, Mapping[str, Any] | None, str], FabricResponse] = http_request) -> dict[str, Any]"
         },
         {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, policy_override = None, context = None) -> dict"
+        },
+        {
           "change_type": "modified",
           "classification": "potentially_breaking",
           "lifecycle_after": "Live",
@@ -36048,6 +36084,18 @@
         },
         {
           "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, policy_override = None, context = None) -> dict"
+        },
+        {
+          "change_type": "removed",
           "classification": "potentially_breaking",
           "lifecycle_after": null,
           "lifecycle_before": "Live",
@@ -36357,6 +36405,18 @@
           ],
           "signature_after": null,
           "signature_before": "orchestrate_demo_reset(*, reset: bool = False) -> None"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, policy_override = None, context = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -36672,6 +36732,18 @@
         },
         {
           "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, policy_override = None, context = None) -> dict"
+        },
+        {
+          "change_type": "removed",
           "classification": "potentially_breaking",
           "lifecycle_after": null,
           "lifecycle_before": "Live",
@@ -36941,6 +37013,18 @@
           ],
           "signature_after": null,
           "signature_before": "orchestrate_demo_reset(*, reset: bool = False) -> None"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.data_contract.assess_data_sensitivity.assess_data_sensitivity",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "assess_data_sensitivity(profile_result, description = None, column_definitions = None, target_classification = None, use_ai = False, *, dataframe = None, sensitive_linkage = None, show_policy = False, policy_override = None, context = None) -> dict"
         },
         {
           "change_type": "removed",
