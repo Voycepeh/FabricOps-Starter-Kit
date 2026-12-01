@@ -111,6 +111,7 @@ def governed(monkeypatch):
         return {"revision": state["revision"], "settings": values}
     monkeypatch.setattr(shared, "stewardship_registry", read)
     monkeypatch.setattr(shared, "stewardship_actor", lambda: state["actor"])
+    monkeypatch.setattr(shared, "active_registered_stewards", lambda **_: {"hr", "finance", "it"})
     monkeypatch.setattr(shared, "stewardship_lineage", lambda **_: state["lineage"])
     monkeypatch.setattr("fabricops_kit.config.shared.publish_governance_settings", publish)
     return state
@@ -321,7 +322,7 @@ def test_ai_guidance_uses_only_saved_domain_feedback_and_does_not_publish(monkey
         ("HR", "hr-review", json.dumps({"decisions": {"identifier": "Restricted"}}), datetime(2026, 12, 1)),
         ("Finance", "finance-review", json.dumps({"rationale": "OTHER_DOMAIN_SENTINEL"}), datetime(2026, 12, 1)),
     ], "domain string, review_id string, review_json string, _committed_at timestamp")
-    monkeypatch.setattr(shared, "read_lakehouse_table", lambda *a, **k: reviews)
+    monkeypatch.setattr(shared, "read_lakehouse_table", lambda name, **k: [{"steward_id": "hr", "is_active": True}] if name == "METADATA_DATA_STEWARD" else reviews)
     provider = Mock(return_value=json.dumps({"items": root["guidance"]["HR"]["items"], "conflicts": [],
         "summary": "Existing guidance covers this correction; avoid a duplicate lesson."}))
     publication = Mock()
@@ -333,3 +334,15 @@ def test_ai_guidance_uses_only_saved_domain_feedback_and_does_not_publish(monkey
     assert "Check linkage." in provider.call_args.args[0]
     assert root == before
     publication.assert_not_called()
+
+
+def test_inactive_steward_cannot_publish_guidance_or_approve_agreements(governed, monkeypatch):
+    """Retained membership cannot reactivate a steward whose registration was disabled."""
+    monkeypatch.setattr(shared, "active_registered_stewards", lambda **_: {"finance", "it"})
+    change(governed, "propose_agreement", asset=C, domain="IT", rationale="Reporting", responsibilities="Keep source restrictions")
+    agreement = next(iter(governed["registry"]["agreements"]))
+    governed["actor"] = "alice"
+    with pytest.raises(PermissionError, match="inactive"):
+        change(governed, "approve_agreement", agreement_id=agreement, steward_id="hr", confirmed=True)
+    with pytest.raises(PermissionError, match="inactive"):
+        change(governed, "guidance", domain="HR", items=[], review_confirmed=True, review_rationale="Reviewed")

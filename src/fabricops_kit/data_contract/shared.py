@@ -3153,12 +3153,23 @@ def resolve_dataset_steward(asset, *, registry, lineage, visiting=()):
         "contributors": sorted(contributors), "contributions": contribution, "lineage_fingerprint": fingerprint, "lineage_complete": not unresolved}
 
 
-def require_stewardship_permission(registry, *, steward_id=None, administrator=False):
+def active_registered_stewards(*, context, spark_session=None):
+    """Read active registered stewards through the configured Governance Metadata store."""
+    config, _, runtime = resolve_fabric_context(context=context)
+    rows = read_lakehouse_table("METADATA_DATA_STEWARD", store="Metadata",
+        schema=metadata_table_physical_schema(config, "METADATA_DATA_STEWARD"),
+        context={**runtime, "_spark_session": spark_session, "_fabricops_suppress_io_log": True})
+    return {row["steward_id"] for row in row_dicts(rows) if row.get("is_active") is True}
+
+
+def require_stewardship_permission(registry, *, steward_id=None, administrator=False, context=None, spark_session=None):
     """Enforce live-actor scope at every Governance mutation, independent of controls."""
     actor = stewardship_actor()
     if actor in registry.get("administrators", []):
         return actor
     if not administrator and steward_id and actor in registry.get("memberships", {}).get(steward_id, []):
+        if context is None or steward_id not in active_registered_stewards(context=context, spark_session=spark_session):
+            raise PermissionError("The registered steward is inactive; Governance must reassign the domain.")
         return actor
     raise PermissionError("Only authorised Governance users for this steward may make this change.")
 
@@ -3179,13 +3190,9 @@ def require_dataset_steward(asset, *, context, spark_session=None):
     registry, publication = stewardship_registry(context=context, spark_session=spark_session)
     if not publication or publication["revision"] != result["registry_revision"]:
         raise ValueError("Stewardship changed during review; refresh before making a decision.")
-    config, workspace, runtime = resolve_fabric_context(context=context)
-    stewards = read_lakehouse_table("METADATA_DATA_STEWARD", store="Metadata",
-        schema=metadata_table_physical_schema(config, "METADATA_DATA_STEWARD"),
-        context={**runtime, "_spark_session": spark_session, "_fabricops_suppress_io_log": True})
-    if result["steward_id"] not in {row["steward_id"] for row in row_dicts(stewards) if row.get("is_active") is True}:
+    if result["steward_id"] not in active_registered_stewards(context=context, spark_session=spark_session):
         raise ValueError("The accountable Data Steward is inactive; reassign ownership before review.")
-    require_stewardship_permission(registry, steward_id=result["steward_id"])
+    require_stewardship_permission(registry, steward_id=result["steward_id"], context=context, spark_session=spark_session)
     return result
 
 
@@ -3266,6 +3273,8 @@ def publish_stewardship_change(action, values, *, expected_revision, context, sp
         steward = values["steward_id"]
         if steward not in agreement["required_stewards"]:
             raise ValueError("This steward is not a party to the agreement.")
+        if steward not in active_registered_stewards(context=context, spark_session=spark_session):
+            raise PermissionError("An inactive steward cannot approve an agreement.")
         # Administrators cannot impersonate a contributing steward's approval.
         if actor not in registry["memberships"].get(steward, []):
             raise PermissionError("Each participating steward must record their own approval.")
@@ -3297,7 +3306,7 @@ def publish_stewardship_change(action, values, *, expected_revision, context, sp
         if domain not in registry["domains"]:
             raise ValueError("Select a registered domain before publishing guidance.")
         steward = registry["domains"].get(domain)
-        require_stewardship_permission(registry, steward_id=steward)
+        require_stewardship_permission(registry, steward_id=steward, context=context, spark_session=spark_session)
         items = values["items"]
         if not isinstance(items, list) or len(items) > 100:
             raise ValueError("Guidance must contain at most 100 reviewed lessons.")
@@ -3386,7 +3395,7 @@ def suggest_steward_guidance(domain, requirement, *, context, spark_session):
     registry, publication = stewardship_registry(context=context, spark_session=spark_session)
     if domain not in registry["domains"]:
         raise ValueError("Select a registered domain before suggesting guidance.")
-    require_stewardship_permission(registry, steward_id=registry["domains"].get(domain))
+    require_stewardship_permission(registry, steward_id=registry["domains"].get(domain), context=context, spark_session=spark_session)
     config, workspace, runtime = resolve_fabric_context(context=context)
     policy, _ = resolve_sensitivity_policy(config, context=runtime, spark=spark_session)
     feedback = read_lakehouse_table("METADATA_SENSITIVITY_FEEDBACK", store="Metadata",
