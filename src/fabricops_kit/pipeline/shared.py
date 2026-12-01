@@ -9560,8 +9560,7 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
                         f"Cleanup error: {cleanup_error}"
                     )
                     emit(warning)
-                    if verbose:
-                        print(warning)
+                    print(warning)
             raise
         catalogue_action = "updated" if same_activity_retry else "registered or updated"
         emit(

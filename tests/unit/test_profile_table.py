@@ -917,6 +917,30 @@ def test_failed_governed_profile_removes_uncommitted_snapshot(
     assert ("cleanup failed" in capsys.readouterr().out) is cleanup_fails
 
 
+def test_cleanup_failure_reports_diagnostic_without_replacing_primary_error(monkeypatch, capsys):
+    """Exercise cleanup diagnostics independently of local Spark availability."""
+    module = importlib.import_module("fabricops_kit.pipeline.shared")
+    profiled = Mock()
+    profiled.cache.return_value = profiled
+    monkeypatch.setattr(module, "get_store", lambda *a, **kw: Mock(workspace_id="dev"))
+    monkeypatch.setattr(module, "_profile_snapshot_id", lambda **kw: "snapshot")
+    monkeypatch.setattr(module, "_canonical_profiled_dataframe", lambda *a, **kw: profiled)
+    monkeypatch.setattr(module, "table_catalogue_observation", lambda *a, **kw: {})
+    monkeypatch.setattr(module, "_stage_catalogue_profile_retry", lambda **kw: False)
+    monkeypatch.setattr(module, "_replace_snapshot_rows", Mock())
+    monkeypatch.setattr(module, "_replace_frequency_rows", Mock(side_effect=RuntimeError("frequency failed")))
+    monkeypatch.setattr(module, "_delete_profile_snapshot", Mock(side_effect=RuntimeError("cleanup failed")))
+    observation = {"identity": {"store": "Metadata", "table_id": "example"},
+        "profile": profiled, "frequency_profile": None, "grain_candidates": [], "row_count": 1,
+        "activities": {"standard"}, "grain_discovery_max_columns": 2, "source_df": None,
+        "source_fields": [], "replace_frequency": True}
+    with pytest.raises(RuntimeError, match="^frequency failed$"):
+        module._persist_profile_observation(observation, context={"config": {}, "scope_workspace_id": "dev"},
+                                            spark_session=None, emit=Mock())
+    assert "cleanup failed" in capsys.readouterr().out
+    profiled.unpersist.assert_called_once()
+
+
 def test_profile_table_frequency_top_n_defaults_to_five():
     """Ensure profiling entry points default to Top 5 frequencies."""
     import inspect
