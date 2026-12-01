@@ -226,12 +226,10 @@ def test_calculator_has_one_preview_and_no_svg_showcase():
 
 def test_guided_examples_are_distinct_lessons_not_the_full_regression_library():
     """Keep the public selector concise while retaining all 58 regression fixtures."""
-    import re
-
     script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
-    guided = re.search(r"const examples = \\{(.*?)\\n      \\};\\n      for \\(const scenario", script, re.S)
-    assert guided is not None
-    choices = re.findall(r'\\["([CTS][0-9]{2})",', guided.group(1))
+    guided = script.split("const examples = {", 1)[1].split("\n      };", 1)[0]
+    choices = [line.split('"')[1] for line in guided.splitlines()
+               if line.strip().startswith('["')]
     assert len(choices) == len(set(choices)) == 8
     assert set(choices) <= {case["id"] for case in SCENARIOS}
     assert len(SCENARIOS) == 58
