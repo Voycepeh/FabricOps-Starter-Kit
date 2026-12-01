@@ -61,10 +61,10 @@ FabricOps starts with **three ordered classification levels**, which Governance 
         </section>
         <div data-results hidden></div>
       </div>
-      <button type="button" class="md-button sensitivity-calculator__refine" aria-expanded="false" aria-controls="sensitivity-editor" data-refine>Review or adjust categories</button>
+      <button type="button" class="md-button sensitivity-calculator__refine" aria-expanded="false" aria-controls="sensitivity-editor" data-refine>Review classification</button>
       <section class="sensitivity-calculator__editor" id="sensitivity-editor" aria-labelledby="sensitivity-editor-title" data-editor hidden>
         <h4 id="sensitivity-editor-title" tabindex="-1">Refine assessment</h4>
-        <p>Edit column descriptions and categories, or supply your own data dictionary.</p>
+        <p>Review the suggested classifications and their reasons. Column-name categories are provisional hints, not approved classifications. Open Advanced on a column to change its business category or description.</p>
         <label for="sensitivity-dictionary-file">Upload a data dictionary (optional)
           <input id="sensitivity-dictionary-file" type="file" accept=".csv,.json" aria-describedby="sensitivity-dictionary-help" data-dictionary-file>
         </label>
@@ -101,7 +101,7 @@ FabricOps starts with **three ordered classification levels**, which Governance 
 <summary>How the rules work in FabricOps</summary>
 
 
-Under **Review or adjust categories**, optionally supply business definitions using a data dictionary or edit categories directly. The **Download review brief** button shares unresolved findings without column names or values.
+Under **Review classification**, review suggested classifications and their evidence. Recognised column names supply provisional category hints; use **Advanced: change business category** or a data dictionary to correct them. The **Download review brief** button shares unresolved findings without column names or values.
 
 ### How FabricOps classifies data
 
