@@ -59,8 +59,8 @@ def test_assessment_presentation_keeps_unknowns_and_escapes_content():
     }
     markup = presentation.sensitivity_presentation(assessment)
     assert "Unresolved" in markup
-    assert "Suggested dataset classification: Unresolved" in markup
-    assert "Confidential" in markup
+    assert "Suggested dataset classification: Confidential" in markup
+    assert "Confidential" in markup  # The protective suggestion stays visible without a handling field.
     assert "Review required" in markup
     assert "Supplied DataFrame" in markup
     assert "unverified lineage" in markup
@@ -116,7 +116,7 @@ def test_combined_profile_joins_by_exact_column_name_and_preserves_statistics():
         {"column_name": prefix + "A", "classification": "Restricted"},
     ]}
     presentation.annotate_profile_sensitivity([None, preview], assessment)
-    assert preview["headers"] == ["Column", "Suggested classification", "Approved classification", "Minimum handling", "Assessment reason", "Type", "Rows", "Nulls"]
+    assert preview["headers"] == ["Column", "Suggested classification", "Assessment reason", "Type", "Rows", "Nulls"]
     assert preview["rows"][0][1] == "Restricted"
     assert preview["rows"][1][1] == "Confidential"
     assert preview["rows"][0][-2:] == ("10", "2")
@@ -1215,3 +1215,55 @@ def test_ai_value_preview_does_not_enable_full_detector_scan(monkeypatch):
     assert assess.call_args.kwargs["dataframe"] is None
     assert "sample_dataframe" not in assess.call_args.kwargs
     assert assess.call_args.kwargs["ai_sample_values"] is True
+
+
+def test_clear_dataset_summary_is_one_classification_and_one_reason():
+    """Do not repeat approval, handling, coverage or review metadata for a clear result."""
+    evidence = {"classification": "Unclassified", "suggested_classification": "Unclassified",
+        "minimum_handling_classification": "Unclassified", "approved_classification": None,
+        "human_review_required": False, "scope": {"kind": "full_table"},
+        "columns": [{"column_name": name, "classification": "Unclassified"}
+                    for name in ("code", "name", "hours", "notes")]}
+    rendered = presentation.sensitivity_presentation(evidence)
+    assert "Suggested dataset classification: Unclassified" in rendered
+    assert "All 4 profiled columns are Unclassified." in rendered
+    for redundant in ("<dl>", "Approved classification", "Minimum handling", "No review flags", "Not assigned"):
+        assert redundant not in rendered
+    assert evidence["minimum_handling_classification"] == "Unclassified"
+
+
+def test_compact_summary_keeps_conflicting_assessment_and_limited_coverage():
+    """Keep material uncertainty visible without repeating protection metadata."""
+    evidence = {"classification": "Restricted", "suggested_classification": "Confidential",
+        "minimum_handling_classification": "Confidential", "approved_classification": "Restricted",
+        "human_review_required": True, "scope": {"kind": "bounded_selection"},
+        "columns": [{"column_name": "amount", "classification": "Restricted"}]}
+    rendered = presentation.sensitivity_presentation(evidence)
+    assert "Suggested dataset classification: Confidential" in rendered
+    assert "Assessed classification" in rendered and "Restricted" in rendered
+    assert "Bounded selection" in rendered and "Review required" in rendered
+    assert "Approved classification" not in rendered and "Minimum handling" not in rendered
+    assert evidence["approved_classification"] == "Restricted"
+
+
+def test_compact_profile_keeps_conflicting_approval_in_the_reason():
+    """Removing duplicate columns must not conceal a conflicting approved label."""
+    preview = {"headers": ["Column", "Type"], "column_names": ["contact"], "rows": [("contact", "string")]}
+    evidence = {"columns": [{"column_name": "contact", "classification": "Restricted",
+        "approved_classification": "Restricted", "suggested_classification": "Confidential",
+        "minimum_handling_classification": "Confidential", "human_review_required": True,
+        "rationale": "A sensitive value pattern needs review."}]}
+    presentation.annotate_profile_sensitivity([preview], evidence)
+    assert preview["headers"] == ["Column", "Suggested classification", "Assessment reason", "Type"]
+    assert preview["rows"][0][1] == "Confidential"
+    assert preview["rows"][0][2].startswith("Approved Restricted.")
+    assert evidence["columns"][0]["approved_classification"] == "Restricted"
+    assert evidence["columns"][0]["minimum_handling_classification"] == "Confidential"
+
+
+def test_compact_profile_preserves_a_retained_handling_floor_without_a_suggestion():
+    """Older retained assessments must keep their protective level visible."""
+    preview = {"headers": ["Column", "Type"], "column_names": ["reference"], "rows": [("reference", "string")]}
+    presentation.annotate_profile_sensitivity([preview], {"columns": [{"column_name": "reference",
+        "classification": None, "minimum_handling_classification": "Confidential", "human_review_required": True}]})
+    assert preview["rows"][0][1] == "Confidential"

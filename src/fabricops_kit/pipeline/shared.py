@@ -7886,7 +7886,7 @@ def _sensitivity_reasons(assessment):
         if unknown:
             noun = "column" if len(unknown) == 1 else "columns"
             return [f"Classification remains unresolved for {len(unknown)} {noun}: {names_text(unknown)}. "
-                    f"Precautionary suggestion: {assessment.get('suggested_classification') or 'Review'}. "
+                    f"Precautionary suggestion: {assessment.get('suggested_classification') or assessment.get('minimum_handling_classification') or 'Review'}. "
                     "Confirm the business categories before Governance approval."]
         return ["The available coverage and assessment findings do not establish a conclusive dataset classification."]
     reasons = []
@@ -7921,11 +7921,14 @@ def annotate_profile_sensitivity(presentations, assessment):
             reason = column.get("rationale") or "No assessment is available for this column."
             if column.get("human_review_required"):
                 reason += " Review required."
-            extra = (column.get("suggested_classification") or column.get("classification") or "Unresolved",
-                     column.get("approved_classification") or "Not assigned",
-                     column.get("minimum_handling_classification") or "Unresolved", reason[:120])
+            suggested = (column.get("suggested_classification") or column.get("minimum_handling_classification")
+                         or column.get("classification") or "Unresolved")
+            approved = column.get("approved_classification")
+            if approved and approved != suggested:
+                reason = f"Approved {approved}. {reason}"
+            extra = (suggested, reason[:120])
             rows.append((*row[:1], *extra, *row[1:]))
-        presentation["headers"] = [*presentation["headers"][:1], "Suggested classification", "Approved classification", "Minimum handling", "Assessment reason",
+        presentation["headers"] = [*presentation["headers"][:1], "Suggested classification", "Assessment reason",
                                    *presentation["headers"][1:]]
         presentation["rows"] = rows
 
@@ -7946,18 +7949,30 @@ def sensitivity_presentation(assessment):
     }.get(scope.get("kind"), str(scope.get("kind") or "Unavailable").replace("_", " "))
     if "historical_profile" in assessment.get("limitations", []):
         coverage += " (retained snapshot; not current table state)"
-    review = "Review required" if assessment.get("human_review_required") else "No review flags"
-    fields = [
-        ("Assessed classification", assessment.get("classification") or "Unresolved"),
-        ("Approved classification", assessment.get("approved_classification") or "Not assigned"),
-        ("Minimum handling", assessment.get("minimum_handling_classification")),
-        ("Coverage", coverage),
-    ]
+    suggested = (assessment.get("suggested_classification") or assessment.get("minimum_handling_classification")
+                 or assessment.get("classification"))
+    assessed = assessment.get("classification")
+    fields = []
+    if assessed != suggested or assessed is None:
+        fields.append(("Assessed classification", assessed or "Unresolved"))
+    if scope.get("kind") != "full_table" or "historical_profile" in assessment.get("limitations", []):
+        fields.append(("Coverage", coverage))
+    status = "Review required." if assessment.get("human_review_required") else ""
     provenance = assessment.get("assessment_provenance") or {}
     if provenance:
         fields.append(("Assessment", f"{provenance['status'].capitalize()} · {provenance['assessed_at']}"))
     summary = "".join(f"<dt>{text(label)}</dt><dd>{text(value)}</dd>" for label, value in fields)
-    reasons = "".join(f"<p>{text(reason)}</p>" for reason in _sensitivity_reasons(assessment))
+    reason_text = _sensitivity_reasons(assessment)
+    if (columns and not assessment.get("human_review_required") and not assessment.get("limitations")
+            and not assessment.get("dataset_findings") and scope.get("kind") == "full_table"
+            and all(column.get("classification") == suggested for column in columns)):
+        categories = {column.get("category") for column in columns}
+        if len(categories) == 1 and None not in categories:
+            category = next(iter(categories)).replace("_", " ")
+            reason_text = [f"All {len(columns)} columns match the {category} category."]
+        else:
+            reason_text = [f"All {len(columns)} profiled columns are {suggested}."]
+    reasons = "".join(f"<p>{text(reason)}</p>" for reason in reason_text)
     notes = [str(item).replace("_", " ") for item in assessment.get("limitations") or []]
     for finding in assessment.get("dataset_findings") or []:
         notes.append(str(finding.get("rationale") or finding.get("reason") or finding.get("code")
@@ -7973,9 +7988,9 @@ def sensitivity_presentation(assessment):
         ".fops-sensitivity dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px 16px;margin:16px 0}"
         ".fops-sensitivity dt{color:#52627A}.fops-sensitivity dd{margin:0;font-weight:600}"
         ".fops-sensitivity li{margin:6px 0}</style>"
-        f"<h3>Suggested dataset classification: {text(assessment.get('suggested_classification') or assessment.get('classification'))}</h3>{reasons}"
-        f"<p><strong>{review}</strong> · Advisory assessment; does not change Data Contracts or apply treatments.</p>"
-        f"<dl>{summary}</dl>{notes_html}</section>"
+        f"<h3>Suggested dataset classification: {text(suggested)}</h3>{reasons}"
+        + (f"<p>{text(status)}</p>" if status else "")
+        + (f"<dl>{summary}</dl>" if summary else "") + f"{notes_html}</section>"
     )
 
 
