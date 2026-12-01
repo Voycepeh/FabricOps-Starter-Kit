@@ -42,13 +42,13 @@
       row.append(heading);
       const cell = row.insertCell();
       cell.textContent = guidance;
-      const examples = {
+      const levelExamples = {
         Unclassified: "Authorised public information",
         Restricted: "Internal budgets, work contacts, staff IDs",
         Confidential: "Payroll, personal identifiers, medical or academic records",
       };
-      if (examples[decision]) {
-        const example = element("small", `Typical categories: ${examples[decision]}`);
+      if (levelExamples[decision]) {
+        const example = element("small", `Typical categories: ${levelExamples[decision]}`);
         example.className = "sensitivity-calculator__policy-example";
         cell.append(example);
       }
@@ -61,7 +61,9 @@
       approved: "Approved Data Contract",
       inherited: "Verified upstream lineage",
       deterministic: column.category ? `Business category: ${label(column.category)}` : "Configured rule",
-      inconclusive: "No supported classification yet",
+      corroborated_name_pattern: "Column name corroborated by value pattern",
+      deterministic_pattern: "Validated sensitive value pattern",
+      inconclusive: "Business meaning not yet established",
     }[column.assessment_method] ?? "Classification evidence unavailable";
     const evidence = column.evidence ?? [];
     const patterns = evidence.filter((code) => code.startsWith("pattern_match:"))
@@ -77,10 +79,14 @@
 
   function assessmentSummary(assessment) {
     const assessed = assessment.classification;
-    const handling = assessment.minimum_handling_classification ?? assessed;
+    const handling = assessment.suggested_classification ??
+      assessment.minimum_handling_classification ?? assessed;
     const columns = assessment.columns ?? [assessment];
-    const businessContact = (column) => column.category === "business_contact" &&
-      column.is_personal_data === false && column.evidence.every((code) =>
+    const businessContact = (column) => (
+      column.category === "business_contact" ||
+      (column.header_category_hint === "business_contact" &&
+       column.assessment_method === "corroborated_name_pattern")
+    ) && column.is_personal_data === false && column.evidence.every((code) =>
         !code.startsWith("pattern_match:") || ["pattern_match:email", "pattern_match:phone"].includes(code));
     const evidence = columns.filter((column) => !businessContact(column)).flatMap((column) => column.evidence);
     const patterns = [...new Set(evidence.filter((code) => code.startsWith("pattern_match:")))]
@@ -141,22 +147,18 @@
     verdict.className = "sensitivity-calculator__verdict";
     verdict.append(element("strong", handling ?? "Review"));
     if (review && handling) {
-      const status = element("small", "Review");
+      const status = element("small", "Human review required");
       status.className = "sensitivity-calculator__review";
       verdict.append(status);
     }
     destination.append(verdict);
-    if (assessed && assessed !== handling) {
-      context.append(element("small", `Assessed as ${assessed}; handling is stricter pending review.`));
-    } else if (!assessed && handling) {
-      context.append(element("small", "Classification unresolved; handling is precautionary.");
-    }
     context.append(element("small", personalData));
     if (reason) context.append(element("small", reason));
+    else if (review) context.append(element("small", "Human review required to resolve incomplete evidence."));
   }
 
   function renderResults(result, summary, container) {
-    const title = result.scope.column_only ? "Suggested column handling" : "Suggested dataset handling";
+    const title = result.scope.column_only ? "Suggested column classification" : "Suggested dataset classification";
     const recommendation = element("div");
     recommendation.append(element("h4", title));
     const context = element("div");
@@ -177,7 +179,7 @@
       const table = element("table");
       table.className = "sensitivity-calculator__table";
       const headings = table.createTHead().insertRow();
-      for (const title of ["Column", "Suggested handling", "Evidence / rule"]) {
+      for (const title of ["Column", "Suggested classification", "Evidence / rule"]) {
         const head = element("th", title);
         head.scope = "col";
         headings.append(head);
