@@ -68,19 +68,19 @@
   margin-block-start: 0.26rem;
 }
 
-.sensitivity-calculator__scenario-picker {
+.sensitivity-calculator__dataset-picker {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.45rem 0.65rem;
 }
 
-.sensitivity-calculator__scenario-picker select {
+.sensitivity-calculator__dataset-picker select {
   flex: 1 1 8rem;
   min-inline-size: 0;
 }
 
-.sensitivity-calculator__scenario-picker button:disabled {
+.sensitivity-calculator__dataset-picker button:disabled {
   background: transparent;
   border-color: var(--md-default-fg-color--lightest);
   color: var(--md-default-fg-color--light);
@@ -143,16 +143,19 @@
 }
 
 .sensitivity-calculator [data-policy-guide] {
-  table-layout: fixed;
+  table-layout: auto;
+  min-inline-size: 32rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
 }
 
 .sensitivity-calculator [data-policy-guide] thead th:first-child {
-  width: 42%;
+  width: 21%;
 }
 
 @media screen and (min-width: 50rem) {
   .sensitivity-calculator [data-policy-guide] thead th:first-child {
-    width: 30%;
+    width: 21%;
   }
 }
 
@@ -168,39 +171,12 @@
   opacity: 0.7;
 }
 
-.sensitivity-calculator__results-table td > small,
-.sensitivity-calculator__summary-context > small {
-  display: block;
-  font-size: 0.78rem;
-  line-height: 1.5;
-}
-
-.sensitivity-calculator__verdict {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.4rem;
-}
-
-.sensitivity-calculator .sensitivity-calculator__review {
-  display: inline-block;
-  padding: 0.12rem 0.4rem;
-  border: 1px solid var(--md-default-fg-color--light);
-  border-radius: 0.22rem;
-  font-weight: 500;
-  font-size: 0.7rem;
-  line-height: 1.35;
-}
-
 .sensitivity-calculator > [role="status"]:empty {
   margin: 0;
 }
 
 .sensitivity-calculator__assessment {
   scroll-margin-block-start: 5rem;
-}
-
-.sensitivity-calculator__assessment {
   margin-block: 1rem;
   font-size: 0.8rem;
   line-height: 1.55;
@@ -228,40 +204,9 @@
   padding: 0.4rem 0.65rem;
 }
 
-.sensitivity-calculator [data-handling-summary] {
-  display: grid;
-  align-items: start;
-  gap: 0.65rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--md-default-fg-color--lightest);
-  border-radius: 0.2rem;
-  grid-template-columns: minmax(0, 1fr);
-  font-size: 0.8rem;
-  line-height: 1.5;
-}
-
-.sensitivity-calculator [data-handling-summary] h4 {
-  margin: 0 0 0.1rem;
-  font-weight: 600;
-  max-inline-size: none;
-  font-size: 0.85rem;
-  line-height: 1.35;
-}
-
-.sensitivity-calculator [data-handling-summary] .sensitivity-calculator__verdict strong {
-  font-size: 1.25rem;
-  line-height: 1.25;
-}
-
-.sensitivity-calculator .sensitivity-calculator__policy-note {
-  color: var(--md-default-fg-color--light);
-  font-size: 0.7rem;
-  margin: 0;
-}
-
 .sensitivity-calculator__workspace {
   display: grid;
-  gap: 0.85rem 1.1rem;
+  gap: 0.9rem;
   align-items: start;
   margin-block-start: 0.75rem;
 }
@@ -274,11 +219,6 @@
   margin-block: 0.25rem 0.55rem;
   font-size: 0.9rem;
   line-height: 1.35;
-}
-
-.sensitivity-calculator__sample details,
-.sensitivity-calculator__findings {
-  margin-block: 0.55rem 0;
 }
 
 .sensitivity-calculator__sample-table td {
@@ -308,12 +248,6 @@
 
 /* Keep the interactive assessment readable and visually consistent. */
 
-.sensitivity-calculator__summary-context {
-  display: grid;
-  gap: 0.3rem;
-  min-inline-size: 0;
-}
-
 .sensitivity-calculator .sensitivity-calculator__preview-note {
   margin-block: 0 0.65rem;
   font-size: 0.75rem;
@@ -327,8 +261,8 @@
 
 .sensitivity-calculator__workspace .sensitivity-calculator__table :is(th, td) {
   padding: 0.55rem 0.5rem;
-  overflow-wrap: break-word;
-  word-break: normal;
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 
 .sensitivity-calculator__workspace .sensitivity-calculator__table thead th {
@@ -345,34 +279,22 @@
   font-weight: 400;
 }
 
-.sensitivity-calculator__workspace .sensitivity-calculator__verdict strong {
-  font-size: 0.82rem;
-  line-height: 1.4;
-}
-
-.sensitivity-calculator__workspace .sensitivity-calculator__verdict {
-  align-items: flex-start;
-  gap: 0.3rem;
-}
-
-.sensitivity-calculator__workspace .sensitivity-calculator__findings {
-  font-size: 0.78rem;
-}
-
-@media screen and (min-width: 50rem) {
-  .sensitivity-calculator [data-handling-summary] {
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr);
-  }
-}
-
 .sensitivity-calculator__methodology {
   margin-block: 1.25rem;
 }
 
-/* Compact readable calculator hierarchy; retain the existing result/preview hooks. */
+.sensitivity-calculator__results-table {
+  max-height: 560px;
+  overflow: auto;
+}
+
+.sensitivity-calculator__results-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--md-default-bg-color);
+}
+
 .sensitivity-calculator__policy-scroll { max-inline-size: 100%; overflow-x: auto; }
-.sensitivity-calculator [data-policy-guide] { table-layout: auto; min-inline-size: 32rem; font-size: 0.8rem; line-height: 1.5; }
-.sensitivity-calculator [data-policy-guide] thead th:first-child { width: 21%; }
 .sensitivity-calculator__policy-explainer { margin-block: 0.65rem 1.15rem; font-size: 0.82rem; }
 .sensitivity-calculator__how { margin-block: 1.4rem; }
 .sensitivity-calculator__how ol { padding-inline-start: 1.25rem; }
@@ -384,6 +306,4 @@
   border-radius: 0.5rem;
   background: var(--md-default-bg-color);
 }
-.sensitivity-calculator__workspace { gap: 0.9rem; }
 .sensitivity-calculator__workspace .sensitivity-calculator__results-table table { min-inline-size: 36rem; }
-.sensitivity-calculator__assessed-level { margin: 0; font-weight: 600; font-size: 0.8rem; }

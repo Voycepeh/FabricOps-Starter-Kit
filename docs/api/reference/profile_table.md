@@ -285,7 +285,7 @@ distinct snapshot identity.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 205 |
+| Live-critical dependencies | 206 |
 
 ### Release history
 
@@ -456,7 +456,6 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared._scalar_frequency_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._selected_frequency_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._sensitivity_evidence_hash</code></li>
-<li><code>fabricops_kit.pipeline.shared._sensitivity_presentation</code></li>
 <li><code>fabricops_kit.pipeline.shared._sensitivity_reasons</code></li>
 <li><code>fabricops_kit.pipeline.shared._spark_profile_key_candidates</code></li>
 <li><code>fabricops_kit.pipeline.shared._sql_identifier</code></li>
@@ -476,6 +475,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared.build_frequency_distribution_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared.build_pipeline_audit_fields</code></li>
 <li><code>fabricops_kit.pipeline.shared.build_profile_dataframe</code></li>
+<li><code>fabricops_kit.pipeline.shared.build_profile_presentation_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.canonical_pipeline_json</code></li>
 <li><code>fabricops_kit.pipeline.shared.capture_data_sample</code></li>
 <li><code>fabricops_kit.pipeline.shared.capture_profile_presentation</code></li>
@@ -497,6 +497,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared.resolve_physical_table_identity</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_profiled_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared.select_sample_rows</code></li>
+<li><code>fabricops_kit.pipeline.shared.sensitivity_presentation</code></li>
 <li><code>fabricops_kit.pipeline.shared.source_observation_run_id</code></li>
 <li><code>fabricops_kit.pipeline.shared.table_catalogue_observation</code></li>
 <li><code>fabricops_kit.pipeline.shared.validate_freshness_parameters</code></li>

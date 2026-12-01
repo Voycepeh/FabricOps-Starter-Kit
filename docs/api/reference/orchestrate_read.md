@@ -205,7 +205,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 340 |
+| Live-critical dependencies | 341 |
 
 ### Release history
 
@@ -454,7 +454,6 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._select_table_guardrail_rule</code></li>
 <li><code>fabricops_kit.pipeline.shared._selected_frequency_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._sensitivity_evidence_hash</code></li>
-<li><code>fabricops_kit.pipeline.shared._sensitivity_presentation</code></li>
 <li><code>fabricops_kit.pipeline.shared._sensitivity_reasons</code></li>
 <li><code>fabricops_kit.pipeline.shared._show_previous_table_profile</code></li>
 <li><code>fabricops_kit.pipeline.shared._source_evidence_totals</code></li>
@@ -487,6 +486,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.build_frequency_distribution_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared.build_pipeline_audit_fields</code></li>
 <li><code>fabricops_kit.pipeline.shared.build_profile_dataframe</code></li>
+<li><code>fabricops_kit.pipeline.shared.build_profile_presentation_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.canonical_pipeline_json</code></li>
 <li><code>fabricops_kit.pipeline.shared.capture_data_sample</code></li>
 <li><code>fabricops_kit.pipeline.shared.capture_profile_presentation</code></li>
@@ -546,6 +546,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.schema_check_core</code></li>
 <li><code>fabricops_kit.pipeline.shared.select_sample_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.select_table_guardrail_rule</code></li>
+<li><code>fabricops_kit.pipeline.shared.sensitivity_presentation</code></li>
 <li><code>fabricops_kit.pipeline.shared.source_drift_investigation_query</code></li>
 <li><code>fabricops_kit.pipeline.shared.source_drift_requires_intervention</code></li>
 <li><code>fabricops_kit.pipeline.shared.source_observation_run_id</code></li>

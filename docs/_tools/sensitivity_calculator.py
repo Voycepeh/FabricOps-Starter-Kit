@@ -4,82 +4,33 @@ import csv
 import io
 import json
 import re
+import statistics
 from datetime import date
 from types import SimpleNamespace
 
 from fabricops_kit import GovernanceConfig
-from fabricops_kit.config.shared import _unique_policy_json_keys, sensitivity_policy_guide
-from fabricops_kit.data_contract.shared import assess_sensitivity_profile, assessment_value_signals
+from fabricops_kit.config.shared import sensitivity_policy_guide
+from fabricops_kit.data_contract.shared import assess_sensitivity_profile
+from fabricops_kit.pipeline.shared import (
+    annotate_profile_sensitivity, build_profile_presentation_rows, resolve_profiled_columns, sensitivity_presentation,
+)
 
 
 DEFAULT = GovernanceConfig()
 
 
-HEADER_CATEGORIES = {
-    "personal_email": "personal_contact", "personal_phone": "personal_contact",
-    "work_email": "business_contact", "business_email": "business_contact", "office_phone": "business_contact",
-    "staff_number": "institutional_identifier", "staff_id": "institutional_identifier",
-    "student_number": "institutional_identifier", "student_id": "institutional_identifier",
-    "employee_number": "institutional_identifier", "employee_id": "institutional_identifier",
-    "salary": "payroll", "base_salary": "payroll", "monthly_salary": "payroll",
-    "annual_salary": "payroll", "employee_salary": "payroll",
-    "exam_mark": "academic_record", "exam_grade": "academic_record", "exam_score": "academic_record",
-    "student_assessment_score": "academic_record",
-    "medical_diagnosis": "health_record", "admission_decision": "admissions_record",
-    "employee_bank_account": "employee_bank_account", "vendor_bank_account": "vendor_bank_account",
-    "internal_budget": "internal_budget", "operating_budget": "internal_budget",
-    "credit_card_number": "payment_card", "nric": "personal_identifier", "nric_number": "personal_identifier",
-    "passport_number": "personal_identifier",
-}
-HEADER_TOKEN_ALIASES = {
-    "acct": "account", "admissions": "admission", "emp": "employee",
-    "grades": "grade", "marks": "mark", "no": "number", "num": "number",
-    "sal": "salary", "scores": "score", "supplier": "vendor", "tel": "phone",
-}
-HEADER_PHRASES = [(frozenset(phrase.split("_")), category) for phrase, category in HEADER_CATEGORIES.items()
-                  if "_" in phrase]
-HEADER_METADATA = {"count", "flag", "format", "hash", "label", "mask", "template"}
-PAYROLL_SUMMARIES = {"aggregate", "average", "band", "budget", "forecast", "median", "range", "total"}
-VALUE_DETECTORS = ("email", "phone", "payment_card", "nric_fin")
 INTEGER = re.compile(r"[+-]?(?:0|[1-9][0-9]*)")
 DECIMAL = re.compile(r"[+-]?(?:0|[1-9][0-9]*)\.[0-9]+")
 ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-
-
-def _header_hint(name):
-    # Use whole words and common abbreviations. Ambiguous or metadata headers stay open.
-    separated = re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", name)
-    separated = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", separated)
-    words = [HEADER_TOKEN_ALIASES.get(word, word) for word in re.findall(r"[a-z0-9]+", separated.lower())]
-    tokens = set(words)
-    if tokens & HEADER_METADATA:
-        return None
-    matches = {}
-    for phrase, category in HEADER_PHRASES:
-        if phrase <= tokens:
-            matches[category] = max(matches.get(category, 0), len(phrase))
-    if category := HEADER_CATEGORIES.get("_".join(words)):
-        matches[category] = len(tokens)
-    if "personal_identifier" in matches:
-        # An explicit identifier scheme is more specific than an employee or student prefix.
-        matches.pop("institutional_identifier", None)
-    strongest = max(matches.values(), default=0)
-    candidates = {category for category, specificity in matches.items() if specificity == strongest}
-    if len(candidates) != 1:
-        return None
-    category = candidates.pop()
-    if category == "payroll" and tokens & PAYROLL_SUMMARIES:
-        return None
-    return category
 
 
 def _value_type(value):
     if value.lower() in {"true", "false"}:
         return "boolean"
     if INTEGER.fullmatch(value):
-        return "long"
+        return "bigint"
     if DECIMAL.fullmatch(value):
-        return "decimal"
+        return "double"
     if ISO_DATE.fullmatch(value):
         try:
             date.fromisoformat(value)
@@ -97,59 +48,60 @@ def _csv_records(text):
 
 
 def _dataset_profile(text, *, example_rows=None):
+    """Compute standard CSV aggregates; sensitivity receives min/max, not a value scan."""
     records = _csv_records(text)
-    names = [name.strip() for name in next(records, [])]
-    if not names or "" in names or len(names) != len(set(names)):
+    names = next(records, [])
+    if not names or any(not name.strip() for name in names) or len(names) != len(set(names)):
         raise ValueError("The CSV needs a header with non-empty, unique column names.")
     if len(names) > 500:
         raise ValueError("Use a CSV with at most 500 columns.")
-
-    values = [set() for _ in names]
-    counts = [0] * len(names)
-    types = [set() for _ in names]
-    witnesses = [{} for _ in names]
-    pending = [dict.fromkeys(VALUE_DETECTORS) for _ in names]
+    values = [[] for _ in names]
     row_count = 0
     for row_count, record in enumerate(records, 1):
         if len(record) != len(names):
             raise ValueError(f"Data row {row_count} has {len(record)} fields. Expected {len(names)}.")
         if example_rows is not None and len(example_rows) < 10:
             example_rows.append(record)
-        for index, raw in enumerate(record):
-            if not (value := raw.strip()):
-                continue
-            counts[index] += 1
-            if value in values[index]:
-                continue
-            values[index].add(value)
-            if "string" not in types[index]:
-                types[index].add(_value_type(value))
-            if pending[index]:
-                for signal in assessment_value_signals(value, pending[index]):
-                    witnesses[index][signal] = value
-                    del pending[index][signal]
+        for index, value in enumerate(record):
+            if value != "":
+                values[index].append(value)
     if not row_count:
         raise ValueError("Add at least one data row to the CSV.")
-
-    profile, frequency, definitions = [], [], {}
-    for index, name in enumerate(names):
-        observed = types[index]
-        kind = next(iter(observed), "unknown") if len(observed) <= 1 else (
-            "decimal" if observed == {"long", "decimal"} else "string"
-        )
+    profile = []
+    for name, raw_values in zip(names, values, strict=True):
+        types = {_value_type(value) for value in raw_values}
+        kind = next(iter(types), "string") if len(types) <= 1 else (
+            "double" if types <= {"bigint", "double"} else "string")
+        convert = (int if kind == "bigint" else float if kind == "double" else
+                   (lambda value: value.lower() == "true") if kind == "boolean" else str)
+        typed = [convert(value) for value in raw_values]
+        numeric = kind in {"bigint", "double"}
+        ordered = sorted(typed)
+        percentiles = []
+        for fraction in (0.25, 0.5, 0.75):
+            index = (len(ordered) - 1) * fraction
+            lower = int(index)
+            percentiles.append(ordered[lower] + (ordered[min(lower + 1, len(ordered) - 1)] - ordered[lower])
+                               * (index - lower) if numeric and ordered else None)
+        nulls = row_count - len(typed)
+        distinct = len(set(typed))
         profile.append({
             "column_name": name, "data_type": kind, "row_count": row_count,
-            "non_null_count": counts[index], "null_count": row_count - counts[index],
-            "distinct_count": len(values[index]),
+            "non_null_count": len(typed), "null_count": nulls,
+            "null_percent": round(nulls / row_count * 100, 3),
+            "distinct_count": distinct, "distinct_percent": round(distinct / row_count * 100, 3),
+            "mean_value": statistics.mean(typed) if numeric and typed else None,
+            "stddev_value": statistics.stdev(typed) if numeric and len(typed) > 1 else None,
+            "min_value": str(ordered[0]) if ordered and kind != "boolean" else None,
+            "percentile_25_value": percentiles[0], "median_value": percentiles[1],
+            "percentile_75_value": percentiles[2],
+            "max_value": str(ordered[-1]) if ordered and kind != "boolean" else None,
         })
-        # One witness per detected pattern fits within the engine's frequency evidence limit.
-        for value in dict.fromkeys(witnesses[index].values()):
-            frequency.append({"column_name": name, "value": value})
-        readable = re.sub(r"[_-]+", " ", name)
-        definitions[name] = {"description": f"Values for {readable}.", "headerHint": _header_hint(name)}
-
-    return {"profile": profile, "frequency_profile": frequency,
-            "profile_scope": "full_table"}, definitions
+    eligible = resolve_profiled_columns(SimpleNamespace(dtypes=[(row["column_name"], row["data_type"]) for row in profile]))
+    profile = [row for row in profile if row["column_name"] in eligible]
+    if not profile:
+        raise ValueError("No eligible non-technical columns found for metadata profiling.")
+    return {"profile": profile, "profile_scope": "full_table"}, {}
 
 
 def default_policy_payload():
@@ -158,14 +110,19 @@ def default_policy_payload():
         "categoryCodes": list(DEFAULT.sensitivity_assessment["categories"]),
         "classificationLevels": list(DEFAULT.classification_levels),
         "policyGuide": sensitivity_policy_guide(DEFAULT),
-        "ruleExamples": {level: [
-            *("Name " + rule["match_type"].replace("_", " ") + ": " + ", ".join(rule["terms"])
-              for rule in DEFAULT.sensitivity_assessment["rules"]
-              if rule["signal_type"] == "column_name" and rule["suggested_classification"] == level),
-            *("Supplied category: " + name.replace("_", " ")
-              for name, rule in DEFAULT.sensitivity_assessment["categories"].items()
-              if rule["classification"] == level),
-        ][:4] for level in DEFAULT.classification_levels},
+        "defaultRules": {level: {
+            "rules": [rule for rule in DEFAULT.sensitivity_assessment["rules"]
+                      if rule["suggested_classification"] == level],
+            "categories": [name for name, rule in DEFAULT.sensitivity_assessment["categories"].items()
+                           if rule["classification"] == level],
+            "combinations": [rule for rule in DEFAULT.sensitivity_assessment["combinations"]
+                             if rule["classification"] == level],
+            "handlingFloors": [name for key, name in (
+                ("unresolved_handling", "Missing or ambiguous evidence"),
+                ("suspected_handling", "Possible sensitive findings"),
+            ) if DEFAULT.sensitivity_assessment[key] == level],
+        } for level in DEFAULT.classification_levels},
+        "smallGroupMinimum": DEFAULT.sensitivity_assessment["small_group_minimum"],
     }
 
 
@@ -187,7 +144,7 @@ def handle_message(request_json):
             if len(rows) != 1:
                 raise ValueError("A column assessment requires exactly one column.")
             profile = {"kind": "column", "profile": rows[0], "profile_scope": profile["profile_scope"],
-                       "values": [{"value": row["value"]} for row in profile["frequency_profile"]]}
+                       "values": []}
         return json.dumps({
             "profile": profile,
             "columns": [
@@ -202,8 +159,15 @@ def handle_message(request_json):
 
     if action != "assess":
         raise ValueError("Unsupported calculator action.")
-    return json.dumps(assess_sensitivity_profile(
+    result = assess_sensitivity_profile(
         request["profile"], column_definitions=request["definitions"],
         target_classification=request.get("target"), use_ai=False, sensitive_linkage=request.get("sensitiveLinkage"),
         context={"config": SimpleNamespace(governance_config=DEFAULT), "scope_workspace_id": "docs"},
-    ))
+    )
+    rows = request["profile"]["profile"]
+    rows = [rows] if isinstance(rows, dict) else rows
+    presentation = build_profile_presentation_rows(rows, title="Statistical profile · Complete CSV input · Browser calculation (not persisted)")
+    annotate_profile_sensitivity([presentation], result)
+    result["profile_presentation"] = presentation
+    result["sensitivity_presentation_html"] = sensitivity_presentation(result)
+    return json.dumps(result)
