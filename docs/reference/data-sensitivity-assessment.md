@@ -22,7 +22,8 @@ FabricOps starts with **three ordered classification levels**, which Governance 
     </ol>
     <p><small>Review flags indicate uncertainty; they are not numerical confidence scores or automatic approvals.</small></p>
   </section>
-  <h2>Try an assessment</h2>
+  <section class="sensitivity-calculator__try" aria-labelledby="sensitivity-try-title">
+  <h2 id="sensitivity-try-title">Try an assessment</h2>
   <p>Upload your CSV or choose a seeded demo. The result and data preview appear below.</p>
   <form>
     <div class="sensitivity-calculator__source-options">
@@ -90,6 +91,7 @@ FabricOps starts with **three ordered classification levels**, which Governance 
       </section>
     </section>
   </form>
+  </section>
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
 
