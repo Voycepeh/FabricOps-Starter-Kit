@@ -86,7 +86,7 @@ No related guides documented.
 
 `fabricops_kit/widgets/widget_sensitivity_settings.py:16`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_sensitivity_settings.py#L16-L225">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_sensitivity_settings.py#L16-L220">View on GitHub</a>
 </div>
 
 

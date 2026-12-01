@@ -60,8 +60,6 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
             dataset_display_name(row)
             for row in metadata_records("METADATA_DATA_CATALOGUE", context=runtime, spark_session=spark)
         }
-    summary = widgets.HTML(value=shared.governance_settings_summary(
-        publication, sensitivity_policy_settings(active), defaults))
     kind = widgets.Dropdown(description="Rule type", options=[("Column category", "category"), ("Dataset combination", "combination")])
     category = widgets.Text(description="Category code")
     combination = widgets.Text(description="Category codes", placeholder="payroll, institutional_identifier")
@@ -161,8 +159,7 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         findings = "; ".join(item.get("code", "") for item in result["dataset_findings"])
         status.value = (f"<p>Suggested handling <b>{escape(str(result['minimum_handling_classification']))}</b>"
                         f"{' · Review required' if result['human_review_required'] else ''}</p>"
-                        f"<p>{escape(findings)}</p>"
-                        + shared.governance_settings_summary({"source": "candidate"}, sensitivity_policy_settings(policy), defaults))
+                        f"<p>{escape(findings)}</p>")
         return result
 
     def save(use_defaults=False):
@@ -175,8 +172,6 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         saved = publish_governance_settings("sensitivity", values, expected_revision=revision, context=runtime, spark=spark)
         active = replace(active, sensitivity_rules={}, **(defaults if use_defaults else values))
         revision = saved["revision"]
-        summary.value = shared.governance_settings_summary({**saved, "source": "default" if use_defaults else "published"},
-                                                           sensitivity_policy_settings(active), defaults)
         update_publication({**saved, "source": "default" if use_defaults else "published"})
         confirm_reset.value = False
         invalidate()
@@ -209,7 +204,7 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         button.on_click(lambda _, action=action, button=button: run(action, button))
     update_controls()
     settings_panel, update_publication = shared.governance_settings_panel(widgets, publication=publication, children=[
-            summary, shared.form_section(widgets, title="Edit a rule", children=[requirement,
+            shared.form_section(widgets, title="Edit a rule", children=[requirement,
                 shared.form_grid(widgets, [kind, category, combination, classification]),
                 shared.form_grid(widgets, [personal, sensitive, linkage, revise, allow_ai]), ai_draft, advanced_panel]),
             shared.form_section(widgets, title="Test and publish", children=[profile_control,
@@ -222,4 +217,4 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
     shared.WidgetStartup("Sensitivity Settings", tone="governance").display(root)
     return {"widget": root, "controls": {"dataset": dataset, "test": test, "publish": publish, "reset": reset,
         "requirement": requirement, "category": category, "classification": classification, "mappings": mappings,
-        "confirm_reset": confirm_reset, "summary": summary}, "actions": {"test": test_policy, "publish": save}}
+        "confirm_reset": confirm_reset}, "actions": {"test": test_policy, "publish": save}}

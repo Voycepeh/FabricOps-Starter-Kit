@@ -186,9 +186,9 @@ def test_settings_disclosure_preserves_edits_and_updates_reset_provenance(monkey
     assert body.layout.display == "none" and provenance.layout.display == "none"
     toggle.value = True
     assert body.layout.display == ""
-    control = body.children[1].children[0]
+    control = body.children[0].children[0]
     control.value = "Steward"
-    assert control.description.endswith(" *")
+    assert "*" in control.description and "Unsaved change" in control.description
     toggle.value = False
     toggle.value = True
     assert control.value == "Steward"
@@ -204,21 +204,7 @@ def test_settings_disclosure_preserves_edits_and_updates_reset_provenance(monkey
     assert "Reset by governance-author" in provenance.value
     assert "2026-12-01" in provenance.value
     assert control.value == "Owner"
-    assert not control.description.endswith(" *")
-
-
-def test_settings_summary_shows_current_values_once_with_change_markers():
-    """Combine effective values and their default comparison without a separate diff."""
-    from fabricops_kit.widgets.shared import governance_settings_summary
-
-    rendered = governance_settings_summary({"source": "default"},
-        {"policy": {"classification": "Confidential", "requirement": "<protect>"}},
-        {"policy": {"classification": "Confidential", "requirement": "default text"}})
-    assert rendered.count("<details>") == 1
-    assert rendered.count('title="Changed from default"') == 1
-    assert "policy.requirement" in rendered and "&lt;protect&gt;" in rendered
-    assert "default text" not in rendered
-    assert "Changes from defaults" not in rendered
+    assert "*" not in control.description
 
 
 @pytest.mark.parametrize("condition,missing", [("PATH_NOT_FOUND", True), ("INSUFFICIENT_PERMISSIONS", False)])
@@ -236,6 +222,28 @@ def test_read_distinguishes_missing_settings_from_permission_failure(condition, 
     else:
         with pytest.raises(ReadFailure):
             config._current_governance_settings("sensitivity", spark=spark, path="unused")
+
+
+def test_changed_field_labels_show_saved_publisher_and_distinguish_unsaved_edits(monkeypatch):
+    """Place publication attribution beside the actual edited field instead of a diff view."""
+    import ipywidgets as widgets
+    from fabricops_kit.widgets import shared
+
+    monkeypatch.setattr(config, "publish_governance_settings", Mock(return_value={
+        "revision": 2, "published_by": "second-author", "published_at": "2026-12-01",
+    }))
+    panel = shared.governance_settings_editor(widgets, key="example", context={}, spark=None,
+        defaults={"prompt": "Default"}, current={"prompt": "Custom"},
+        publication={"source": "published", "revision": 1, "published_by": "first-author", "published_at": "2026-11-30"},
+        validate=lambda values: values)
+    body = panel.children[1]
+    field = body.children[0].children[0]
+    assert "*" in field.description and "Saved by first-author" in field.description
+    assert "2026-11-30" in field.description
+    field.value = "Revised"
+    assert "Unsaved change" in field.description and "first-author" not in field.description
+    body.children[-2].children[0].click()
+    assert "Saved by second-author" in field.description and "2026-12-01" in field.description
 
 
 @pytest.mark.parametrize("use_supplied_profile", [False, True])
@@ -265,7 +273,7 @@ def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkey
     profile = {"profile": [{"COLUMN_NAME": "fee", "ROW_COUNT": 10}]} if use_supplied_profile else None
     ui = module.widget_sensitivity_settings(profile_result=profile)
     controls, actions = ui["controls"], ui["actions"]
-    assert "Using FabricOps defaults" in controls["summary"].value
+    assert ui["widget"].children[1].children[0].children[0].description == "Using defaults"
     assert controls["publish"].disabled
     publish.assert_not_called()
     controls["category"].value = "embargoed_fees"
@@ -292,4 +300,4 @@ def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkey
     actions["test"]()
     actions["publish"]()
     assert publish.call_args.kwargs["expected_revision"] == 0
-    assert "governance" in controls["summary"].value
+    assert "governance" in ui["widget"].children[1].children[0].children[1].value

@@ -1349,33 +1349,6 @@ def sensitive_data_record_from_selection(
     )
 
 
-def governance_settings_summary(publication, settings, defaults):
-    """Show current settings once, marking values that differ from package defaults."""
-    from html import escape
-
-    source = publication.get("source")
-    label = {"default": "Using FabricOps defaults", "notebook": "Using notebook settings",
-             "candidate": "Tested candidate settings"}.get(source, "Using published settings")
-    if publication.get("revision"):
-        label += f" · v{publication['revision']} · {publication['published_by']} · {publication['published_at']}"
-    def render(values, baseline, prefix=""):
-        rows = []
-        for key, value in values.items():
-            name = f"{prefix}.{key}" if prefix else key
-            if isinstance(value, dict):
-                rows.extend(render(value, baseline.get(key, {}) if isinstance(baseline.get(key), dict) else {}, name))
-                continue
-            changed = key not in baseline or value != baseline[key]
-            marker = ' <strong title="Changed from default">* Changed from default</strong>' if changed else ""
-            content = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-            rows.append(f"<tr><td>{escape(name)}{marker}</td><td><pre>{escape(content)}</pre></td></tr>")
-        return rows
-
-    return (f"<p><b>{escape(label)}</b></p><details><summary>Current settings · * changed from default</summary>"
-            '<table style="width:100%;table-layout:fixed"><thead><tr><th>Setting</th><th>Current value</th></tr></thead><tbody>'
-            + "".join(render(settings, defaults)) + "</tbody></table></details>")
-
-
 def governance_settings_panel(widgets, *, publication, children):
     """Keep settings behind a keyboard-accessible status control with publication provenance."""
     from html import escape
@@ -1408,14 +1381,13 @@ def governance_settings_panel(widgets, *, publication, children):
     return panel, update
 
 
-def governance_settings_editor(widgets, *, key, context, spark, defaults, current, publication, validate):
+def governance_settings_editor(widgets, *, key, context, spark, defaults, current, publication, validate, information=None):
     """Offer a version-aware settings editor without changing the open authoring form."""
     from html import escape
     from fabricops_kit.config.shared import publish_governance_settings
 
-    summary = widgets.HTML(value="<p>* Changed from default</p>",
-                           layout=widgets.Layout(width="100%", min_width="0"))
-    entries = {}
+    entries, markers = {}, {}
+    saved_values, field_publication = dict(current), dict(publication)
     for name, value in current.items():
         label = name.replace("_", " ").capitalize()
         if isinstance(value, list) and (name.endswith("_options") or name == "visible_columns"):
@@ -1443,12 +1415,20 @@ def governance_settings_editor(widgets, *, key, context, spark, defaults, curren
 
         def mark_change(_change=None, *, name=name, control=control, base_label=base_label):
             try:
-                changed = entries[name][1](control.value) != defaults.get(name)
+                value = entries[name][1](control.value)
+                changed = value != defaults.get(name)
+                unsaved = value != saved_values.get(name)
             except (TypeError, ValueError):
-                changed = True
-            control.description = base_label + (" *" if changed else "")
+                changed, unsaved = True, True
+            annotation = ""
+            if changed:
+                author, timestamp = field_publication.get("published_by"), field_publication.get("published_at")
+                annotation = " * · Unsaved change" if unsaved else (
+                    f" * · Saved by {author} · {timestamp}" if author else " * · Notebook setting")
+            control.description = base_label + annotation
 
         control.observe(mark_change, names="value")
+        markers[name] = mark_change
         mark_change()
     publish = widgets.Button(description="Publish settings", button_style="primary")
     reset = widgets.Button(description="Reset to defaults")
@@ -1458,7 +1438,7 @@ def governance_settings_editor(widgets, *, key, context, spark, defaults, curren
     revision = publication.get("revision", 0)
 
     def save(use_defaults):
-        nonlocal revision
+        nonlocal revision, saved_values, field_publication
         try:
             if use_defaults and not confirm_reset.value:
                 raise ValueError("Confirm the reset before publishing defaults.")
@@ -1467,6 +1447,7 @@ def governance_settings_editor(widgets, *, key, context, spark, defaults, curren
             revision = saved["revision"]
             source = "default" if use_defaults else "published"
             effective = defaults if use_defaults else settings
+            saved_values, field_publication = dict(effective), dict(saved)
             update_publication({**saved, "source": source})
             if use_defaults:
                 for name, (control, _) in entries.items():
@@ -1474,6 +1455,8 @@ def governance_settings_editor(widgets, *, key, context, spark, defaults, curren
                     control.value = (value if isinstance(value, (str, bool)) else "\n".join(value)
                         if isinstance(value, list) and (name.endswith("_options") or name == "visible_columns")
                         else json.dumps(value, indent=2))
+            for mark in markers.values():
+                mark()
             status.value = "<p role='status'>Settings saved. Reopen this widget to use them in the authoring form.</p>"
             publish.disabled = reset.disabled = True
         except Exception as exc:
@@ -1485,7 +1468,8 @@ def governance_settings_editor(widgets, *, key, context, spark, defaults, curren
     fields.layout.grid_template_columns = "repeat(2,minmax(0,1fr))"
     fields.add_class("fabricops-settings-fields")
     editor, update_publication = governance_settings_panel(widgets, publication=publication,
-        children=[summary, fields, confirm_reset, action_row(widgets, [publish, reset]), status])
+        children=[*([information] if information is not None else []),
+                  fields, confirm_reset, action_row(widgets, [publish, reset]), status])
     return editor
 
 

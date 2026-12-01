@@ -591,7 +591,7 @@ def test_contract_settings_omit_model_parameters_already_supplied_to_the_callabl
     controls = widget_runtime["start"]()["_controls"]
     panel = controls["page"].children[1]
     fields = panel.children[1].children[1].children
-    labels = [field.description.removesuffix(" *") for field in fields]
+    labels = [field.description.split(" *", 1)[0] for field in fields]
     assert "Enable AI-assisted contract drafting" in labels
     assert not {"Model deployment name", "Reasoning effort", "Verbosity"}.intersection(labels)
     assert "Table description prompt" in labels
@@ -3941,11 +3941,11 @@ def test_ai_widget_overrides_and_effective_information(widget_runtime, overrides
     })
     state = module.widget_data_contract(table_id="orders", contract_version=1, **overrides)
     assert tuple(state["ai_settings"].values()) == expected
-    for control in ("selector_ai_information", "editor_ai_information"):
-        text = state["_controls"][control].value
-        for value in expected:
-            assert value in text
-        assert "Fabric capacity consumption" in text and "manual authoring remains available" in text
+    text = state["_controls"]["authoring_information"].value
+    for value in expected:
+        assert value in text
+    assert "Fabric capacity" in text and "Manual authoring remains available" in text
+    assert "<details>" not in text and "widget_data_contract(" not in text
     assert state["ai_usage"] == []
 
 
@@ -3954,12 +3954,12 @@ def test_ai_information_is_contained_in_its_own_editor_tab(widget_runtime):
     state = widget_runtime["open"]()
     controls = state["_controls"]
 
-    assert controls["editor_ai_information"] not in controls["editor_shell"].children
+    assert controls["authoring_information"] in controls["authoring_preferences"].children[1].children
     assert controls["ai_usage"] not in controls["editor_shell"].children
 
     controls["top_nav"].value = "Logs"
 
-    assert controls["editor_ai_information"] in controls["right_pane"].children
+    assert controls["authoring_information"] not in controls["right_pane"].children
     assert controls["ai_usage"] in controls["right_pane"].children
     assert controls["top_nav"] in controls["contract_nav_row"].children
 
@@ -4248,7 +4248,7 @@ def test_reopening_releases_old_editor_models(widget_runtime):
         counts.append(len(widget_runtime["models"]))
     assert max(counts) - min(counts) <= 6
     assert not controls["change_table"].closed
-    assert not controls["editor_ai_information"].closed
+    assert not controls["authoring_information"].closed
 
 
 def test_discard_and_clear_does_not_reload_or_generate_ai(widget_runtime, monkeypatch):
@@ -4736,7 +4736,7 @@ def test_context_only_leads_table_and_review_and_timings_live_in_logs(widget_run
     if tab == "Logs":
         assert "Performance timings" in controls["timing_panel"].value
         assert controls["ai_usage"] in children
-        assert controls["editor_ai_information"] in children
+        assert controls["authoring_information"] not in children
 
 
 @pytest.mark.parametrize("real_widgets", [False, True])

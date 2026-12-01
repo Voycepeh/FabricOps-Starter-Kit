@@ -6994,7 +6994,7 @@ def widget_data_contract(
         view_content["Review"] = (review_left, review_right)
         view_content["Logs"] = (
             (),
-            (timing_panel, editor_ai_information, ai_usage_view),
+            (timing_panel, ai_usage_view),
         )
         nonlocal sidebar_content
         header_row = widgets.HBox(
@@ -7157,39 +7157,23 @@ def widget_data_contract(
 
         def dispose_editor() -> None:
             close_sidebar_widgets(editor_roots, preserve=(
-                table_exit_row, table_exit_confirm, editor_ai_information, ai_usage_view, timing_panel,
+                table_exit_row, table_exit_confirm, ai_usage_view, timing_panel,
                 contract_nav_row, top_nav, sidebar_actions, operation_progress, status, section_heading,
             ))
         state["_dispose_editor"] = dispose_editor
 
-    def ai_information() -> Any:
-        """Show effective settings before opt-in and inside the editor."""
-        settings = state["ai_settings"]
-        return widgets.HTML(
-            "<div style='font:13px Segoe UI,system-ui,sans-serif;color:#243449;max-width:100%;overflow-wrap:anywhere;'>"
-            "<strong>AI-assisted authoring</strong><br>Provider: Microsoft Fabric AI Functions<br>"
-            f"Model: {html.escape(settings['model_deployment_name'])}; "
-            f"Reasoning effort: {html.escape(settings['reasoning_effort'] or 'provider/model default')}; "
-            f"Verbosity: {html.escape(settings['verbosity'] or 'provider/model default')}<br>"
-            "Billing: Fabric capacity consumption. AI is optional; manual authoring remains available.<br>"
-            f"{html.escape(ai_configuration_error)}<br>"
-            "Availability depends on Microsoft's supported regions, tenant settings and eligible paid capacity. "
-            "Stronger models and higher reasoning may increase consumption and latency."
-            "<details><summary>Setup, consumption and stronger model example</summary>"
-            "<p>Requires Runtime 2.0 and the tenant setting ‘Users can use Copilot and other features powered by Azure OpenAI’. "
-            "Review all suggestions before accepting them. Opening and navigation make zero AI requests. Generate, Suggest and Re-run consume Fabric AI capacity only when requested.</p>"
-            "<pre style='white-space:pre-wrap;'>widget_data_contract(\n"
-            '    ai_model="gpt-5.1",\n    ai_reasoning_effort="high",\n    ai_verbosity="medium",\n)</pre>'
-            "<p>Model calls use the Copilot and AI meter, reported as the AI Functions operation. "
-            "Spark execution consumes capacity separately. Token statistics below are measured; AI capacity estimates use published token rates. "
-            "Per-request CU consumption is not exposed by the documented PySpark stats interface; inspect exact consumption in the "
-            "<a href='https://learn.microsoft.com/en-us/fabric/enterprise/metrics-app'>Fabric Capacity Metrics app</a>. "
-            "See <a href='https://learn.microsoft.com/en-us/fabric/data-science/ai-functions/billing'>Microsoft billing guidance</a> "
-            "and <a href='https://learn.microsoft.com/en-us/fabric/data-science/ai-functions/overview#prerequisites'>prerequisites</a>. "
-            "The separate Copilot capacity allocation feature is distinct from AI Functions billing. "
-            "Azure AI Foundry is a future option with separate Azure billing; this widget does not support it.</p>"
-            "</details></div>", layout=widgets.Layout(width="100%", min_width="0"),
-        )
+    authoring_information = widgets.HTML(
+        "<p><b>AI-assisted authoring and prompts</b><br>"
+        "Optional drafting uses Microsoft Fabric AI Functions and consumes Fabric capacity only when requested. "
+        "Manual authoring remains available. Review suggestions before accepting them. "
+        "The default prompts work without customization.</p>"
+        f"<p>Model: {html.escape(state['ai_settings']['model_deployment_name'])}; "
+        f"reasoning: {html.escape(state['ai_settings']['reasoning_effort'] or 'provider default')}; "
+        f"verbosity: {html.escape(state['ai_settings']['verbosity'] or 'provider default')}. "
+        "Change these through the function parameters.</p>"
+        + (f"<p>{html.escape(ai_configuration_error)}</p>" if ai_configuration_error else ""),
+        layout=widgets.Layout(width="100%", min_width="0"),
+    )
 
     ai_usage_view = widgets.HTML()
 
@@ -7199,10 +7183,6 @@ def widget_data_contract(
         ai_usage_view.value = _ai_usage_html(state["ai_usage"], dataset_label="File" if source.get("asset_type") == "FILE" else "Table")
 
     refresh_ai_usage()
-    selector_ai_information = ai_information()
-    selector_ai_information.value = ("<details><summary>AI-assisted authoring (optional)</summary>"
-                                     + selector_ai_information.value + "</details>")
-    editor_ai_information = ai_information()
     settings_defaults = {key: value for key, value in DEFAULT_AI_ENRICHMENT.items()
                          if key == "enabled" or key.endswith("_prompt")}
     authoring_preferences = shared.governance_settings_editor(
@@ -7213,7 +7193,7 @@ def widget_data_contract(
             "published" if authoring_settings and authoring_settings["settings"] is not None
             else "notebook" if authoring_settings is None and authored_ai and authored_ai != DEFAULT_AI_ENRICHMENT else "default"
         )}, validate=lambda values: {key: value for key, value in validate_ai_enrichment(values).items()
-                                    if key in settings_defaults},
+                                    if key in settings_defaults}, information=authoring_information,
     )
 
     open_button = widgets.Button(
@@ -7230,7 +7210,7 @@ def widget_data_contract(
 
     ai_availability = widgets.HTML(
         html.escape(ai_configuration_error) if ai_configuration_error else "" if ai_enrichment.get("enabled") else
-        "<span style='color:#666;font-size:12px;'>AI suggestions unavailable: disabled in effective settings.</span>"
+        "<span style='color:#666;font-size:12px;'>AI drafting is off. Open the gear control to enable it when needed.</span>"
     )
     change_table_button = widgets.Button(
         description="Back to datasets",
@@ -7275,7 +7255,7 @@ def widget_data_contract(
         layout=widgets.Layout(width="100%", align_items="center", gap="8px", margin="16px 0 0 0"),
     )
     selector_panel = widgets.VBox(
-        [selector, selector_ai_information, selector_actions, status],
+        [selector, selector_actions, status],
         layout=widgets.Layout(width="100%", height="auto", overflow="visible", display=""),
     )
     selector_panel.add_class("fabricops-contract-selector")
@@ -7483,7 +7463,7 @@ def widget_data_contract(
         "contract": contract_control, "contract_search": contract_selector["search"],
         "open": open_button, "open_progress": open_progress,
         "operation_progress": operation_progress,
-        "selector_ai_information": selector_ai_information, "editor_ai_information": editor_ai_information,
+        "authoring_information": authoring_information, "authoring_preferences": authoring_preferences,
         "ai_usage": ai_usage_view, "timing_panel": timing_panel,
         "change_table": change_table_button,
         "table_exit_row": table_exit_row,

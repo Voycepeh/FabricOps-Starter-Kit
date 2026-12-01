@@ -16389,9 +16389,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.widgets.shared.agreement_widget_settings",
-      "source_end_line": 1545,
+      "source_end_line": 1529,
       "source_path": "src/fabricops_kit/widgets/shared.py",
-      "source_start_line": 1492,
+      "source_start_line": 1476,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -16716,9 +16716,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.widgets.shared.governance_settings_editor",
-      "source_end_line": 1489,
+      "source_end_line": 1473,
       "source_path": "src/fabricops_kit/widgets/shared.py",
-      "source_start_line": 1411,
+      "source_start_line": 1384,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -16738,30 +16738,14 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.widgets.shared.governance_settings_panel",
-      "source_end_line": 1408,
+      "source_end_line": 1381,
       "source_path": "src/fabricops_kit/widgets/shared.py",
-      "source_start_line": 1379,
+      "source_start_line": 1352,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
         "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
       ],
-      "usage": "public_flow_reachable"
-    },
-    {
-      "architecture_classification": "internal",
-      "contract_classification": "preview_only_internal",
-      "function_name": "governance_settings_summary",
-      "function_type": "shared_function",
-      "inbound_source_references": [
-        "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings"
-      ],
-      "lifecycle_status": "internal",
-      "live_impact_level": "preview_only",
-      "qualified_name": "fabricops_kit.widgets.shared.governance_settings_summary",
-      "source_end_line": 1376,
-      "source_path": "src/fabricops_kit/widgets/shared.py",
-      "source_start_line": 1352,
       "usage": "public_flow_reachable"
     },
     {
@@ -17966,7 +17950,7 @@
       ],
       "returns_documentation": "dict\n    Current selector, editor, lifecycle state, and callable authoring actions.\n    Retain this exact instance for ``ai_settings``, ``ai_usage``, and\n    ``_ai_diagnostics`` (keyed by contract/version and operation). Raw exception\n    chains in diagnostics are for maintainers and can include provider context;\n    review before sharing. Opening makes no AI requests.",
       "signature": "def widget_data_contract(*, table_id: str | None=None, contract_version: int | None=None, context: Any=None, ai_model: str | None=None, ai_reasoning_effort: str | None=None, ai_verbosity: str | None=None) -> dict[str, Any]",
-      "source_end_line": 7499,
+      "source_end_line": 7479,
       "source_path": "src/fabricops_kit/widgets/widget_data_contract.py",
       "source_start_line": 1011,
       "summary": "Open the unified governance authoring and lifecycle experience for Data Contracts.",
@@ -18097,7 +18081,7 @@
       "raises_documentation": "Not documented yet",
       "returns_documentation": "dict\n    Rendered widget, controls and notebook actions for testing and publishing.",
       "signature": "def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict",
-      "source_end_line": 225,
+      "source_end_line": 220,
       "source_path": "src/fabricops_kit/widgets/widget_sensitivity_settings.py",
       "source_start_line": 16,
       "summary": "Edit, test and publish the sensitivity policy for the Governance Lakehouse.",
@@ -20576,8 +20560,8 @@
       ],
       "metrics": {
         "depth": 10,
-        "scope": 95,
-        "width": 19
+        "scope": 94,
+        "width": 18
       },
       "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
       "refactor_signals": [
@@ -20585,7 +20569,7 @@
           "evidence": [
             {
               "depth": 10,
-              "width": 19
+              "width": 18
             }
           ],
           "message": "Large width/depth rule triggered: Width > 10 or Depth > 5.",
@@ -28756,10 +28740,6 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.widgets.shared.governance_settings_panel",
-      "caller_qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings"
-    },
-    {
-      "callee_qualified_name": "fabricops_kit.widgets.shared.governance_settings_summary",
       "caller_qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings"
     },
     {
