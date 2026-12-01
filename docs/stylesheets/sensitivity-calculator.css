@@ -15,14 +15,6 @@
   display: none !important;
 }
 
-.sensitivity-calculator__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem 0.9rem;
-  margin-block: 0.6rem;
-}
-
 .sensitivity-calculator__try {
   margin-block: 1.5rem;
   padding: clamp(0.9rem, 3vw, 1.35rem);
@@ -122,16 +114,6 @@
   outline-offset: 2px;
 }
 
-.sensitivity-calculator fieldset {
-  min-inline-size: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 0.4rem 0.8rem;
-  margin-block: 0.7rem;
-  padding: 0.45rem 0.65rem 0.65rem;
-  border: 1px solid var(--md-default-fg-color--lightest);
-}
-
 .sensitivity-calculator legend,
 .sensitivity-calculator th,
 .sensitivity-calculator td,
@@ -193,41 +175,6 @@
   line-height: 1.5;
 }
 
-.sensitivity-calculator__column-assessment {
-  grid-column: 1 / -1;
-  padding: 0.45rem 0.6rem;
-  border-radius: 0.3rem;
-  background: color-mix(in srgb, var(--md-primary-fg-color) 7%, var(--md-default-bg-color));
-  font-size: 0.8rem;
-  font-weight: 500;
-  line-height: 1.5;
-}
-
-.sensitivity-calculator__category-advanced {
-  grid-column: 1 / -1;
-  min-inline-size: 0;
-  font-size: 0.78rem;
-}
-
-.sensitivity-calculator__category-advanced > summary {
-  cursor: pointer;
-  color: var(--md-primary-fg-color);
-  font-weight: 600;
-}
-
-.sensitivity-calculator__category-advanced[open] {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.sensitivity-calculator__category-advanced label {
-  margin-block-start: 0.5rem;
-}
-
-.sensitivity-calculator__column-detail {
-  grid-column: 1 / -1;
-}
-
 .sensitivity-calculator__verdict {
   display: flex;
   flex-wrap: wrap;
@@ -249,7 +196,7 @@
   margin: 0;
 }
 
-.sensitivity-calculator :is(.sensitivity-calculator__assessment, .sensitivity-calculator__editor) {
+.sensitivity-calculator__assessment {
   scroll-margin-block-start: 5rem;
 }
 
@@ -338,10 +285,6 @@
   font-family: var(--fabricops-font-code);
 }
 
-.sensitivity-calculator__editor {
-  margin-block-start: 1rem;
-}
-
 .sensitivity-calculator__preview-note {
   margin: 0.15rem 0 0.4rem;
   color: var(--md-default-fg-color--light);
@@ -420,12 +363,6 @@
   .sensitivity-calculator [data-handling-summary] {
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr);
   }
-}
-
-.sensitivity-calculator__refine {
-  margin-block-start: 0.65rem;
-  border-color: var(--md-default-fg-color--light) !important;
-  color: var(--md-default-fg-color) !important;
 }
 
 .sensitivity-calculator__methodology {
