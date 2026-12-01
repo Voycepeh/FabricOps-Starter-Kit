@@ -8916,9 +8916,9 @@
       "raises_documentation": "TypeError\n    If the profile is not a canonical row or result mapping.\nValueError\n    If switches, business context, profile identities or policy settings are\n    invalid, or sample sharing lacks the required Governance permissions.",
       "returns_documentation": "dict\n    Structured column and dataset recommendations, explanations, review\n    flags, approved classifications, minimum handling, scope and limitations.\n    ``assessment_mode`` distinguishes ``ai_assisted`` requests from\n    ``policy_diagnostics``. ``assessment_status`` is ``completed`` only when\n    the requested AI assessment completed, ``incomplete`` otherwise, or\n    ``diagnostics_only`` for deterministic diagnostics. Always inspect\n    ``ai_status``, ``human_review_required`` and ``limitations`` before use.\n    Recommendations remain provisional and require Data Steward review.",
       "signature": "def assess_data_sensitivity(profile_result, *, description=None, column_definitions=None, target_classification=None, use_ai=True, sensitive_linkage=None, ai_sample_values=False, context=None)",
-      "source_end_line": 128,
+      "source_end_line": 130,
       "source_path": "src/fabricops_kit/pipeline/assess_data_sensitivity.py",
-      "source_start_line": 8,
+      "source_start_line": 10,
       "summary": "Recommend sensitivity classifications from an existing statistical profile.",
       "usage": "public_flow_reachable"
     },
