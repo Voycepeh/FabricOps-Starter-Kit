@@ -280,3 +280,29 @@ def test_calculator_readability_separates_assessed_from_handling():
     assert "Confidential" in rendered
     assert "Approved classification" not in rendered and "Minimum handling" not in rendered
     assert ".sensitivity-calculator__policy-scroll" in styles
+
+
+def test_docs_ai_copy_prompt_reuses_packaged_skill_without_rows():
+    """The website uses the canonical skill and keeps raw values out of the prompt."""
+    from fabricops_kit.data_contract.shared import load_sensitivity_assessment_skill
+    page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
+    script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
+    exported = (ASSETS / "sensitivity-assessment-skill.md").read_text()
+    assert exported == load_sensitivity_assessment_skill()["instructions"]
+    assert "data-copy-ai-prompt" in page
+    assert "navigator.clipboard.writeText(prompt)" in script
+    prompt_builder = script.split("function buildPrompt(instructions)", 1)[1].split('copyButton.addEventListener', 1)[0]
+    assert "column_evidence" in prompt_builder
+    assert "deterministic_assessment" in prompt_builder
+    assert "exampleRows" not in prompt_builder
+    assert "min_value" not in prompt_builder
+    assert "max_value" not in prompt_builder
+    assert "Findings are provisional, not confidence scores or automatic approvals." not in page
+
+
+def test_docs_explanation_follows_assessment_and_teaching_cases_are_collapsible():
+    page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
+    assert page.index("data-sensitivity-calculator") < page.index('sensitivity-calculator__how')
+    assert '<details class="sensitivity-calculator__examples">' in page
+    assert page.index("Classification reference") > page.index('sensitivity-calculator__how')
+    assert "data-assessment-example=\"S02\"" in page
