@@ -4219,7 +4219,7 @@ def widget_data_contract(
                     item["code"] == "treatment_execution_unverified" for item in assessment["dataset_findings"]
                 ):
                     return None
-            label = finding["classification"]
+            label = finding.get("suggested_classification") or finding["classification"]
             if (control.disabled or label not in classification_rank
                     or classification_rank.get(finding.get("minimum_handling_classification"), -1) > classification_rank[label]
                     or classification_rank.get(control.value, -1) >= classification_rank[label]):
@@ -4278,17 +4278,18 @@ def widget_data_contract(
                         and assessment["policy_version"] != sensitivity_publication.get("revision")):
                     raise ValueError("The sensitivity policy changed. Reopen the Data Contract widget before staging results.")
                 assessment_state["result"] = assessment
-                label = html.escape(str(assessment["classification"] or "Unresolved"))
+                suggestion = assessment.get("suggested_classification") or assessment["classification"]
+                label = html.escape(str(suggestion or "Unresolved"))
                 floor = html.escape(str(assessment["minimum_handling_classification"] or "Unresolved"))
                 scope = html.escape(str(assessment["scope"]["kind"]).replace("_", " "))
                 approved = assessment.get("approved_classification")
                 approved_text = (
                     f" · Approved {html.escape(approved)}"
-                    if approved and approved != assessment["classification"] else ""
+                    if approved else ""
                 )
                 rows = [
                     f"<li><b>{html.escape(finding['column_name'])}</b> · "
-                    f"{html.escape(str(finding['classification'] or 'Unresolved'))} · "
+                    f"{html.escape(str(finding.get('suggested_classification') or finding['classification'] or 'Unresolved'))} · "
                     f"{html.escape(finding['assessment_method'].replace('_', ' '))}"
                     + (" · Review required" if finding["human_review_required"] else "")
                     + (f"<br>Minimum handling {html.escape(str(finding['minimum_handling_classification']))}"
@@ -4308,7 +4309,7 @@ def widget_data_contract(
                 rows.extend(f"<li>{html.escape(str(item).replace('_', ' '))}</li>" for item in details)
                 review = " · Review required" if assessment["human_review_required"] else ""
                 sensitivity_output.value = (
-                    f"<p><b>{label}</b>{approved_text} · Minimum handling {floor} · {scope}{review}</p><ul>"
+                    f"<p><b>Suggested classification: {label}</b>{approved_text} · Minimum handling {floor} · {scope}{review}</p><ul>"
                     + "".join(rows) + "</ul>"
                 )
                 apply_treatment.disabled = selected_treatment() is None

@@ -241,7 +241,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 345 |
+| Live-critical dependencies | 347 |
 
 ### Release history
 
@@ -340,6 +340,7 @@ No related guides documented.
 <li><code>fabricops_kit.data_contract.scheduled_refresh.canonical_scheduled_refresh</code></li>
 <li><code>fabricops_kit.data_contract.scheduled_refresh.discover_scheduled_refresh</code></li>
 <li><code>fabricops_kit.data_contract.scheduled_refresh.normalize_scheduled_refresh</code></li>
+<li><code>fabricops_kit.data_contract.shared._ai_sample_evidence</code></li>
 <li><code>fabricops_kit.data_contract.shared._ai_usage_schema</code></li>
 <li><code>fabricops_kit.data_contract.shared._assessment_asset_filter</code></li>
 <li><code>fabricops_kit.data_contract.shared._assessment_contract_payload</code></li>
@@ -364,6 +365,7 @@ No related guides documented.
 <li><code>fabricops_kit.data_contract.shared.parse_ai_json</code></li>
 <li><code>fabricops_kit.data_contract.shared.row_dicts</code></li>
 <li><code>fabricops_kit.data_contract.shared.sensitive_data_treatments_for_type</code></li>
+<li><code>fabricops_kit.data_contract.shared.sensitivity_header_hint</code></li>
 <li><code>fabricops_kit.data_contract.shared.sensitivity_policy_fingerprint</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_definitions</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_source</code></li>
