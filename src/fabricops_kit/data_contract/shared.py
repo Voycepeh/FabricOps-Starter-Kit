@@ -2950,7 +2950,8 @@ def assess_sensitivity_profile(
             method = ("inherited" if classification == inherited else "deterministic") if classification else "inconclusive"
         if upstream.get("review"):
             flags.append(upstream["review"])
-        if header_hint and hint_rule.get("classification") in rank:
+        if (header_hint and hint_rule.get("classification") in rank
+                and (classification is None or rank[hint_rule["classification"]] > rank[classification])):
             flags.append("header_hint:" + header_hint)
         if not observed:
             flags.append("profile_evidence_unavailable")
@@ -3064,7 +3065,7 @@ def assess_sensitivity_profile(
                                  "human_review_required": True})
             continue
         findings.append({"code": "sensitive_combination", "categories": rule["categories"],
-                         "classification": rule["classification"], "human_review_required": True})
+                         "classification": rule["classification"], "human_review_required": False})
         matched_rules.append({key: value for key, value in rule.items() if key != "requirement"})
     dataset_rule = highest(rule["classification"] for rule in matched_rules)
     if len({rule["classification"] for rule in matched_rules}) > 1:
@@ -3072,11 +3073,12 @@ def assess_sensitivity_profile(
                          "classification": dataset_rule, "human_review_required": True})
     if sensitive_linkage is True:
         dataset_rule = highest((dataset_rule, policy["suspected_handling"]))
-        findings.append({"code": "identifiable_sensitive_information", "human_review_required": True})
+        findings.append({"code": "identifiable_sensitive_information", "human_review_required": False})
     group_columns = [name for name, column in columns.items() if column["category"] == "quasi_identifier"]
     if not single and len(group_columns) >= 2:
         if dataframe is None or not set(group_columns) <= set(dataframe.columns):
-            findings.append({"code": "joint_group_sizes_unverified", "human_review_required": True})
+            findings.append({"code": "joint_group_sizes_unverified",
+                             "columns": group_columns, "human_review_required": True})
         else:
             from pyspark.sql import functions as F
 
@@ -3138,6 +3140,8 @@ def assess_sensitivity_profile(
     floor = highest([
         assessed, approved_table, *(c["minimum_handling_classification"] for c in values),
         policy["suspected_handling"] if contract_has_treatment and not treatment_verified and not single else None,
+        policy["suspected_handling"] if any(f["code"] in {
+            "joint_group_sizes_unverified", "sensitive_linkage_unverified"} for f in findings) else None,
         policy["unresolved_handling"] if unresolved_current or incomplete_classification or approved.get("unavailable") else None,
         most_protective if approved_table is not None and approved_table not in rank else None,
     ])
@@ -3193,7 +3197,8 @@ def assess_sensitivity_profile(
     reasons = [
         *(f"dataset_rule:{finding['code']}" for finding in findings
           if finding["code"] in {"small_joint_groups", "sensitive_combination",
-                                 "identifiable_sensitive_information"}),
+                                 "identifiable_sensitive_information",
+                                 "joint_group_sizes_unverified", "sensitive_linkage_unverified"}),
         *(f"column:{column['column_name']}:{column['suggested_classification']}"
           for column in values
           if column["suggested_classification"] == suggestion),
