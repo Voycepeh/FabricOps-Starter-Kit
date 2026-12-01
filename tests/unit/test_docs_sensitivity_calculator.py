@@ -215,13 +215,16 @@ def test_teaching_examples_are_complete_and_not_executable_defaults():
     assert all("expected" not in case and case["lesson"] for case in cases)
 
 
-def test_static_guide_contains_every_grouped_teaching_case():
-    """No-JavaScript readers receive the same 58 examples and principles."""
+def test_static_guide_contains_curated_teaching_stories():
+    """The reader sees a concise subset; the full scenario library stays in the skill."""
     from html import unescape
     import re
     page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
     items = dict(re.findall(r'data-assessment-example="([^"]+)"><strong>(.*?)</strong>', page))
-    assert {key: unescape(title) for key, title in items.items()} == {case["id"]: case["title"] for case in SCENARIOS}
+    featured = {"C15", "C01", "C03", "C06", "T04", "T09", "T10", "S01", "T14", "T15"}
+    assert {key: unescape(title) for key, title in items.items()} == {
+        case["id"]: case["title"] for case in SCENARIOS if case["id"] in featured
+    }
     assert "not automatic rules or a classification answer key" in page
 
 
@@ -305,14 +308,25 @@ def test_docs_explanation_follows_assessment_and_teaching_cases_are_collapsible(
     assert page.index("data-sensitivity-calculator") < page.index('sensitivity-calculator__how')
     assert '<details class="sensitivity-calculator__examples">' in page
     assert page.index("Classification reference") > page.index('sensitivity-calculator__how')
-    assert "data-assessment-example=\"S02\"" in page
+    assert "data-assessment-example=\"S01\"" in page
 
 def test_all_teaching_examples_have_readable_stories():
     import re
     page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
     js = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
     stories = re.findall(r'<li data-assessment-example="([^"]+)"><strong>.*?</strong><p>(.*?)</p></li>', page)
-    assert len(stories) == 58
+    assert len(stories) == 10
     assert all(len(text) > 75 for _, text in stories)
     assert "exampleStories[example.id]" in js
-    assert "Explore 58 real-world classification stories" in page
+    assert "Explore 10 classification stories" in page
+
+def test_featured_stories_are_distinct_from_complete_test_library():
+    """The documentation is curated without pruning the maintained 58 regression scenarios."""
+    from fabricops_kit.data_contract.shared import load_sensitivity_assessment_skill
+    page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
+    script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
+    featured = {"C15", "C01", "C03", "C06", "T04", "T09", "T10", "S01", "T14", "T15"}
+    import re
+    assert set(re.findall(r'data-assessment-example="([^"]+)"', page)) == featured
+    assert 'featuredExamples.has(example.id)' in script
+    assert sum(len(group["examples"]) for group in load_sensitivity_assessment_skill()["groups"]) == 58
