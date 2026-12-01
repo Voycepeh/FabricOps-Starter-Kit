@@ -7872,8 +7872,9 @@ def _sensitivity_reasons(assessment):
         unknown = [c["column_name"] for c in columns if c.get("classification") is None]
         if unknown:
             noun = "column" if len(unknown) == 1 else "columns"
-            return [f"Classification is unresolved for {len(unknown)} {noun}: {names_text(unknown)}. "
-                    "The dataset cannot yet receive a conclusive classification."]
+            return [f"Precautionary suggestion: {assessment.get('suggested_classification') or 'Review'}; "
+                    f"{len(unknown)} {noun} need business context: {names_text(unknown)}. "
+                    "Confirm the categories before Governance approval."]
         return ["The available coverage and assessment findings do not establish a conclusive dataset classification."]
     reasons = []
     findings = assessment.get("dataset_findings") or []
@@ -7907,7 +7908,8 @@ def annotate_profile_sensitivity(presentations, assessment):
             reason = column.get("rationale") or "No assessment is available for this column."
             if column.get("human_review_required"):
                 reason += " Review required."
-            extra = (column.get("classification") or "Unresolved", column.get("approved_classification") or "Not assigned",
+            extra = (column.get("suggested_classification") or column.get("classification") or "Unresolved",
+                     column.get("approved_classification") or "Not assigned",
                      column.get("minimum_handling_classification") or "Unresolved", reason[:120])
             rows.append((*row[:1], *extra, *row[1:]))
         presentation["headers"] = [*presentation["headers"][:1], "Suggested classification", "Approved classification", "Minimum handling", "Assessment reason",
@@ -7957,7 +7959,7 @@ def _sensitivity_presentation(assessment):
         ".fops-sensitivity dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px 16px;margin:16px 0}"
         ".fops-sensitivity dt{color:#52627A}.fops-sensitivity dd{margin:0;font-weight:600}"
         ".fops-sensitivity li{margin:6px 0}</style>"
-        f"<h3>Suggested dataset classification: {text(assessment.get('classification'))}</h3>{reasons}"
+        f"<h3>Suggested dataset classification: {text(assessment.get('suggested_classification') or assessment.get('classification'))}</h3>{reasons}"
         f"<p><strong>{review}</strong> · Advisory assessment; does not change Data Contracts or apply treatments.</p>"
         f"<dl>{summary}</dl>{notes_html}</section>"
     )
@@ -7971,7 +7973,7 @@ def display_sensitivity_assessment(assessment):
         ip.display(ip.HTML(_sensitivity_presentation(assessment)))
     except Exception:
         print("Data Sensitivity Assessment · "
-              f"Classification: {assessment.get('classification') or 'Unresolved'} · "
+              f"Suggested classification: {assessment.get('suggested_classification') or assessment.get('classification') or 'Unresolved'} · "
               f"Minimum handling: {assessment.get('minimum_handling_classification') or 'Unresolved'} · "
               f"Review required: {assessment.get('human_review_required')}")
         print('Formatted display unavailable. Full findings are in result["sensitivity_assessment"].')
