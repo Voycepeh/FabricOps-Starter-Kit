@@ -590,7 +590,7 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
             raise ValueError("A sensitivity category requires a configured classification and optional Boolean indicators.")
         if "requirement" in rule:
             categories[name] = {**rule, "requirement": _sensitivity_rule_requirement(rule["requirement"])}
-    detectors = settings.get("detectors", ["email", "phone", "payment_card"])
+    detectors = settings.get("detectors", ["email", "phone", "payment_card", "nric_fin"])
     if (not isinstance(detectors, (tuple, list)) or not all(isinstance(value, str) for value in detectors)
             or len(set(detectors)) != len(detectors)
             or set(detectors) - {"email", "phone", "payment_card", "nric_fin"}):
