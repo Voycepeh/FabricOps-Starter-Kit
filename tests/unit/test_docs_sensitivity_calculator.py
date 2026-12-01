@@ -236,6 +236,7 @@ def test_policy_guide_examples_follow_configured_levels(monkeypatch):
     assert payload["ruleExamples"]["Secret"] == ["Name contains token: embargo"]
 
 
+# Keep the public example UI aligned with the authoritative Data Contract review flow.
 def test_calculator_readability_separates_assessed_from_handling():
     """Keep provisional classifications distinct from protective handling."""
     page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
