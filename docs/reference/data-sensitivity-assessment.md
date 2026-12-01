@@ -1,58 +1,52 @@
 # Data Sensitivity and Classification
 
-FabricOps proposes one of **three classifications**: Unclassified, Restricted or Confidential. It separates a **suggested classification** from the **minimum handling required while evidence is uncertain**. Only a Data Steward can approve a classification through a Data Contract in 01 Governance.
-
-## Try the classification calculator
-
-Upload a CSV or choose a scenario. **Column-name hints are not confirmed classifications**: review the suggested business category under **Refine assessment**. The calculator uses FabricOps default rules and keeps uploaded data in your browser.
+FabricOps has **three classifications**. Try the deterministic rules on your own CSV or one of the seeded demos. Results are suggestions until a Data Steward approves them in a Data Contract.
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
-  <h3 id="sensitivity-policy-guide">The three classification levels</h3>
+  <h2 id="sensitivity-policy-guide">Three classifications</h2>
   <table class="sensitivity-calculator__table" aria-labelledby="sensitivity-policy-guide" data-policy-guide hidden>
     <thead><tr><th scope="col">Classification</th><th scope="col">Meaning</th></tr></thead>
     <tbody></tbody>
   </table>
-  <p role="status"></p>
+  <h2>Try an assessment</h2>
+  <p>Upload your CSV or choose a seeded demo. The result and data preview appear below.</p>
   <form>
     <div class="sensitivity-calculator__source-options">
       <div class="sensitivity-calculator__source">
-        <label for="sensitivity-dataset-file">Upload a CSV dataset</label>
+        <label for="sensitivity-dataset-file">Upload a CSV</label>
         <div>
           <input id="sensitivity-dataset-file" type="file" accept=".csv,text/csv" aria-describedby="sensitivity-file-help" data-dataset-file>
           <small id="sensitivity-file-help">UTF-8 CSV with headers, up to 2 MB and 500 columns.</small>
         </div>
       </div>
       <div class="sensitivity-calculator__source">
-        <label for="sensitivity-scenario">Try a scenario</label>
+        <label for="sensitivity-scenario">Or use a seeded demo</label>
         <div>
           <div class="sensitivity-calculator__scenario-picker">
             <select id="sensitivity-scenario" data-scenario aria-describedby="sensitivity-scenario-help" disabled>
               <option value="">Loading scenarios…</option>
             </select>
-            <button type="button" class="md-button" data-load-scenario disabled>Load and assess</button>
           </div>
-          <small id="sensitivity-scenario-help">58 column, dataset, and Spark scenarios.</small>
+          <small id="sensitivity-scenario-help">Select a demo to assess it immediately.</small>
         </div>
       </div>
     </div>
+    <p role="status" class="sensitivity-calculator__status" aria-live="polite"></p>
     <section class="sensitivity-calculator__assessment" aria-labelledby="sensitivity-assessment-title" data-calculator-inputs tabindex="-1" hidden>
       <header class="sensitivity-calculator__assessment-header">
         <h3 id="sensitivity-assessment-title" data-profile-name></h3>
-        <button type="button" class="md-button" aria-expanded="false" aria-controls="sensitivity-editor" data-refine>Refine assessment</button>
       </header>
       <div data-handling-summary hidden></div>
       <p class="sensitivity-calculator__spark-reference" data-spark-reference hidden></p>
       <div class="sensitivity-calculator__workspace">
         <section class="sensitivity-calculator__sample" aria-labelledby="sensitivity-sample-title" data-sample-data hidden>
-          <h4 id="sensitivity-sample-title">Example rows</h4>
+          <h4 id="sensitivity-sample-title">Data preview</h4>
+          <p class="sensitivity-calculator__preview-note">First 10 rows shown. The assessment checks the full uploaded CSV.</p>
           <div class="sensitivity-calculator__sample-table" data-sample-rows></div>
-          <details>
-            <summary>View the example CSV</summary>
-            <pre><code></code></pre>
-          </details>
         </section>
         <div data-results hidden></div>
       </div>
+      <button type="button" class="md-button sensitivity-calculator__refine" aria-expanded="false" aria-controls="sensitivity-editor" data-refine>Review or adjust categories</button>
       <section class="sensitivity-calculator__editor" id="sensitivity-editor" aria-labelledby="sensitivity-editor-title" data-editor hidden>
         <h4 id="sensitivity-editor-title" tabindex="-1">Refine assessment</h4>
         <p>Edit column descriptions and categories, or supply your own data dictionary.</p>
@@ -81,50 +75,21 @@ Upload a CSV or choose a scenario. **Column-name hints are not confirmed classif
         </div>
       </section>
     </section>
-    <section class="sensitivity-calculator__showcase" aria-labelledby="sensitivity-showcase-title" aria-roledescription="carousel" data-scenario-showcase>
-      <div class="sensitivity-calculator__showcase-header">
-        <h3 id="sensitivity-showcase-title">Examples under the default policy</h3>
-        <div class="sensitivity-calculator__showcase-nav" data-showcase-nav hidden>
-          <button type="button" class="md-button" aria-label="Previous example" data-showcase-previous>Previous</button>
-          <span aria-live="polite" aria-atomic="true" data-showcase-position>1 of 3</span>
-          <button type="button" class="md-button" aria-label="Next example" data-showcase-next>Next</button>
-        </div>
-      </div>
-      <figure data-slide>
-        <img src="../../assets/sensitivity/email-signal.svg" width="720" height="288" alt="Three example.org email addresses flag possible PII. Suggested handling is Confidential pending review of their business use.">
-        <figcaption>
-          <strong>Email with unknown business use</strong>
-          <p>If these are work addresses, choose <strong>Business contact</strong> and reassess.</p>
-          <button type="button" class="md-button" data-showcase-scenario="C07" hidden>Try email example</button>
-        </figcaption>
-      </figure>
-      <figure data-slide hidden>
-        <img src="../../assets/sensitivity/linked-salary.svg" width="720" height="288" loading="lazy" alt="Three staff numbers are paired with salary bands. Each column is Restricted, and the confirmed linkage makes the dataset Confidential.">
-        <figcaption>
-          <strong>Staff numbers linked to salary bands</strong>
-          <p>Set linkage to <strong>Unknown</strong> to see how an unverified connection changes the result.</p>
-          <button type="button" class="md-button" data-showcase-scenario="T04" hidden>Try linkage example</button>
-        </figcaption>
-      </figure>
-      <figure data-slide hidden>
-        <img src="../../assets/sensitivity/public-sample.svg" width="720" height="288" loading="lazy" alt="The sample contains a campus map, library hours, and a visitor guide. The sampled column is Unclassified. Review the full dataset and use Restricted handling in the meantime.">
-        <figcaption>
-          <strong>Three public titles from a larger table</strong>
-          <p>Compare the sampled column’s suggested handling with the dataset recommendation.</p>
-          <button type="button" class="md-button" data-showcase-scenario="T12" hidden>Try sampled data example</button>
-        </figcaption>
-      </figure>
-      <small>The calculator assesses the synthetic rows shown here.</small>
-    </section>
   </form>
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
 
 
 
-A data dictionary can supply the business category and meaning of each column. Under **Refine assessment**, upload a CSV with `column_name`, `description` and optional `category`, or a JSON dictionary. The **Download review brief** button shares unresolved findings without column names or values.
+**How to read the result:** The *classification* is what the available evidence supports. *Minimum handling* may be stricter when sensitive data is suspected or the classification is unresolved. Column-name hints alone do not establish a business category.
 
-## How FabricOps classifies data
+<details class="sensitivity-calculator__methodology" markdown="1">
+<summary>How the rules work in FabricOps</summary>
+
+
+Under **Review or adjust categories**, optionally supply business definitions using a data dictionary or edit categories directly. The **Download review brief** button shares unresolved findings without column names or values.
+
+#### How FabricOps classifies data
 
 | Evidence | What the rule actually does |
 | --- | --- |
@@ -134,7 +99,7 @@ A data dictionary can supply the business category and meaning of each column. U
 
 **Unclassified is not the default for data with no detected PII.** A category indicating authorised public release or an applicable approved classification is needed.
 
-### What gets inspected?
+#### What gets inspected?
 
 | Check | Calculator (uploaded CSV) | Standard Read / Write |
 | --- | --- | --- |
@@ -147,11 +112,11 @@ A data dictionary can supply the business category and meaning of each column. U
 
 **Dataset rules:** The dataset inherits the most protective applicable column classification and may be raised by combinations or confirmed sensitive linkage. Low coverage or contradictory observations require review. The results show *assessed classification*, *minimum handling* and *why* separately.
 
-## Assessment in Fabric { #how-fabricops-assesses-a-column }
+#### Assessment in Fabric { #how-fabricops-assesses-a-column }
 
 `orchestrate_read()` and `orchestrate_write()` show advisory classifications from their existing standard profiling evidence, **without an additional source scan or AI call**. Persistent runs retain them in `METADATA_PIPELINE_RUN.profiling[].sensitivity_assessment`; Dry Runs keep them in-session.
 
-### Assess a table or file from a notebook
+#### Assess a table or file from a notebook
 
 ```python
 from fabricops_kit import profile_table
@@ -165,12 +130,14 @@ assessment = result["sensitivity_assessment"]
 
 For files, replace `schema` and `table_name` with `relative_path` and `file_format`. Supply business categories through `sensitivity_options={"column_definitions": ...}`. Opt into a full supplied-DataFrame value check with `scan_values=True`. AI suggestions require a separately approved endpoint and explicit opt-in.
 
-### Change the shared policy in Fabric
+#### Change the shared policy in Fabric
 
 In **01 Governance → Sensitivity Settings**, draft a category or combination rule, **Test rule** against profile evidence, then **Publish tested policy**. This browser calculator always uses the package defaults rather than your organization's published settings.
 
-## Review treatment before release { #assess-treat-and-review }
+#### Review treatment before release { #assess-treat-and-review }
 
 In **Columns → Data Sensitivity Assessment** in the Data Contract widget, confirm the business category, value evidence, PII/linkage context and any unresolved findings. Select **Stage assessed classification** for Data Steward review. An automated suggestion never becomes approved merely because it was detected.
 
 If lowering protection is appropriate, apply a [sensitive data treatment](sensitive-data-treatments.md), reassess the **actual transformed output**, and obtain Governance approval before wider release. See [Author and freeze a Data Contract](../guided-demo/03-author-and-freeze-data-contract.md).
+
+</details>
