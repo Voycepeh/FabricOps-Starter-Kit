@@ -205,7 +205,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 341 |
+| Live-critical dependencies | 342 |
 
 ### Release history
 
@@ -328,6 +328,7 @@ No related guides documented.
 <li><code>fabricops_kit.data_contract.shared.invoke_assessment_ai</code></li>
 <li><code>fabricops_kit.data_contract.shared.invoke_fabric_ai</code></li>
 <li><code>fabricops_kit.data_contract.shared.load_profile_sample</code></li>
+<li><code>fabricops_kit.data_contract.shared.load_sensitivity_assessment_skill</code></li>
 <li><code>fabricops_kit.data_contract.shared.normalize_guardrail_action</code></li>
 <li><code>fabricops_kit.data_contract.shared.parse_ai_json</code></li>
 <li><code>fabricops_kit.data_contract.shared.row_dicts</code></li>

@@ -47,6 +47,9 @@ docs = [
 package-dir = {"" = "src"}
 include-package-data = true
 
+[tool.setuptools.package-data]
+"fabricops_kit.data_contract" = ["skills/sensitivity_assessment/*.md", "skills/sensitivity_assessment/*.json"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

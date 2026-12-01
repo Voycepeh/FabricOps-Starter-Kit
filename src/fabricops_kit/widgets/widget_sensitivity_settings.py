@@ -139,7 +139,9 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         changes.value = (f"<p>Published version {revision} · Draft: {added} added, {edited} edited, {removed} deleted."
             + (" Classification levels changed (least to most protective): "
                + escape(" → ".join(draft_policy.classification_levels)) + "." if level_changes else "") + "</p>")
-        items = [widgets.HTML("<p>Each rule explains when it applies and which classification it suggests.</p>")]
+        items = [widgets.HTML("<p>These rules express organization-specific Governance requirements. "
+            "The AI assessment skill uses teaching examples to reason about unfamiliar data; examples are not rules.</p>"
+            + ("<p>No organization-specific rules have been added.</p>" if not current else ""))]
         for rule in current.values():
             caption = widgets.HTML(f"<b>{escape(rule['name'])}</b><br>"
                 f"{escape(sensitivity_rule_description(rule, draft_policy.sensitivity_assessment['small_group_minimum']))}"
@@ -184,8 +186,8 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         signal.value = rule["signal_type"] if rule else "column_name"
         matcher.value = rule["match_type"] if rule else "contains_token"
         terms.value = ", ".join(rule["terms"]) if rule else ""
-        for key, choice in condition_choices.items():
-            choice.value = bool(rule and key in rule["terms"])
+        for condition, choice in condition_choices.items():
+            choice.value = bool(rule and condition in rule["terms"])
         explanation.value = rule["explanation"] if rule else ""
         enabled.value = rule["enabled"] if rule else True
         if rule:
@@ -278,7 +280,7 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         nonlocal draft_policy
         values = json.loads(legacy.value)
         if not isinstance(values, dict) or set(values) != {"categories", "combinations"}:
-            raise ValueError("Keep the retained categories and combinations objects.")
+            raise ValueError("Keep the explicit categories and combinations objects.")
         draft_policy = replace(draft_policy, sensitivity_assessment={**draft_policy.sensitivity_assessment,
             **values, "include_default_categories": False})
         refresh()
@@ -421,7 +423,7 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         shared.form_section(widgets, title="Classification levels (least to most protective)", children=[
             shared.form_grid(widgets, [level, level_name]), level_description,
             shared.action_row(widgets, [level_add, level_save, up, down]), reviewed, migration, retire]),
-        shared.form_section(widgets, title="Legacy policy and optional AI", children=[legacy, apply_legacy, mappings,
+        shared.form_section(widgets, title="Category requirements and optional AI", children=[legacy, apply_legacy, mappings,
             allow_ai, confirm_reset, reset])])
     rulebook = shared.form_section(widgets, title="Rulebook", children=[changes, rows,
         shared.action_row(widgets, [new, describe, import_button])])

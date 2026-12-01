@@ -259,3 +259,21 @@ def test_scheduler_carries_advisory_into_the_standard_run_event(assessment_runti
         assert any(item.get("sensitivity_assessment") == event["sensitivity_assessment"] for item in persisted[-1])
     assert decode_metadata_row("METADATA_PIPELINE_RUN", {
         "run_schema_version": 4, "profiling": [event]})["profiling"][0]["sensitivity_assessment"] == event["sensitivity_assessment"]
+
+
+def test_prior_algorithm_assessment_remains_readable_but_is_not_reused(assessment_runtime):
+    """A policy hash alone cannot authorize reuse across assessment algorithms."""
+    context, _contract, assess, previous = assessment_runtime
+    first = shared.assess_pipeline_profile(profile_result(), context=context)
+    retained = deepcopy(first["sensitivity_assessment_provenance"])
+    retained["version"] = 1
+    record = {"run_schema_version": 4, "profiling": [{"context_key": "context", "activity": "standard",
+        "status": "passed", "sensitivity_assessment": retained}]}
+    decoded = decode_metadata_row("METADATA_PIPELINE_RUN", record)
+    assert decoded["profiling"][0]["sensitivity_assessment"]["version"] == 1
+    context["execution_plan"].evidence.clear()
+    previous.return_value = retained
+    again = shared.assess_pipeline_profile(profile_result(snapshot="current"), context=context)
+    assert assess.call_count == 2
+    assert again["sensitivity_assessment_provenance"]["version"] == 2
+    assert again["sensitivity_assessment_provenance"]["status"] == "assessed"

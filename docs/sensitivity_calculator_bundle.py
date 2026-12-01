@@ -16,7 +16,7 @@ def on_post_build(config):
     defaults = run_path(str(browser_source))["default_policy_payload"]()
     output.with_name("sensitivity-policy.json").write_text(json.dumps(defaults), encoding="utf-8")
     with ZipFile(output, "w", ZIP_DEFLATED) as bundle:
-        for source in sorted(package.rglob("*.py")):
+        for source in sorted(path for path in package.rglob("*") if path.suffix in {".py", ".md", ".json"}):
             bundle.write(source, source.relative_to(root).as_posix())
         bundle.write(root / "pyproject.toml", "pyproject.toml")
         bundle.write(browser_source, "sensitivity_calculator.py")

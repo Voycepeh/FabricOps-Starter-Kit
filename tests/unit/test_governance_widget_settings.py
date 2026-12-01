@@ -56,10 +56,10 @@ def test_published_policy_takes_precedence_with_an_explicit_reset(monkeypatch):
     assert run()["classification"] == "Confidential"
     assert run()["policy_source"] == "notebook"
     state["row"] = {"revision": 2, "settings": config.sensitivity_policy_settings(GovernanceConfig())}
-    assert run()["classification"] == "Restricted"
+    assert run()["classification"] is None
     assert run()["policy_version"] == 2
     state["row"] = {"revision": 3, "settings": None}
-    assert run()["classification"] == "Restricted"
+    assert run()["classification"] is None
     assert run()["policy_source"] == "default"
     calls = read.call_count
     assert run(policy_override=legacy)["classification"] == "Confidential"

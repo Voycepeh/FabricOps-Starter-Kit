@@ -42,7 +42,8 @@ def test_opt_in_adds_assessment_without_reprofiling(monkeypatch):
     execute.assert_called_once()
     assess.assert_called_once()
     assert result["profile"] is profile["profile"]
-    assert result["sensitivity_assessment"]["classification"] == "Confidential"
+    assert result["sensitivity_assessment"]["classification"] is None
+    assert result["sensitivity_assessment"]["human_review_required"]
     assert execute.call_args.kwargs["include_presentation"] is True
     assert execute.call_args.kwargs["verbose"] is False
     display_assessment.assert_called_once_with(result["sensitivity_assessment"])
@@ -140,7 +141,7 @@ def test_dataset_summary_precedes_the_annotated_statistical_table(monkeypatch):
     result = profile_table(dataframe=Mock(), assess_sensitivity=True,
                            sensitivity_options={"column_definitions": {"salary": {"category": "payroll"}}})
     assert events == ["summary", "table"]
-    assert preview["rows"][0][1] == "Confidential"
+    assert preview["rows"][0][1] == "Needs review"
     assert preview["rows"][0][-1] == "25"
     assert result["profile"] == [{"COLUMN_NAME": "salary", "DATA_TYPE": "double"}]
 

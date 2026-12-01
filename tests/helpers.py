@@ -206,3 +206,21 @@ def metadata_schema_050(table_name: str):
     snapshot = json.loads((Path(__file__).parent / 'fixtures' / 'metadata_schema_0_5_0.json').read_text())
     return build_metadata_schema(table_name, [(name, {'bigint': 'long', 'int': 'integer'}.get(kind, kind), nullable)
         for name, kind, nullable in snapshot['tables'][table_name]])
+
+
+def explicit_sensitivity_policy(*, include_signal_rules=False, **settings):
+    """Configure former examples as explicit rules only for policy regression tests."""
+    import json
+    from pathlib import Path
+
+    examples = json.loads((Path(__file__).parent / "fixtures" / "explicit_sensitivity_policy.json").read_text())
+    cases = [item for group in examples["groups"] for item in group["examples"]]
+    categories = {item["illustration"]["category"]: {key: value for key, value in item["illustration"].items()
+        if key != "category"} for item in cases if item["kind"] == "category"}
+    categories.update(settings.pop("categories", {}))
+    return {
+        "categories": categories,
+        "rules": [item["illustration"] for item in cases if item["kind"] == "rule"] if include_signal_rules else [],
+        "combinations": [item["illustration"] for item in cases if item["kind"] == "combination"],
+        **settings,
+    }

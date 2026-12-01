@@ -7711,7 +7711,7 @@ def _format_value(value, kind):
 
 
 # Increment when assessment semantics change so old advisory results cannot be reused.
-SENSITIVITY_ASSESSMENT_VERSION = 1
+SENSITIVITY_ASSESSMENT_VERSION = 2
 
 
 def _sensitivity_evidence_hash(result, rows, contract, policy_fingerprint):

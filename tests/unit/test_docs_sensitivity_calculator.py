@@ -9,11 +9,13 @@ import pytest
 
 from docs._tools.sensitivity_calculator import handle_message
 from fabricops_kit import GovernanceConfig
+from fabricops_kit.data_contract.shared import load_sensitivity_assessment_skill
 from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 
 
 ASSETS = Path(__file__).resolve().parents[2] / "docs" / "assets"
-SCENARIOS = json.loads((ASSETS / "sensitivity-scenarios.json").read_text())
+SCENARIOS = sorted([{**case, "definitions": case["column_definitions"], **case["context"]}
+    for group in load_sensitivity_assessment_skill()["groups"] for case in group["examples"]], key=lambda case: case["id"])
 
 
 def _message(**request):
@@ -32,7 +34,7 @@ def test_calculator_uses_seeded_policy_for_all_requests():
     request = {"action": "assess", "profile": loaded["profile"], "definitions": scenario["definitions"],
                "sensitiveLinkage": scenario["sensitiveLinkage"]}
     default = _message(**request)
-    assert default["classification"] == "Confidential"
+    assert default["classification"] == "Confidential"  # Explicitly confirmed sensitive linkage, not a category matcher.
     assert _message(**request, policy='{"sensitivity_assessment":{"combinations":[]}}') == default
 
 
@@ -42,7 +44,7 @@ def test_standard_profile_does_not_add_a_full_value_detector_scan():
     assert "frequency_profile" not in loaded["profile"]
     assert loaded["definitions"] == {}
     result = _message(action="assess", profile=loaded["profile"], definitions={})
-    assert result["suggested_classification"] == "Confidential"
+    assert result["suggested_classification"] == "Restricted"
     remarks = result["columns"][1]
     assert remarks["classification"] is None
     assert remarks["minimum_handling_classification"] == "Restricted"
@@ -51,7 +53,7 @@ def test_standard_profile_does_not_add_a_full_value_detector_scan():
 
 
 @pytest.mark.parametrize("header,handling", [
-    ("monthly_salary", "Confidential"), ("work_email", "Restricted"), ("c_014", "Restricted"),
+    ("monthly_salary", "Restricted"), ("work_email", "Restricted"), ("c_014", "Restricted"),
 ])
 def test_uploaded_names_use_only_the_shared_rulebook(header, handling):
     """Do not keep a separate calculator-only header/category inference path."""
@@ -87,19 +89,20 @@ def test_policy_guide_and_choices_are_seeded():
     assert "Restricted" in dict(policy["policyGuide"])["Unclear business use"]
     default = GovernanceConfig()
     assert policy["classificationLevels"] == list(default.classification_levels)
-    assert policy["categoryCodes"] == list(default.sensitivity_assessment["categories"])
+    assert sum(len(group["examples"]) for group in policy["exampleGroups"]) == 58
 
 
 def test_library_includes_each_validation_case_and_all_default_categories():
     """Keep the selectable library complete and categories covered."""
-    assert [case["id"] for case in SCENARIOS] == [
+    assert {case["id"] for case in SCENARIOS} == {
         *(f"C{number:02}" for number in range(1, 39)),
         *(f"T{number:02}" for number in range(1, 19)),
         "S01", "S02",
-    ]
+    }
     categories = {definition["category"] for case in SCENARIOS
                   for definition in case["definitions"].values() if "category" in definition}
-    assert set(GovernanceConfig().sensitivity_assessment["categories"]) == categories
+    assert len(categories) == 32
+    assert GovernanceConfig().sensitivity_assessment["categories"] == {}
 
 
 @pytest.mark.parametrize("case", SCENARIOS, ids=[case["id"] for case in SCENARIOS])
@@ -110,24 +113,21 @@ def test_selectable_scenario_matches_browser_result(case):
                       sensitiveLinkage=case.get("sensitiveLinkage"))
     records = list(csv.reader(io.StringIO(case["csv"])))
     assert loaded["exampleRows"] == records[1:]
-    assert result["classification"] == case["expected"]["classification"]
-    assert result["minimum_handling_classification"] == case["expected"]["handling"]
-    if "spark" in case:
-        assert result["human_review_required"]
-        assert result["dataset_findings"][0]["code"] == "joint_group_sizes_unverified"
+    assert result["classification"] == ("Confidential" if case.get("sensitiveLinkage") is True else None)
+    assert result["human_review_required"]
+    assert result["ai_status"] == "disabled"
+    assert all(column["deterministic_classification"] is None for column in result["columns"])
 
 
-@pytest.mark.parametrize("case", [case for case in SCENARIOS if "spark" in case], ids=["S01", "S02"])
-def test_scenario_spark_reference_matches_fabricops(case, spark_session):
-    """Check that the displayed Spark reference comes from the same engine."""
-    spark = case["spark"]
+@pytest.mark.parametrize("case", [case for case in SCENARIOS if case["id"].startswith("S")], ids=["S01", "S02"])
+def test_teaching_categories_do_not_trigger_a_distributed_group_scan(case, spark_session):
+    """A teaching example must not become an implicit policy or source scan."""
     columns, *rows = csv.reader(io.StringIO(case["csv"]))
     dataframe = spark_session.createDataFrame(rows, columns)
-    result = assess_sensitivity_profile(
-        _load_scenario(case)["profile"], column_definitions=case["definitions"], dataframe=dataframe,
-    )
-    assert result["classification"] == spark["expected"]["classification"]
-    assert result["minimum_handling_classification"] == spark["expected"]["handling"]
+    result = assess_sensitivity_profile(_load_scenario(case)["profile"],
+        column_definitions=case["definitions"], dataframe=dataframe)
+    assert result["classification"] is None
+    assert not any(finding["code"] in {"small_joint_groups", "sensitive_combination"} for finding in result["dataset_findings"])
 
 
 @pytest.mark.parametrize("case_id", ["C07", "T04", "T12"])
@@ -187,7 +187,8 @@ def test_named_datasets_show_complete_rows_column_classifications_and_overall_re
     for column in result["columns"]:
         assert dataset["definitions"][column["column_name"]]["description"]
         assert column["suggested_classification"] and column["rationale"]
-    assert (result["classification"], result["suggested_classification"]) == DATASET_EXPECTATIONS[dataset["id"]]
+    assert result["classification"] == ("Confidential" if dataset["sensitiveLinkage"] else None)
+    assert result["human_review_required"]
     assert result["suggestion_reasons"]
     assert {item["id"] for item in DATASETS} == set(DATASET_EXPECTATIONS)
     assert len(SCENARIOS) == 58  # Retained engine regression cases are not the dataset picker.
@@ -203,47 +204,25 @@ def test_calculator_points_to_contract_review_without_a_refinement_workflow():
         assert removed not in page and removed not in script
 
 
-def test_policy_guide_defaults_follow_configured_levels(monkeypatch):
-    """Show complete defaults for arbitrary configured classification labels."""
-    from docs._tools import sensitivity_calculator as calculator
-    custom = GovernanceConfig().with_classification_levels({**GovernanceConfig().classification_levels,
-        "Secret": "Additional organizational controls"})
-    custom = custom.with_sensitivity_rule({"name": "Embargoed material", "signal_type": "column_name",
-        "match_type": "contains_token", "terms": ["embargo"], "suggested_classification": "Secret",
-        "explanation": "Review the embargo before release."}, requirement="Protect embargoed material")
-    monkeypatch.setattr(calculator, "DEFAULT", custom)
-    payload = calculator.default_policy_payload()
-    assert list(payload["defaultRules"]) == list(custom.classification_levels)
-    assert payload["defaultRules"]["Secret"]["rules"][-1]["terms"] == ["embargo"]
-    assert payload["defaultRules"]["Secret"]["categories"] == []
-
-
-def test_policy_guide_includes_every_default_rule_category_and_combination():
-    """Do not truncate categories or omit value/dataset/legacy protections."""
-    from docs._tools.sensitivity_calculator import default_policy_payload
-    policy = GovernanceConfig().sensitivity_assessment
-    groups = default_policy_payload()["defaultRules"].values()
-    assert [rule for group in groups for rule in group["rules"]] == sorted(
-        policy["rules"], key=lambda rule: list(GovernanceConfig().classification_levels).index(rule["suggested_classification"]))
-    assert {category for group in groups for category in group["categories"]} == set(policy["categories"])
-    assert [rule for group in groups for rule in group["combinations"]] == policy["combinations"]
-    assert {floor for group in groups for floor in group["handlingFloors"]} == {
-        "Missing or ambiguous evidence", "Possible sensitive findings"}
-
-
-def test_static_default_guide_has_the_same_readable_rules_as_the_live_guide():
-    """A script failure must not leave readers with stale technical definitions."""
-    from html import unescape
-    import re
+def test_teaching_examples_are_complete_and_not_executable_defaults():
+    """All 58 cases remain readable while defaults impose no category/name mapping."""
     from docs._tools.sensitivity_calculator import default_policy_payload
     policy = default_policy_payload()
+    cases = [case for group in policy["exampleGroups"] for case in group["examples"]]
+    assert len(cases) == len({case["id"] for case in cases}) == 58
+    defaults = GovernanceConfig().sensitivity_assessment
+    assert defaults["rules"] == [] and defaults["categories"] == {} and defaults["combinations"] == []
+    assert all("expected" not in case and case["lesson"] for case in cases)
+
+
+def test_static_guide_contains_every_grouped_teaching_case():
+    """No-JavaScript readers receive the same 58 examples and principles."""
+    from html import unescape
+    import re
     page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
-    rules = dict(re.findall(r'data-default-rule="([^"]+)">([^<]+)</li>', page))
-    assert {key: unescape(value) for key, value in rules.items()} == policy["ruleDescriptions"]
-    assert set(re.findall(r'<strong data-default-category="([^"]+)">', page)) == set(policy["categoryCodes"])
-    for jargon in ("Known business categories:", "Retained category combination:", "Value detector:",
-                   "Dataset risk signal:", "Column name contains token:", ": minimum handling."):
-        assert jargon not in page
+    items = dict(re.findall(r'data-assessment-example="([^"]+)"><strong>(.*?)</strong>', page))
+    assert {key: unescape(title) for key, title in items.items()} == {case["id"]: case["title"] for case in SCENARIOS}
+    assert "not automatic rules or a classification answer key" in page
 
 
 @pytest.mark.parametrize("dataset", DATASETS, ids=lambda dataset: dataset["id"])

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from fabricops_kit import GovernanceConfig
+from tests.helpers import explicit_sensitivity_policy
 from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 from fabricops_kit.data_contract import shared
 from fabricops_kit.pipeline import shared as pipeline
@@ -19,6 +20,9 @@ def _profile(*names, **values):
 
 
 def _context(**options):
+    """Use an explicitly authored example policy for policy-enforcement regressions."""
+    if "classification_levels" not in options:
+        options["sensitivity_assessment"] = explicit_sensitivity_policy(**options.get("sensitivity_assessment", {}))
     return {"scope_workspace_id": "dev", "config": SimpleNamespace(
         governance_config=GovernanceConfig(**options))}
 
@@ -77,8 +81,7 @@ def test_conditional_treatments_for_nonpersonal_sensitive_information(target, ex
     """Non-personal Confidential material can need treatment when lowering the target."""
     value = assess_sensitivity_profile(
         _profile("exam"), column_definitions={"exam": {"category": "examination_material"}},
-        target_classification=target,
-    )
+        target_classification=target, context=_context())
     assert value["classification"] == "Confidential"
     assert value["contains_personal_data"] is False and value["contains_sensitive_data"] is True
     assert bool(value["recommended_treatments"]) is expected
@@ -97,8 +100,7 @@ def test_pattern_positive_is_precautionary_and_excluded_from_result():
     assert value["recommended_treatments"] == []
     business = assess_sensitivity_profile(
         _profile("contact", MIN_VALUE=evidence),
-        column_definitions={"contact": {"category": "business_contact"}},
-    )
+        column_definitions={"contact": {"category": "business_contact"}}, context=_context())
     assert business["classification"] == business["minimum_handling_classification"] == "Restricted"
 
 
@@ -112,7 +114,7 @@ def test_draft_category_cannot_lower_approved_labels(monkeypatch):
     })
     result = assess_sensitivity_profile(_profile("amount"), column_definitions={
         "amount": {"description": "New draft", "category": "internal_budget"},
-    })
+    }, context=_context())
     assert result["classification"] == "Confidential"
     assert result["columns"][0]["approved_classification"] == "Confidential"
     assert "conflicting_classification" in result["columns"][0]["evidence"]
@@ -124,8 +126,7 @@ def test_ai_is_one_sanitised_validated_request(monkeypatch):
 
     def invoke(prompt, **_):
         calls.append(prompt)
-        return ('{"columns":[{"ref":"c0","classification":"Unclassified","personal":null}],'
-                '"dataset_classification":null}')
+        return ('{"columns": [{"ref": "c0", "classification": "Unclassified", "personal": null, "rationale": "Review the business meaning of this column.", "sensitive": null}, {"ref": "c1", "classification": null, "personal": null, "sensitive": null, "rationale": "Business meaning is not established."}], "dataset_classification": null, "dataset_rationale": "Review the supplied evidence and unresolved business meaning."}')
 
     monkeypatch.setattr(shared, "invoke_fabric_ai", invoke)
     context = _context(ai_enrichment={"enabled": True, "sensitive_data_prompt": "Generic policy"},
@@ -141,21 +142,26 @@ def test_ai_is_one_sanitised_validated_request(monkeypatch):
     assert result["human_review_required"]
 
 
-def test_ai_skips_resolved_business_categories(monkeypatch):
-    """Keep deterministically resolved datasets on the local path."""
-    monkeypatch.setattr(shared, "invoke_fabric_ai", lambda *_a, **_k: pytest.fail("AI ran on resolved data"))
+def test_explicit_ai_reviews_resolved_columns_for_combined_disclosure(monkeypatch):
+    """Resolved individual categories must not hide combined risk from requested AI."""
+    import json
+    calls = []
+    def invoke(prompt, **_):
+        calls.append(prompt)
+        return json.dumps({"columns": [{"ref": f"c{i}", "classification": "Restricted", "personal": None,
+            "sensitive": None, "rationale": "Apply the explicit requirement."} for i in range(2)],
+            "dataset_classification": "Confidential", "dataset_rationale": "Combining c0 and c1 needs additional review."})
+    monkeypatch.setattr(shared, "invoke_fabric_ai", invoke)
     context = _context(ai_enrichment={"enabled": True}, sensitivity_assessment={"ai_endpoint_approved": True})
-    profile = _profile("contact", "budget")
-    profile["profile"][0]["MIN_VALUE"] = "team@example.test"
-    resolved = assess_sensitivity_profile(profile,
-                                       column_definitions={"contact": {"category": "business_contact"},
-                                                           "budget": {"category": "internal_budget"}},
-                                       use_ai=True, context=context)
-    assert resolved["ai_status"] == "not_needed"
-    assert resolved["minimum_handling_classification"] == "Restricted"
+    result = assess_sensitivity_profile(_profile("contact", "budget"),
+        column_definitions={"contact": {"category": "business_contact"}, "budget": {"category": "internal_budget"}},
+        use_ai=True, context=context)
+    assert len(calls) == 1 and result["ai_status"] == "completed"
+    assert result["minimum_handling_classification"] == "Confidential"
+    assert len(result["columns"]) == 2 and result["human_review_required"]
 
 
-@pytest.mark.parametrize("response", ["not json", '{"columns":[{"ref":"unknown"}],"dataset_classification":null}'])
+@pytest.mark.parametrize("response", ["not json", '{"columns": [{"ref": "unknown", "rationale": "Review the business meaning of this column.", "sensitive": null}], "dataset_classification": null, "dataset_rationale": "Review the supplied evidence and unresolved business meaning."}'])
 def test_malformed_ai_does_not_erase_deterministic_evidence(monkeypatch, response):
     """Validate the entire response before updating provisional findings."""
     monkeypatch.setattr(shared, "invoke_fabric_ai", lambda *_a, **_k: response)
@@ -185,7 +191,7 @@ def test_joint_small_groups_escalate_context(spark_session):
     frame = spark_session.createDataFrame([(2001, "A"), (2001, "B")], "birth_year int, group string")
     categories = {name: {"category": "quasi_identifier"} for name in frame.columns}
     result = assess_sensitivity_profile(_profile(*frame.columns, ROW_COUNT=2), dataframe=frame,
-                                     column_definitions=categories)
+                                     column_definitions=categories, context=_context())
     assert result["classification"] == "Confidential"
     assert {finding["code"] for finding in result["dataset_findings"]} >= {"small_joint_groups"}
     assert {column["classification"] for column in result["columns"]} == {"Restricted"}
@@ -352,7 +358,7 @@ def test_output_assessment_does_not_reintroduce_removed_contract_columns(monkeyp
         },
     })
     result = assess_sensitivity_profile(_profile("budget"), target_classification="Restricted",
-        column_definitions={"email": {"category": "personal_contact"}})
+        column_definitions={"email": {"category": "personal_contact"}}, context=_context())
     assert [column["column_name"] for column in result["columns"]] == ["budget"]
     assert result["classification"] == "Restricted"
     assert result["approved_classification"] == result["minimum_handling_classification"] == "Confidential"
@@ -389,7 +395,7 @@ def test_treatment_label_requires_evidence_from_exact_applied_contract(monkeypat
 def test_known_treatment_is_available_while_other_columns_need_review(target, expected):
     """Known findings can be treated while target feasibility remains provisional."""
     result = assess_sensitivity_profile(_profile("email", "notes"),
-        column_definitions={"email": {"category": "personal_contact"}}, target_classification=target)
+        column_definitions={"email": {"category": "personal_contact"}}, target_classification=target, context=_context())
     assert [item["column_name"] for item in result["recommended_treatments"]] == expected
     assert any("undetermined" in item for item in result["residual_risks"]) == bool(expected)
 
@@ -474,7 +480,7 @@ def test_default_levels_and_highest_class_for_mixed_dataset():
     definitions = {"catalogue": {"category": "authorised_public_release"},
                    "budget": {"category": "internal_budget"},
                    "exams": {"category": "examination_material"}}
-    result = assess_sensitivity_profile(_profile(*definitions), column_definitions=definitions)
+    result = assess_sensitivity_profile(_profile(*definitions), column_definitions=definitions, context=_context())
     assert [column["classification"] for column in result["columns"]] == [
         "Unclassified", "Restricted", "Confidential",
     ]
@@ -485,7 +491,7 @@ def test_default_combination_escalates_two_restricted_columns():
     """Linkable employment information escalates the dataset for Governance review."""
     definitions = {"staff_number": {"category": "institutional_identifier"},
                    "salary_band": {"category": "deidentified_employment_statistics"}}
-    result = assess_sensitivity_profile(_profile(*definitions), column_definitions=definitions, sensitive_linkage=True)
+    result = assess_sensitivity_profile(_profile(*definitions), column_definitions=definitions, sensitive_linkage=True, context=_context())
     assert {column["classification"] for column in result["columns"]} == {"Restricted"}
     assert result["classification"] == result["minimum_handling_classification"] == "Confidential"
     assert result["human_review_required"]
@@ -496,7 +502,7 @@ def test_unresolved_column_prevents_unclassified_dataset():
     """Authorised content cannot establish a release label for an unknown companion column."""
     result = assess_sensitivity_profile(_profile("catalogue", "unknown"), column_definitions={
         "catalogue": {"category": "authorised_public_release"},
-    })
+    }, context=_context())
     assert result["columns"][0]["classification"] == "Unclassified"
     assert result["classification"] is None
     assert result["minimum_handling_classification"] == "Restricted"
@@ -527,7 +533,7 @@ def test_report_contact_and_salary_band_require_confirmed_linkage(linkage, label
     definitions = {"work_email": {"category": "business_contact"},
                    "salary_band": {"category": "deidentified_employment_statistics"}}
     result = assess_sensitivity_profile(_profile(*definitions), column_definitions=definitions,
-                                     sensitive_linkage=linkage)
+                                     sensitive_linkage=linkage, context=_context())
     assert result["classification"] == label
     assert result["minimum_handling_classification"] == (
         "Confidential" if linkage is None else label
@@ -542,7 +548,7 @@ def test_linkage_can_escalate_a_sensitive_record_without_a_configured_pair():
     definitions = {"staff_number": {"category": "institutional_identifier"},
                    "training_outcome": {"category": "routine_employment_record"}}
     result = assess_sensitivity_profile(_profile(*definitions), column_definitions=definitions,
-                                     sensitive_linkage=True)
+                                     sensitive_linkage=True, context=_context())
     assert result["classification"] == result["minimum_handling_classification"] == "Confidential"
     assert {column["classification"] for column in result["columns"]} == {"Restricted"}
     assert result["dataset_findings"][0]["code"] == "identifiable_sensitive_information"
@@ -561,7 +567,7 @@ def test_partial_scope_cannot_establish_a_new_public_dataset_label(scope, approv
     profile = {**_profile("public_title"), "profile_scope": scope}
     result = assess_sensitivity_profile(profile, column_definitions={
         "public_title": {"category": "authorised_public_release"},
-    })
+    }, context=_context())
     limited = scope != "full_table" and approval is None
     assert result["classification"] == (None if limited else "Unclassified")
     assert result["minimum_handling_classification"] == ("Restricted" if limited else "Unclassified")
@@ -588,7 +594,7 @@ def test_policy_override_applies_only_to_one_assessment():
     definitions = {"amount": {"category": "internal_budget"}}
     result = assess_sensitivity_profile(_profile("amount"), column_definitions=definitions, policy_override=candidate)
     assert result["classification"] == "Confidential"
-    assert assess_sensitivity_profile(_profile("amount"), column_definitions=definitions)["classification"] == "Restricted"
+    assert assess_sensitivity_profile(_profile("amount"), column_definitions=definitions, context=_context())["classification"] == "Restricted"
 
 
 def test_policy_consolidates_duplicate_combinations_and_rejects_conflicting_outcomes():
@@ -596,12 +602,12 @@ def test_policy_consolidates_duplicate_combinations_and_rejects_conflicting_outc
     rule = {"categories": ["internal_budget", "business_contact"], "classification": "Restricted"}
     duplicate = {"categories": list(reversed(rule["categories"])), "classification": "Restricted",
                  "requires_linkage": False}
-    policy = GovernanceConfig(sensitivity_assessment={"combinations": [rule, duplicate]})
+    policy = GovernanceConfig(sensitivity_assessment=explicit_sensitivity_policy(combinations=[rule, duplicate]))
     assert len(policy.sensitivity_assessment["combinations"]) == 1
     with pytest.raises(ValueError, match="Conflicting classifications"):
-        GovernanceConfig(sensitivity_assessment={"combinations": [
+        GovernanceConfig(sensitivity_assessment=explicit_sensitivity_policy(combinations=[
             rule, {**duplicate, "classification": "Confidential"},
-        ]})
+        ]))
 
 
 def test_overlapping_combination_outcomes_keep_stronger_protection_and_flag_review():
@@ -640,12 +646,11 @@ def test_overlapping_combination_outcomes_keep_stronger_protection_and_flag_revi
     ("internal_investment_record", "Restricted"),
     ("investment_under_confidentiality", "Confidential"),
 ])
-def test_default_policy_distinguishes_documented_business_uses(category, label):
+def test_explicit_policy_distinguishes_declared_business_uses(category, label):
     """Resolve the documented business category even when no values are scanned."""
     result = assess_sensitivity_profile(
         {"COLUMN_NAME": "value", "DATA_TYPE": "string", "PROFILE_SCOPE": "full_table"},
-        column_definitions={"value": {"category": category}},
-    )
+        column_definitions={"value": {"category": category}}, context=_context())
     assert result["classification"] == result["minimum_handling_classification"] == label
     assert not result["human_review_required"]
 
@@ -654,7 +659,7 @@ def test_default_policy_distinguishes_documented_business_uses(category, label):
     ("personal_email", "person@example.test", "Confidential", True),
     ("work_email", "office@example.test", "Confidential", True),
     ("credit_card_number", "4111111111111111", "Confidential", True),
-    ("monthly_salary", "4200", "Confidential", True),
+    ("monthly_salary", "4200", "Restricted", True),
     ("amount", "4200", "Restricted", True),
 ])
 def test_header_and_pattern_suggestions_are_explainable(name, value, expected, review):
@@ -706,7 +711,7 @@ def test_ai_reuses_metadata_rows_without_source_collection(monkeypatch):
     monkeypatch.setattr(shared, "_scan_sensitivity_values", lambda *_: pytest.fail("source scan"))
     def model(prompt, **_kwargs):
         prompts.append(json.loads(prompt.rsplit("\n", 1)[-1]))
-        return '{"columns":[{"ref":"c0","classification":"Confidential","personal":null,"business_category":"payroll"}],"dataset_classification":null}'
+        return '{"columns": [{"ref": "c0", "classification": "Confidential", "personal": null, "business_category": "payroll", "rationale": "Review the business meaning of this column.", "sensitive": null}, {"ref": "c1", "classification": null, "personal": null, "sensitive": null, "rationale": "Business meaning is not established."}], "dataset_classification": null, "dataset_rationale": "Review the supplied evidence and unresolved business meaning."}'
     monkeypatch.setattr(shared, "invoke_fabric_ai", model)
     result = assess_sensitivity_profile(_profile("sal_z", "notes"), use_ai=True, ai_sample_values=True,
         context=_context(ai_enrichment={"enabled": True}, sensitivity_assessment={

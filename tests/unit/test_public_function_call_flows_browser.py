@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import html
 import json
 import os
-import re
 import shutil
 import subprocess
 import threading
+from tempfile import TemporaryFile
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -47,7 +46,12 @@ SMOKE_SCRIPT = r"""
   addEventListener('error', event => errors.push(String(event.message || event.error || 'window error')));
   addEventListener('unhandledrejection', event => errors.push(String(event.reason || 'unhandled rejection')));
   const started = performance.now();
-  const finish = result => document.body.dataset.browserSmoke = JSON.stringify(result);
+  const finish = result => {
+    document.body.dataset.browserSmoke = JSON.stringify(result);
+    fetch('/__fabricops_browser_smoke__', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(result)
+    }).catch(error => originalConsoleError('Browser smoke completion report failed', error));
+  };
   const fail = error => finish({ok:false,error:String(error && error.stack || error),errors});
   const timer = setInterval(() => {
     if (!document.getElementById('dataLoadStatus')?.textContent.includes('Loaded')) return;
@@ -237,39 +241,59 @@ def _run_browser_smoke(tmp_path: Path, browser: str, width: int) -> dict[str, ob
     shutil.copy2(ARTIFACTS, data_dir / ARTIFACTS.name)
     shutil.copy2(COMPATIBILITY, data_dir / COMPATIBILITY.name)
 
-    handler = partial(_QuietHandler, directory=str(tmp_path))
+    completed = threading.Event()
+    smoke_result: dict[str, object] = {}
+
+    class ResultHandler(_QuietHandler):
+        def do_POST(self) -> None:
+            """Report completion independently of Chrome's virtual-time DOM dump."""
+            if self.path != "/__fabricops_browser_smoke__":
+                self.send_error(404)
+                return
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 65536:
+                self.send_error(400)
+                return
+            value = json.loads(self.rfile.read(size))
+            if not isinstance(value, dict):
+                self.send_error(400)
+                return
+            smoke_result.update(value)
+            self.send_response(204)
+            self.end_headers()
+            completed.set()
+
+    handler = partial(ResultHandler, directory=str(tmp_path))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
         url = f"http://127.0.0.1:{server.server_port}/docs/assets/{DASHBOARD.name}"
         profile = tmp_path / f"browser-profile-{width}"
-        result = subprocess.run(
-            [
-                browser,
-                "--headless=new",
-                "--disable-gpu",
-                "--no-sandbox",
-                "--disable-dev-shm-usage",
-                f"--user-data-dir={profile}",
-                f"--window-size={width},900",
-                "--virtual-time-budget=15000",
-                "--dump-dom",
-                url,
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=35,
-        )
+        with TemporaryFile(mode="w+", encoding="utf-8") as stderr_log:
+            process = subprocess.Popen(
+                [browser, "--headless=new", "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage",
+                 f"--user-data-dir={profile}", f"--window-size={width},900", url],
+                stdout=subprocess.DEVNULL, stderr=stderr_log,
+            )
+            try:
+                # Wait for every browser assertion and export, not CLI DOM-dump shutdown.
+                if not completed.wait(timeout=60):
+                    stderr_log.seek(0)
+                    pytest.fail("Browser did not report smoke-test completion. " + stderr_log.read()[-3000:])
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
     finally:
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
-
-    match = re.search(r'data-browser-smoke="([^"]+)"', result.stdout)
-    assert match, result.stdout[-3000:] + result.stderr[-3000:]
-    return json.loads(html.unescape(match.group(1)))
+    return smoke_result
 
 
 @pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "mobile"])

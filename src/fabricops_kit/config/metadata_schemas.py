@@ -991,7 +991,7 @@ def decode_metadata_row(table_name: str, row: dict[str, Any]) -> dict[str, Any]:
                     import hashlib
 
                     assessment = parse_metadata_json(advisory["result_json"], field="sensitivity_assessment.result_json")
-                    if (advisory["version"] != 1 or advisory["status"] not in {"assessed", "reused", "unavailable"}
+                    if (advisory["version"] not in {1, 2} or advisory["status"] not in {"assessed", "reused", "unavailable"}
                             or not isinstance(assessment, dict)
                             or hashlib.sha256(advisory["result_json"].encode()).hexdigest() != advisory["result_sha256"]
                             or not {"classification", "minimum_handling_classification", "human_review_required", "columns", "scope"} <= assessment.keys()

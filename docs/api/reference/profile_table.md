@@ -89,7 +89,7 @@ Required describes the Python signature. An optional parameter may still be need
 | `frequency_top_n` | `int \| None` | No | `5` | Ranked values to retain per frequency column. ``None`` retains all. |
 | `frequency_max_distinct_percent` | `float \| None` | No | `80.0` | Maximum distinct-per-non-null percentage for automatically selected columns. ``None`` disables the cardinality filter. |
 | `assess_sensitivity` | `bool` | No | `False` | Include advisory column and dataset classifications, PII findings, minimum handling and any review flags. Uses the profile from this call. |
-| `sensitivity_options` | `dict[str, Any] \| None` | No | `None` | Optional assessment settings. Supported keys are ``description``, ``column_definitions``, ``target_classification``, ``sensitive_linkage``, ``show_policy``, ``use_ai``, ``scan_values``, and ``ai_sample_values``. Column definitions map names to descriptions or objects with a description and category. ``scan_values=True`` uses a supplied DataFrame for extra local checks. ``use_ai=True`` requires an approved and configured endpoint. ``ai_sample_values=True`` requires explicit Governance permission for the AI endpoint and value use. It reads the exact matching Metadata sample; it never collects source rows for AI. Never enabled by default. |
+| `sensitivity_options` | `dict[str, Any] \| None` | No | `None` | Optional assessment settings. Supported keys are ``description``, ``column_definitions``, ``target_classification``, ``sensitive_linkage``, ``show_policy``, ``use_ai``, ``scan_values``, and ``ai_sample_values``. Column definitions map names to descriptions or objects with a description and category. Categories describe meaning; only explicit Governance mappings assign protection. Without authority or AI, unfamiliar meanings remain unresolved. ``scan_values=True`` uses a supplied DataFrame for extra local checks. ``use_ai=True`` applies the versioned assessment skill and requires an approved and configured endpoint. Teaching examples are not classification rules. ``ai_sample_values=True`` requires explicit Governance permission for the AI endpoint and value use. It reads the exact matching Metadata sample; it never collects source rows for AI. Never enabled by default. |
 | `context` | `dict` | No | `None` | Explicit pipeline context; Dry Run returns profiles without persistence. |
 | `verbose` | `bool` | No | `True` | Expand the PROFILE execution summary when True. Statistical results display automatically even when False. With sensitivity assessment enabled, show the dataset classification and its reasons first, then add classifications, minimum handling and assessment reasons to the statistical table. |
 
@@ -243,7 +243,7 @@ policy and applicable Data Contract evidence. The assessment is advisory.
 
 `fabricops_kit/pipeline/profile_table.py:13`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L13-L307">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L13-L310">View on GitHub</a>
 </div>
 
 
@@ -285,7 +285,7 @@ distinct snapshot identity.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 206 |
+| Live-critical dependencies | 207 |
 
 ### Release history
 
@@ -404,6 +404,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.data_contract.shared.invoke_assessment_ai</code></li>
 <li><code>fabricops_kit.data_contract.shared.invoke_fabric_ai</code></li>
 <li><code>fabricops_kit.data_contract.shared.load_profile_sample</code></li>
+<li><code>fabricops_kit.data_contract.shared.load_sensitivity_assessment_skill</code></li>
 <li><code>fabricops_kit.data_contract.shared.normalize_guardrail_action</code></li>
 <li><code>fabricops_kit.data_contract.shared.parse_ai_json</code></li>
 <li><code>fabricops_kit.data_contract.shared.row_dicts</code></li>

@@ -696,35 +696,6 @@ def sensitivity_rule_description(rule, small_group_minimum=5):
     return description
 
 
-def default_sensitivity_rulebook(unresolved, suspected):
-    """Provide small generic rules with policy-configured protective levels."""
-    rules = []
-    for key, name, match, terms, level in [
-        ("salary", "Salary and payroll column names", "contains_token", ["salary", "payroll", "wage"], suspected),
-        ("personal_id", "Government ID column names", "exact", ["nric", "fin", "national_identifier"], suspected),
-        ("personal_contact", "Personal contact column names", "exact", ["personal_email", "personal_phone"], suspected),
-        ("business_contact", "Work contact column names", "exact", ["work_email", "business_email", "office_phone"], unresolved),
-        ("health", "Health-related column names", "contains_token", ["diagnosis", "medical", "health"], suspected),
-        ("budget", "Internal budget column names", "exact", ["internal_budget"], unresolved),
-    ]:
-        rules.append({"rule_id": "default_" + key, "name": name, "signal_type": "column_name",
-            "match_type": match, "terms": terms, "suggested_classification": level,
-            "explanation": "The name may describe information that needs protection. Confirm what the column actually contains."})
-    for detector in ("email", "phone", "payment_card", "nric_fin"):
-        rules.append({"rule_id": "default_" + detector, "name": SENSITIVITY_VALUE_CHOICES[detector] + " pattern",
-            "signal_type": "value_detector", "match_type": "detector", "terms": [detector],
-            "suggested_classification": suspected,
-            "explanation": "These values may be sensitive. Confirm what they mean and how they are used before approving classification."})
-    for signal, label in (("identifiable_sensitive", "Sensitive information linked to people"),
-                          ("unknown_identifiability", "Uncertain link to people"),
-                          ("small_groups", "Small groups of people")):
-        rules.append({"rule_id": "default_" + signal, "name": label,
-            "signal_type": "dataset_risk", "match_type": "risk_signal", "terms": [signal],
-            "suggested_classification": suspected,
-            "explanation": "Review whether combining columns could reveal sensitive information about a person. Group size alone cannot prove anonymity."})
-    return rules
-
-
 def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
     keys = {"categories", "detectors", "unresolved_handling", "suspected_handling",
             "combinations", "small_group_minimum", "ai_endpoint_approved", "ai_allow_descriptions",
@@ -733,47 +704,12 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
         raise ValueError("Invalid sensitivity_assessment settings.")
     if type(settings.get("rulebook_version", 1)) is not int or settings.get("rulebook_version", 1) != 1:
         raise ValueError("Unsupported sensitivity rulebook version; expected version 1.")
-    include_defaults = settings.get("include_default_categories", True)
-    if type(include_defaults) is not bool:
+    if type(settings.get("include_default_categories", False)) is not bool:
         raise ValueError("include_default_categories must be a Boolean.")
-    lowest = next(iter(levels))
+    if settings.get("include_default_categories", False):
+        raise ValueError("Built-in sensitivity cases are teaching examples. Configure explicit Governance categories instead.")
     highest = next(reversed(levels))
-    default_categories = {
-        "personal_identifier": ("Confidential", True, True),
-        "personal_contact": ("Confidential", True, True),
-        "business_contact": ("Restricted", False, True),
-        "payroll": ("Confidential", True, True),
-        "academic_record": ("Confidential", True, True),
-        "student_offence_record": ("Confidential", True, True),
-        "admissions_record": ("Confidential", True, True),
-        "alumni_personal_record": ("Confidential", True, True),
-        "employee_appraisal": ("Confidential", True, True),
-        "employee_bank_account": ("Confidential", True, True),
-        "individual_bank_account": ("Confidential", True, True),
-        "payment_card": ("Confidential", None, True),
-        "donation_record": ("Confidential", None, True),
-        "investment_under_confidentiality": ("Confidential", None, True),
-        "health_record": ("Confidential", True, True),
-        "examination_material": ("Confidential", False, True),
-        "sensitive_governance_proceedings": ("Confidential", None, True),
-        "sensitive_data_leak_incident": ("Confidential", None, True),
-        "fraudulent_asset_loss": ("Confidential", None, True),
-        "significant_disclosure_impact": ("Confidential", None, True),
-        "internal_budget": ("Restricted", False, True),
-        "vendor_bank_account": ("Restricted", None, True),
-        "internal_financial_record": ("Restricted", None, True),
-        "nonfraudulent_asset_loss": ("Restricted", None, True),
-        "internal_investment_record": ("Restricted", None, True),
-        "internal_programme_information": ("Restricted", False, True),
-        "internal_staff_communication": ("Restricted", False, True),
-        "routine_employment_record": ("Restricted", None, True),
-        "deidentified_employment_statistics": ("Restricted", False, True),
-        "institutional_identifier": ("Restricted", None, True),
-        "quasi_identifier": ("Restricted", None, True),
-        "authorised_public_release": (lowest, None, False),
-    }
-    categories = {name: {"classification": label, "personal": personal, "sensitive": sensitive}
-                  for name, (label, personal, sensitive) in default_categories.items() if include_defaults and label in levels}
+    categories = {}
     custom = settings.get("categories", {})
     if not isinstance(custom, Mapping):
         raise ValueError("Sensitivity categories must be a mapping.")
@@ -802,18 +738,7 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
     suspected = settings.get("suspected_handling", "Confidential" if "Confidential" in levels else highest)
     if unresolved not in levels or suspected not in levels or list(levels).index(suspected) < list(levels).index(unresolved):
         raise ValueError("Sensitivity handling floors must follow the configured classification order.")
-    default_combinations = [
-        {"categories": [identifier, context], "classification": "Confidential"}
-        for identifier in ("personal_identifier", "institutional_identifier", "quasi_identifier")
-        for context in ("payroll", "academic_record", "health_record")
-        if "Confidential" in levels and {identifier, context} <= categories.keys()
-    ] + [
-        {"categories": [identifier, "deidentified_employment_statistics"], "classification": "Confidential",
-         "requires_linkage": True}
-        for identifier in ("personal_identifier", "institutional_identifier", "business_contact")
-        if "Confidential" in levels and {identifier, "deidentified_employment_statistics"} <= categories.keys()
-    ]
-    combinations = settings.get("combinations", default_combinations)
+    combinations = settings.get("combinations", [])
     if not isinstance(combinations, (list, tuple)):
         raise ValueError("Sensitivity combinations must be a list.")
     normalized_combinations = {}
@@ -847,9 +772,7 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
     for key in ("ai_endpoint_approved", "ai_allow_descriptions", "ai_allow_value_samples"):
         if type(settings.get(key, False)) is not bool:
             raise ValueError(f"{key} must be a Boolean.")
-    default_rules = [rule for rule in default_sensitivity_rulebook(unresolved, suspected)
-                     if rule["signal_type"] != "value_detector" or set(rule["terms"]) <= set(detectors)]
-    rules = validate_sensitivity_rulebook(settings.get("rules", default_rules), levels)
+    rules = validate_sensitivity_rulebook(settings.get("rules", []), levels)
     return {"rulebook_version": 1, "rules": rules, "categories": deepcopy(categories), "detectors": list(detectors),
             "combinations": list(normalized_combinations.values()),
             "unresolved_handling": unresolved, "suspected_handling": suspected, "small_group_minimum": group_minimum,
