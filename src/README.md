@@ -202,3 +202,16 @@ including cross-workspace permissions, writable and read-only shortcuts, staging
 backup rename failures, lost acknowledgements, rollback, cleanup, recovery and
 serialized writer/reader coordination. No further metadata tables or columns are
 needed for this validation.
+
+### Explicit sensitivity assessment
+
+Routine Read/Write and `profile_table()` gather statistical profiles and continue to enforce approved Contracts. Sensitivity assessment is a separate Preview API:
+
+```python
+from fabricops_kit import profile_table, assess_data_sensitivity
+
+profile = profile_table(store="Bronze", schema="demo", table_name="employees")
+assessment = assess_data_sensitivity(profile, use_ai=True)
+```
+
+The standalone call reuses supplied profiles and existing Metadata without another profiling scan. It defaults to configured, Governance-approved Fabric AI. Check `assessment_status`, `ai_status` and review flags; unavailable AI remains incomplete. Use `use_ai=False` for deterministic policy diagnostics only. Recommendations never approve or update a Data Contract; use `widget_data_contract()` for Governance review. The former `profile_table(assess_sensitivity=..., sensitivity_options=...)` arguments are removed and raise `TypeError`.

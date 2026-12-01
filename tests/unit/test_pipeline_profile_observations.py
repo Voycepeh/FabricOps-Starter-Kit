@@ -12,6 +12,10 @@ from tests.unit.test_pipeline_session import runtime  # noqa: F401
 @pytest.mark.parametrize("max_rows", [None, 1])
 def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(runtime, spark_session, monkeypatch, max_rows):
     """Use real aggregates and distributions; only runtime and metadata transport are mocked."""
+    from fabricops_kit.data_contract import shared as assessment
+    advisory = Mock(side_effect=AssertionError("Routine Engineering must never assess sensitivity"))
+    monkeypatch.setattr(assessment, 'assess_sensitivity_profile', advisory)
+    monkeypatch.setattr(assessment, 'invoke_assessment_ai', advisory)
     source = spark_session.createDataFrame([(1, 'private'), (2, 'private'), (3, 'private')], ['id', 'secret'])
     prepared = spark_session.createDataFrame([(10, 'masked'), (20, 'masked')], ['id', 'secret'])
     monkeypatch.setattr(shared, 'get_spark_session', lambda *a, **kw: spark_session)
@@ -40,6 +44,8 @@ def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(r
     assert not published
     for result, count in ((read, 3), (write, 2)):
         profile = result['profile_result']
+        assert 'sensitivity_assessment' not in profile
+        assert all('sensitivity_assessment' not in event for event in profile['activities'].values())
         assert {'profile', 'frequency_profile', 'activities', 'row_count'} <= profile.keys()
         assert profile['row_count'] == (count if max_rows is None else None)
         assert profile['profiled_row_count'] == (count if max_rows is None else 1)
@@ -57,6 +63,7 @@ def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(r
     monkeypatch.setattr(shared, '_persist_profile_observation', save)
     result = finalize_pipeline(session)
     assert result['status'] == 'dry_run_completed'
+    advisory.assert_not_called()
     assert save.call_count == 0 and calculate.call_count == 2 and not published
     assert all(not event['results_persisted'] for event in result['profiling'])
     assert 'profile_observations' not in session.plan.evidence

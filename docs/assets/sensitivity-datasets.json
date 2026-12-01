@@ -22,7 +22,8 @@
         "category": "authorised_public_release"
       }
     },
-    "sensitiveLinkage": null
+    "sensitiveLinkage": null,
+    "story": "A facilities team publishes building names, opening hours and visitor access notes after approving them for public release. The approval matters more than the harmless-looking column names."
   },
   {
     "id": "office-budget",
@@ -47,7 +48,8 @@
         "category": "internal_budget"
       }
     },
-    "sensitiveLinkage": null
+    "sensitiveLinkage": null,
+    "story": "A department plans office supply spending by cost centre. No individual salaries are included, but the figures are still internal planning information rather than automatically public data."
   },
   {
     "id": "staff-directory",
@@ -72,7 +74,8 @@
         "category": "business_contact"
       }
     },
-    "sensitiveLinkage": false
+    "sensitiveLinkage": false,
+    "story": "An internal directory lists staff numbers, names, work emails and office phones. These are business contacts, but staff numbers may link to other systems, so intended audience and linkage matter."
   },
   {
     "id": "employee-payroll",
@@ -97,7 +100,8 @@
         "category": "employee_bank_account"
       }
     },
-    "sensitiveLinkage": true
+    "sensitiveLinkage": true,
+    "story": "Payroll records link employee names and numbers to individual salaries and bank references. Identifiers make sensitive financial details attributable to specific people."
   },
   {
     "id": "customer-orders",
@@ -122,7 +126,8 @@
         "category": "internal_financial_record"
       }
     },
-    "sensitiveLinkage": null
+    "sensitiveLinkage": null,
+    "story": "An order record puts personal customer contacts and delivery locations alongside purchase amounts. The combined information can expose a person's activity and approximate location."
   },
   {
     "id": "payment-transactions",
@@ -146,7 +151,8 @@
         "description": "Unverified reference field; includes a synthetic payment-card test value"
       }
     },
-    "sensitiveLinkage": null
+    "sensitiveLinkage": null,
+    "story": "Payment transactions include amounts, dates and an unfamiliar payment-reference field. A value resembles a synthetic card number, but its format alone cannot establish whether real credentials are present."
   },
   {
     "id": "wellbeing-survey",
@@ -171,7 +177,8 @@
         "category": "health_record"
       }
     },
-    "sensitiveLinkage": null
+    "sensitiveLinkage": null,
+    "story": "A wellbeing survey records department, age bands and health comments. Even without names, small groups and available external information can make a person's answers identifiable."
   },
   {
     "id": "warehouse-inventory",
@@ -196,6 +203,7 @@
         "category": "internal_programme_information"
       }
     },
-    "sensitiveLinkage": null
+    "sensitiveLinkage": null,
+    "story": "A warehouse tracks stock quantities and reorder thresholds without personal data. The information is still operational and its intended audience and disclosure consequences need consideration."
   }
 ]

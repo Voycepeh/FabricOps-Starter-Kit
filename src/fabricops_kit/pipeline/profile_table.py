@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fabricops_kit.pipeline.shared import (
-    ExecutionSummary, annotate_profile_sensitivity, display_sensitivity_assessment,
-    display_profile_presentations, execute_table_profile,
+    ExecutionSummary, display_profile_presentations, execute_table_profile,
 )
 
 
@@ -27,8 +26,6 @@ def profile_table(
     data_sample_enabled: bool = False,
     frequency_enabled: bool = False, frequency_top_n: int | None = 5,
     frequency_max_distinct_percent: float | None = 80.0,
-    assess_sensitivity: bool = False,
-    sensitivity_options: dict[str, Any] | None = None,
     context=None,
     verbose: bool = True,
 ):
@@ -50,8 +47,6 @@ def profile_table(
     frequency metadata. A Lakehouse file selection uses the configured Files
     root and returns the file asset identity without writing Catalogue or profile
     metadata. A DataFrame supplied on its own is profiled without metadata writes.
-    Enable sensitivity assessment to evaluate the same profile using the current
-    policy and applicable Data Contract evidence. The assessment is advisory.
 
     Parameters
     ----------
@@ -107,29 +102,11 @@ def profile_table(
     frequency_max_distinct_percent : float or None, default=80.0
         Maximum distinct-per-non-null percentage for automatically selected
         columns. ``None`` disables the cardinality filter.
-    assess_sensitivity : bool, default=False
-        Include advisory column and dataset classifications, PII findings, minimum
-        handling and any review flags. Uses the profile from this call.
-    sensitivity_options : dict, optional
-        Optional assessment settings. Supported keys are ``description``,
-        ``column_definitions``, ``target_classification``, ``sensitive_linkage``,
-        ``show_policy``, ``use_ai``, ``scan_values``, and ``ai_sample_values``.
-        Column definitions map names to descriptions or objects with a description
-        and category. Categories describe meaning; only explicit Governance mappings
-        assign protection. Without authority or AI, unfamiliar meanings remain
-        unresolved. ``scan_values=True`` uses a supplied DataFrame for extra local
-        checks. ``use_ai=True`` applies the versioned assessment skill and requires an approved
-        and configured endpoint. Teaching examples are not classification rules.
-        ``ai_sample_values=True`` requires explicit Governance permission for the
-        AI endpoint and value use. It reads the exact matching Metadata sample;
-        it never collects source rows for AI. Never enabled by default.
     context : dict, optional
         Explicit pipeline context; Dry Run returns profiles without persistence.
     verbose : bool, optional
         Expand the PROFILE execution summary when True. Statistical results display
-        automatically even when False. With sensitivity assessment enabled, show
-        the dataset classification and its reasons first, then add classifications,
-        minimum handling and assessment reasons to the statistical table.
+        automatically even when False.
 
     Returns
     -------
@@ -139,25 +116,24 @@ def profile_table(
         Spark DataFrame, or ``None`` when no columns were selected. Governed
         ``profile`` rows additionally contain persisted snapshot identities
         and audit fields. When a table identity or file selector is supplied, ``profile_scope``,
-        ``profiling_max_rows`` and ``assessment_reference`` identify the coverage,
-        limit and subject for Data Sensitivity Assessment. When a physical
+        ``profiling_max_rows`` and ``assessment_reference`` identify coverage,
+        limit and subject for optional later review. When a physical
         Lakehouse read can be pinned, ``delta_version`` identifies the version
     used to calculate the profile. ``delta_table_id`` additionally identifies
     the Delta table when available, distinguishing a recreated table from its
     predecessor even when version numbers match.
-        ``sensitivity_assessment`` is present when requested.
         With sample publication enabled, ``data_sample`` contains only its Metadata
         reference, status and omission/failure reason; raw rows are stored separately.
 
     Notes
     -----
     Statistical results display automatically using native Fabric notebook display
-    when available, with an HTML table fallback. Sensitivity assessment adds
-    column classifications to the statistical preview after an advisory summary;
-    no manual display call is needed. The preview contains at most 100
+    when available, with an HTML table fallback. The preview contains at most 100
     column rows and 120 characters per text cell; returned DataFrames are complete.
     Coverage is labelled as a complete table, supplied DataFrame, or bounded
-    selection, with Dry Run identified separately. Display failures do not fail
+    selection, with Dry Run identified separately. Returned statistical rows are
+    detached from source queries for later explicit assessment without rescanning.
+    Display failures do not fail
     successful profiling. Grain discovery and frequency remain opt-in.
 
     The result also includes ``row_count``, reused from an existing aggregate
@@ -217,11 +193,6 @@ def profile_table(
 
     >>> result = profile_table(store="Bronze", relative_path="incoming/orders.csv", file_format="csv")
 
-    Profile and assess a table in the same call:
-
-    >>> result = profile_table(store="Bronze", schema="dbo", table_name="orders", assess_sensitivity=True)
-    >>> assessment = result["sensitivity_assessment"]
-
     Profile a transformed DataFrame against an explicit governed identity:
 
     >>> result = profile_table(dataframe=transformed_df, table_id=target_table_id)
@@ -247,23 +218,6 @@ def profile_table(
     read_lakehouse_json, read_lakehouse_parquet
 
     """
-    if not isinstance(assess_sensitivity, bool):
-        raise ValueError("assess_sensitivity must be a boolean.")
-    if sensitivity_options is not None and (not assess_sensitivity or not isinstance(sensitivity_options, dict)):
-        raise ValueError("sensitivity_options must be a dict and requires assess_sensitivity=True.")
-    options = dict(sensitivity_options or {})
-    allowed = {"description", "column_definitions", "target_classification", "sensitive_linkage",
-               "show_policy", "use_ai", "ai_sample_values"}
-    scan_values = options.pop("scan_values", False)
-    if options.keys() - allowed:
-        raise ValueError("Unsupported sensitivity_options. See profile_table for the supported settings.")
-    if any(not isinstance(options.get(name, False), bool) for name in ("show_policy", "use_ai")):
-        raise ValueError("show_policy and use_ai must be booleans.")
-    if not isinstance(scan_values, bool) or (scan_values and dataframe is None):
-        raise ValueError("scan_values must be a boolean and requires a supplied DataFrame when enabled.")
-    if type(options.get("ai_sample_values", False)) is not bool or (
-            options.get("ai_sample_values") and not options.get("use_ai")):
-        raise ValueError("ai_sample_values requires use_ai=True; value evidence is loaded only from Metadata.")
     summary = ExecutionSummary("PROFILE", verbose=verbose)
     presentations = []
     result = execute_table_profile(
@@ -288,23 +242,11 @@ def profile_table(
         presentations=presentations,
         include_presentation=True,
     )
-    if assess_sensitivity:
-        from fabricops_kit.data_contract.shared import assess_sensitivity_profile
-
-        evidence = result if "profile_scope" in result else {"profile_scope": "supplied_dataframe", **result}
-        result["sensitivity_assessment"] = assess_sensitivity_profile(
-            evidence, dataframe=dataframe if scan_values else None,
-            context=context, **options,
-        )
     summary.finish([
         ("Input", table_id or ".".join(str(value) for value in (store, schema, table_name) if value)
          or relative_path or "Supplied DataFrame"),
         ("Statistical profile", "Calculated"),
         ("Frequency profile", "Calculated" if result.get("frequency_profile") is not None else "Skipped"),
-        ("Sensitivity assessment", "Calculated · advisory" if assess_sensitivity else "Not requested"),
     ])
-    if assess_sensitivity:
-        display_sensitivity_assessment(result["sensitivity_assessment"])
-        annotate_profile_sensitivity(presentations, result["sensitivity_assessment"])
     display_profile_presentations(presentations)
     return result

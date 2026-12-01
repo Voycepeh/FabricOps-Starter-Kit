@@ -175,7 +175,6 @@ def test_pinned_table_profile_uses_exact_dataframe_and_snapshot(monkeypatch, spa
     monkeypatch.setattr(shared, '_selected_frequency_columns', lambda *a, **k: [])
     monkeypatch.setattr(shared, '_persist_profile_observation', lambda observation, **k: {
         'profile': observation['profile'], 'profile_snapshot_id': 'exact-snapshot', 'row_count': 3})
-    monkeypatch.setattr(shared, 'assess_pipeline_profile', Mock())
     publisher = Mock(return_value={'sample_id': 'sample', 'capture_status': 'captured', 'reason': None})
     monkeypatch.setattr(shared, 'publish_profile_sample', publisher)
     plan = SimpleNamespace(plan_id='run', permits_persistence=True, evidence={
@@ -210,7 +209,6 @@ def test_file_sampling_obeys_publication_snapshot_boundary(monkeypatch, spark_se
         for activity in shared.PROFILING_ACTIVITIES})
     monkeypatch.setattr(shared, 'profiling_due', lambda settings, *a: settings['enabled'])
     monkeypatch.setattr(shared, 'capture_profile_presentation', lambda *a, **k: None)
-    monkeypatch.setattr(shared, 'assess_pipeline_profile', Mock())
     result = shared.schedule_file_profiling(frame, source_id='file:orders', operation=operation,
                                             context=context, presentations=[])
     sample = plan.evidence['pending_file_profiles'][('file:orders', operation)]['data_sample']

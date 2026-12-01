@@ -183,7 +183,8 @@ def test_display_failure_preserves_committed_write_and_profiling_failures(runtim
         'table_id': 'orders', 'asset_workspace_id': 'dev', 'store_kind': 'lakehouse', 'store': 'Bronze', 'schema': 'demo', 'table_name': 'orders'})
     monkeypatch.setattr(shared, 'read_lakehouse_table', lambda *a, **kw: runtime.frame)
     monkeypatch.setattr(shared, 'build_profile_dataframe', Mock(return_value=compact_profile))
-    monkeypatch.setattr(compact_profile, 'select', Mock(side_effect=RuntimeError('presentation unavailable')))
+    monkeypatch.setattr(shared, 'get_spark_session', lambda *a, **kw: compact_profile.sparkSession)
+    monkeypatch.setattr(shared, 'capture_profile_presentation', Mock(return_value=None))
     persist = Mock(side_effect=RuntimeError('profiling unavailable') if profiling_fails else None,
                    return_value={'profile': compact_profile, 'frequency_profile': None, 'row_count': 1234})
     monkeypatch.setattr(shared, '_persist_profile_observation', persist)

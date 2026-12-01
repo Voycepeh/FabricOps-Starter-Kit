@@ -37,6 +37,7 @@ from .pipeline import (
     finalize_pipeline,
     setup_pipeline,
     profile_table,
+    assess_data_sensitivity,
     orchestrate_read,
     orchestrate_write,
 )
@@ -80,6 +81,7 @@ PIPELINE_EXPORTS = (
     "finalize_pipeline",
     "setup_pipeline",
     "profile_table",
+    "assess_data_sensitivity",
     "orchestrate_read",
     "orchestrate_write",
 )

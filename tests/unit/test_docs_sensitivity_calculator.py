@@ -215,14 +215,15 @@ def test_teaching_examples_are_complete_and_not_executable_defaults():
     assert all("expected" not in case and case["lesson"] for case in cases)
 
 
-def test_static_guide_contains_every_grouped_teaching_case():
-    """No-JavaScript readers receive the same 58 examples and principles."""
-    from html import unescape
-    import re
+def test_documentation_stories_match_eight_selectable_datasets():
+    """Displayed stories belong to selectable datasets; 58 skill cases remain internal."""
     page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
-    items = dict(re.findall(r'data-assessment-example="([^"]+)"><strong>(.*?)</strong>', page))
-    assert {key: unescape(title) for key, title in items.items()} == {case["id"]: case["title"] for case in SCENARIOS}
-    assert "not automatic rules or a classification answer key" in page
+    script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
+    assert 'data-dataset-stories' in page
+    assert 'renderDatasetStories(datasetStories' in script
+    assert 'data-assessment-example=' not in page
+    assert len(DATASETS) == 8
+    assert all(len(dataset["story"]) > 90 for dataset in DATASETS)
 
 
 @pytest.mark.parametrize("dataset", DATASETS, ids=lambda dataset: dataset["id"])
@@ -251,11 +252,10 @@ def test_calculator_display_matches_actual_profile_table(dataset, spark_session,
     module = importlib.import_module("fabricops_kit.pipeline.profile_table")
     displayed = []
     monkeypatch.setattr(module, "display_profile_presentations", lambda presentations: displayed.extend(presentations))
-    monkeypatch.setattr(module, "display_sensitivity_assessment", lambda assessment: None)
-    actual = profile_table(dataframe=frame, assess_sensitivity=True, verbose=False,
-        sensitivity_options={"column_definitions": dataset["definitions"], "sensitive_linkage": dataset["sensitiveLinkage"]},
+    actual = profile_table(dataframe=frame, verbose=False,
         context={"config": SimpleNamespace(governance_config=GovernanceConfig()), "scope_workspace_id": "docs"})
     assert actual["frequency_profile"] is None
+    shared.annotate_profile_sensitivity(displayed, browser)
     assert browser["profile_presentation"]["headers"] == displayed[0]["headers"]
     assert browser["profile_presentation"]["rows"] == [list(row) for row in displayed[0]["rows"]]
     # A supplied DataFrame has unverified whole-table coverage; the browser knows the complete CSV.
@@ -280,3 +280,38 @@ def test_calculator_readability_separates_assessed_from_handling():
     assert "Confidential" in rendered
     assert "Approved classification" not in rendered and "Minimum handling" not in rendered
     assert ".sensitivity-calculator__policy-scroll" in styles
+
+
+def test_docs_ai_copy_prompt_reuses_packaged_skill_without_rows():
+    """The website uses the canonical skill and keeps raw values out of the prompt."""
+    from fabricops_kit.data_contract.shared import load_sensitivity_assessment_skill
+    page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
+    script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
+    exported = (ASSETS / "sensitivity-assessment-skill.txt").read_text()
+    assert exported == load_sensitivity_assessment_skill()["instructions"]
+    assert "data-copy-ai-prompt" in page
+    assert "navigator.clipboard.writeText(prompt)" in script
+    prompt_builder = script.split("function buildPrompt(instructions)", 1)[1].split('copyButton.addEventListener', 1)[0]
+    assert "column_evidence" in prompt_builder
+    assert "deterministic_assessment" in prompt_builder
+    assert "exampleRows" not in prompt_builder
+    assert "min_value" not in prompt_builder
+    assert "max_value" not in prompt_builder
+    assert "Findings are provisional, not confidence scores or automatic approvals." not in page
+
+
+def test_docs_explanation_and_stories_follow_assessment():
+    """Verify the explicit assessment and documentation boundary."""
+    page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
+    assert page.index("data-sensitivity-calculator") < page.index("sensitivity-calculator__how")
+    assert '<details class="sensitivity-calculator__examples">' in page
+    assert "Explore the 8 example datasets" in page
+
+
+def test_dataset_stories_are_clickable_and_full_test_library_is_retained():
+    """Verify the explicit assessment and documentation boundary."""
+    from fabricops_kit.data_contract.shared import load_sensitivity_assessment_skill
+    script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
+    assert 'button.addEventListener("click", () => selectDataset(dataset))' in script
+    assert len({dataset["id"] for dataset in DATASETS}) == 8
+    assert sum(len(group["examples"]) for group in load_sensitivity_assessment_skill()["groups"]) == 58
