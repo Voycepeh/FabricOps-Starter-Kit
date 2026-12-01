@@ -1176,3 +1176,20 @@ def test_grain_catalogue_update_retries_only_aborted_conflicts(spark_session, mo
         with pytest.raises(type(error)):
             persist()
         assert len(updates) == 1
+
+
+def test_assessment_displays_one_suggested_classification():
+    """Advisory suggested handling is visible even when source classification is unresolved."""
+    evidence = {"classification": None, "suggested_classification": "Restricted",
+                "minimum_handling_classification": "Restricted", "human_review_required": True,
+                "scope": {"kind": "full_table"}, "columns": [
+                    {"column_name": "amount", "classification": None,
+                     "suggested_classification": "Restricted", "human_review_required": True},
+                ]}
+    html = presentation._sensitivity_presentation(evidence)
+    assert "Suggested dataset classification: Restricted" in html
+    assert "Classification remains unresolved" in html
+    preview = {"column_names": ["amount"], "headers": ["Column", "Type"],
+               "rows": [("amount", "long")]}
+    presentation.annotate_profile_sensitivity([preview], evidence)
+    assert preview["rows"][0][1] == "Restricted"
