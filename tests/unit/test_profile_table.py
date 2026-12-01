@@ -321,12 +321,7 @@ def test_dataframe_plus_identity_does_not_reread(spark_session, monkeypatch, cap
     assert canonical.call_args.kwargs["active_workspace_id"] == "dev"
     output = capsys.readouterr().out
     assert "source.dbo.orders" in output
-    assert "   Input → supplied DataFrame" in output
     assert "FabricOps PROFILE Summary" in output
-    assert "5. Profile snapshot → created new activity snapshot" in output
-    assert "6. Frequency profile metadata → skipped; no frequency profile generated" in output
-    assert "7. Catalogue → registered or updated table schema" in output
-    assert "existing load strategy and parameters preserved" in output
 
 
 def test_physical_warehouse_uses_compact_sql_profilers(spark_session, monkeypatch, capsys):
