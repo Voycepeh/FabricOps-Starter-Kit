@@ -195,6 +195,36 @@
   display: block;
 }
 
+.sensitivity-calculator__column-assessment {
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--md-primary-fg-color) 7%, var(--md-default-bg-color));
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.sensitivity-calculator__category-advanced {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  font-size: 0.78rem;
+}
+
+.sensitivity-calculator__category-advanced > summary {
+  cursor: pointer;
+  color: var(--md-primary-fg-color);
+  font-weight: 600;
+}
+
+.sensitivity-calculator__category-advanced[open] {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.sensitivity-calculator__category-advanced label {
+  margin-block-start: 0.5rem;
+}
+
 .sensitivity-calculator__column-detail {
   grid-column: 1 / -1;
 }
