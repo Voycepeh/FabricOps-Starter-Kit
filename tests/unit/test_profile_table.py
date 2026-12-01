@@ -12,6 +12,7 @@ from unittest.mock import Mock
 import pytest
 
 from fabricops_kit import profile_table
+from fabricops_kit.pipeline import shared as presentation
 from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 
 
@@ -28,9 +29,12 @@ def test_opt_in_adds_assessment_without_reprofiling(monkeypatch):
     assess = Mock(wraps=engine.assess_sensitivity_profile)
     monkeypatch.setattr(profiler, "execute_table_profile", execute)
     monkeypatch.setattr(engine, "assess_sensitivity_profile", assess)
+    display_assessment = Mock()
+    monkeypatch.setattr(profiler, "display_sensitivity_assessment", display_assessment)
     source = {"store": "Bronze", "schema": "demo", "table_name": "staff"}
     assert profile_table(**source) == profile
     assess.assert_not_called()
+    display_assessment.assert_not_called()
     execute.reset_mock()
 
     result = profile_table(**source, assess_sensitivity=True,
@@ -39,7 +43,122 @@ def test_opt_in_adds_assessment_without_reprofiling(monkeypatch):
     assess.assert_called_once()
     assert result["profile"] is profile["profile"]
     assert result["sensitivity_assessment"]["classification"] == "Confidential"
-    assert execute.call_args.kwargs["include_presentation"] is False
+    assert execute.call_args.kwargs["include_presentation"] is True
+    assert execute.call_args.kwargs["verbose"] is False
+    display_assessment.assert_called_once_with(result["sensitivity_assessment"])
+
+
+def test_assessment_presentation_keeps_unknowns_and_escapes_content():
+    """Render review and coverage explicitly without leaking statistical values."""
+    assessment = {
+        "classification": None, "minimum_handling_classification": "Confidential",
+        "human_review_required": True, "scope": {"kind": "supplied_dataframe"},
+        "columns": [{"column_name": "<script>alert(1)</script>", "classification": None,
+                     "human_review_required": True, "MIN_VALUE": "private@example.test"}],
+        "limitations": ["unverified_lineage"],
+    }
+    markup = presentation._sensitivity_presentation(assessment)
+    assert "Unresolved" in markup
+    assert "Suggested dataset classification: Unresolved" in markup
+    assert "Confidential" in markup
+    assert "Review required" in markup
+    assert "Supplied DataFrame" in markup
+    assert "unverified lineage" in markup
+    assert "&lt;script&gt;" in markup and "<script>" not in markup
+    assert "private@example.test" not in markup
+    assert "Suggested dataset classification: Unresolved" in presentation._sensitivity_presentation({})
+
+
+def test_dataset_reason_counts_classified_columns_without_confusing_handling():
+    """Explain inherited classification, keeping precautionary handling separate."""
+    assessment = {"classification": "Confidential", "columns": [
+        {"column_name": name, "classification": "Confidential"} for name in ("email", "phone", "address")
+    ]}
+    reasons = " ".join(presentation._sensitivity_reasons(assessment))
+    assert "3 columns are assessed as Confidential: email, phone, address" in reasons
+    assessment["classification"] = None
+    assessment["minimum_handling_classification"] = "Confidential"
+    assessment["columns"][0]["classification"] = None
+    reasons = " ".join(presentation._sensitivity_reasons(assessment))
+    assert "unresolved" in reasons and "email" in reasons
+    assert "inherits" not in reasons
+
+
+def test_dataset_reason_names_only_the_columns_in_a_matched_combination():
+    """Explain the actual rule match without inventing an identification claim."""
+    assessment = {
+        "classification": "Confidential",
+        "columns": [
+            {"column_name": "staff_number", "category": "institutional_identifier", "classification": "Restricted"},
+            {"column_name": "salary_band", "category": "employment_statistics", "classification": "Restricted"},
+            {"column_name": "region", "category": "public", "classification": "Unclassified"},
+        ],
+        "dataset_findings": [{"code": "sensitive_combination", "classification": "Confidential",
+                              "categories": ["institutional_identifier", "employment_statistics"]}],
+    }
+    reasons = " ".join(presentation._sensitivity_reasons(assessment))
+    assert "staff_number, salary_band" in reasons
+    assert "configured Confidential rule" in reasons
+    assert "region" not in reasons
+    assert "identifiable person" not in reasons
+    assessment["dataset_findings"].append({"code": "identifiable_sensitive_information"})
+    assert "identifiable person" in " ".join(presentation._sensitivity_reasons(assessment))
+
+
+def test_combined_profile_joins_by_exact_column_name_and_preserves_statistics():
+    """Long display names cannot mix classifications, and all metrics stay intact."""
+    prefix = "x" * 120
+    preview = {"headers": ["Column", "Type", "Rows", "Nulls"],
+               "column_names": [prefix + "A", prefix + "B"],
+               "rows": [(prefix, "string", "10", "2"), (prefix, "string", "30", "4")]}
+    assessment = {"columns": [
+        {"column_name": prefix + "B", "classification": "Confidential"},
+        {"column_name": prefix + "A", "classification": "Restricted"},
+    ]}
+    presentation.annotate_profile_sensitivity([None, preview], assessment)
+    assert preview["headers"] == ["Column", "Suggested classification", "Approved classification", "Minimum handling", "Assessment reason", "Type", "Rows", "Nulls"]
+    assert preview["rows"][0][1] == "Restricted"
+    assert preview["rows"][1][1] == "Confidential"
+    assert preview["rows"][0][-2:] == ("10", "2")
+    assert preview["rows"][1][-2:] == ("30", "4")
+
+
+def test_dataset_summary_precedes_the_annotated_statistical_table(monkeypatch):
+    """Show one dataset explanation, then the existing metrics with assessment columns."""
+    profiler = importlib.import_module("fabricops_kit.pipeline.profile_table")
+    events = []
+    preview = {"headers": ["Column", "Type", "Rows"], "column_names": ["salary"],
+               "rows": [("salary", "double", "25")]}
+
+    def execute(**kwargs):
+        kwargs["presentations"].append(preview)
+        return {"profile": [{"COLUMN_NAME": "salary", "DATA_TYPE": "double"}], "profile_scope": "full_table"}
+
+    monkeypatch.setattr(profiler, "execute_table_profile", execute)
+    monkeypatch.setattr(profiler, "display_sensitivity_assessment", lambda _: events.append("summary"))
+    monkeypatch.setattr(profiler, "display_profile_presentations", lambda _: events.append("table"))
+    result = profile_table(dataframe=Mock(), assess_sensitivity=True,
+                           sensitivity_options={"column_definitions": {"salary": {"category": "payroll"}}})
+    assert events == ["summary", "table"]
+    assert preview["rows"][0][1] == "Confidential"
+    assert preview["rows"][0][-1] == "25"
+    assert result["profile"] == [{"COLUMN_NAME": "salary", "DATA_TYPE": "double"}]
+
+
+def test_assessment_display_failure_preserves_profile_result(monkeypatch, capsys):
+    """A notebook renderer failure must not fail successful profiling or assessment."""
+    from IPython import display as ip
+
+    profiler = importlib.import_module("fabricops_kit.pipeline.profile_table")
+    monkeypatch.setattr(profiler, "execute_table_profile", Mock(return_value={
+        "profile": [{"COLUMN_NAME": "amount", "DATA_TYPE": "double"}],
+    }))
+    monkeypatch.setattr(ip, "display", Mock(side_effect=RuntimeError("renderer unavailable")))
+    result = profile_table(dataframe=Mock(), assess_sensitivity=True, verbose=False)
+    assert "sensitivity_assessment" in result
+    output = capsys.readouterr().out
+    assert "FabricOps PROFILE Summary" in output
+    assert "Formatted display unavailable" in output
 
 
 @pytest.mark.parametrize("options", [
@@ -90,12 +209,11 @@ def test_dataframe_only_profiles_without_metadata_writes_and_prints(spark_sessio
     frequency = result["frequency_profile"].collect()
     assert {(row.VALUE, row.FREQUENCY_COUNT) for row in frequency} == {(None, 1), ("A", 2)}
     output = capsys.readouterr().out
-    assert "FabricOps Profile" in output
-    assert "1. Identity → DataFrame only; no governed table_id" in output
-    assert "2. Profiling backend → PySpark" in output
-    assert "3. Statistical profile → calculated" in output
-    assert "4. Frequency profile → calculated" in output
-    assert "5. Metadata persistence → skipped; DataFrame-only profiling does not invent a table_id" in output
+    assert "FabricOps PROFILE Summary" in output
+    assert "Supplied DataFrame" in output
+    assert "Statistical profile" in output and "Calculated" in output
+    assert "Frequency profile" in output
+    assert "does not invent a table_id" not in output
 
 
 def test_dataframe_only_raw_file_shape_does_not_invent_identity(spark_session):

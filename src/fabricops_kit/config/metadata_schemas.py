@@ -316,6 +316,17 @@ LINEAGE_GRAPH_FIELDS = [
         ("dependency_type", "string", False)], False),
 ]
 
+SENSITIVITY_ASSESSMENT_FIELDS = [
+    ("version", "integer", False), ("status", "string", False),
+    ("assessed_at", "string", False), ("source_run_id", "string", False),
+    ("evidence_hash", "string", False), ("policy_fingerprint", "string", False),
+    ("eligible_for_reuse", "boolean", False),
+    ("contract", {"struct": [("activation_id", "string"), ("contract_id", "string"),
+                             ("contract_version", "integer"), ("payload_sha256", "string")]}),
+    ("profile_snapshot_id", "string"), ("delta_version", "long"), ("delta_table_id", "string"),
+    ("result_json", "string", False), ("result_sha256", "string", False),
+]
+
 PROFILE_EVENT_FIELDS = [("context_key", "string", False), ("activity", "string", False),
                         ("asset_type", "string"),
                         ("status", "string", False), ("results_persisted", "boolean"),
@@ -323,7 +334,8 @@ PROFILE_EVENT_FIELDS = [("context_key", "string", False), ("activity", "string",
                         ("completed_at", "string"), ("reason", "string"), ("table_id", "string"),
                         ("row_count", "long"), ("asset_workspace_id", "string"), ("profile_scope", "string"), ("profiling_max_rows", "long"), ("trigger", "string"), ("workspace_id", "string"), ("pipeline_run_id", "string"), ("executed_at", "string"),
                         ("physical", {"struct": [(n,t,z) for n,t,z in BINDING_FIELDS if n != "table_id"]}),
-                        ("delta_version", "long")]
+                        ("delta_version", "long"),
+                        ("sensitivity_assessment", {"struct": SENSITIVITY_ASSESSMENT_FIELDS})]
 # Dicts denote structs; tuples denote native arrays. Lists retain the existing
 # array-of-struct contract used by other metadata tables.
 CATALOGUE_NESTED_FIELDS = {
@@ -956,6 +968,24 @@ def decode_metadata_row(table_name: str, row: dict[str, Any]) -> dict[str, Any]:
             for original, decoded in zip(value, result[name]):
                 if "delta_version" not in original:
                     decoded.pop("delta_version", None)
+                if "sensitivity_assessment" not in original:
+                    decoded.pop("sensitivity_assessment", None)
+                advisory = decoded.get("sensitivity_assessment")
+                if advisory is not None:
+                    import hashlib
+
+                    assessment = parse_metadata_json(advisory["result_json"], field="sensitivity_assessment.result_json")
+                    if (advisory["version"] != 1 or advisory["status"] not in {"assessed", "reused", "unavailable"}
+                            or not isinstance(assessment, dict)
+                            or hashlib.sha256(advisory["result_json"].encode()).hexdigest() != advisory["result_sha256"]
+                            or not {"classification", "minimum_handling_classification", "human_review_required", "columns", "scope"} <= assessment.keys()
+                            or type(assessment["human_review_required"]) is not bool
+                            or not isinstance(assessment["columns"], list)
+                            or not isinstance(assessment["scope"], dict)
+                            or advisory["eligible_for_reuse"] and (
+                                advisory["status"] == "unavailable" or assessment["human_review_required"]
+                                or assessment["classification"] is None or advisory.get("contract") is None)):
+                        raise ValueError("Invalid advisory sensitivity assessment or result hash.")
         if required and not legacy_run and name == "profiling":
             # Scope fields are additive JSON members. Do not inject them into
             # retained Run content and change a previously approved content hash.

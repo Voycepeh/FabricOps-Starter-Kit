@@ -9,6 +9,10 @@
 
 Profile a Spark DataFrame, governed table, or Lakehouse file selection.
 
+<p class="reference-catalogue-item-meta reference-catalogue-item-badges">
+<span class="reference-chip">02_pipeline</span>
+<span class="reference-chip">02A_full_refresh_demo</span>
+</p>
 
 ## Usage notes
 
@@ -89,7 +93,7 @@ Required describes the Python signature. An optional parameter may still be need
 | `assess_sensitivity` | `bool` | No | `False` | Include advisory column and dataset classifications, PII findings, minimum handling and any review flags. Uses the profile from this call. |
 | `sensitivity_options` | `dict[str, Any] \| None` | No | `None` | Optional assessment settings. Supported keys are ``description``, ``column_definitions``, ``target_classification``, ``sensitive_linkage``, ``show_policy``, ``use_ai``, and ``scan_values``. Column definitions map names to descriptions or objects with a description and category. ``scan_values=True`` uses the supplied ``dataframe`` for extra local checks. ``use_ai=True`` requires an approved and configured endpoint. |
 | `context` | `dict` | No | `None` | Explicit pipeline context; Testing returns profiles without persistence. |
-| `verbose` | `bool` | No | `True` | Print expanded profiling diagnostics when True. Statistical results display automatically even when False, except when assessment is enabled. |
+| `verbose` | `bool` | No | `True` | Expand the PROFILE execution summary when True. Statistical results display automatically even when False. With sensitivity assessment enabled, show the dataset classification and its reasons first, then add classifications, minimum handling and assessment reasons to the statistical table. |
 
 </div>
 
@@ -162,7 +166,9 @@ dict
     ``profiling_max_rows`` and ``assessment_reference`` identify the coverage,
     limit and subject for Data Sensitivity Assessment. When a physical
     Lakehouse read can be pinned, ``delta_version`` identifies the version
-    used to calculate the profile.
+used to calculate the profile. ``delta_table_id`` additionally identifies
+the Delta table when available, distinguishing a recreated table from its
+predecessor even when version numbers match.
     ``sensitivity_assessment`` is present when requested.
 
 ### Return interpretation
@@ -189,7 +195,9 @@ RuntimeError
 <div class="reference-docstring-notes" markdown="1">
 
 Statistical results display automatically using native Fabric notebook display
-when available, with a text-table fallback. The preview contains at most 100
+when available, with an HTML table fallback. Sensitivity assessment adds
+column classifications to the statistical preview after an advisory summary;
+no manual display call is needed. The preview contains at most 100
 column rows and 120 characters per text cell; returned DataFrames are complete.
 Coverage is labelled as a complete table, supplied DataFrame, or bounded
 selection, with Dry Run identified separately. Display failures do not fail
@@ -233,9 +241,9 @@ policy and applicable Data Contract evidence. The assessment is advisory.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/profile_table.py:10`
+`fabricops_kit/pipeline/profile_table.py:13`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L10-L266">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L13-L289">View on GitHub</a>
 </div>
 
 
@@ -277,7 +285,7 @@ distinct snapshot identity.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 179 |
+| Live-critical dependencies | 189 |
 
 ### Release history
 
@@ -331,6 +339,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.config.metadata_schemas._require_catalogue_assets</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.audit_schema_fields</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.build_metadata_schema</code></li>
+<li><code>fabricops_kit.config.metadata_schemas.decode_metadata_dataframe</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.decode_metadata_row</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.encode_metadata_row</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.has_retained_asset_workspaces</code></li>
@@ -424,8 +433,10 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared._frequency_metadata_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared._key_candidate_evidence</code></li>
 <li><code>fabricops_kit.pipeline.shared._key_candidate_payload</code></li>
+<li><code>fabricops_kit.pipeline.shared._metadata_hash</code></li>
 <li><code>fabricops_kit.pipeline.shared._persist_grain_candidates</code></li>
 <li><code>fabricops_kit.pipeline.shared._persist_profile_observation</code></li>
+<li><code>fabricops_kit.pipeline.shared._previous_sensitivity_assessment</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_column_expr</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_percent_expr</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_snapshot_id</code></li>
@@ -434,10 +445,14 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared._row_to_dict</code></li>
 <li><code>fabricops_kit.pipeline.shared._scalar_frequency_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._selected_frequency_columns</code></li>
+<li><code>fabricops_kit.pipeline.shared._sensitivity_evidence_hash</code></li>
+<li><code>fabricops_kit.pipeline.shared._sensitivity_presentation</code></li>
+<li><code>fabricops_kit.pipeline.shared._sensitivity_reasons</code></li>
 <li><code>fabricops_kit.pipeline.shared._spark_profile_key_candidates</code></li>
 <li><code>fabricops_kit.pipeline.shared._sql_identifier</code></li>
 <li><code>fabricops_kit.pipeline.shared._sql_string</code></li>
 <li><code>fabricops_kit.pipeline.shared._stage_catalogue_profile_retry</code></li>
+<li><code>fabricops_kit.pipeline.shared._table_assessment_reference</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_frequency_query</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_percentile_query</code></li>
@@ -446,12 +461,15 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared._warehouse_statistical_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_statistical_query</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_type_name</code></li>
+<li><code>fabricops_kit.pipeline.shared.annotate_profile_sensitivity</code></li>
+<li><code>fabricops_kit.pipeline.shared.assess_pipeline_profile</code></li>
 <li><code>fabricops_kit.pipeline.shared.build_frequency_distribution_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared.build_pipeline_audit_fields</code></li>
 <li><code>fabricops_kit.pipeline.shared.build_profile_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared.canonical_pipeline_json</code></li>
 <li><code>fabricops_kit.pipeline.shared.capture_profile_presentation</code></li>
 <li><code>fabricops_kit.pipeline.shared.display_profile_presentations</code></li>
+<li><code>fabricops_kit.pipeline.shared.display_sensitivity_assessment</code></li>
 <li><code>fabricops_kit.pipeline.shared.execute_table_profile</code></li>
 <li><code>fabricops_kit.pipeline.shared.file_binding_source</code></li>
 <li><code>fabricops_kit.pipeline.shared.file_participant_source</code></li>

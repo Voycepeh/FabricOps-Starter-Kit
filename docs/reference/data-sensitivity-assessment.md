@@ -183,6 +183,10 @@ Add `show_policy=True` to `sensitivity_options` to print the guide for the activ
 
 ### Assess a table or file from a notebook
 
+`orchestrate_read()` and `orchestrate_write()` automatically assess their standard profile aggregates. They display the suggested dataset classification and its reasons, then suggested classification, approved classification and minimum handling alongside the column statistics. This does not request another source scan, value scan or AI call. An unresolved suggestion can still require Confidential handling.
+
+Persistent executions retain advisory results and exact policy, Contract, physical asset and scope provenance in `METADATA_PIPELINE_RUN.profiling[].sensitivity_assessment`; Dry Run keeps them in-session. Matching approved Contracts, policy and immutable evidence allow reuse of conclusive assessments. Retained snapshots are explicitly marked historical. Approved classifications remain Governance-owned Data Contract Enrichment.
+
 Use `profile_table(assess_sensitivity=True)` to profile a source and apply the policy in one call.
 
 ```python

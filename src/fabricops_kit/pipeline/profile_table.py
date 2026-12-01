@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fabricops_kit.pipeline.shared import execute_table_profile
+from fabricops_kit.pipeline.shared import (
+    ExecutionSummary, annotate_profile_sensitivity, display_sensitivity_assessment,
+    display_profile_presentations, execute_table_profile,
+)
 
 
 def profile_table(
@@ -110,8 +113,10 @@ def profile_table(
     context : dict, optional
         Explicit pipeline context; Testing returns profiles without persistence.
     verbose : bool, optional
-        Print expanded profiling diagnostics when True. Statistical results display
-        automatically even when False, except when assessment is enabled.
+        Expand the PROFILE execution summary when True. Statistical results display
+        automatically even when False. With sensitivity assessment enabled, show
+        the dataset classification and its reasons first, then add classifications,
+        minimum handling and assessment reasons to the statistical table.
 
     Returns
     -------
@@ -124,13 +129,17 @@ def profile_table(
         ``profiling_max_rows`` and ``assessment_reference`` identify the coverage,
         limit and subject for Data Sensitivity Assessment. When a physical
         Lakehouse read can be pinned, ``delta_version`` identifies the version
-        used to calculate the profile.
+    used to calculate the profile. ``delta_table_id`` additionally identifies
+    the Delta table when available, distinguishing a recreated table from its
+    predecessor even when version numbers match.
         ``sensitivity_assessment`` is present when requested.
 
     Notes
     -----
     Statistical results display automatically using native Fabric notebook display
-    when available, with a text-table fallback. The preview contains at most 100
+    when available, with an HTML table fallback. Sensitivity assessment adds
+    column classifications to the statistical preview after an advisory summary;
+    no manual display call is needed. The preview contains at most 100
     column rows and 120 characters per text cell; returned DataFrames are complete.
     Coverage is labelled as a complete table, supplied DataFrame, or bounded
     selection, with Dry Run identified separately. Display failures do not fail
@@ -236,6 +245,8 @@ def profile_table(
         raise ValueError("show_policy and use_ai must be booleans.")
     if not isinstance(scan_values, bool) or (scan_values and dataframe is None):
         raise ValueError("scan_values must be a boolean and requires a supplied DataFrame when enabled.")
+    summary = ExecutionSummary("PROFILE", verbose=verbose)
+    presentations = []
     result = execute_table_profile(
         dataframe=dataframe,
         store=store,
@@ -253,8 +264,9 @@ def profile_table(
         frequency_top_n=frequency_top_n,
         frequency_max_distinct_percent=frequency_max_distinct_percent,
         context=context,
-        verbose=verbose,
-        include_presentation=not assess_sensitivity,
+        verbose=False,
+        presentations=presentations,
+        include_presentation=True,
     )
     if assess_sensitivity:
         from fabricops_kit.data_contract.shared import assess_sensitivity_profile
@@ -263,4 +275,15 @@ def profile_table(
         result["sensitivity_assessment"] = assess_sensitivity_profile(
             evidence, dataframe=dataframe if scan_values else None, context=context, **options,
         )
+    summary.finish([
+        ("Input", table_id or ".".join(str(value) for value in (store, schema, table_name) if value)
+         or relative_path or "Supplied DataFrame"),
+        ("Statistical profile", "Calculated"),
+        ("Frequency profile", "Calculated" if result.get("frequency_profile") is not None else "Skipped"),
+        ("Sensitivity assessment", "Calculated · advisory" if assess_sensitivity else "Not requested"),
+    ])
+    if assess_sensitivity:
+        display_sensitivity_assessment(result["sensitivity_assessment"])
+        annotate_profile_sensitivity(presentations, result["sensitivity_assessment"])
+    display_profile_presentations(presentations)
     return result

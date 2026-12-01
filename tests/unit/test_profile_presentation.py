@@ -283,7 +283,7 @@ def test_skipped_table_profile_reuses_snapshot_in_all_execution_modes(runtime, m
     previous = {'standard': {'last_success': datetime.now(UTC).isoformat(),
                              'profile_snapshot_id': 'previous-snapshot', 'profile_scope': 'full_table'}}
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: previous)
-    show_previous = Mock()
+    show_previous = Mock(return_value=None)
     monkeypatch.setattr(shared, '_show_previous_table_profile', show_previous)
     calculate = Mock(side_effect=AssertionError('no profile calculation expected'))
     monkeypatch.setattr(shared, 'execute_table_profile', calculate)
