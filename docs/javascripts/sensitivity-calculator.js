@@ -10,10 +10,6 @@
     return node;
   }
 
-  function label(code) {
-    return code.replaceAll("_", " ").replace(/^./, (first) => first.toUpperCase());
-  }
-
   function downloadJSON(filename, data) {
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }));
     const link = element("a");
@@ -23,63 +19,34 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function renderPolicyGuide(container, guide, levels, defaultRules, ruleDescriptions) {
+  function renderPolicyGuide(container, guide, levels, groups) {
     const table = container.querySelector("table");
-    const details = container.querySelector("[data-policy-details]");
-    details.replaceChildren();
     const body = table.tBodies[0];
-    const classifications = new Set(levels);
     body.replaceChildren();
     for (const [decision, guidance] of guide) {
-      // The reference table lists classifications only, not separate review conditions.
-      if (!classifications.has(decision)) continue;
+      if (!levels.includes(decision)) continue;
       const row = body.insertRow();
       const heading = element("th", decision);
       heading.scope = "row";
       row.append(heading);
-      const cell = row.insertCell();
-      cell.textContent = guidance;
-      const evidence = element("section");
-      evidence.append(element("h3", decision));
-      details.append(evidence);
-      const defaults = defaultRules[decision];
-      const list = element("ul");
-      for (const rule of defaults.rules) {
-        const item = element("li");
-        item.dataset.defaultRule = rule.rule_id;
-        item.append(document.createTextNode(ruleDescriptions[rule.rule_id]));
-        list.append(item);
-      }
-      for (const floor of defaults.handlingFloors) list.append(element("li",
-        floor === "Missing or ambiguous evidence"
-          ? `If there is not enough information to classify the data, use at least ${decision} until reviewed.`
-          : `If the evidence suggests sensitive information, use at least ${decision} until reviewed.`));
-      if (defaults.categories.length) {
-        const item = element("li", `When a column is described as one of these categories, its default classification is ${decision}: `);
-        const categories = element("ul");
-        defaults.categories.forEach((category) => {
-          const categoryItem = element("li");
-          const name = element("strong", label(category));
-          name.dataset.defaultCategory = category;
-          categoryItem.append(name);
-          categories.append(categoryItem);
-        });
-        item.append(categories);
-        list.append(item);
-      }
-      for (const combination of defaults.combinations) {
-        const item = element("li", `Keep at least ${decision} when the dataset contains both `);
-        combination.categories.forEach((category, index) => {
-          if (index) item.append(document.createTextNode(" and "));
-          item.append(element("strong", label(category)));
-        });
-        item.append(document.createTextNode(combination.requires_linkage
-          ? ", and the records are confirmed to be linked to the same people." : "."));
-        list.append(item);
-      }
-      evidence.append(list);
+      row.insertCell().textContent = guidance;
     }
-    table.hidden = false;
+    const details = container.querySelector("[data-policy-details]");
+    details.replaceChildren();
+    for (const group of groups) {
+      const section = element("details");
+      section.append(element("summary", `${group.title} (${group.examples.length} examples)`));
+      section.append(element("p", group.principle));
+      const list = element("ul");
+      for (const example of group.examples) {
+        const item = element("li");
+        item.dataset.assessmentExample = example.id;
+        item.append(element("strong", example.title), document.createTextNode(`. ${example.lesson}`));
+        list.append(item);
+      }
+      section.append(list);
+      details.append(section);
+    }
   }
 
   function renderExampleRows(rows, columns, container) {
@@ -216,7 +183,7 @@
 
     function showDefaultPolicy(policy) {
       defaultPolicy = policy;
-      renderPolicyGuide(policyGuide, policy.policyGuide, policy.classificationLevels, policy.defaultRules, policy.ruleDescriptions);
+      renderPolicyGuide(policyGuide, policy.policyGuide, policy.classificationLevels, policy.exampleGroups);
     }
 
     async function loadProfile({ upload, dataset }) {

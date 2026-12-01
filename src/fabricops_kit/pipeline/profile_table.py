@@ -115,8 +115,11 @@ def profile_table(
         ``column_definitions``, ``target_classification``, ``sensitive_linkage``,
         ``show_policy``, ``use_ai``, ``scan_values``, and ``ai_sample_values``.
         Column definitions map names to descriptions or objects with a description
-        and category. ``scan_values=True`` uses a supplied DataFrame for extra local
-        checks. ``use_ai=True`` requires an approved and configured endpoint.
+        and category. Categories describe meaning; only explicit Governance mappings
+        assign protection. Without authority or AI, unfamiliar meanings remain
+        unresolved. ``scan_values=True`` uses a supplied DataFrame for extra local
+        checks. ``use_ai=True`` applies the versioned assessment skill and requires an approved
+        and configured endpoint. Teaching examples are not classification rules.
         ``ai_sample_values=True`` requires explicit Governance permission for the
         AI endpoint and value use. It reads the exact matching Metadata sample;
         it never collects source rows for AI. Never enabled by default.

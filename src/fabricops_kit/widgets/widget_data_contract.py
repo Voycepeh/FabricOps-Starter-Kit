@@ -3491,10 +3491,9 @@ def widget_data_contract(
             description="Target", disabled=not editable,
         )
         assessment_policy = getattr(governance_config, "sensitivity_assessment", {}) or {}
-        sensitivity_category = widgets.Dropdown(
-            options=[("Unspecified", ""), *((name.replace("_", " ").capitalize(), name)
-                     for name in assessment_policy.get("categories", {}))],
-            description="Category", disabled=not editable,
+        sensitivity_category = widgets.Combobox(
+            options=list(assessment_policy.get("categories", {})), ensure_option=False,
+            description="Business meaning", placeholder="For example, employee travel expenses", disabled=not editable,
         )
         sensitivity_linkage = widgets.Dropdown(
             options=[("Unknown", None), ("Confirmed", True), ("Ruled out", False)],
@@ -4319,7 +4318,7 @@ def widget_data_contract(
                         for key in ("identifiability", "sensitive_inference", "group_size_evidence")))
                 details.extend(f"{item['column_name']}: suggested business category {item['suggested_business_category']}"
                                for item in assessment["columns"] if item.get("suggested_business_category"))
-                details.extend(item["code"] for item in assessment["dataset_findings"])
+                details.extend(item.get("rationale") or item["code"].replace("_", " ") for item in assessment["dataset_findings"])
                 details.extend(f"{item['column_name']} · {item['parameters']['treatment']}"
                                for item in assessment["recommended_treatments"] if item.get("column_name"))
                 if sensitivity_assist.value:
@@ -5006,8 +5005,6 @@ def widget_data_contract(
             ],
             layout=widgets.Layout(width="100%", min_width="0", gap="8px"),
         )
-        legacy_category_panel = widgets.Accordion([widgets.VBox([sensitivity_category])], selected_index=None)
-        legacy_category_panel.set_title(0, "Advanced: retained category mapping")
         sensitivity_panel = shared.form_section(
             widgets, title="Data Sensitivity Assessment",
             children=[widgets.HTML("<p>" + html.escape(
@@ -5016,7 +5013,7 @@ def widget_data_contract(
                 else "Sensitivity policy from notebook settings"
                 if sensitivity_publication["source"] == "notebook"
                 else "Using FabricOps sensitivity defaults"
-            ) + "</p>"), sensitivity_scope, legacy_category_panel,
+            ) + "</p>"), sensitivity_scope, sensitivity_category,
                       sensitivity_linkage, sensitivity_target, sensitivity_assist, run_assessment, sensitivity_output,
                       apply_assessed_classification, apply_treatment],
         )

@@ -8,6 +8,7 @@ from unittest.mock import Mock
 import pytest
 
 from fabricops_kit import GovernanceConfig
+from tests.helpers import explicit_sensitivity_policy
 from fabricops_kit.config.shared import (
     sensitivity_name_matches, sensitivity_policy_settings, validate_sensitivity_rule,
 )
@@ -107,7 +108,7 @@ def test_rule_names_and_patterns_stay_provisional_without_ai_or_source_actions(m
 
 def test_levels_require_explicit_protective_migrations_and_preserve_retained_contracts():
     """Levels require explicit protective migrations and preserve retained contracts."""
-    config = GovernanceConfig()
+    config = GovernanceConfig(sensitivity_assessment=explicit_sensitivity_policy(include_signal_rules=True))
     renamed = {"Public": "Approved release", "Restricted": "Internal", "Confidential": "Sensitive"}
     with pytest.raises(ValueError, match="explicit protective replacement"):
         config.with_classification_levels(renamed)
@@ -215,19 +216,19 @@ def test_disabled_rule_has_no_name_effect():
     assert replace(config).sensitivity_assessment["rulebook_version"] == 1
 
 
-def test_disabling_value_rule_stops_its_detector_and_legacy_selection_migrates():
-    """The rule list is the single detector selection after legacy normalization."""
+def test_format_observations_are_separate_from_explicit_classification_rules():
+    """Disabling an authored rule does not assert that a value format is absent."""
     config = GovernanceConfig(sensitivity_assessment={"detectors": ["email"]})
-    assert {term for rule in config.sensitivity_assessment["rules"]
-            if rule["signal_type"] == "value_detector" for term in rule["terms"]} == {"email"}
-    config = replace(config, sensitivity_assessment={**config.sensitivity_assessment, "rules": [
-        {**rule, "enabled": False} if rule["signal_type"] == "value_detector" else rule
-        for rule in config.sensitivity_assessment["rules"]]})
+    assert config.sensitivity_assessment["rules"] == []
     evidence = profile("opaque")
-    evidence["profile"][0]["MIN_VALUE"] = "person@example.test"
+    evidence["profile"][0]["MIN_VALUE"] = "member@example.test"
     result = contracts.assess_sensitivity_profile(evidence, policy_override=config)
-    assert result["suggested_classification"] == "Restricted"
-    assert not result["columns"][0]["value_signals"]
+    assert result["columns"][0]["value_signals"] == ["email"]
+    assert result["classification"] is None and result["suggested_classification"] == "Confidential"
+    assert result["columns"][0]["rule_findings"] == []
+    evidence["profile"][0]["MIN_VALUE"] = "4111111111111111"
+    result = contracts.assess_sensitivity_profile(evidence, policy_override=config)
+    assert result["columns"][0]["value_signals"] == [] and result["classification"] is None
 
 
 def test_dataset_risk_does_not_overwrite_an_approved_dataset_label(monkeypatch):
@@ -279,7 +280,7 @@ def test_widget_readable_choices_round_trip_codes_and_invalidate_test(monkeypatc
     """Checkbox labels remain readable while persisted rules keep validated codes."""
     module = importlib.import_module("fabricops_kit.widgets.widget_sensitivity_settings")
     monkeypatch.setattr(module, "resolve_fabric_context", lambda **_: ({}, "gov", {}))
-    monkeypatch.setattr(module, "resolve_sensitivity_policy", lambda *_, **__: (GovernanceConfig(), {"source": "default"}))
+    monkeypatch.setattr(module, "resolve_sensitivity_policy", lambda *_, **__: (GovernanceConfig(sensitivity_assessment=explicit_sensitivity_policy(include_signal_rules=True)), {"source": "notebook"}))
     monkeypatch.setattr(module, "read_governance_settings", lambda *_, **__: None)
     monkeypatch.setattr(module, "get_spark_session", lambda **_: object())
     monkeypatch.setattr(module.shared.WidgetStartup, "display", lambda *args: None)

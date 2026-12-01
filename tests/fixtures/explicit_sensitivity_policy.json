@@ -1,0 +1,859 @@
+{
+  "version": 1,
+  "purpose": "Illustrative teaching cases, not executable classification policy. Labels are examples; use the configured classification meanings.",
+  "groups": [
+    {
+      "title": "Public release",
+      "principle": "Consider actual release authorization and disclosure impact; a public-looking name is insufficient.",
+      "examples": [
+        {
+          "id": "category:authorised_public_release",
+          "kind": "category",
+          "title": "Authorised public release",
+          "illustration": {
+            "category": "authorised_public_release",
+            "classification": "Unclassified",
+            "personal": null,
+            "sensitive": false
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        }
+      ]
+    },
+    {
+      "title": "Internal business information",
+      "principle": "Consider purpose, audience, obligations and the consequences of disclosure.",
+      "examples": [
+        {
+          "id": "category:business_contact",
+          "kind": "category",
+          "title": "Business contact",
+          "illustration": {
+            "category": "business_contact",
+            "classification": "Restricted",
+            "personal": false,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:internal_budget",
+          "kind": "category",
+          "title": "Internal budget",
+          "illustration": {
+            "category": "internal_budget",
+            "classification": "Restricted",
+            "personal": false,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:vendor_bank_account",
+          "kind": "category",
+          "title": "Vendor bank account",
+          "illustration": {
+            "category": "vendor_bank_account",
+            "classification": "Restricted",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:internal_financial_record",
+          "kind": "category",
+          "title": "Internal financial record",
+          "illustration": {
+            "category": "internal_financial_record",
+            "classification": "Restricted",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:nonfraudulent_asset_loss",
+          "kind": "category",
+          "title": "Nonfraudulent asset loss",
+          "illustration": {
+            "category": "nonfraudulent_asset_loss",
+            "classification": "Restricted",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:internal_investment_record",
+          "kind": "category",
+          "title": "Internal investment record",
+          "illustration": {
+            "category": "internal_investment_record",
+            "classification": "Restricted",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:internal_programme_information",
+          "kind": "category",
+          "title": "Internal programme information",
+          "illustration": {
+            "category": "internal_programme_information",
+            "classification": "Restricted",
+            "personal": false,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:internal_staff_communication",
+          "kind": "category",
+          "title": "Internal staff communication",
+          "illustration": {
+            "category": "internal_staff_communication",
+            "classification": "Restricted",
+            "personal": false,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:routine_employment_record",
+          "kind": "category",
+          "title": "Routine employment record",
+          "illustration": {
+            "category": "routine_employment_record",
+            "classification": "Restricted",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:deidentified_employment_statistics",
+          "kind": "category",
+          "title": "Deidentified employment statistics",
+          "illustration": {
+            "category": "deidentified_employment_statistics",
+            "classification": "Restricted",
+            "personal": false,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:institutional_identifier",
+          "kind": "category",
+          "title": "Institutional identifier",
+          "illustration": {
+            "category": "institutional_identifier",
+            "classification": "Restricted",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:quasi_identifier",
+          "kind": "category",
+          "title": "Quasi identifier",
+          "illustration": {
+            "category": "quasi_identifier",
+            "classification": "Restricted",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        }
+      ]
+    },
+    {
+      "title": "Personal and sensitive information",
+      "principle": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.",
+      "examples": [
+        {
+          "id": "category:personal_identifier",
+          "kind": "category",
+          "title": "Personal identifier",
+          "illustration": {
+            "category": "personal_identifier",
+            "classification": "Confidential",
+            "personal": true,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:personal_contact",
+          "kind": "category",
+          "title": "Personal contact",
+          "illustration": {
+            "category": "personal_contact",
+            "classification": "Confidential",
+            "personal": true,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:payroll",
+          "kind": "category",
+          "title": "Payroll",
+          "illustration": {
+            "category": "payroll",
+            "classification": "Confidential",
+            "personal": true,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:academic_record",
+          "kind": "category",
+          "title": "Academic record",
+          "illustration": {
+            "category": "academic_record",
+            "classification": "Confidential",
+            "personal": true,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:student_offence_record",
+          "kind": "category",
+          "title": "Student offence record",
+          "illustration": {
+            "category": "student_offence_record",
+            "classification": "Confidential",
+            "personal": true,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:admissions_record",
+          "kind": "category",
+          "title": "Admissions record",
+          "illustration": {
+            "category": "admissions_record",
+            "classification": "Confidential",
+            "personal": true,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:alumni_personal_record",
+          "kind": "category",
+          "title": "Alumni personal record",
+          "illustration": {
+            "category": "alumni_personal_record",
+            "classification": "Confidential",
+            "personal": true,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:employee_appraisal",
+          "kind": "category",
+          "title": "Employee appraisal",
+          "illustration": {
+            "category": "employee_appraisal",
+            "classification": "Confidential",
+            "personal": true,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:employee_bank_account",
+          "kind": "category",
+          "title": "Employee bank account",
+          "illustration": {
+            "category": "employee_bank_account",
+            "classification": "Confidential",
+            "personal": true,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:individual_bank_account",
+          "kind": "category",
+          "title": "Individual bank account",
+          "illustration": {
+            "category": "individual_bank_account",
+            "classification": "Confidential",
+            "personal": true,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:payment_card",
+          "kind": "category",
+          "title": "Payment card",
+          "illustration": {
+            "category": "payment_card",
+            "classification": "Confidential",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:donation_record",
+          "kind": "category",
+          "title": "Donation record",
+          "illustration": {
+            "category": "donation_record",
+            "classification": "Confidential",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:investment_under_confidentiality",
+          "kind": "category",
+          "title": "Investment under confidentiality",
+          "illustration": {
+            "category": "investment_under_confidentiality",
+            "classification": "Confidential",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:health_record",
+          "kind": "category",
+          "title": "Health record",
+          "illustration": {
+            "category": "health_record",
+            "classification": "Confidential",
+            "personal": true,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:examination_material",
+          "kind": "category",
+          "title": "Examination material",
+          "illustration": {
+            "category": "examination_material",
+            "classification": "Confidential",
+            "personal": false,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:sensitive_governance_proceedings",
+          "kind": "category",
+          "title": "Sensitive governance proceedings",
+          "illustration": {
+            "category": "sensitive_governance_proceedings",
+            "classification": "Confidential",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:sensitive_data_leak_incident",
+          "kind": "category",
+          "title": "Sensitive data leak incident",
+          "illustration": {
+            "category": "sensitive_data_leak_incident",
+            "classification": "Confidential",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:fraudulent_asset_loss",
+          "kind": "category",
+          "title": "Fraudulent asset loss",
+          "illustration": {
+            "category": "fraudulent_asset_loss",
+            "classification": "Confidential",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        },
+        {
+          "id": "category:significant_disclosure_impact",
+          "kind": "category",
+          "title": "Significant disclosure impact",
+          "illustration": {
+            "category": "significant_disclosure_impact",
+            "classification": "Confidential",
+            "personal": null,
+            "sensitive": true
+          },
+          "lesson": "The illustrated classification depends on confirmed meaning and circumstances; the category text is not a universal rule."
+        }
+      ]
+    },
+    {
+      "title": "Column names and value patterns",
+      "principle": "Names and formats are clues, not reliable evidence of meaning or a complete classification.",
+      "examples": [
+        {
+          "id": "rule:default_salary",
+          "kind": "rule",
+          "title": "Salary and payroll column names",
+          "illustration": {
+            "rule_id": "default_salary",
+            "name": "Salary and payroll column names",
+            "enabled": true,
+            "signal_type": "column_name",
+            "match_type": "contains_token",
+            "terms": [
+              "salary",
+              "payroll",
+              "wage"
+            ],
+            "suggested_classification": "Confidential",
+            "explanation": "The name may describe information that needs protection. Confirm what the column actually contains.",
+            "scope": "column"
+          },
+          "lesson": "If a column name contains any of these whole words: \u2018salary\u2019, \u2018payroll\u2019, \u2018wage\u2019, suggest Confidential. This illustrates a concern to investigate, not a mandatory classification."
+        },
+        {
+          "id": "rule:default_personal_id",
+          "kind": "rule",
+          "title": "Government ID column names",
+          "illustration": {
+            "rule_id": "default_personal_id",
+            "name": "Government ID column names",
+            "enabled": true,
+            "signal_type": "column_name",
+            "match_type": "exact",
+            "terms": [
+              "nric",
+              "fin",
+              "national_identifier"
+            ],
+            "suggested_classification": "Confidential",
+            "explanation": "The name may describe information that needs protection. Confirm what the column actually contains.",
+            "scope": "column"
+          },
+          "lesson": "If a column name matches any of \u2018nric\u2019, \u2018fin\u2019, \u2018national_identifier\u2019, suggest Confidential. This illustrates a concern to investigate, not a mandatory classification."
+        },
+        {
+          "id": "rule:default_personal_contact",
+          "kind": "rule",
+          "title": "Personal contact column names",
+          "illustration": {
+            "rule_id": "default_personal_contact",
+            "name": "Personal contact column names",
+            "enabled": true,
+            "signal_type": "column_name",
+            "match_type": "exact",
+            "terms": [
+              "personal_email",
+              "personal_phone"
+            ],
+            "suggested_classification": "Confidential",
+            "explanation": "The name may describe information that needs protection. Confirm what the column actually contains.",
+            "scope": "column"
+          },
+          "lesson": "If a column name matches any of \u2018personal_email\u2019, \u2018personal_phone\u2019, suggest Confidential. This illustrates a concern to investigate, not a mandatory classification."
+        },
+        {
+          "id": "rule:default_business_contact",
+          "kind": "rule",
+          "title": "Work contact column names",
+          "illustration": {
+            "rule_id": "default_business_contact",
+            "name": "Work contact column names",
+            "enabled": true,
+            "signal_type": "column_name",
+            "match_type": "exact",
+            "terms": [
+              "work_email",
+              "business_email",
+              "office_phone"
+            ],
+            "suggested_classification": "Restricted",
+            "explanation": "The name may describe information that needs protection. Confirm what the column actually contains.",
+            "scope": "column"
+          },
+          "lesson": "If a column name matches any of \u2018work_email\u2019, \u2018business_email\u2019, \u2018office_phone\u2019, suggest Restricted. This illustrates a concern to investigate, not a mandatory classification."
+        },
+        {
+          "id": "rule:default_health",
+          "kind": "rule",
+          "title": "Health-related column names",
+          "illustration": {
+            "rule_id": "default_health",
+            "name": "Health-related column names",
+            "enabled": true,
+            "signal_type": "column_name",
+            "match_type": "contains_token",
+            "terms": [
+              "diagnosis",
+              "medical",
+              "health"
+            ],
+            "suggested_classification": "Confidential",
+            "explanation": "The name may describe information that needs protection. Confirm what the column actually contains.",
+            "scope": "column"
+          },
+          "lesson": "If a column name contains any of these whole words: \u2018diagnosis\u2019, \u2018medical\u2019, \u2018health\u2019, suggest Confidential. This illustrates a concern to investigate, not a mandatory classification."
+        },
+        {
+          "id": "rule:default_budget",
+          "kind": "rule",
+          "title": "Internal budget column names",
+          "illustration": {
+            "rule_id": "default_budget",
+            "name": "Internal budget column names",
+            "enabled": true,
+            "signal_type": "column_name",
+            "match_type": "exact",
+            "terms": [
+              "internal_budget"
+            ],
+            "suggested_classification": "Restricted",
+            "explanation": "The name may describe information that needs protection. Confirm what the column actually contains.",
+            "scope": "column"
+          },
+          "lesson": "If a column name matches any of \u2018internal_budget\u2019, suggest Restricted. This illustrates a concern to investigate, not a mandatory classification."
+        },
+        {
+          "id": "rule:default_email",
+          "kind": "rule",
+          "title": "Email addresses pattern",
+          "illustration": {
+            "rule_id": "default_email",
+            "name": "Email addresses pattern",
+            "enabled": true,
+            "signal_type": "value_detector",
+            "match_type": "detector",
+            "terms": [
+              "email"
+            ],
+            "suggested_classification": "Confidential",
+            "explanation": "These values may be sensitive. Confirm what they mean and how they are used before approving classification.",
+            "scope": "column"
+          },
+          "lesson": "If available profile values look like email addresses, suggest Confidential. A matching pattern alone does not establish what the data is used for. This illustrates a concern to investigate, not a mandatory classification."
+        },
+        {
+          "id": "rule:default_phone",
+          "kind": "rule",
+          "title": "Phone numbers pattern",
+          "illustration": {
+            "rule_id": "default_phone",
+            "name": "Phone numbers pattern",
+            "enabled": true,
+            "signal_type": "value_detector",
+            "match_type": "detector",
+            "terms": [
+              "phone"
+            ],
+            "suggested_classification": "Confidential",
+            "explanation": "These values may be sensitive. Confirm what they mean and how they are used before approving classification.",
+            "scope": "column"
+          },
+          "lesson": "If available profile values look like phone numbers, suggest Confidential. A matching pattern alone does not establish what the data is used for. This illustrates a concern to investigate, not a mandatory classification."
+        },
+        {
+          "id": "rule:default_payment_card",
+          "kind": "rule",
+          "title": "Payment card numbers pattern",
+          "illustration": {
+            "rule_id": "default_payment_card",
+            "name": "Payment card numbers pattern",
+            "enabled": true,
+            "signal_type": "value_detector",
+            "match_type": "detector",
+            "terms": [
+              "payment_card"
+            ],
+            "suggested_classification": "Confidential",
+            "explanation": "These values may be sensitive. Confirm what they mean and how they are used before approving classification.",
+            "scope": "column"
+          },
+          "lesson": "If available profile values look like payment card numbers, suggest Confidential. A matching pattern alone does not establish what the data is used for. This illustrates a concern to investigate, not a mandatory classification."
+        },
+        {
+          "id": "rule:default_nric_fin",
+          "kind": "rule",
+          "title": "Singapore NRIC or FIN identifiers pattern",
+          "illustration": {
+            "rule_id": "default_nric_fin",
+            "name": "Singapore NRIC or FIN identifiers pattern",
+            "enabled": true,
+            "signal_type": "value_detector",
+            "match_type": "detector",
+            "terms": [
+              "nric_fin"
+            ],
+            "suggested_classification": "Confidential",
+            "explanation": "These values may be sensitive. Confirm what they mean and how they are used before approving classification.",
+            "scope": "column"
+          },
+          "lesson": "If available profile values look like singapore nric or fin identifiers, suggest Confidential. A matching pattern alone does not establish what the data is used for. This illustrates a concern to investigate, not a mandatory classification."
+        }
+      ]
+    },
+    {
+      "title": "Information combined across columns",
+      "principle": "Assess relationships and possible sensitive inference, without requiring particular category names.",
+      "examples": [
+        {
+          "id": "rule:default_identifiable_sensitive",
+          "kind": "rule",
+          "title": "Sensitive information linked to people",
+          "illustration": {
+            "rule_id": "default_identifiable_sensitive",
+            "name": "Sensitive information linked to people",
+            "enabled": true,
+            "signal_type": "dataset_risk",
+            "match_type": "risk_signal",
+            "terms": [
+              "identifiable_sensitive"
+            ],
+            "suggested_classification": "Confidential",
+            "explanation": "Review whether combining columns could reveal sensitive information about a person. Group size alone cannot prove anonymity.",
+            "scope": "dataset"
+          },
+          "lesson": "If sensitive information can be linked to a person, suggest Confidential. This illustrates a concern to investigate, not a mandatory classification."
+        },
+        {
+          "id": "rule:default_unknown_identifiability",
+          "kind": "rule",
+          "title": "Uncertain link to people",
+          "illustration": {
+            "rule_id": "default_unknown_identifiability",
+            "name": "Uncertain link to people",
+            "enabled": true,
+            "signal_type": "dataset_risk",
+            "match_type": "risk_signal",
+            "terms": [
+              "unknown_identifiability"
+            ],
+            "suggested_classification": "Confidential",
+            "explanation": "Review whether combining columns could reveal sensitive information about a person. Group size alone cannot prove anonymity.",
+            "scope": "dataset"
+          },
+          "lesson": "If it is unclear whether sensitive information can be linked to a person, suggest Confidential. This illustrates a concern to investigate, not a mandatory classification."
+        },
+        {
+          "id": "rule:default_small_groups",
+          "kind": "rule",
+          "title": "Small groups of people",
+          "illustration": {
+            "rule_id": "default_small_groups",
+            "name": "Small groups of people",
+            "enabled": true,
+            "signal_type": "dataset_risk",
+            "match_type": "risk_signal",
+            "terms": [
+              "small_groups"
+            ],
+            "suggested_classification": "Confidential",
+            "explanation": "Review whether combining columns could reveal sensitive information about a person. Group size alone cannot prove anonymity.",
+            "scope": "dataset"
+          },
+          "lesson": "If observed groups contain very few people, suggest Confidential. Review groups with fewer than 5 people; larger groups are not proof of anonymity. This illustrates a concern to investigate, not a mandatory classification."
+        },
+        {
+          "id": "combination:1",
+          "kind": "combination",
+          "title": "Payroll and personal identifier",
+          "illustration": {
+            "categories": [
+              "payroll",
+              "personal_identifier"
+            ],
+            "classification": "Confidential"
+          },
+          "lesson": "Ask whether the actual records can be linked to identifiable people and reveal sensitive facts. Similar risks can occur with entirely different column names or business categories."
+        },
+        {
+          "id": "combination:2",
+          "kind": "combination",
+          "title": "Academic record and personal identifier",
+          "illustration": {
+            "categories": [
+              "academic_record",
+              "personal_identifier"
+            ],
+            "classification": "Confidential"
+          },
+          "lesson": "Ask whether the actual records can be linked to identifiable people and reveal sensitive facts. Similar risks can occur with entirely different column names or business categories."
+        },
+        {
+          "id": "combination:3",
+          "kind": "combination",
+          "title": "Health record and personal identifier",
+          "illustration": {
+            "categories": [
+              "health_record",
+              "personal_identifier"
+            ],
+            "classification": "Confidential"
+          },
+          "lesson": "Ask whether the actual records can be linked to identifiable people and reveal sensitive facts. Similar risks can occur with entirely different column names or business categories."
+        },
+        {
+          "id": "combination:4",
+          "kind": "combination",
+          "title": "Institutional identifier and payroll",
+          "illustration": {
+            "categories": [
+              "institutional_identifier",
+              "payroll"
+            ],
+            "classification": "Confidential"
+          },
+          "lesson": "Ask whether the actual records can be linked to identifiable people and reveal sensitive facts. Similar risks can occur with entirely different column names or business categories."
+        },
+        {
+          "id": "combination:5",
+          "kind": "combination",
+          "title": "Academic record and institutional identifier",
+          "illustration": {
+            "categories": [
+              "academic_record",
+              "institutional_identifier"
+            ],
+            "classification": "Confidential"
+          },
+          "lesson": "Ask whether the actual records can be linked to identifiable people and reveal sensitive facts. Similar risks can occur with entirely different column names or business categories."
+        },
+        {
+          "id": "combination:6",
+          "kind": "combination",
+          "title": "Health record and institutional identifier",
+          "illustration": {
+            "categories": [
+              "health_record",
+              "institutional_identifier"
+            ],
+            "classification": "Confidential"
+          },
+          "lesson": "Ask whether the actual records can be linked to identifiable people and reveal sensitive facts. Similar risks can occur with entirely different column names or business categories."
+        },
+        {
+          "id": "combination:7",
+          "kind": "combination",
+          "title": "Payroll and quasi identifier",
+          "illustration": {
+            "categories": [
+              "payroll",
+              "quasi_identifier"
+            ],
+            "classification": "Confidential"
+          },
+          "lesson": "Ask whether the actual records can be linked to identifiable people and reveal sensitive facts. Similar risks can occur with entirely different column names or business categories."
+        },
+        {
+          "id": "combination:8",
+          "kind": "combination",
+          "title": "Academic record and quasi identifier",
+          "illustration": {
+            "categories": [
+              "academic_record",
+              "quasi_identifier"
+            ],
+            "classification": "Confidential"
+          },
+          "lesson": "Ask whether the actual records can be linked to identifiable people and reveal sensitive facts. Similar risks can occur with entirely different column names or business categories."
+        },
+        {
+          "id": "combination:9",
+          "kind": "combination",
+          "title": "Health record and quasi identifier",
+          "illustration": {
+            "categories": [
+              "health_record",
+              "quasi_identifier"
+            ],
+            "classification": "Confidential"
+          },
+          "lesson": "Ask whether the actual records can be linked to identifiable people and reveal sensitive facts. Similar risks can occur with entirely different column names or business categories."
+        },
+        {
+          "id": "combination:10",
+          "kind": "combination",
+          "title": "Deidentified employment statistics and personal identifier",
+          "illustration": {
+            "categories": [
+              "deidentified_employment_statistics",
+              "personal_identifier"
+            ],
+            "classification": "Confidential",
+            "requires_linkage": true
+          },
+          "lesson": "Ask whether the actual records can be linked to identifiable people and reveal sensitive facts. Similar risks can occur with entirely different column names or business categories."
+        },
+        {
+          "id": "combination:11",
+          "kind": "combination",
+          "title": "Deidentified employment statistics and institutional identifier",
+          "illustration": {
+            "categories": [
+              "deidentified_employment_statistics",
+              "institutional_identifier"
+            ],
+            "classification": "Confidential",
+            "requires_linkage": true
+          },
+          "lesson": "Ask whether the actual records can be linked to identifiable people and reveal sensitive facts. Similar risks can occur with entirely different column names or business categories."
+        },
+        {
+          "id": "combination:12",
+          "kind": "combination",
+          "title": "Business contact and deidentified employment statistics",
+          "illustration": {
+            "categories": [
+              "business_contact",
+              "deidentified_employment_statistics"
+            ],
+            "classification": "Confidential",
+            "requires_linkage": true
+          },
+          "lesson": "Ask whether the actual records can be linked to identifiable people and reveal sensitive facts. Similar risks can occur with entirely different column names or business categories."
+        }
+      ]
+    },
+    {
+      "title": "Missing and ambiguous information",
+      "principle": "Keep uncertainty explicit and retain protective handling while a reviewer resolves it.",
+      "examples": [
+        {
+          "id": "handling:unresolved_handling",
+          "kind": "handling",
+          "title": "Missing or ambiguous information",
+          "illustration": {
+            "classification": "Restricted"
+          },
+          "lesson": "An interim handling level protects the data while its classification remains unresolved. Use the configured Governance handling level, not this example label."
+        },
+        {
+          "id": "handling:suspected_handling",
+          "kind": "handling",
+          "title": "Possible sensitive information",
+          "illustration": {
+            "classification": "Confidential"
+          },
+          "lesson": "An interim handling level protects the data while its classification remains unresolved. Use the configured Governance handling level, not this example label."
+        }
+      ]
+    }
+  ]
+}

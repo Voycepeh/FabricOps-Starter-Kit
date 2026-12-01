@@ -9,8 +9,8 @@ from datetime import date
 from types import SimpleNamespace
 
 from fabricops_kit import GovernanceConfig
-from fabricops_kit.config.shared import sensitivity_policy_guide, sensitivity_rule_description
-from fabricops_kit.data_contract.shared import assess_sensitivity_profile
+from fabricops_kit.config.shared import sensitivity_policy_guide
+from fabricops_kit.data_contract.shared import assess_sensitivity_profile, load_sensitivity_assessment_skill
 from fabricops_kit.pipeline.shared import (
     annotate_profile_sensitivity, build_profile_presentation_rows, resolve_profiled_columns, sensitivity_presentation,
 )
@@ -107,25 +107,11 @@ def _dataset_profile(text, *, example_rows=None):
 def default_policy_payload():
     """Build the display labels and guide from the FabricOps defaults."""
     return {
-        "categoryCodes": list(DEFAULT.sensitivity_assessment["categories"]),
         "classificationLevels": list(DEFAULT.classification_levels),
         "policyGuide": sensitivity_policy_guide(DEFAULT),
-        "defaultRules": {level: {
-            "rules": [rule for rule in DEFAULT.sensitivity_assessment["rules"]
-                      if rule["suggested_classification"] == level],
-            "categories": [name for name, rule in DEFAULT.sensitivity_assessment["categories"].items()
-                           if rule["classification"] == level],
-            "combinations": [rule for rule in DEFAULT.sensitivity_assessment["combinations"]
-                             if rule["classification"] == level],
-            "handlingFloors": [name for key, name in (
-                ("unresolved_handling", "Missing or ambiguous evidence"),
-                ("suspected_handling", "Possible sensitive findings"),
-            ) if DEFAULT.sensitivity_assessment[key] == level],
-        } for level in DEFAULT.classification_levels},
-        "smallGroupMinimum": DEFAULT.sensitivity_assessment["small_group_minimum"],
-        "ruleDescriptions": {rule["rule_id"]: sensitivity_rule_description(
-            rule, DEFAULT.sensitivity_assessment["small_group_minimum"])
-            for rule in DEFAULT.sensitivity_assessment["rules"]},
+        "exampleGroups": load_sensitivity_assessment_skill()["groups"],
+        "handlingPolicy": {key: DEFAULT.sensitivity_assessment[key]
+                           for key in ("unresolved_handling", "suspected_handling")},
     }
 
 

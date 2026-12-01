@@ -6,7 +6,7 @@ FabricOps starts with **Unclassified, Restricted and Confidential**. Governance 
   <section class="sensitivity-calculator__try" aria-labelledby="sensitivity-try-title">
   <h2 id="sensitivity-try-title">Try an assessment</h2>
   <p>Upload your CSV or choose a synthetic dataset. See what the data looks like, how each column is classified, and why the dataset needs that level of handling.</p>
-  <p><small>Uses the same profile columns, classification annotations and assessment renderer as <code>profile_table(assess_sensitivity=True)</code>. CSV statistics and types are calculated locally; Fabric uses its input DataFrame schema. No Fabric job or Metadata write is performed. Sensitivity uses standard profile evidence, with no extra value scan or frequency profile.</small></p>
+  <p><small>Uses the same profile columns, classification annotations and assessment renderer as <code>profile_table(assess_sensitivity=True)</code>. This browser runs without AI, so unfamiliar business meaning remains Needs review. CSV statistics and types are calculated locally; Fabric uses its input DataFrame schema. No Fabric job or Metadata write is performed. Sensitivity uses standard profile evidence, with no extra value scan or frequency profile.</small></p>
   <form>
     <div class="sensitivity-calculator__source-options">
       <div class="sensitivity-calculator__source">
@@ -50,74 +50,96 @@ FabricOps starts with **Unclassified, Restricted and Confidential**. Governance 
   <section class="sensitivity-calculator__how" aria-labelledby="sensitivity-how-it-works">
     <h2 id="sensitivity-how-it-works">How the assessment works</h2>
     <ol>
-      <li><strong>Rules detect.</strong> FabricOps checks available column names and profiling evidence against deterministic Governance rules or defaults.</li>
+      <li><strong>Rules detect.</strong> FabricOps checks available column names and profiling evidence against explicit Governance requirements. Name and value patterns provide clues; they do not establish business meaning.</li>
       <li><strong>AI can assist.</strong> Reviewers may optionally use an approved AI service to identify possible gaps in the Data Contract widget; routine Read/Write never calls AI.</li>
       <li><strong>Data Stewards approve.</strong> Findings explain what was detected and what needs review. The Data Contract holds the approved classification.</li>
     </ol>
     <p><small>Findings are provisional, not confidence scores or automatic approvals.</small></p>
   </section>
-  <h2 id="sensitivity-policy-guide">Complete default classification rules</h2>
-  <p>A business category describes what a column means, such as <strong>Payroll</strong> or <strong>Business contact</strong>. Supply it in the column definition; a name or value pattern alone does not confirm that meaning. The categories below show their default classifications.</p>
-  <p><strong>Institutional identifier</strong> means an identifier such as a staff or student number. <strong>Quasi identifier</strong> means information, such as age and department, that could help identify someone when combined with other information. <strong>Deidentified employment statistics</strong> means staff statistics with direct personal identifiers removed; this does not by itself guarantee anonymity.</p>
+  <h2 id="sensitivity-policy-guide">Assessment principles and teaching examples</h2>
+  <p><strong>Meaning and context determine sensitivity.</strong> A column name, value format or category pair cannot reliably establish classification. AI assesses the available context; the Data Steward reviews and approves the Data Contract.</p>
+  <p>The 58 cases below illustrate questions to investigate. They are not automatic rules or a classification answer key. The AI assessment skill groups them by principle and applies the same reasoning to unfamiliar datasets.</p>
   <div data-policy-guide>
-  <div class="sensitivity-calculator__policy-scroll" role="region" aria-label="Default classification meanings" tabindex="0">
+  <div class="sensitivity-calculator__policy-scroll" role="region" aria-label="Configured classification meanings" tabindex="0">
   <table class="sensitivity-calculator__table" aria-labelledby="sensitivity-policy-guide">
-    <thead><tr><th scope="col">Classification</th><th scope="col">Meaning</th></tr></thead>
-    <tbody>
+  <thead><tr><th scope="col">Classification</th><th scope="col">Meaning</th></tr></thead>
+  <tbody>
 <tr><th scope="row">Unclassified</th><td>Approved for general or public release with minimal disclosure impact.</td></tr>
 <tr><th scope="row">Restricted</th><td>For authorised internal use, including information whose classification is still uncertain.</td></tr>
 <tr><th scope="row">Confidential</th><td>Sensitive or critical information, including personal or proprietary information and high-impact disclosures.</td></tr>
-    </tbody>
-  </table>
-  </div>
+  </tbody></table></div>
   <div data-policy-details>
-<section>
-<h3>Unclassified</h3>
-<ul>
-<li>When a column is described as one of these categories, its default classification is Unclassified: <ul><li><strong data-default-category="authorised_public_release">Authorised public release</strong></li></ul></li>
-</ul>
-</section>
-<section>
-<h3>Restricted</h3>
-<ul>
-<li data-default-rule="default_business_contact">If a column name matches any of ‘work_email’, ‘business_email’, ‘office_phone’, suggest Restricted.</li>
-<li data-default-rule="default_budget">If a column name matches any of ‘internal_budget’, suggest Restricted.</li>
-<li>If there is not enough information to classify the data, use at least Restricted until reviewed.</li>
-<li>When a column is described as one of these categories, its default classification is Restricted: <ul><li><strong data-default-category="business_contact">Business contact</strong></li><li><strong data-default-category="internal_budget">Internal budget</strong></li><li><strong data-default-category="vendor_bank_account">Vendor bank account</strong></li><li><strong data-default-category="internal_financial_record">Internal financial record</strong></li><li><strong data-default-category="nonfraudulent_asset_loss">Nonfraudulent asset loss</strong></li><li><strong data-default-category="internal_investment_record">Internal investment record</strong></li><li><strong data-default-category="internal_programme_information">Internal programme information</strong></li><li><strong data-default-category="internal_staff_communication">Internal staff communication</strong></li><li><strong data-default-category="routine_employment_record">Routine employment record</strong></li><li><strong data-default-category="deidentified_employment_statistics">Deidentified employment statistics</strong></li><li><strong data-default-category="institutional_identifier">Institutional identifier</strong></li><li><strong data-default-category="quasi_identifier">Quasi identifier</strong></li></ul></li>
-</ul>
-</section>
-<section>
-<h3>Confidential</h3>
-<ul>
-<li data-default-rule="default_salary">If a column name contains any of these whole words: ‘salary’, ‘payroll’, ‘wage’, suggest Confidential.</li>
-<li data-default-rule="default_personal_id">If a column name matches any of ‘nric’, ‘fin’, ‘national_identifier’, suggest Confidential.</li>
-<li data-default-rule="default_personal_contact">If a column name matches any of ‘personal_email’, ‘personal_phone’, suggest Confidential.</li>
-<li data-default-rule="default_health">If a column name contains any of these whole words: ‘diagnosis’, ‘medical’, ‘health’, suggest Confidential.</li>
-<li data-default-rule="default_email">If available profile values look like email addresses, suggest Confidential. A matching pattern alone does not establish what the data is used for.</li>
-<li data-default-rule="default_phone">If available profile values look like phone numbers, suggest Confidential. A matching pattern alone does not establish what the data is used for.</li>
-<li data-default-rule="default_payment_card">If available profile values look like payment card numbers, suggest Confidential. A matching pattern alone does not establish what the data is used for.</li>
-<li data-default-rule="default_nric_fin">If available profile values look like singapore nric or fin identifiers, suggest Confidential. A matching pattern alone does not establish what the data is used for.</li>
-<li data-default-rule="default_identifiable_sensitive">If sensitive information can be linked to a person, suggest Confidential.</li>
-<li data-default-rule="default_unknown_identifiability">If it is unclear whether sensitive information can be linked to a person, suggest Confidential.</li>
-<li data-default-rule="default_small_groups">If observed groups contain very few people, suggest Confidential. Review groups with fewer than 5 people; larger groups are not proof of anonymity.</li>
-<li>If the evidence suggests sensitive information, use at least Confidential until reviewed.</li>
-<li>When a column is described as one of these categories, its default classification is Confidential: <ul><li><strong data-default-category="personal_identifier">Personal identifier</strong></li><li><strong data-default-category="personal_contact">Personal contact</strong></li><li><strong data-default-category="payroll">Payroll</strong></li><li><strong data-default-category="academic_record">Academic record</strong></li><li><strong data-default-category="student_offence_record">Student offence record</strong></li><li><strong data-default-category="admissions_record">Admissions record</strong></li><li><strong data-default-category="alumni_personal_record">Alumni personal record</strong></li><li><strong data-default-category="employee_appraisal">Employee appraisal</strong></li><li><strong data-default-category="employee_bank_account">Employee bank account</strong></li><li><strong data-default-category="individual_bank_account">Individual bank account</strong></li><li><strong data-default-category="payment_card">Payment card</strong></li><li><strong data-default-category="donation_record">Donation record</strong></li><li><strong data-default-category="investment_under_confidentiality">Investment under confidentiality</strong></li><li><strong data-default-category="health_record">Health record</strong></li><li><strong data-default-category="examination_material">Examination material</strong></li><li><strong data-default-category="sensitive_governance_proceedings">Sensitive governance proceedings</strong></li><li><strong data-default-category="sensitive_data_leak_incident">Sensitive data leak incident</strong></li><li><strong data-default-category="fraudulent_asset_loss">Fraudulent asset loss</strong></li><li><strong data-default-category="significant_disclosure_impact">Significant disclosure impact</strong></li></ul></li>
-<li>Keep at least Confidential when the dataset contains both <strong>Payroll</strong> and <strong>Personal identifier</strong>.</li>
-<li>Keep at least Confidential when the dataset contains both <strong>Academic record</strong> and <strong>Personal identifier</strong>.</li>
-<li>Keep at least Confidential when the dataset contains both <strong>Health record</strong> and <strong>Personal identifier</strong>.</li>
-<li>Keep at least Confidential when the dataset contains both <strong>Institutional identifier</strong> and <strong>Payroll</strong>.</li>
-<li>Keep at least Confidential when the dataset contains both <strong>Academic record</strong> and <strong>Institutional identifier</strong>.</li>
-<li>Keep at least Confidential when the dataset contains both <strong>Health record</strong> and <strong>Institutional identifier</strong>.</li>
-<li>Keep at least Confidential when the dataset contains both <strong>Payroll</strong> and <strong>Quasi identifier</strong>.</li>
-<li>Keep at least Confidential when the dataset contains both <strong>Academic record</strong> and <strong>Quasi identifier</strong>.</li>
-<li>Keep at least Confidential when the dataset contains both <strong>Health record</strong> and <strong>Quasi identifier</strong>.</li>
-<li>Keep at least Confidential when the dataset contains both <strong>Deidentified employment statistics</strong> and <strong>Personal identifier</strong>, and the records are confirmed to be linked to the same people.</li>
-<li>Keep at least Confidential when the dataset contains both <strong>Deidentified employment statistics</strong> and <strong>Institutional identifier</strong>, and the records are confirmed to be linked to the same people.</li>
-<li>Keep at least Confidential when the dataset contains both <strong>Business contact</strong> and <strong>Deidentified employment statistics</strong>, and the records are confirmed to be linked to the same people.</li>
-</ul>
-</section>
-  </div>
-  </div>
+<details><summary>Public release (3 examples)</summary><p>Consider actual release authorization and disclosure impact; a public-looking name is insufficient.</p><ul>
+<li data-assessment-example="C14"><strong>Approved public campus map</strong>. Consider actual release authorization and disclosure impact; a public-looking name is insufficient.</li>
+<li data-assessment-example="C15"><strong>Campus map with unknown release status</strong>. Consider actual release authorization and disclosure impact; a public-looking name is insufficient.</li>
+<li data-assessment-example="C32"><strong>General-release university newsletter</strong>. Consider actual release authorization and disclosure impact; a public-looking name is insufficient.</li>
+</ul></details>
+<details><summary>Internal business information (12 examples)</summary><p>Consider purpose, audience, obligations and the consequences of disclosure.</p><ul>
+<li data-assessment-example="C04"><strong>Same amount name used for internal budget</strong>. Consider purpose, audience, obligations and the consequences of disclosure.</li>
+<li data-assessment-example="C06"><strong>Institutional email solely for business use</strong>. Consider purpose, audience, obligations and the consequences of disclosure.</li>
+<li data-assessment-example="C08"><strong>Staff number in isolation</strong>. Consider purpose, audience, obligations and the consequences of disclosure.</li>
+<li data-assessment-example="C09"><strong>Student number in isolation</strong>. Consider purpose, audience, obligations and the consequences of disclosure.</li>
+<li data-assessment-example="C16"><strong>De-identified salary band</strong>. Consider purpose, audience, obligations and the consequences of disclosure.</li>
+<li data-assessment-example="C17"><strong>Vendor bank account with explicit category</strong>. Consider purpose, audience, obligations and the consequences of disclosure.</li>
+<li data-assessment-example="C21"><strong>Internal staff circular with explicit category</strong>. Consider purpose, audience, obligations and the consequences of disclosure.</li>
+<li data-assessment-example="C23"><strong>Business phone explicitly tagged</strong>. Consider purpose, audience, obligations and the consequences of disclosure.</li>
+<li data-assessment-example="C28"><strong>Routine internal investment review</strong>. Consider purpose, audience, obligations and the consequences of disclosure.</li>
+<li data-assessment-example="C29"><strong>Internal management accounting record</strong>. Consider purpose, audience, obligations and the consequences of disclosure.</li>
+<li data-assessment-example="C33"><strong>Routine employment training record</strong>. Consider purpose, audience, obligations and the consequences of disclosure.</li>
+<li data-assessment-example="C38"><strong>Accidental equipment damage</strong>. Fraud or accidental damage alone does not establish disclosure impact. Assess the actual investigation, personal information, obligations and consequences before choosing a level.</li>
+</ul></details>
+<details><summary>Personal and sensitive information (19 examples)</summary><p>Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</p><ul>
+<li data-assessment-example="C03"><strong>Payroll with explicit category</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C05"><strong>Personal email, category supplied</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C10"><strong>Government-issued identifier, category supplied</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C11"><strong>Student mark</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C12"><strong>Exam paper</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C13"><strong>Medical diagnosis</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C18"><strong>Employee bank account with explicit category</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C19"><strong>Admissions decision with explicit category</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C20"><strong>Appraisal comments with explicit category</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C22"><strong>Significant legal or financial impact explicitly tagged</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C25"><strong>Confidential individual alumni record</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C26"><strong>Confidential donor record</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C27"><strong>Investment covered by a confidentiality obligation</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C30"><strong>Student bank account</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C31"><strong>Payment card with business category</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C34"><strong>Student offence case outcome</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C35"><strong>Sensitive inquiry findings</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C36"><strong>Data leak involving protected records</strong>. Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.</li>
+<li data-assessment-example="C37"><strong>Fraudulent loss of equipment</strong>. Fraud or accidental damage alone does not establish disclosure impact. Assess the actual investigation, personal information, obligations and consequences before choosing a level.</li>
+</ul></details>
+<details><summary>Column names and value patterns (3 examples)</summary><p>Names and formats are clues, not reliable evidence of meaning or a complete classification.</p><ul>
+<li data-assessment-example="C01"><strong>Unlabelled numeric amount</strong>. Names and formats are clues, not reliable evidence of meaning or a complete classification.</li>
+<li data-assessment-example="C07"><strong>Email-shaped value of unknown business use</strong>. Names and formats are clues, not reliable evidence of meaning or a complete classification.</li>
+<li data-assessment-example="C24"><strong>Payment-card pattern from synthetic test number</strong>. Names and formats are clues, not reliable evidence of meaning or a complete classification.</li>
+</ul></details>
+<details><summary>Information combined across columns (20 examples)</summary><p>Assess relationships and possible sensitive inference, without requiring particular category names.</p><ul>
+<li data-assessment-example="T01"><strong>Approved public map and approved press release</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T02"><strong>Public map and internal operating budget</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T03"><strong>Public programme name and identifiable exam marks</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T04"><strong>Staff number linked to employment salary band</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T05"><strong>Business directory with institution ID and work email only</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T06"><strong>Staff number linked to sensitive individual training outcomes</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T07"><strong>Approved map and unknown free-text notes</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T08"><strong>Restricted operating budget and unknown comments</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T09"><strong>Incompatible join granularity: contact for aggregate report plus unrelated large-cohort salary band</strong>. Do not infer a sensitive relationship from co-occurrence or a category pair. Check granularity, actual linkage and remaining inference risk. A group-size threshold never proves anonymity.</li>
+<li data-assessment-example="T10"><strong>Age band and department, group sizes unavailable; review</strong>. Do not infer a sensitive relationship from co-occurrence or a category pair. Check granularity, actual linkage and remaining inference risk. A group-size threshold never proves anonymity.</li>
+<li data-assessment-example="T11"><strong>Student number linked to sensitive support status</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T12"><strong>Sample with a release tag but unknown remaining coverage</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T13"><strong>Internal programme fields without any individual linkage</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T14"><strong>Employee values removed from a complete output; remaining operating budget</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T15"><strong>Email shape conflicts with a public release tag</strong>. A public-release claim that conflicts with personal-looking values needs review. Preserve an applicable approved Contract but do not treat an unverified release tag as approval.</li>
+<li data-assessment-example="T16"><strong>Work contact actually links people to a sensitive salary band</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="T17"><strong>Two restricted fields with linkability still unknown</strong>. Do not infer a sensitive relationship from co-occurrence or a category pair. Check granularity, actual linkage and remaining inference risk. A group-size threshold never proves anonymity.</li>
+<li data-assessment-example="T18"><strong>Previously verified age band and department link people to sensitive details</strong>. Assess relationships and possible sensitive inference, without requiring particular category names.</li>
+<li data-assessment-example="S01"><strong>Joint group sizes below the Spark threshold</strong>. Do not infer a sensitive relationship from co-occurrence or a category pair. Check granularity, actual linkage and remaining inference risk. A group-size threshold never proves anonymity.</li>
+<li data-assessment-example="S02"><strong>Joint group sizes meet the Spark threshold</strong>. Do not infer a sensitive relationship from co-occurrence or a category pair. Check granularity, actual linkage and remaining inference risk. A group-size threshold never proves anonymity.</li>
+</ul></details>
+<details><summary>Missing and ambiguous information (1 examples)</summary><p>Keep uncertainty explicit and retain protective handling while a reviewer resolves it.</p><ul>
+<li data-assessment-example="C02"><strong>Salary described without a category code</strong>. A meaningful description can support an AI assessment even without a category code. Confirm that the amounts represent individual employee pay; exact matching the word payroll is unnecessary.</li>
+</ul></details>
+  </div></div>
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
 
@@ -150,7 +172,7 @@ Upload a CSV or choose a dataset to see the deterministic suggestion, supporting
 
 **Direct vs indirect PII:** A recognised email or identifier pattern is a *signal*, not proof of personal use. Contract `pii_type` can record **direct** or **indirect** PII, but the deterministic engine does not comprehensively infer that distinction from arbitrary data. For example, age band plus department can indirectly identify a person in a small group, even when neither column is a direct identifier. NRIC/FIN checksum validation is available; whether it runs depends on the active detector policy.
 
-**Dataset rules:** The dataset keeps the most protective classification of its columns. The category combinations above can require additional protection. Missing or conflicting information is flagged for review, with an explanation.
+**Dataset assessment:** Approved Contract classifications, verified inheritance and explicit Governance requirements remain deterministic. Semantic interpretation and combined disclosure risk require contextual assessment; the AI skill supports reviewer-triggered assessment. Missing or conflicting information stays flagged for review. Without AI or authoritative evidence, FabricOps leaves classification unresolved and reports precautionary handling separately.
 
 ### Assessment in Fabric { #how-fabricops-assesses-a-column }
 
@@ -174,17 +196,17 @@ For files, replace `schema` and `table_name` with `relative_path` and `file_form
 
 In **01 Governance → Sensitivity Settings**, use **Add rule** to enter a name, matcher, terms, suggested level and short explanation. For example: “Salary information”, **Column names**, **Contains a whole word**, `salary, payroll`, **Confidential**. For **Value patterns** and **Information combined across columns**, choose readable checkboxes instead of entering internal codes. Each saved rule explains “If …, suggest …” and why protection is needed. Add the rule to the draft, **Test policy** against an existing Metadata profile, then **Publish tested policy**. Editing a rule invalidates its test; publication checks the revision to reject a stale editor. The version and added/edited/deleted counts identify the draft being reviewed.
 
-Name matchers support exact names, whole tokens, prefixes and suffixes, normalized for case, underscores and camel case. Fixed value detectors inspect existing profile evidence; they do not add an ordinary source scan. Matching rules produce provisional suggestions with explanations. Overlapping suggestions use the most protective level and flag conflicts; they never silently change approved Contract classifications. Supplied legacy business categories can refine name hints and retain their established mappings.
+Name matchers support exact names, whole tokens, prefixes and suffixes, normalized for case, underscores and camel case. Fixed value detectors inspect existing profile evidence; they do not add an ordinary source scan. Matching rules produce provisional suggestions with explanations. Overlapping suggestions use the most protective level and flag conflicts; they never silently change approved Contract classifications. Business categories describe meaning; they receive no built-in classification. Only explicitly configured Governance category mappings or combinations impose policy protection. Previously published requirements remain active until a Data Steward reviews and revises them; changing package examples does not rewrite published policy or historical assessments. The packaged examples are never evaluated as rules.
 
 **Describe with AI** is optional. **Copy prompt** displays a prompt containing the supported JSON schema, configured labels, generic example terms and your requirement; copy it to your approved assistant. Paste its output under **Import rule**, validate it, explicitly add it, test and publish. Fabric AI requires published endpoint approval and enabled AI authoring, and runs only when requested. All three authoring paths share the same bounded validator; arbitrary regex, SQL and Python are unsupported. No source rows are included in the drafting prompt.
 
-Open **Advanced** using the settings gear for **Classification levels**, ranked from least to most protective. Add a label and description; move levels only after reviewing their protective order. A rename or retirement maps policy references to an explicit protective replacement. Labels referenced by retained Data Contracts cannot be removed: migrate those Contract versions first. Adding a fourth or later level flows into rules, Data Contract dropdowns, handling and published settings. Customized labels describe your policy, not a universal compliance guarantee. Legacy categories and combinations remain editable and auditable here; they are separate from the normal short rule form.
+Open **Advanced** using the settings gear for **Classification levels**, ranked from least to most protective. Add a label and description; move levels only after reviewing their protective order. A rename or retirement maps policy references to an explicit protective replacement. Labels referenced by retained Data Contracts cannot be removed: migrate those Contract versions first. Adding a fourth or later level flows into rules, Data Contract dropdowns, handling and published settings. Customized labels describe your policy, not a universal compliance guarantee. Explicit organization-authored categories and combinations remain editable and auditable here; they are separate from the normal short rule form.
 
-Dataset disclosure risk reports identifiability, possible sensitive inference, group-size evidence and unknowns separately from the highest included classification. A small group is a possible risk signal. Meeting a configured group-size review threshold never proves anonymity; unavailable group evidence remains unverified. Retained category-combination protections continue to apply and are marked as legacy policy, not proof of disclosure.
+Dataset disclosure risk reports identifiability, possible sensitive inference, group-size evidence and unknowns separately from the highest included classification. A small group is a possible risk signal. Meeting a configured group-size review threshold never proves anonymity; unavailable group evidence remains unverified. Explicitly configured category-combination requirements remain enforceable; their co-occurrence is not proof of disclosure. Built-in teaching cases do not impose those requirements.
 
 Published rules and levels reuse the existing versioned Governance settings in the Metadata Lakehouse; no new policy table is introduced. Governance reads only Metadata profiles, Contracts and matching `METADATA_DATA_SAMPLE` snapshots, never Engineering sources. Ordinary Read/Write incurs no new mandatory Spark action or AI call for rule evaluation. Name matching is bounded by the schema and at most 256 rules; imported rule payloads are limited to 16 KiB.
 
-This browser calculator always uses the package defaults rather than your organization's published settings.
+This browser calculator uses the package defaults and never calls AI. It does not load your organization's published requirements or claim to reproduce AI semantic assessment.
 
 ### Review treatment before release { #assess-treat-and-review }
 
@@ -193,3 +215,13 @@ In **Columns → Data Sensitivity Assessment** in the Data Contract widget, conf
 If lowering protection is appropriate, apply a [sensitive data treatment](sensitive-data-treatments.md), reassess the **actual transformed output**, and obtain Governance approval before wider release. See [Author and freeze a Data Contract](../guided-demo/03-author-and-freeze-data-contract.md).
 
 </details>
+
+### What exact matching can and cannot establish
+
+Exact matching is appropriate for enforcing an explicit Governance requirement, applying an approved Contract classification or retaining verified inherited protection. A detector can also establish that an observed value matches a supported format. None of these proves the business meaning of an unfamiliar column or the absence of sensitive information.
+
+The same `amount` column can represent public published totals, an internal budget or individual employee pay. Renaming that column does not change its meaning. A name-only classifier cannot distinguish those situations reliably; no universal accuracy claim is justified. The browser deliberately returns **Needs review** when it lacks authority to determine classification.
+
+The packaged [assessment skill](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/data_contract/skills/sensitivity_assessment/SKILL.md) supplies the reasoning process and grouped examples to explicit AI assessment. It uses permitted Metadata evidence, explains its conclusions and records its version and content hash. AI requests include at most 80 columns and 200,000 prompt characters; responses are limited to 64,000 characters and require an explanation for every supplied column and the dataset. Unavailable, incomplete or invalid AI output stays flagged for review. Output is validated before any provisional finding is accepted, never approves Contracts, and cannot lower approved or explicit policy protection. Ordinary Read/Write still makes no AI calls.
+
+AI quality must be measured on a separately reviewed, labelled dataset covering unfamiliar names, ambiguous meanings and combinations. Unit tests and illustrative examples do not establish model accuracy. A live model evaluation requires the approved Fabric endpoint and permitted Metadata inputs.

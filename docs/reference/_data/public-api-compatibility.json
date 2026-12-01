@@ -54951,7 +54951,7 @@
       "certainty": "certain",
       "lifecycle_source": "public_api_registry",
       "notes": [],
-      "revision": "73e45236def3f6034e247f9327471bf7e4483258",
+      "revision": "8597bbac3a7862104cf36937c92dc2940cdb0d18",
       "source_kind": "git_branch",
       "version": "main"
     },
@@ -56672,7 +56672,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:ad19cd300cb958ddadd54fb5febf869c62e3ce3c918ff4f7c49d40be51f8d55a",
+      "source_digest": "sha256:18dcccc10d5271fd8966ca12a40ba524b62865d5208f08954b9b98bd608e4562",
       "source_kind": "working_tree",
       "version": "working-tree"
     }

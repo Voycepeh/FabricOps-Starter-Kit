@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DEMOS = [ROOT/'templates/notebooks/02_pipeline.ipynb', *sorted((ROOT/'templates/DemoData').glob('02*.ipynb'))]
 
 
-def test_full_refresh_demo_exercises_seeded_sensitivity_on_both_outputs(spark_session):
+def test_full_refresh_demo_preserves_sensitivity_uncertainty_without_ai(spark_session):
     """Reuse the actual 02A transform and shipped fixtures for the two sensitivity scenarios."""
     from pyspark.sql import functions as F
 
@@ -36,7 +36,8 @@ def test_full_refresh_demo_exercises_seeded_sensitivity_on_both_outputs(spark_se
         {"COLUMN_NAME": "customer_personal_email", "DATA_TYPE": "string", "MIN_VALUE": email},
         column_definitions={"customer_personal_email": {"category": "personal_contact"}},
     )
-    assert contact["classification"] == "Confidential"
+    assert contact["classification"] is None
+    assert contact["minimum_handling_classification"] == "Confidential"  # Observed format, not a confirmed business meaning.
 
     profile = {"profile_scope": "full_table", "profile": [
         {"COLUMN_NAME": field.name, "DATA_TYPE": field.dataType.simpleString()} for field in summary.schema
@@ -45,9 +46,9 @@ def test_full_refresh_demo_exercises_seeded_sensitivity_on_both_outputs(spark_se
                    "historical_net_amount": {"category": "internal_financial_record"}}
     unverified = assess_sensitivity_profile(profile, column_definitions=definitions)
     linked = assess_sensitivity_profile(profile, column_definitions=definitions, sensitive_linkage=True)
-    assert unverified["classification"] == "Restricted"
+    assert unverified["classification"] is None
     assert linked["classification"] == "Confidential"
-    assert {column["classification"] for column in linked["columns"] if column["column_name"] in definitions} == {"Restricted"}
+    assert {column["classification"] for column in linked["columns"] if column["column_name"] in definitions} == {None}
 
 
 @pytest.mark.parametrize(("path", "mode"), [
