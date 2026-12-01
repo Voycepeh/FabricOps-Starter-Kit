@@ -20,7 +20,7 @@ FabricOps has **three classifications**. Try the deterministic rules on your own
         </div>
       </div>
       <div class="sensitivity-calculator__source">
-        <label for="sensitivity-scenario">Or use a seeded demo</label>
+        <label for="sensitivity-scenario">Or try one of 58 seeded demos</label>
         <div>
           <div class="sensitivity-calculator__scenario-picker">
             <select id="sensitivity-scenario" data-scenario aria-describedby="sensitivity-scenario-help" disabled>
@@ -41,7 +41,7 @@ FabricOps has **three classifications**. Try the deterministic rules on your own
       <div class="sensitivity-calculator__workspace">
         <section class="sensitivity-calculator__sample" aria-labelledby="sensitivity-sample-title" data-sample-data hidden>
           <h4 id="sensitivity-sample-title">Data preview</h4>
-          <p class="sensitivity-calculator__preview-note">First 10 rows shown. The assessment checks the full uploaded CSV.</p>
+          <p class="sensitivity-calculator__preview-note">Up to 10 rows are shown. Uploaded CSVs are assessed in full.</p>
           <div class="sensitivity-calculator__sample-table" data-sample-rows></div>
         </section>
         <div data-results hidden></div>
@@ -79,8 +79,6 @@ FabricOps has **three classifications**. Try the deterministic rules on your own
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
 
-
-
 **How to read the result:** The *classification* is what the available evidence supports. *Minimum handling* may be stricter when sensitive data is suspected or the classification is unresolved. Column-name hints alone do not establish a business category.
 
 <details class="sensitivity-calculator__methodology" markdown="1">
@@ -89,7 +87,7 @@ FabricOps has **three classifications**. Try the deterministic rules on your own
 
 Under **Review or adjust categories**, optionally supply business definitions using a data dictionary or edit categories directly. The **Download review brief** button shares unresolved findings without column names or values.
 
-#### How FabricOps classifies data
+### How FabricOps classifies data
 
 | Evidence | What the rule actually does |
 | --- | --- |
@@ -112,7 +110,7 @@ Under **Review or adjust categories**, optionally supply business definitions us
 
 **Dataset rules:** The dataset inherits the most protective applicable column classification and may be raised by combinations or confirmed sensitive linkage. Low coverage or contradictory observations require review. The results show *assessed classification*, *minimum handling* and *why* separately.
 
-#### Assessment in Fabric { #how-fabricops-assesses-a-column }
+### Assessment in Fabric { #how-fabricops-assesses-a-column }
 
 `orchestrate_read()` and `orchestrate_write()` show advisory classifications from their existing standard profiling evidence, **without an additional source scan or AI call**. Persistent runs retain them in `METADATA_PIPELINE_RUN.profiling[].sensitivity_assessment`; Dry Runs keep them in-session.
 
@@ -134,7 +132,7 @@ For files, replace `schema` and `table_name` with `relative_path` and `file_form
 
 In **01 Governance → Sensitivity Settings**, draft a category or combination rule, **Test rule** against profile evidence, then **Publish tested policy**. This browser calculator always uses the package defaults rather than your organization's published settings.
 
-#### Review treatment before release { #assess-treat-and-review }
+### Review treatment before release { #assess-treat-and-review }
 
 In **Columns → Data Sensitivity Assessment** in the Data Contract widget, confirm the business category, value evidence, PII/linkage context and any unresolved findings. Select **Stage assessed classification** for Data Steward review. An automated suggestion never becomes approved merely because it was detected.
 
