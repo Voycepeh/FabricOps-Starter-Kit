@@ -72,7 +72,7 @@ FabricOps starts with **Unclassified, Restricted and Confidential**. Governance 
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
 
-**Reading the result:** *Suggested classification* and *Minimum handling* describe the protective level to use now. *Assessed classification* is the level supported by the available evidence; it may be unresolved. The Data Steward decides the approved classification in the Data Contract.
+**Reading the result:** The suggested classification is the protective level to use. Review flags explain unresolved or conflicting evidence. The Data Steward approves classification in the Data Contract.
 
 <details class="sensitivity-calculator__methodology" markdown="1">
 <summary>How the rules work in FabricOps</summary>

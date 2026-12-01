@@ -283,5 +283,6 @@ def test_calculator_readability_separates_assessed_from_handling():
     rendered = sensitivity_presentation({"classification": "Restricted", "suggested_classification": "Confidential",
         "minimum_handling_classification": "Confidential", "columns": [], "human_review_required": True})
     assert "Assessed classification" in rendered and "Restricted" in rendered
-    assert "Minimum handling" in rendered and "Confidential" in rendered
+    assert "Confidential" in rendered
+    assert "Approved classification" not in rendered and "Minimum handling" not in rendered
     assert ".sensitivity-calculator__policy-scroll" in styles
