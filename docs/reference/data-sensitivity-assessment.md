@@ -5,14 +5,14 @@ FabricOps starts with **three ordered classification levels**, which Governance 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
   <h2 id="sensitivity-policy-guide">Default classification levels</h2>
   <table class="sensitivity-calculator__table" aria-labelledby="sensitivity-policy-guide" data-policy-guide>
-    <thead><tr><th scope="col">Classification</th><th scope="col">Meaning</th><th scope="col">Default rules and column-name hints</th></tr></thead>
+    <thead><tr><th scope="col">Classification</th><th scope="col">Meaning</th><th scope="col">Default rule examples</th></tr></thead>
     <tbody>
       <tr><th scope="row">Unclassified</th><td>Approved for general or public release with minimal disclosure impact.</td><td>Explicit authorised public release; no column name alone grants public classification.</td></tr>
-      <tr><th scope="row">Restricted</th><td>For authorised internal use, including uncertain classifications.</td><td>Internal budgets, staff/student IDs, vendor bank accounts, work contacts and internal financial records. Header hints include <code>internal_budget</code>, <code>staff_id</code>, <code>student_number</code>, <code>vendor_bank_account</code>, <code>work_email</code>.</td></tr>
-      <tr><th scope="row">Confidential</th><td>Sensitive or critical personal, proprietary or high-impact information.</td><td>Personal identifiers, payroll, health, academic/admissions records and payment cards. Header hints include <code>nric</code>, <code>passport_number</code>, <code>salary</code>, <code>exam_grade</code>, <code>medical_diagnosis</code>, <code>credit_card_number</code>.</td></tr>
+      <tr><th scope="row">Restricted</th><td>For authorised internal use, including uncertain classifications.</td><td>Name hints: <code>internal_budget</code>, <code>work_email</code>. Retained categories such as internal budget or business contact apply only when supplied explicitly. Positive sensitive value evidence can raise handling.</td></tr>
+      <tr><th scope="row">Confidential</th><td>Sensitive or critical personal, proprietary or high-impact information.</td><td>Salary/payroll tokens, personal-contact names and health-information tokens suggest protective handling. Email, phone, validated payment-card and NRIC/FIN value patterns remain provisional findings.</td></tr>
     </tbody>
   </table>
-  <p><small>Header patterns are hints, not automatic classification. The CSV calculator also tests value patterns (email, phone and validated payment cards by default; NRIC/FIN is optional). Standard Read/Write uses existing profile evidence without an extra source scan. When evidence is insufficient, classification remains unresolved with at least Restricted handling; suspected sensitive evidence can require Confidential handling.</small></p>
+  <p><small>Header patterns are hints, not automatic classification. The CSV calculator also tests value patterns (email, phone, validated payment cards and NRIC/FIN by default). Standard Read/Write uses existing profile evidence without an extra source scan. When evidence is insufficient, classification remains unresolved with at least Restricted handling; suspected sensitive evidence can require Confidential handling.</small></p>
   <section aria-labelledby="sensitivity-how-it-works">
     <h2 id="sensitivity-how-it-works">How FabricOps classifies data</h2>
     <ol>
@@ -101,7 +101,7 @@ FabricOps starts with **three ordered classification levels**, which Governance 
 <summary>How the rules work in FabricOps</summary>
 
 
-Under **Review classification**, review suggested classifications and their evidence. Recognised column names supply provisional category hints; use **Advanced: change business category** or a data dictionary to correct them. The **Download review brief** button shares unresolved findings without column names or values.
+Under **Review classification**, review suggested classifications and their evidence. Recognised column names display provisional hints without selecting a business category. The shared deterministic rulebook supplies conservative handling suggestions. Use **Advanced: change business category** or a data dictionary only to supply reviewed business meaning. The **Download review brief** button shares unresolved findings without column names or values.
 
 ### How FabricOps classifies data
 

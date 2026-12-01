@@ -243,8 +243,24 @@ def test_calculator_category_ui_keeps_rules_and_review_separate():
     styles = (ASSETS.parent / "stylesheets" / "sensitivity-calculator.css").read_text()
     assert "Review classification" in page
     assert "Advanced: change business category" in script
-    assert "const selected = column.initial || suggested" in script
+    assert 'const selected = column.initial || ""' in script
+    assert "column.initial || suggested" not in script
     assert "column.autoSuggested = !column.initial && Boolean(suggested)" in script
     assert "column.autoSuggested = false" in script
+    assert "finding.suggested_classification || handling" in script
     assert "finding.minimum_handling_classification" in script
     assert ".sensitivity-calculator__category-advanced" in styles
+
+
+def test_policy_guide_examples_follow_configured_levels(monkeypatch):
+    """Generate examples for arbitrary labels instead of a three-label browser map."""
+    from docs._tools import sensitivity_calculator as calculator
+    custom = GovernanceConfig().with_classification_levels({**GovernanceConfig().classification_levels,
+        "Secret": "Additional organizational controls"})
+    custom = custom.with_sensitivity_rule({"name": "Embargoed material", "signal_type": "column_name",
+        "match_type": "contains_token", "terms": ["embargo"], "suggested_classification": "Secret",
+        "explanation": "Review the embargo before release."}, requirement="Protect embargoed material")
+    monkeypatch.setattr(calculator, "DEFAULT", custom)
+    payload = calculator.default_policy_payload()
+    assert list(payload["ruleExamples"]) == list(custom.classification_levels)
+    assert payload["ruleExamples"]["Secret"] == ["Name contains token: embargo"]

@@ -198,6 +198,14 @@ def default_policy_payload():
         "categoryCodes": list(DEFAULT.sensitivity_assessment["categories"]),
         "classificationLevels": list(DEFAULT.classification_levels),
         "policyGuide": sensitivity_policy_guide(DEFAULT),
+        "ruleExamples": {level: [
+            *("Name " + rule["match_type"].replace("_", " ") + ": " + ", ".join(rule["terms"])
+              for rule in DEFAULT.sensitivity_assessment["rules"]
+              if rule["signal_type"] == "column_name" and rule["suggested_classification"] == level),
+            *("Supplied category: " + name.replace("_", " ")
+              for name, rule in DEFAULT.sensitivity_assessment["categories"].items()
+              if rule["classification"] == level),
+        ][:4] for level in DEFAULT.classification_levels},
     }
 
 

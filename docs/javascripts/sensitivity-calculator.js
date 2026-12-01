@@ -29,7 +29,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function renderPolicyGuide(table, guide, levels) {
+  function renderPolicyGuide(table, guide, levels, ruleExamples = {}) {
     const body = table.tBodies[0];
     const classifications = new Set(levels);
     body.replaceChildren();
@@ -42,13 +42,9 @@
       row.append(heading);
       const cell = row.insertCell();
       cell.textContent = guidance;
-      const classificationExamples = {
-        Unclassified: "Explicit authorised public release. No column-name hint alone grants this level.",
-        Restricted: "Internal budgets, staff/student IDs, vendor bank accounts, work contacts, internal financial records. Header hints: internal_budget, staff_id, student_number, vendor_bank_account, work_email.",
-        Confidential: "Personal identifiers, payroll, health, academic/admissions records, payment cards. Header hints: nric, passport_number, salary, exam_grade, medical_diagnosis, credit_card_number.",
-      };
       const evidence = row.insertCell();
-      evidence.textContent = classificationExamples[decision] ?? "See your published Governance policy for the applicable category rules.";
+      evidence.textContent = (ruleExamples[decision] ?? []).join("; ") ||
+        "See the configured Governance rulebook for this level.";
     }
     table.hidden = false;
   }
@@ -58,8 +54,6 @@
       approved: "Approved Data Contract",
       inherited: "Verified upstream lineage",
       deterministic: column.category ? `Business category: ${label(column.category)}` : "Configured rule",
-      corroborated_name_pattern: "Column name corroborated by value pattern",
-      deterministic_pattern: "Validated sensitive value pattern",
       inconclusive: "Business meaning not yet established",
     }[column.assessment_method] ?? "Classification evidence unavailable";
     const evidence = column.evidence ?? [];
@@ -67,6 +61,7 @@
       .map((code) => label(code.slice("pattern_match:".length)));
     const reasons = [source];
     if (patterns.length) reasons.push(`Value pattern: ${patterns.join(", ")}`);
+    for (const rule of column.rule_findings ?? []) reasons.push(`${rule.name}: ${rule.explanation}`);
     if (column.guardrail_input_pii_type) reasons.push(`Contract PII: ${column.guardrail_input_pii_type}`);
     if (column.category === "quasi_identifier") reasons.push("Indirect identification needs context");
     const review = evidence.filter((code) => !code.startsWith("pattern_match:"));
@@ -80,9 +75,7 @@
       assessment.minimum_handling_classification ?? assessed;
     const columns = assessment.columns ?? [assessment];
     const businessContact = (column) => (
-      column.category === "business_contact" ||
-      (column.header_category_hint === "business_contact" &&
-       column.assessment_method === "corroborated_name_pattern")
+      column.category === "business_contact"
     ) && column.is_personal_data === false && column.evidence.every((code) =>
         !code.startsWith("pattern_match:") || ["pattern_match:email", "pattern_match:phone"].includes(code));
     const evidence = columns.filter((column) => !businessContact(column)).flatMap((column) => column.evidence);
@@ -113,7 +106,7 @@
       } else if (findings.includes("identifiable_sensitive_information")) {
         reason = "The linked fields can identify people in sensitive information.";
       } else if (!assessed) {
-        reason = "Confirm the business use and choose the appropriate category.";
+        reason = "Confirm the business meaning and review the suggested handling.";
       }
     }
     return { handling, assessed, personalData, review, reason };
@@ -191,7 +184,7 @@
         const detail = row.insertCell();
         const hint = reviewedColumns.find((item) => item.name === column.column_name && item.autoSuggested);
         detail.textContent = hint
-          ? `Provisional column-name hint: ${label(hint.category.value)} · ${columnEvidence(column)}`
+          ? `Provisional column-name hint: ${label(hint.headerHint)} · ${columnEvidence(column)}`
           : columnEvidence(column);
       }
       const tableRegion = element("div");
@@ -203,7 +196,13 @@
       container.append(element("h4", "Column results"), tableRegion);
     }
 
+    const risk = !result.scope.column_only && result.dataset_risk;
     const reasons = [
+      ...(risk ? ["Dataset disclosure risk: " + [
+        `identifiability ${label(risk.identifiability)}`,
+        `sensitive inference ${label(risk.sensitive_inference)}`,
+        `group-size evidence ${label(risk.group_size_evidence)}`,
+      ].join("; ")] : []),
       ...result.dataset_findings.map((finding) => {
         if (finding.code === "conflicting_combination_rules") {
           return "Rules disagree: " + finding.rules.map((rule) => {
@@ -212,7 +211,8 @@
           }).join(" / ");
         }
         const categories = finding.categories?.map(label).join(" + ");
-        return categories ? `${label(finding.code)} (${categories})` : label(finding.code);
+        const explanation = finding.rationale || label(finding.code);
+        return categories ? `${explanation} (${categories})` : explanation;
       }),
       ...result.limitations.map(label),
       ...result.columns.flatMap((column) => column.evidence.map(
@@ -340,7 +340,7 @@
       for (const column of columns) {
         const suggested = column.headerHint && defaultPolicy.categoryCodes.includes(column.headerHint)
           ? column.headerHint : "";
-        const selected = column.initial || suggested;
+        const selected = column.initial || "";
         syncOptions(column.category, categories, "Business meaning unknown", selected);
         column.autoSuggested = !column.initial && Boolean(suggested);
         column.suggestion.textContent = column.autoSuggested
@@ -427,14 +427,15 @@
         const finding = result.columns?.find((item) => item.column_name === column.name);
         if (!finding) continue;
         const handling = finding.minimum_handling_classification || "Review";
-        const proposed = finding.classification || "Unresolved";
+        const proposed = finding.suggested_classification || handling;
+        const assessed = finding.classification || "Unresolved";
         const source = finding.assessment_method === "approved" ? "approved Data Contract"
           : finding.assessment_method === "inherited" ? "verified lineage"
-            : column.autoSuggested && column.category.value ? "column-name category hint"
+            : column.autoSuggested ? "provisional name hint and deterministic rules"
               : column.category.value ? "supplied business category"
                 : "available value patterns and profile evidence";
         const caution = finding.human_review_required ? " · Human review required" : "";
-        column.summary.textContent = `Suggested classification: ${proposed} · Handling: ${handling} · Based on ${source}${caution}.`;
+        column.summary.textContent = `Suggested classification: ${proposed} · Assessed: ${assessed} · Handling: ${handling} · Based on ${source}${caution}.`;
       }
       status.textContent = `Assessment ready for ${profileName.textContent}.`;
       status.classList.add("sensitivity-calculator__sr-only");
@@ -448,7 +449,7 @@
 
     function showDefaultPolicy(policy) {
       defaultPolicy = policy;
-      renderPolicyGuide(policyGuide, policy.policyGuide, policy.classificationLevels);
+      renderPolicyGuide(policyGuide, policy.policyGuide, policy.classificationLevels, policy.ruleExamples);
     }
 
     async function loadProfile({ upload, scenario }) {
