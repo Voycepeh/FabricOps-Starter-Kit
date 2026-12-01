@@ -2065,6 +2065,25 @@ _PHONE = r"\+\d[\d .()\-]{7,16}\d"
 _CARD = r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)"
 _NRIC = r"(?i)\b[STFGM]\d{7}[A-Z]\b"
 SENSITIVITY_VALUE_PATTERNS = {"email": _EMAIL, "phone": _PHONE, "payment_card": _CARD, "nric_fin": _NRIC}
+# Names are advisory evidence, not an approved business category.
+SENSITIVITY_HEADER_HINTS = {
+    "nric": "personal_identifier", "nric_number": "personal_identifier",
+    "fin": "personal_identifier", "fin_number": "personal_identifier",
+    "national_identifier": "personal_identifier", "personal_identifier": "personal_identifier",
+    "personal_email": "personal_contact", "personal_phone": "personal_contact",
+    "work_email": "business_contact", "business_email": "business_contact",
+    "office_phone": "business_contact", "credit_card_number": "payment_card",
+    "payment_card": "payment_card", "salary": "payroll",
+    "base_salary": "payroll", "monthly_salary": "payroll", "annual_salary": "payroll",
+    "medical_diagnosis": "health_record", "internal_budget": "internal_budget",
+}
+
+
+def sensitivity_header_hint(name):
+    """Return a conservative exact-token header hint, never an approved classification."""
+    words = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", str(name))
+    key = re.sub(r"[^a-z0-9]+", "_", words.lower()).strip("_")
+    return SENSITIVITY_HEADER_HINTS.get(key)
 
 
 def _luhn(value):
@@ -2900,6 +2919,8 @@ def assess_sensitivity_profile(
         if category is not None and (not isinstance(category, str) or category not in categories):
             raise ValueError("A column definition uses a category missing from the assessment policy.")
         rule = categories.get(category, {})
+        header_hint = sensitivity_header_hint(name) if category is None else None
+        hint_rule = categories.get(header_hint, {}) if header_hint else {}
         label = contract.get("classification")
         inherited = upstream.get("classification")
         proposal = rule.get("classification")
@@ -2929,6 +2950,8 @@ def assess_sensitivity_profile(
             method = ("inherited" if classification == inherited else "deterministic") if classification else "inconclusive"
         if upstream.get("review"):
             flags.append(upstream["review"])
+        if header_hint and hint_rule.get("classification") in rank:
+            flags.append("header_hint:" + header_hint)
         if not observed:
             flags.append("profile_evidence_unavailable")
         column_description = draft.get("description", description if single and description is not None else contract.get("description"))
@@ -2939,10 +2962,12 @@ def assess_sensitivity_profile(
             "deterministic_classification": proposal,
             "minimum_handling_classification": highest((
                 classification, label, inherited, proposal, upstream.get("floor"),
+                hint_rule.get("classification"),
                 most_protective if label is not None and label not in rank else None,
                 policy["suspected_handling"] if treatment_unverified else None,
             )),
-            "category": category, "is_personal_data": rule.get("personal"),
+            "category": category, "header_category_hint": header_hint,
+            "is_personal_data": rule.get("personal"),
             "is_sensitive_data": rule.get("sensitive"),
             "rationale": "Classification requires stronger evidence." if classification is None else
                 {"approved": "Applicable active Data Contract.",
@@ -2989,13 +3014,27 @@ def assess_sensitivity_profile(
             # enough to suggest Confidential, even without a supplied category.
             # Keep applicable Contracts authoritative and review contradictory labels.
             unambiguous = positives & {"nric_fin", "payment_card"}
-            if unambiguous and column["classification"] is None:
-                column["classification"] = policy["suspected_handling"]
-                column["assessment_method"] = "deterministic_pattern"
-                column["rationale"] = "Validated sensitive identifier or payment-card value."
-                column["is_sensitive_data"] = True
-                if "nric_fin" in unambiguous:
-                    column["is_personal_data"] = True
+            header_hint = column["header_category_hint"]
+            corroborated = (
+                (header_hint == "personal_contact" and bool(positives & {"email", "phone"}))
+                or (header_hint == "business_contact" and bool(positives & {"email", "phone"}))
+                or (header_hint == "personal_identifier" and "nric_fin" in positives)
+                or (header_hint == "payment_card" and "payment_card" in positives)
+            )
+            if column["classification"] is None and (unambiguous or corroborated):
+                source = "corroborated_name_pattern" if corroborated else "deterministic_pattern"
+                inferred = categories.get(header_hint, {}) if corroborated else {}
+                column["classification"] = inferred.get("classification", policy["suspected_handling"])
+                column["assessment_method"] = source
+                column["rationale"] = (
+                    "Column meaning corroborated by observed value pattern."
+                    if corroborated else "Validated sensitive identifier or payment-card value."
+                )
+                column["is_sensitive_data"] = inferred.get("sensitive", True)
+                column["is_personal_data"] = (
+                    inferred.get("personal") if corroborated
+                    else True if "nric_fin" in unambiguous else None
+                )
             interpreted_contact = (positives <= {"email", "phone"}
                                    and column["category"] in {"business_contact", "personal_contact"})
             if not interpreted_contact:
@@ -3006,7 +3045,12 @@ def assess_sensitivity_profile(
                 ))
         if detectors and (name, detectors[0]) in scan_counts:
             column["local_detector_counts"] = {detector: scan_counts[name, detector] for detector in detectors}
-        column["human_review_required"] = column["classification"] is None or any(not code.startswith("pattern_match:") for code in column["evidence"])
+        column["human_review_required"] = column["classification"] is None or any(
+            not code.startswith("pattern_match:")
+            and not (code.startswith("header_hint:")
+                     and column["assessment_method"] == "corroborated_name_pattern")
+            for code in column["evidence"]
+        )
 
     findings = []
     matched_rules = []
