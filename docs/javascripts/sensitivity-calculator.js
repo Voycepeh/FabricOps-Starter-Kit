@@ -42,16 +42,13 @@
       row.append(heading);
       const cell = row.insertCell();
       cell.textContent = guidance;
-      const levelExamples = {
-        Unclassified: "Authorised public information",
-        Restricted: "Internal budgets, work contacts, staff IDs",
-        Confidential: "Payroll, personal identifiers, medical or academic records",
+      const examples = {
+        Unclassified: "Explicit authorised public release. No column-name hint alone grants this level.",
+        Restricted: "Internal budgets, staff/student IDs, vendor bank accounts, work contacts, internal financial records. Header hints: internal_budget, staff_id, student_number, vendor_bank_account, work_email.",
+        Confidential: "Personal identifiers, payroll, health, academic/admissions records, payment cards. Header hints: nric, passport_number, salary, exam_grade, medical_diagnosis, credit_card_number.",
       };
-      if (levelExamples[decision]) {
-        const example = element("small", `Typical categories: ${levelExamples[decision]}`);
-        example.className = "sensitivity-calculator__policy-example";
-        cell.append(example);
-      }
+      const evidence = row.insertCell();
+      evidence.textContent = examples[decision] ?? "See your published Governance policy for the applicable category rules.";
     }
     table.hidden = false;
   }
