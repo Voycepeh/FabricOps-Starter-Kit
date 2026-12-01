@@ -1,6 +1,6 @@
 # Data Sensitivity and Classification
 
-FabricOps has **three classifications**. Try the deterministic rules on your own CSV or one of the seeded demos. Results are suggestions until a Data Steward approves them in a Data Contract.
+FabricOps has **three classifications**. Try its rules on your own CSV or one of eight guided examples. Results are suggestions until a Data Steward approves them in a Data Contract.
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
   <h2 id="sensitivity-policy-guide">Three classifications</h2>
@@ -20,14 +20,14 @@ FabricOps has **three classifications**. Try the deterministic rules on your own
         </div>
       </div>
       <div class="sensitivity-calculator__source">
-        <label for="sensitivity-scenario">Or try one of 58 seeded demos</label>
+        <label for="sensitivity-scenario">Or choose a learning example</label>
         <div>
           <div class="sensitivity-calculator__scenario-picker">
             <select id="sensitivity-scenario" data-scenario aria-describedby="sensitivity-scenario-help" disabled>
               <option value="">Loading scenarios…</option>
             </select>
           </div>
-          <small id="sensitivity-scenario-help">Select a demo to assess it immediately.</small>
+          <small id="sensitivity-scenario-help">Eight examples illustrate distinct rules. Selection runs the assessment.</small>
         </div>
       </div>
     </div>
@@ -126,7 +126,7 @@ result = profile_table(
 assessment = result["sensitivity_assessment"]
 ```
 
-For files, replace `schema` and `table_name` with `relative_path` and `file_format`. Supply business categories through `sensitivity_options={"column_definitions": ...}`. Opt into a full supplied-DataFrame value check with `scan_values=True`. AI suggestions require a separately approved endpoint and explicit opt-in.
+For files, replace `schema` and `table_name` with `relative_path` and `file_format`. Supply business categories through `sensitivity_options={"column_definitions": ...}`. Opt into a full supplied-DataFrame value check with `scan_values=True`. In Fabric, optional AI can flag missed sensitivity from policy and profiling evidence. It requires an approved endpoint and explicit opt-in. It does not receive raw row values or column names; sharing business descriptions requires separate Governance permission. AI findings remain advisory.
 
 #### Change the shared policy in Fabric
 
