@@ -189,7 +189,7 @@
     "csv": "payment_reference\n4111111111111111\nINVOICE-1903\nINVOICE-1904\n",
     "columnOnly": true,
     "definitions": {},
-    "expected": {"classification": null, "handling": "Confidential"}
+    "expected": {"classification": "Confidential", "handling": "Confidential"}
   },
   {
     "id": "C25",
@@ -375,7 +375,7 @@
     "title": "Age band and department, group sizes unavailable; review",
     "csv": "age_band,department\n20–29,Facilities\n30–39,Library\n40–49,Research\n",
     "definitions": {"age_band": {"category": "quasi_identifier"}, "department": {"category": "quasi_identifier"}},
-    "expected": {"classification": "Restricted", "handling": "Restricted"}
+    "expected": {"classification": "Restricted", "handling": "Confidential"}
   },
   {
     "id": "T11",
@@ -427,7 +427,7 @@
     "title": "Two restricted fields with linkability still unknown",
     "csv": "staff_number,salary_band\nST-1042,\"3,500–4,499\"\nST-1087,\"4,500–5,499\"\nST-1163,\"5,500–6,499\"\n",
     "definitions": {"staff_number": {"category": "institutional_identifier"}, "salary_band": {"category": "deidentified_employment_statistics"}},
-    "expected": {"classification": "Restricted", "handling": "Restricted"}
+    "expected": {"classification": "Restricted", "handling": "Confidential"}
   },
   {
     "id": "T18",
@@ -442,7 +442,7 @@
     "title": "Joint group sizes below the Spark threshold",
     "csv": "department,age_band\nA,20–29\nB,30–39\n",
     "definitions": {"department": {"category": "quasi_identifier"}, "age_band": {"category": "quasi_identifier"}},
-    "expected": {"classification": "Restricted", "handling": "Restricted"},
+    "expected": {"classification": "Restricted", "handling": "Confidential"},
     "spark": {"expected": {"classification": "Confidential", "handling": "Confidential"}}
   },
   {
@@ -450,7 +450,7 @@
     "title": "Joint group sizes meet the Spark threshold",
     "csv": "department,age_band\nA,20–29\nA,20–29\nA,20–29\nA,20–29\nA,20–29\nB,30–39\nB,30–39\nB,30–39\nB,30–39\nB,30–39\n",
     "definitions": {"department": {"category": "quasi_identifier"}, "age_band": {"category": "quasi_identifier"}},
-    "expected": {"classification": "Restricted", "handling": "Restricted"},
+    "expected": {"classification": "Restricted", "handling": "Confidential"},
     "spark": {"expected": {"classification": "Restricted", "handling": "Restricted"}}
   }
 ]
