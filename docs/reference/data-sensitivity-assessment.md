@@ -8,6 +8,16 @@ FabricOps has **three classifications**. Try its rules on your own CSV or one of
     <thead><tr><th scope="col">Classification</th><th scope="col">Meaning</th></tr></thead>
     <tbody></tbody>
   </table>
+  <section aria-labelledby="sensitivity-how-it-works">
+    <h2 id="sensitivity-how-it-works">How it works in FabricOps</h2>
+    <ol>
+      <li><strong>Automatic rules:</strong> <code>profile_table(assess_sensitivity=True)</code>, <code>orchestrate_read()</code> and <code>orchestrate_write()</code> assess available metadata and profiling evidence using published Governance rules, or FabricOps defaults. They look for sensitive categories, value patterns, lineage and risky column combinations.</li>
+      <li><strong>Optional Fabric AI:</strong> When explicitly requested and approved, AI reviews selected profile evidence, categories, rule findings and permitted descriptions under the configured prompt. It may suggest missed sensitivity, but does not receive raw records or replace deterministic checks. Orchestrated Read/Write do not invoke AI automatically today.</li>
+      <li><strong>Prioritised human review:</strong> FabricOps shows one suggested classification and its reasons. Clear evidence can be confirmed quickly; incomplete, conflicting or uncertain evidence gets a <strong>Human review required</strong> flag and more scrutiny.</li>
+      <li><strong>Data Steward approval:</strong> Suggestions never approve or override a Data Contract. The Data Steward remains responsible for the governed classification.</li>
+    </ol>
+    <p><small>Review priority is based on evidence and review flags, not a numerical confidence score.</small></p>
+  </section>
   <h2>Try an assessment</h2>
   <p>Upload your CSV or choose a seeded demo. The result and data preview appear below.</p>
   <form>
@@ -126,7 +136,7 @@ result = profile_table(
 assessment = result["sensitivity_assessment"]
 ```
 
-For files, replace `schema` and `table_name` with `relative_path` and `file_format`. Supply business categories through `sensitivity_options={"column_definitions": ...}`. Opt into a full supplied-DataFrame value check with `scan_values=True`. In Fabric, optional AI can flag missed sensitivity from policy and profiling evidence. It requires an approved endpoint and explicit opt-in. It does not receive raw row values or column names; sharing business descriptions requires separate Governance permission. AI findings remain advisory.
+For files, replace `schema` and `table_name` with `relative_path` and `file_format`. Supply business categories through `sensitivity_options={"column_definitions": ...}`. Opt into a full supplied-DataFrame value check with `scan_values=True`. Optional AI is explicitly opt-in and uses an approved endpoint. It receives bounded evidence and only descriptions allowed by Governance, not raw rows.
 
 #### Change the shared policy in Fabric
 
