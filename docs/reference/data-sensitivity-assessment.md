@@ -1,30 +1,23 @@
 # Data Sensitivity and Classification
 
-FabricOps starts with **three ordered classification levels**, which Governance can extend. Try its rules on your own CSV or one of eight guided examples. Results are suggestions until a Data Steward approves them in a Data Contract.
+FabricOps starts with **Unclassified, Restricted and Confidential**. Governance can add more levels. Try the deterministic rules on a CSV or guided example; results are suggestions, not approvals.
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
-  <h2 id="sensitivity-policy-guide">Default classification levels</h2>
+  <h2 id="sensitivity-policy-guide">Classification at a glance</h2>
+  <div class="sensitivity-calculator__policy-scroll" role="region" aria-label="Classification levels and example rules" tabindex="0">
   <table class="sensitivity-calculator__table" aria-labelledby="sensitivity-policy-guide" data-policy-guide>
-    <thead><tr><th scope="col">Classification</th><th scope="col">Meaning</th><th scope="col">Default rule examples</th></tr></thead>
+    <thead><tr><th scope="col">Level</th><th scope="col">What it means</th><th scope="col">Example</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Unclassified</th><td>Approved for general or public release with minimal disclosure impact.</td><td>Explicit authorised public release; no column name alone grants public classification.</td></tr>
-      <tr><th scope="row">Restricted</th><td>For authorised internal use, including uncertain classifications.</td><td>Name hints: <code>internal_budget</code>, <code>work_email</code>. Retained categories such as internal budget or business contact apply only when supplied explicitly. Positive sensitive value evidence can raise handling.</td></tr>
-      <tr><th scope="row">Confidential</th><td>Sensitive or critical personal, proprietary or high-impact information.</td><td>Salary/payroll tokens, personal-contact names and health-information tokens suggest protective handling. Email, phone, validated payment-card and NRIC/FIN value patterns remain provisional findings.</td></tr>
+      <tr><th scope="row">Unclassified</th><td>Approved for public release.</td><td>Officially published information.</td></tr>
+      <tr><th scope="row">Restricted</th><td>For authorised internal use, including unknown classifications.</td><td>Internal budgets and business contacts.</td></tr>
+      <tr><th scope="row">Confidential</th><td>Sensitive personal or critical information.</td><td>Payroll, health records and personal identifiers.</td></tr>
     </tbody>
   </table>
-  <p><small>Header patterns are hints, not automatic classification. The CSV calculator also tests value patterns (email, phone, validated payment cards and NRIC/FIN by default). Standard Read/Write uses existing profile evidence without an extra source scan. When evidence is insufficient, classification remains unresolved with at least Restricted handling; suspected sensitive evidence can require Confidential handling.</small></p>
-  <section aria-labelledby="sensitivity-how-it-works">
-    <h2 id="sensitivity-how-it-works">How FabricOps classifies data</h2>
-    <ol>
-      <li><strong>Deterministic rules first.</strong> <code>profile_table(assess_sensitivity=True)</code> and <code>orchestrate_read()/write()</code> evaluate available metadata and profiling evidence against your Governance rules or FabricOps defaults.</li>
-      <li><strong>Optional AI assessment.</strong> In the Data Contract widget, reviewers can enable AI assistance and click <strong>Assess sensitivity</strong>. AI examines bounded metadata and deterministic rule findings to identify potential gaps or missed sensitivities. Normal Read/Write does not invoke AI.</li>
-      <li><strong>Human approval.</strong> FabricOps suggests a classification and explains why. Clear results can be reviewed quickly, while incomplete or conflicting evidence is flagged for closer review. The Data Steward approves the final classification in the Data Contract.</li>
-    </ol>
-    <p><small>Review flags indicate uncertainty; they are not numerical confidence scores or automatic approvals.</small></p>
-  </section>
+  </div>
+  <p class="sensitivity-calculator__policy-explainer">No match does <strong>not</strong> mean public. Unknown data receives at least Restricted handling. Names and value patterns are clues; the Data Steward confirms the classification.</p>
   <section class="sensitivity-calculator__try" aria-labelledby="sensitivity-try-title">
   <h2 id="sensitivity-try-title">Try an assessment</h2>
-  <p>Upload your CSV or choose a seeded demo. The result and data preview appear below.</p>
+  <p>Upload a CSV or choose an example to see the recommended handling, evidence and review needs.</p>
   <form>
     <div class="sensitivity-calculator__source-options">
       <div class="sensitivity-calculator__source">
@@ -42,7 +35,7 @@ FabricOps starts with **three ordered classification levels**, which Governance 
               <option value="">Loading scenarios…</option>
             </select>
           </div>
-          <small id="sensitivity-scenario-help">Eight examples illustrate distinct rules. Selection runs the assessment.</small>
+          <small id="sensitivity-scenario-help">Choosing an example runs the assessment automatically.</small>
         </div>
       </div>
     </div>
@@ -54,21 +47,30 @@ FabricOps starts with **three ordered classification levels**, which Governance 
       <div data-handling-summary hidden></div>
       <p class="sensitivity-calculator__spark-reference" data-spark-reference hidden></p>
       <div class="sensitivity-calculator__workspace">
+        <div data-results hidden></div>
         <section class="sensitivity-calculator__sample" aria-labelledby="sensitivity-sample-title" data-sample-data hidden>
           <h4 id="sensitivity-sample-title">Data preview</h4>
-          <p class="sensitivity-calculator__preview-note">Up to 10 rows are shown. Uploaded CSVs are assessed in full.</p>
+          <p class="sensitivity-calculator__preview-note">First 10 rows shown; uploaded CSV assessments use all rows.</p>
           <div class="sensitivity-calculator__sample-table" data-sample-rows></div>
         </section>
-        <div data-results hidden></div>
       </div>
       <p>Review and approve classification in the <a href="../../guided-demo/03-author-and-freeze-data-contract/">Data Contract widget in 01 Governance</a>. This calculator provides an advisory demonstration.</p>
     </section>
   </form>
   </section>
+  <section class="sensitivity-calculator__how" aria-labelledby="sensitivity-how-it-works">
+    <h2 id="sensitivity-how-it-works">How the assessment works</h2>
+    <ol>
+      <li><strong>Rules detect.</strong> FabricOps checks available column names and profiling evidence against deterministic Governance rules or defaults.</li>
+      <li><strong>AI can assist.</strong> Reviewers may optionally use an approved AI service to identify possible gaps in the Data Contract widget; routine Read/Write never calls AI.</li>
+      <li><strong>Data Stewards approve.</strong> Findings explain what was detected and what needs review. The Data Contract holds the approved classification.</li>
+    </ol>
+    <p><small>Findings are provisional, not confidence scores or automatic approvals.</small></p>
+  </section>
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
 
-**How to read the result:** The calculator recommends the most protective classification supported by its rules. **Human review required** means that business meaning, linkage or evidence coverage remains uncertain. The Data Steward still approves the final Data Contract.
+**Reading the result:** *Recommended handling* is the protective level to use now. *Assessed classification* is the level supported by confirmed evidence; it may still be unresolved. The Data Steward decides the approved classification in the Data Contract.
 
 <details class="sensitivity-calculator__methodology" markdown="1">
 <summary>How the rules work in FabricOps</summary>
