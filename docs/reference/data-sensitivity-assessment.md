@@ -103,10 +103,10 @@ Under **Review or adjust categories**, optionally supply business definitions us
 | --- | --- | --- |
 | **Column names** | Offers token/abbreviation-based *hints* (not automatically selected categories). | Does not classify by column name alone. |
 | **Business meaning** | Uses the category you select or supply in a dictionary. | Uses supplied categories, applicable Contracts and verified lineage. |
-| **Sampled values and PII patterns** | Checks **all uploaded CSV rows**, looking for email, phone and validated payment-card patterns under the default policy. | Reuses existing profile statistics and available value evidence, such as minima/maxima; **does not** automatically rescan all values. |
+| **Sampled values and PII patterns** | Checks **all uploaded CSV rows**, looking for email, phone, payment-card and any other detectors enabled by the active default policy. | Reuses existing profile statistics and available value evidence, such as minima/maxima; **does not** automatically rescan all values. |
 | **Indirect identification** | Checks configured category combinations and declared linkage. | Checks category combinations and linkage; with an explicitly supplied matching Spark DataFrame, it can also check small quasi-identifier groups. |
 
-**Direct vs indirect PII:** A recognised email or identifier pattern is a *signal*, not proof of personal use. Contract `pii_type` can record **direct** or **indirect** PII, but the deterministic engine does not comprehensively infer that distinction from arbitrary data. For example, age band plus department can indirectly identify a person in a small group, even when neither column is a direct identifier. NRIC/FIN validation is supported but **not enabled in the seeded detector list**.
+**Direct vs indirect PII:** A recognised email or identifier pattern is a *signal*, not proof of personal use. Contract `pii_type` can record **direct** or **indirect** PII, but the deterministic engine does not comprehensively infer that distinction from arbitrary data. For example, age band plus department can indirectly identify a person in a small group, even when neither column is a direct identifier. NRIC/FIN checksum validation is available; whether it runs depends on the active detector policy.
 
 **Dataset rules:** The dataset inherits the most protective applicable column classification and may be raised by combinations or confirmed sensitive linkage. Low coverage or contradictory observations require review. The results show *assessed classification*, *minimum handling* and *why* separately.
 
