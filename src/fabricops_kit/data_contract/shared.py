@@ -2985,6 +2985,17 @@ def assess_sensitivity_profile(
                 positives.add(detector)
         if positives:
             column["evidence"].extend("pattern_match:" + detector for detector in sorted(positives))
+            # A checksum-validated government identifier or payment card is specific
+            # enough to suggest Confidential, even without a supplied category.
+            # Keep applicable Contracts authoritative and review contradictory labels.
+            unambiguous = positives & {"nric_fin", "payment_card"}
+            if unambiguous and column["classification"] is None:
+                column["classification"] = policy["suspected_handling"]
+                column["assessment_method"] = "deterministic_pattern"
+                column["rationale"] = "Validated sensitive identifier or payment-card value."
+                column["is_sensitive_data"] = True
+                if "nric_fin" in unambiguous:
+                    column["is_personal_data"] = True
             interpreted_contact = (positives <= {"email", "phone"}
                                    and column["category"] in {"business_contact", "personal_contact"})
             if not interpreted_contact:
@@ -3034,7 +3045,15 @@ def assess_sensitivity_profile(
                 raise ValueError("The supplied scan DataFrame and statistical profile have different row counts.")
             if totals[1] is not None and totals[1] < threshold:
                 dataset_rule = highest((dataset_rule, policy["suspected_handling"]))
-                findings.append({"code": "small_joint_groups", "threshold": threshold, "human_review_required": True})
+                findings.append({
+                    "code": "small_joint_groups",
+                    "columns": group_columns,
+                    "minimum_group_size": int(totals[1]),
+                    "threshold": threshold,
+                    # A measured group below the rule's threshold is already
+                    # conclusive evidence; steward approval remains separate.
+                    "human_review_required": False,
+                })
     if not single and any(value.get("population_changed") for value in lineage.values()):
         findings.append({"code": "changed_population", "human_review_required": True})
     limited_dataset = not single and scope["kind"] != "full_table"
@@ -3115,11 +3134,34 @@ def assess_sensitivity_profile(
     if scan_counts:
         scope["local_scan"] = {"columns": scannable, "detectors": list(detectors),
                                "coverage": "supplied_dataframe"}
+    for column in values:
+        column["suggested_classification"] = (
+            column["minimum_handling_classification"] or policy["unresolved_handling"]
+        )
+        column["suggestion_reasons"] = [
+            *([f"business_category:{column['category']}"] if column["category"] else []),
+            *([f"assessment_method:{column['assessment_method']}"]
+              if column["assessment_method"] != "inconclusive" else []),
+            *column["evidence"],
+            *([] if column["classification"] else ["classification_unresolved"]),
+        ]
+    suggestion = floor or policy["unresolved_handling"]
+    reasons = [
+        *(f"dataset_rule:{finding['code']}" for finding in findings
+          if finding["code"] in {"small_joint_groups", "sensitive_combination",
+                                 "identifiable_sensitive_information"}),
+        *(f"column:{column['column_name']}:{column['suggested_classification']}"
+          for column in values
+          if column["suggested_classification"] == suggestion),
+        *([] if assessed else ["classification_unresolved"]),
+        *limitations,
+    ]
     return {
         "table_id": asset.get("table_id"), "asset": asset, "scope": scope,
         "policy_fingerprint": sensitivity_policy_fingerprint(governance),
         "policy_source": policy_publication["source"],
         "policy_version": policy_publication.get("revision"),
+        "suggested_classification": suggestion, "suggestion_reasons": reasons,
         "classification": assessed, "approved_classification": approved_table,
         "minimum_handling_classification": floor,
         "target_classification": target_classification,
