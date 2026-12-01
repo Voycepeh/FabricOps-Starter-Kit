@@ -7872,9 +7872,9 @@ def _sensitivity_reasons(assessment):
         unknown = [c["column_name"] for c in columns if c.get("classification") is None]
         if unknown:
             noun = "column" if len(unknown) == 1 else "columns"
-            return [f"Precautionary suggestion: {assessment.get('suggested_classification') or 'Review'}; "
-                    f"{len(unknown)} {noun} need business context: {names_text(unknown)}. "
-                    "Confirm the categories before Governance approval."]
+            return [f"Classification remains unresolved for {len(unknown)} {noun}: {names_text(unknown)}. "
+                    f"Precautionary suggestion: {assessment.get('suggested_classification') or 'Review'}. "
+                    "Confirm the business categories before Governance approval."]
         return ["The available coverage and assessment findings do not establish a conclusive dataset classification."]
     reasons = []
     findings = assessment.get("dataset_findings") or []
