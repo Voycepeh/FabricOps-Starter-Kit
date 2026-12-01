@@ -189,7 +189,7 @@
     "csv": "payment_reference\n4111111111111111\nINVOICE-1903\nINVOICE-1904\n",
     "columnOnly": true,
     "definitions": {},
-    "expected": {"classification": "Confidential", "handling": "Confidential"}
+    "expected": {"classification": null, "handling": "Confidential"}
   },
   {
     "id": "C25",

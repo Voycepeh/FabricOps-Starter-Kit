@@ -67,7 +67,7 @@ def test_notebook_prints_active_policy_guide(capsys):
     assert capsys.readouterr().out == ""
     assert assess_sensitivity_profile(profile, show_policy=True, **arguments) == quiet
     output = capsys.readouterr().out
-    assert "Decision" in output and "Columns used together" in output
+    assert "Decision" in output and "Compiled datasets" in output
     assert "Use at least Confidential handling and request review." in output
 
 
@@ -187,13 +187,13 @@ def test_joint_small_groups_escalate_context(spark_session):
     result = assess_sensitivity_profile(_profile(*frame.columns, ROW_COUNT=2), dataframe=frame,
                                      column_definitions=categories)
     assert result["classification"] == "Confidential"
-    assert {finding["code"] for finding in result["dataset_findings"]} == {"small_joint_groups"}
+    assert {finding["code"] for finding in result["dataset_findings"]} >= {"small_joint_groups"}
     assert {column["classification"] for column in result["columns"]} == {"Restricted"}
     finding = result["dataset_findings"][0]
     assert finding["columns"] == ["birth_year", "group"]
     assert finding["minimum_group_size"] == 1 and finding["threshold"] == 5
     assert result["suggested_classification"] == "Confidential"
-    assert not result["human_review_required"]
+    assert result["human_review_required"]
 
 
 def _graph(source, target, source_column, output_column):
@@ -308,14 +308,15 @@ def test_scheduled_profile_reuses_exact_scoped_snapshot(spark_session, monkeypat
     assert requests == ["METADATA_DATA_PROFILED"]
 
 
-def test_validated_identifier_is_conclusively_confidential():
+def test_validated_identifier_is_provisional_confidential():
     """Checksum-validated government identifiers support a Confidential suggestion."""
     result = assess_sensitivity_profile(_profile("identifier", MIN_VALUE="S0000000J"))
     assert "pattern_match:nric_fin" in result["columns"][0]["evidence"]
     assert result["minimum_handling_classification"] == "Confidential"
-    assert result["suggested_classification"] == result["classification"] == "Confidential"
-    assert result["columns"][0]["assessment_method"] == "deterministic_pattern"
-    assert not result["human_review_required"]
+    assert result["suggested_classification"] == "Confidential"
+    assert result["classification"] is None
+    assert result["columns"][0]["assessment_method"] == "inconclusive"
+    assert result["human_review_required"]
     assert "S0000000J" not in repr(result)
 
 
@@ -487,7 +488,7 @@ def test_default_combination_escalates_two_restricted_columns():
     result = assess_sensitivity_profile(_profile(*definitions), column_definitions=definitions, sensitive_linkage=True)
     assert {column["classification"] for column in result["columns"]} == {"Restricted"}
     assert result["classification"] == result["minimum_handling_classification"] == "Confidential"
-    assert not result["human_review_required"]
+    assert result["human_review_required"]
     assert result["dataset_findings"][0]["code"] == "sensitive_combination"
 
 
@@ -532,7 +533,7 @@ def test_report_contact_and_salary_band_require_confirmed_linkage(linkage, label
         "Confidential" if linkage is None else label
     )
     assert {column["classification"] for column in result["columns"]} == {"Restricted"}
-    assert result["human_review_required"] is (linkage is None)
+    assert result["human_review_required"] is (linkage is not False)
     assert (result["dataset_findings"][0]["code"] if result["dataset_findings"] else None) == finding
 
 
@@ -650,14 +651,14 @@ def test_default_policy_distinguishes_documented_business_uses(category, label):
 
 
 @pytest.mark.parametrize(("name", "value", "expected", "review"), [
-    ("personal_email", "person@example.test", "Confidential", False),
-    ("work_email", "office@example.test", "Restricted", False),
-    ("credit_card_number", "4111111111111111", "Confidential", False),
+    ("personal_email", "person@example.test", "Confidential", True),
+    ("work_email", "office@example.test", "Confidential", True),
+    ("credit_card_number", "4111111111111111", "Confidential", True),
     ("monthly_salary", "4200", "Confidential", True),
     ("amount", "4200", "Restricted", True),
 ])
 def test_header_and_pattern_suggestions_are_explainable(name, value, expected, review):
-    """Corroborated patterns resolve confidently; names alone suggest and request review."""
+    """Names and pattern matches remain provisional and request Steward review."""
     result = assess_sensitivity_profile(_profile(name, MIN_VALUE=value))
     column = result["columns"][0]
     assert column["suggested_classification"] == expected

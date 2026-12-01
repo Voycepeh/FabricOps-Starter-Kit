@@ -673,7 +673,7 @@
     "term": "data sensitivity assessment",
     "aliases": [],
     "category": "FabricOps concepts",
-    "short_definition": "Advisory assessment of personal and non-personal data sensitivity.",
+    "short_definition": "Advisory assessment of personal and non-personal data sensitivity using ordered Governance rules and existing profile evidence.",
     "long_definition": "Data Sensitivity Assessment uses profile snapshots, applicable Data Contracts and verified column lineage. Read and Write orchestration assesses existing standard profile aggregates automatically and retains advisory results with policy, exact Contract, physical asset and scope provenance in METADATA_PIPELINE_RUN.profiling. Conclusive results may be reused only with matching approved Contract, policy and immutable profile evidence. Suggested classification and minimum handling remain separate from approved Data Contract Enrichment; unresolved classification can still require Confidential handling. Explicit assessment can recommend treatment for a requested lower classification.",
     "preferred_usage": "Use Data Sensitivity Assessment for the callable and widget workflow.",
     "avoid_usage": "Use Information Classification for the approved descriptive Enrichment.",

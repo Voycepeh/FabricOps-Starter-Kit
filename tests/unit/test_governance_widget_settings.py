@@ -276,7 +276,10 @@ def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkey
     assert ui["widget"].children[1].children[0].children[0].description == "Using defaults"
     assert controls["publish"].disabled
     publish.assert_not_called()
-    controls["category"].value = "embargoed_fees"
+    actions["new"]()
+    controls["name"].value = "Embargoed fees"
+    controls["terms"].value = "fee"
+    controls["explanation"].value = "Protect fees until the embargo is lifted."
     controls["requirement"].value = "Protect fees until the embargo is lifted."
     controls["classification"].value = "Confidential"
     if profile is None:
@@ -285,14 +288,14 @@ def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkey
     else:
         choices.assert_not_called()
         catalogue.assert_not_called()
-    controls["mappings"].value = "fee=embargoed_fees"
+    actions["add"]()
     actions["test"]()
     if profile is None:
         assert assess.call_args.args[0]["activities"]["standard"] == {"status": "passed", "profile_snapshot_id": "snapshot-a"}
     else:
         assert assess.call_args.args[0] is profile
     assert not controls["publish"].disabled
-    assert assess.call_args.kwargs["policy_override"].sensitivity_assessment["categories"]["embargoed_fees"]["classification"] == "Confidential"
+    assert assess.call_args.kwargs["policy_override"].sensitivity_assessment["rules"][-1]["suggested_classification"] == "Confidential"
     controls["requirement"].value += " Review each year."
     assert controls["publish"].disabled
     with pytest.raises(ValueError, match="Test the candidate"):

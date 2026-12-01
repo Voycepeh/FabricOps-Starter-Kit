@@ -1,9 +1,9 @@
 # Data Sensitivity and Classification
 
-FabricOps has **three classifications**. Try its rules on your own CSV or one of eight guided examples. Results are suggestions until a Data Steward approves them in a Data Contract.
+FabricOps starts with **three ordered classification levels**, which Governance can extend. Try its rules on your own CSV or one of eight guided examples. Results are suggestions until a Data Steward approves them in a Data Contract.
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
-  <h2 id="sensitivity-policy-guide">Three classifications</h2>
+  <h2 id="sensitivity-policy-guide">Default classification levels</h2>
   <table class="sensitivity-calculator__table" aria-labelledby="sensitivity-policy-guide" data-policy-guide hidden>
     <thead><tr><th scope="col">Classification</th><th scope="col">Meaning</th></tr></thead>
     <tbody></tbody>
@@ -117,7 +117,7 @@ Under **Review or adjust categories**, optionally supply business definitions us
 
 **Direct vs indirect PII:** A recognised email or identifier pattern is a *signal*, not proof of personal use. Contract `pii_type` can record **direct** or **indirect** PII, but the deterministic engine does not comprehensively infer that distinction from arbitrary data. For example, age band plus department can indirectly identify a person in a small group, even when neither column is a direct identifier. NRIC/FIN checksum validation is available; whether it runs depends on the active detector policy.
 
-**Dataset rules:** The dataset inherits the most protective applicable column classification and may be raised by combinations or confirmed sensitive linkage. Low coverage or contradictory observations require review. The results show *assessed classification*, *minimum handling* and *why* separately.
+**Dataset rules:** The dataset retains the highest included classification; retained category policies and verified linkage preserve protective floors. Disclosure-risk findings suggest additional handling separately. Low coverage or contradictory observations require review. The results show *assessed classification*, *minimum handling* and *why* separately.
 
 ### Assessment in Fabric { #how-fabricops-assesses-a-column }
 
@@ -139,7 +139,19 @@ For files, replace `schema` and `table_name` with `relative_path` and `file_form
 
 #### Change the shared policy in Fabric
 
-In **01 Governance → Sensitivity Settings**, draft a category or combination rule, **Test rule** against profile evidence, then **Publish tested policy**. This browser calculator always uses the package defaults rather than your organization's published settings.
+In **01 Governance → Sensitivity Settings**, use **Add rule** to enter a name, matcher, terms, suggested level and short explanation. For example: “Salary information”, **Contains token**, `salary, payroll`, **Confidential**. Add the rule to the draft, **Test policy** against an existing Metadata profile, then **Publish tested policy**. Editing a rule invalidates its test; publication checks the revision to reject a stale editor. The version and added/edited/deleted counts identify the draft being reviewed.
+
+Name matchers support exact names, whole tokens, prefixes and suffixes, normalized for case, underscores and camel case. Fixed value detectors inspect existing profile evidence; they do not add an ordinary source scan. Matching rules produce provisional suggestions with explanations. Overlapping suggestions use the most protective level and flag conflicts; they never silently change approved Contract classifications. Supplied legacy business categories can refine name hints and retain their established mappings.
+
+**Describe with AI** is optional. **Copy prompt** displays a prompt containing the supported JSON schema, configured labels, generic example terms and your requirement; copy it to your approved assistant. Paste its output under **Import rule**, validate it, explicitly add it, test and publish. Fabric AI requires published endpoint approval and enabled AI authoring, and runs only when requested. All three authoring paths share the same bounded validator; arbitrary regex, SQL and Python are unsupported. No source rows are included in the drafting prompt.
+
+Open **Advanced** using the settings gear for **Classification levels**, ranked from least to most protective. Add a label and description; move levels only after reviewing their protective order. A rename or retirement maps policy references to an explicit protective replacement. Labels referenced by retained Data Contracts cannot be removed: migrate those Contract versions first. Adding a fourth or later level flows into rules, Data Contract dropdowns, handling and published settings. Customized labels describe your policy, not a universal compliance guarantee. Legacy categories and combinations remain editable and auditable here; they are separate from the normal short rule form.
+
+Dataset disclosure risk reports identifiability, possible sensitive inference, group-size evidence and unknowns separately from the highest included classification. A small group is a possible risk signal. Meeting a configured group-size review threshold never proves anonymity; unavailable group evidence remains unverified. Retained category-combination protections continue to apply and are marked as legacy policy, not proof of disclosure.
+
+Published rules and levels reuse the existing versioned Governance settings in the Metadata Lakehouse; no new policy table is introduced. Governance reads only Metadata profiles, Contracts and matching `METADATA_DATA_SAMPLE` snapshots, never Engineering sources. Ordinary Read/Write incurs no new mandatory Spark action or AI call for rule evaluation. Name matching is bounded by the schema and at most 256 rules; imported rule payloads are limited to 16 KiB.
+
+This browser calculator always uses the package defaults rather than your organization's published settings.
 
 ### Review treatment before release { #assess-treat-and-review }
 

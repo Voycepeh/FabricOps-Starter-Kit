@@ -34,7 +34,7 @@ import uuid
 from fabricops_kit.config.audit import build_runtime_audit_fields
 from fabricops_kit.config.shared import (
     GovernanceConfig, metadata_timestamp_sort_key, resolve_fabric_context, resolve_sensitivity_policy,
-    sensitivity_policy_guide, validate_ai_enrichment,
+    sensitivity_policy_guide, validate_ai_enrichment, sensitivity_name_matches,
 )
 from fabricops_kit.config.metadata_schemas import (
     audit_schema_fields,
@@ -1998,26 +1998,6 @@ _PHONE = r"\+\d[\d .()\-]{7,16}\d"
 _CARD = r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)"
 _NRIC = r"(?i)\b[STFGM]\d{7}[A-Z]\b"
 SENSITIVITY_VALUE_PATTERNS = {"email": _EMAIL, "phone": _PHONE, "payment_card": _CARD, "nric_fin": _NRIC}
-# Names are advisory evidence, not an approved business category.
-SENSITIVITY_HEADER_HINTS = {
-    "nric": "personal_identifier", "nric_number": "personal_identifier",
-    "fin": "personal_identifier", "fin_number": "personal_identifier",
-    "national_identifier": "personal_identifier", "personal_identifier": "personal_identifier",
-    "personal_email": "personal_contact", "personal_phone": "personal_contact",
-    "work_email": "business_contact", "business_email": "business_contact",
-    "office_phone": "business_contact", "credit_card_number": "payment_card",
-    "payment_card": "payment_card", "salary": "payroll",
-    "base_salary": "payroll", "monthly_salary": "payroll", "annual_salary": "payroll",
-    "medical_diagnosis": "health_record", "internal_budget": "internal_budget",
-}
-
-
-def sensitivity_header_hint(name):
-    """Return a conservative exact-token header hint, never an approved classification."""
-    words = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", str(name))
-    key = re.sub(r"[^a-z0-9]+", "_", words.lower()).strip("_")
-    return SENSITIVITY_HEADER_HINTS.get(key)
-
 
 def _luhn(value):
     digits = [int(c) for c in value if c.isascii() and c.isdigit()]
@@ -2845,7 +2825,8 @@ def assess_sensitivity_profile(
         limitations.append("approved_contract_unavailable")
     lineage = assess_lineage_protection(asset, scope, profile, runtime, rank)
     categories = policy["categories"]
-    detectors = policy["detectors"]
+    detectors = list(dict.fromkeys(term for rule in policy["rules"]
+        if rule["enabled"] and rule["signal_type"] == "value_detector" for term in rule["terms"]))
     columns = {}
     source_columns = approved.get("columns", {})
     output_schema = bool(profile) and not single and scope["kind"] == "full_table"
@@ -2871,8 +2852,6 @@ def assess_sensitivity_profile(
         if category is not None and (not isinstance(category, str) or category not in categories):
             raise ValueError("A column definition uses a category missing from the assessment policy.")
         rule = categories.get(category, {})
-        header_hint = sensitivity_header_hint(name) if category is None else None
-        hint_rule = categories.get(header_hint, {}) if header_hint else {}
         label = contract.get("classification")
         inherited = upstream.get("classification")
         proposal = rule.get("classification")
@@ -2902,9 +2881,6 @@ def assess_sensitivity_profile(
             method = ("inherited" if classification == inherited else "deterministic") if classification else "inconclusive"
         if upstream.get("review"):
             flags.append(upstream["review"])
-        if (header_hint and hint_rule.get("classification") in rank
-                and (classification is None or rank[hint_rule["classification"]] > rank[classification])):
-            flags.append("header_hint:" + header_hint)
         if not observed:
             flags.append("profile_evidence_unavailable")
         column_description = draft.get("description", description if single and description is not None else contract.get("description"))
@@ -2915,11 +2891,11 @@ def assess_sensitivity_profile(
             "deterministic_classification": proposal,
             "minimum_handling_classification": highest((
                 classification, label, inherited, proposal, upstream.get("floor"),
-                hint_rule.get("classification"),
                 most_protective if label is not None and label not in rank else None,
                 policy["suspected_handling"] if treatment_unverified else None,
             )),
-            "category": category, "header_category_hint": header_hint,
+            "category": category, "header_category_hint": None, "rule_findings": [],
+            "treatment_verified": bool(contract.get("treatment") and treatment_verified),
             "is_personal_data": rule.get("personal"),
             "is_sensitive_data": rule.get("sensitive"),
             "rationale": "Classification requires stronger evidence." if classification is None else
@@ -2956,6 +2932,7 @@ def assess_sensitivity_profile(
     for name, column in columns.items():
         observed = profile.get(name, {})
         positives = set()
+        interpreted_contact = False
         for value in observed.get("observed_values", []):
             positives.update(assessment_value_signals(value, detectors))
         for detector in detectors:
@@ -2963,50 +2940,44 @@ def assess_sensitivity_profile(
                 positives.add(detector)
         if positives:
             column["evidence"].extend("pattern_match:" + detector for detector in sorted(positives))
-            # A checksum-validated government identifier or payment card is specific
-            # enough to suggest Confidential, even without a supplied category.
-            # Keep applicable Contracts authoritative and review contradictory labels.
-            unambiguous = positives & {"nric_fin", "payment_card"}
-            header_hint = column["header_category_hint"]
-            corroborated = (
-                (header_hint == "personal_contact" and bool(positives & {"email", "phone"}))
-                or (header_hint == "business_contact" and bool(positives & {"email", "phone"}))
-                or (header_hint == "personal_identifier" and "nric_fin" in positives)
-                or (header_hint == "payment_card" and "payment_card" in positives)
-            )
-            if column["classification"] is None and (unambiguous or corroborated):
-                source = "corroborated_name_pattern" if corroborated else "deterministic_pattern"
-                inferred = categories.get(header_hint, {}) if corroborated else {}
-                column["classification"] = inferred.get("classification", policy["suspected_handling"])
-                column["assessment_method"] = source
-                column["rationale"] = (
-                    "Column meaning corroborated by observed value pattern."
-                    if corroborated else "Validated sensitive identifier or payment-card value."
-                )
-                column["is_sensitive_data"] = inferred.get("sensitive", True)
-                column["is_personal_data"] = (
-                    inferred.get("personal") if corroborated
-                    else True if "nric_fin" in unambiguous else None
-                )
-            interpreted_contact = (
-                positives <= {"email", "phone"} and (
-                    column["category"] in {"business_contact", "personal_contact"}
-                    or (column["assessment_method"] == "corroborated_name_pattern"
-                        and header_hint in {"business_contact", "personal_contact"})
-                )
-            )
+            # Patterns are positive signals only. Neither a name nor a small
+            # preview confirms the business category or approves a classification.
+            interpreted_contact = (positives <= {"email", "phone"}
+                                   and column["category"] in {"business_contact", "personal_contact"})
             if not interpreted_contact:
                 if column["classification"] and rank[column["classification"]] < rank[policy["suspected_handling"]]:
                     column["evidence"].append("contradictory_pattern_evidence")
                 column["minimum_handling_classification"] = highest((
                     column["minimum_handling_classification"], policy["suspected_handling"],
                 ))
+        column["value_signals"] = sorted(positives)
+        rule_findings = []
+        for authored in policy["rules"]:
+            if not authored["enabled"]:
+                continue
+            matched = (column["category"] is None and not (source_columns.get(name, {}).get("treatment") and treatment_verified)
+                and sensitivity_name_matches(name, authored["match_type"], authored["terms"])
+                if authored["signal_type"] == "column_name" else
+                bool(set(authored["terms"]) & positives) and not interpreted_contact
+                if authored["signal_type"] == "value_detector" else False)
+            if matched:
+                rule_findings.append({key: authored[key] for key in (
+                    "rule_id", "name", "signal_type", "suggested_classification", "explanation")})
+        column["rule_findings"] = rule_findings
+        rule_levels = {finding["suggested_classification"] for finding in rule_findings}
+        rule_level = highest(rule_levels)
+        column["minimum_handling_classification"] = highest((column["minimum_handling_classification"], rule_level))
+        if len(rule_levels) > 1:
+            column["evidence"].append("conflicting_rule_suggestions")
+        if rule_level and column["classification"] and rank[rule_level] > rank[column["classification"]]:
+            column["evidence"].append("rule_above_assessed_protection")
+        if rule_findings:
+            column["rationale"] = ((column["rationale"] + " " if column["classification"] else "")
+                + " ".join(finding["explanation"] for finding in rule_findings))[:2000]
         if detectors and (name, detectors[0]) in scan_counts:
             column["local_detector_counts"] = {detector: scan_counts[name, detector] for detector in detectors}
         column["human_review_required"] = column["classification"] is None or any(
             not code.startswith("pattern_match:")
-            and not (code.startswith("header_hint:")
-                     and column["assessment_method"] == "corroborated_name_pattern")
             for code in column["evidence"]
         )
 
@@ -3021,8 +2992,9 @@ def assess_sensitivity_profile(
                 findings.append({"code": "sensitive_linkage_unverified", "categories": rule["categories"],
                                  "human_review_required": True})
             continue
-        findings.append({"code": "sensitive_combination", "categories": rule["categories"],
-                         "classification": rule["classification"], "human_review_required": False})
+        findings.append({"code": "sensitive_combination", "legacy_policy": True, "categories": rule["categories"],
+                         "classification": rule["classification"], "human_review_required": True,
+                         "rationale": "Retained category policy supplies a protective floor; this is not proof of disclosure."})
         matched_rules.append({key: value for key, value in rule.items() if key != "requirement"})
     dataset_rule = highest(rule["classification"] for rule in matched_rules)
     if len({rule["classification"] for rule in matched_rules}) > 1:
@@ -3030,7 +3002,7 @@ def assess_sensitivity_profile(
                          "classification": dataset_rule, "human_review_required": True})
     if sensitive_linkage is True:
         dataset_rule = highest((dataset_rule, policy["suspected_handling"]))
-        findings.append({"code": "identifiable_sensitive_information", "human_review_required": False})
+        findings.append({"code": "identifiable_sensitive_information", "human_review_required": True})
     group_columns = [name for name, column in columns.items() if column["category"] == "quasi_identifier"]
     if not single and len(group_columns) >= 2:
         if dataframe is None or not set(group_columns) <= set(dataframe.columns):
@@ -3053,10 +3025,23 @@ def assess_sensitivity_profile(
                     "columns": group_columns,
                     "minimum_group_size": int(totals[1]),
                     "threshold": threshold,
-                    # A measured group below the rule's threshold is already
-                    # conclusive evidence; steward approval remains separate.
-                    "human_review_required": False,
+                    "rationale": "Possible disclosure signal under the configured review threshold, not a statutory anonymity test.",
+                    "human_review_required": True,
                 })
+            else:
+                findings.append({"code": "group_size_not_anonymity_proof", "columns": group_columns,
+                    "human_review_required": True,
+                    "rationale": "Meeting a group-size threshold does not establish anonymity or absence of sensitive inference."})
+    risk_floor = None
+    dataset_risk = assess_dataset_disclosure_risk(columns, findings, sensitive_linkage=sensitive_linkage)
+    if not single:
+        for authored in policy["rules"]:
+            if (authored["enabled"] and authored["signal_type"] == "dataset_risk"
+                    and set(authored["terms"]) & set(dataset_risk["signals"])):
+                risk_floor = highest((risk_floor, authored["suggested_classification"]))
+                findings.append({"code": "dataset_risk_rule", "rule_id": authored["rule_id"],
+                    "classification": authored["suggested_classification"], "human_review_required": True,
+                    "rationale": authored["explanation"]})
     if not single and any(value.get("population_changed") for value in lineage.values()):
         findings.append({"code": "changed_population", "human_review_required": True})
     limited_dataset = not single and scope["kind"] != "full_table"
@@ -3095,6 +3080,8 @@ def assess_sensitivity_profile(
     # is assessed from its observed columns and contextual evidence.
     assessed = highest([approved_table if not contract_has_treatment else None,
                         dataset_rule, ai_dataset, *(c["classification"] for c in values)])
+    if approved_table in rank and not contract_has_treatment:
+        assessed = approved_table
     unresolved_current = not values or any(c["classification"] is None for c in values)
     incomplete_classification = limited_dataset and (approved_table not in rank or contract_has_treatment)
     if ((unresolved_current or incomplete_classification)
@@ -3103,7 +3090,7 @@ def assess_sensitivity_profile(
     if not single and approved_table in rank and dataset_rule in rank and rank[dataset_rule] > rank[approved_table]:
         findings.append({"code": "contradictory_dataset_evidence", "human_review_required": True})
     floor = highest([
-        assessed, approved_table, *(c["minimum_handling_classification"] for c in values),
+        assessed, approved_table, dataset_rule, risk_floor, *(c["minimum_handling_classification"] for c in values),
         policy["suspected_handling"] if contract_has_treatment and not treatment_verified and not single else None,
         policy["suspected_handling"] if any(f["code"] in {
             "joint_group_sizes_unverified", "sensitive_linkage_unverified"} for f in findings) else None,
@@ -3156,12 +3143,13 @@ def assess_sensitivity_profile(
             *([f"assessment_method:{column['assessment_method']}"]
               if column["assessment_method"] != "inconclusive" else []),
             *column["evidence"],
+            *("rule:" + finding["rule_id"] for finding in column["rule_findings"]),
             *([] if column["classification"] else ["classification_unresolved"]),
         ]
     suggestion = floor or policy["unresolved_handling"]
     reasons = [
         *(f"dataset_rule:{finding['code']}" for finding in findings
-          if finding["code"] in {"small_joint_groups", "sensitive_combination",
+          if finding["code"] in {"small_joint_groups", "sensitive_combination", "dataset_risk_rule",
                                  "identifiable_sensitive_information",
                                  "joint_group_sizes_unverified", "sensitive_linkage_unverified"}),
         *(f"column:{column['column_name']}:{column['suggested_classification']}"
@@ -3177,11 +3165,17 @@ def assess_sensitivity_profile(
         "policy_version": policy_publication.get("revision"),
         "suggested_classification": suggestion, "suggestion_reasons": reasons,
         "classification": assessed, "approved_classification": approved_table,
+        "highest_included_classification": highest(c["classification"] for c in values),
+        "dataset_risk": dataset_risk,
+        "rulebook_version": policy["rulebook_version"],
+        "legacy_policy": {"category_count": len(policy["categories"]), "combination_count": len(policy["combinations"]),
+                          "compatibility": "Retained category/combination protections; disclosure risk is evaluated separately."},
         "minimum_handling_classification": floor,
         "target_classification": target_classification,
         "contains_personal_data": indicator("is_personal_data"),
         "contains_sensitive_data": indicator("is_sensitive_data"),
         "human_review_required": unresolved_current or bool(limitations)
+        or (not single and dataset_risk["human_review_required"])
         or any(c["human_review_required"] for c in values)
         or any(f.get("human_review_required") for f in findings),
         "columns": values, "dataset_findings": findings, "limitations": limitations,
@@ -3280,3 +3274,64 @@ def load_profile_sample(*, config, active_workspace_id, spark_session, table_id,
                 "sampling_method": sample.get("sampling_method"), "reason": None}
     except Exception as exc:
         return {**unavailable, "reason": "metadata_" + type(exc).__name__}
+
+
+def assess_dataset_disclosure_risk(columns, findings, *, sensitive_linkage=None):
+    """Describe identifiability and inference separately without a pair-of-columns matcher.
+
+    Group size is supporting evidence only. Unknown facts stay unknown; neither
+    absent matches nor a satisfied size threshold establish anonymity/safety.
+    """
+    values = [column for column in columns.values() if not column.get("treatment_verified")]
+    identified = sensitive_linkage is True or any(column.get("is_personal_data") is True for column in values)
+    possible_sensitive = any(
+        (column.get("is_sensitive_data") is True
+         and (column.get("classification") is None or column.get("is_personal_data") is True))
+        or (column.get("value_signals") and column.get("is_personal_data") is not False)
+        for column in values)
+    codes = {finding["code"] for finding in findings}
+    signals = []
+    if sensitive_linkage is True or (identified and possible_sensitive):
+        signals.append("identifiable_sensitive")
+    elif possible_sensitive and any(column.get("is_personal_data") is None
+                                    and (column.get("is_sensitive_data") is True or column.get("value_signals"))
+                                    for column in values):
+        signals.append("unknown_identifiability")
+    if "small_joint_groups" in codes:
+        signals.append("small_groups")
+    return {"identifiability": "identified" if identified else "not_verified",
+            "sensitive_inference": "possible" if possible_sensitive or sensitive_linkage is True else "not_established",
+            "group_size_evidence": "below_review_threshold" if "small_joint_groups" in codes else
+                "measured_not_proof_of_anonymity" if "group_size_not_anonymity_proof" in codes else "unavailable",
+            "signals": signals, "human_review_required": bool(signals or codes & {
+                "joint_group_sizes_unverified", "group_size_not_anonymity_proof"})}
+
+
+def classification_levels_in_use(runtime, *, spark_session):
+    """Find retained Contract label references using configured Metadata only."""
+    frame = _assessment_frame(DATA_CONTRACT_TABLE, {**runtime, "_spark_session": spark_session})
+    rows = row_dicts(frame.select("contract_payload_json") if hasattr(frame, "select") else frame)
+    labels = set()
+
+    def visit(value):
+        if isinstance(value, dict):
+            if value.get("enrichment_type") == "Classification" and isinstance(value.get("value"), str):
+                labels.add(value["value"])
+            if isinstance(value.get("classification"), str):
+                labels.add(value["classification"])
+            for item in value.values():
+                visit(item)
+        elif isinstance(value, list):
+            for item in value:
+                visit(item)
+
+    for row in rows:
+        payload = row.get("contract_payload_json")
+        try:
+            payload = json.loads(payload) if isinstance(payload, str) else payload
+        except ValueError as exc:
+            raise ValueError("Cannot verify classification references in a retained Data Contract; repair its metadata first.") from exc
+        if not isinstance(payload, dict):
+            raise ValueError("Cannot verify classification references in an incomplete Data Contract.")
+        visit(payload)
+    return labels
