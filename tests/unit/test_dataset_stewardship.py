@@ -301,3 +301,35 @@ def test_review_cannot_discard_inherited_or_included_protection(review_runtime):
     with pytest.raises(ValueError, match="highest included"):
         shared.save_sensitivity_review(state["assessment"], state["decisions"], **arguments)
     assert not state["rows"]
+
+
+def test_ai_guidance_uses_only_saved_domain_feedback_and_does_not_publish(monkeypatch, spark_session):
+    """Guidance generation excludes other domains and cannot change the published registry."""
+    from datetime import datetime
+    from fabricops_kit.config import shared as config
+    root = registry()
+    root["guidance"]["HR"] = {"version": 1, "items": [{"id": "linkage", "guidance": "Check linkage.", "rationale": "Context matters."}]}
+    before = deepcopy(root)
+    policy = GovernanceConfig(ai_enrichment={"enabled": True}, sensitivity_assessment={
+        "ai_endpoint_approved": True, "ai_allow_descriptions": True})
+    monkeypatch.setattr(shared, "stewardship_registry", lambda **_: (root, {"revision": 1}))
+    monkeypatch.setattr(shared, "stewardship_actor", lambda: "alice")
+    monkeypatch.setattr(shared, "resolve_fabric_context", lambda **_: ({}, "gov", {}))
+    monkeypatch.setattr(shared, "resolve_sensitivity_policy", lambda *a, **k: (policy, {"source": "published"}))
+    monkeypatch.setattr(shared, "read_governance_settings", lambda *a, **k: None)
+    reviews = spark_session.createDataFrame([
+        ("HR", "hr-review", json.dumps({"decisions": {"identifier": "Restricted"}}), datetime(2026, 12, 1)),
+        ("Finance", "finance-review", json.dumps({"rationale": "OTHER_DOMAIN_SENTINEL"}), datetime(2026, 12, 1)),
+    ], "domain string, review_id string, review_json string, _committed_at timestamp")
+    monkeypatch.setattr(shared, "read_lakehouse_table", lambda *a, **k: reviews)
+    provider = Mock(return_value=json.dumps({"items": root["guidance"]["HR"]["items"], "conflicts": [],
+        "summary": "Existing guidance covers this correction; avoid a duplicate lesson."}))
+    publication = Mock()
+    monkeypatch.setattr(shared, "invoke_fabric_ai", provider)
+    monkeypatch.setattr(config, "publish_governance_settings", publication)
+    proposal = shared.suggest_steward_guidance("HR", "Consider this correction", context={}, spark_session=spark_session)
+    assert proposal["review_ids"] == ["hr-review"] and proposal["registry_revision"] == 1
+    assert "OTHER_DOMAIN_SENTINEL" not in provider.call_args.args[0]
+    assert "Check linkage." in provider.call_args.args[0]
+    assert root == before
+    publication.assert_not_called()

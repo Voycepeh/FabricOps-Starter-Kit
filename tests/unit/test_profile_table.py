@@ -1210,20 +1210,22 @@ def test_compact_profile_preserves_a_retained_handling_floor_without_a_suggestio
     assert "Use at least Confidential until reviewed" in preview["rows"][0][2]
 
 
-def test_unknown_columns_show_readable_status_and_every_escaped_name():
+@pytest.mark.parametrize("handling", [None, "Restricted"])
+def test_unknown_columns_show_readable_status_and_every_escaped_name(handling):
     """Unknown meaning must not look like seven confirmed Restricted columns."""
     names = ["College", "Degree Type", "Gender", "Programme", "Residency", "Student ID", "<Year>"]
-    evidence = {"classification": None, "suggested_classification": "Restricted",
+    evidence = {"classification": None, "suggested_classification": None,
+        "minimum_handling_classification": handling,
         "human_review_required": True, "scope": {"kind": "full_table"},
         "columns": [{"column_name": name, "classification": None} for name in names]}
     html = presentation.sensitivity_presentation(evidence)
     assert "Dataset classification: <strong>Needs review</strong>" in html
-    assert "<strong>Use at least Restricted until reviewed.</strong>" in html
+    assert ("<strong>Use at least Restricted until reviewed.</strong>" in html) is (handling is not None)
     assert "<strong>Columns needing review (7):</strong>" in html
     assert "<li><strong>&lt;Year&gt;</strong></li>" in html and "<Year>" not in html
     assert all(f"<li><strong>{name}</strong></li>" in html for name in names[:-1])
     assert "and 1 more" not in html and "<dl>" not in html
-    assert evidence["suggested_classification"] == "Restricted" and evidence["classification"] is None
+    assert evidence["suggested_classification"] is None and evidence["classification"] is None
 
 
 def test_explicit_assessment_cannot_replay_spark_source_work(spark_session):
