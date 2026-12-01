@@ -5838,11 +5838,6 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                 "frequency_profile": captured_frequency if plan.permits_persistence else frequency,
                 "assessment_reference": _file_assessment_reference(plan, source_id, operation),
                 "activities": sorted(due)}
-        if "standard" in due:
-            assess_pipeline_profile(result, context=context)
-            if presentation is not None:
-                annotate_profile_sensitivity([presentation], result["sensitivity_assessment"])
-                presentation["sensitivity_assessment"] = result["sensitivity_assessment"]
         if plan.permits_persistence:
             plan.evidence["pending_file_profiles"][(source_id, operation)]["result"] = result
         else:
@@ -5852,8 +5847,6 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                     executed_at=executed_at, status="passed", results_persisted=False,
                     reason="read_only_diagnostic", completed_at=completed_at,
                     empty_result=activity == "frequency" and frequency is None,
-                    **({"sensitivity_assessment": result["sensitivity_assessment_provenance"]}
-                       if activity == "standard" and result.get("sensitivity_assessment_provenance") else {}),
                     row_count=row_count, **scope))
         return result
     except BaseException as exc:
@@ -5919,8 +5912,6 @@ def _persist_file_profile(identity, *, operation, context):
                 completed_at=completed_at, empty_result=empty,
                 **({"data_sample": pending["result"]["data_sample"]}
                    if activity == "standard" and pending["result"].get("data_sample") else {}),
-                **({"sensitivity_assessment": pending["result"]["sensitivity_assessment_provenance"]}
-                   if activity == "standard" and pending["result"].get("sensitivity_assessment_provenance") else {}),
                 row_count=pending["result"]["row_count"], **pending["scope"])
             plan.evidence.setdefault("profiling", []).append(event)
             history[activity] = {"last_success": completed_at}
@@ -7626,24 +7617,21 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
     markers = events.filter((F.col("activity") == "grain") |
         ((F.col("activity") == "frequency") & F.col("empty_result"))).select("activity", "completed_at", "profile_scope", "profiling_max_rows")
     completed = (markers.withColumn("profile_snapshot_id", F.lit(None).cast("string"))
-                 .withColumn("delta_version", F.lit(None).cast("long"))
-                 .withColumn("sensitivity_assessment", F.lit(None).cast(events.schema["sensitivity_assessment"].dataType)))
+                 .withColumn("delta_version", F.lit(None).cast("long")))
     for kind, table in (("standard", "METADATA_DATA_PROFILED"), ("frequency", "METADATA_DATA_PROFILED_FREQUENCY")):
         if activity is not None and activity != kind:
             continue
         snapshots = frame(table).filter(F.col("table_id") == table_id).select("profile_snapshot_id").dropDuplicates()
         matched = events.filter(F.col("activity") == kind).join(snapshots, "profile_snapshot_id", "left_semi")
-        completed = completed.unionByName(matched.select("activity", "completed_at", "profile_scope", "profiling_max_rows", "profile_snapshot_id", "delta_version", "sensitivity_assessment"))
+        completed = completed.unionByName(matched.select("activity", "completed_at", "profile_scope", "profiling_max_rows", "profile_snapshot_id", "delta_version"))
     latest = completed.groupBy("activity").agg(
-        F.max(F.struct("completed_at", "profile_snapshot_id", "profile_scope", "profiling_max_rows", "delta_version", "sensitivity_assessment")).alias("latest")
+        F.max(F.struct("completed_at", "profile_snapshot_id", "profile_scope", "profiling_max_rows", "delta_version")).alias("latest")
     )
     return {row["activity"]: {"last_success": row["latest"]["completed_at"],
                               "profile_snapshot_id": row["latest"]["profile_snapshot_id"],
                               "profile_scope": row["latest"]["profile_scope"],
                               "profiling_max_rows": row["latest"]["profiling_max_rows"],
-                              **({"delta_version": row["latest"]["delta_version"]} if row["latest"]["delta_version"] is not None else {}),
-                              **({"sensitivity_assessment": row["latest"]["sensitivity_assessment"].asDict(recursive=True)}
-                                 if row["latest"]["sensitivity_assessment"] is not None else {})}
+                              **({"delta_version": row["latest"]["delta_version"]} if row["latest"]["delta_version"] is not None else {})}
             for row in latest.collect()}
 
 
@@ -7708,169 +7696,6 @@ def _format_value(value, kind):
     if kind == "number":
         return f"{value:,.4g}"
     return str(value).replace("\n", " ").replace("\r", " ").replace("\t", " ")
-
-
-# Increment when assessment semantics change so old advisory results cannot be reused.
-SENSITIVITY_ASSESSMENT_VERSION = 2
-
-
-def _sensitivity_evidence_hash(result, rows, contract, policy_fingerprint):
-    """Bind reuse to exact physical evidence, scope, policy and frozen Contract."""
-    reference = result.get("assessment_reference") or {}
-    metrics = [{persisted: row.get(raw, row.get(persisted)) for raw, persisted, _label, _kind in _METRICS}
-               for row in rows]
-    snapshots = sorted({row["profile_snapshot_id"] for row in rows if row.get("profile_snapshot_id")})
-    # A pinned Delta source is immutable. Otherwise reuse describes only the
-    # exact retained snapshot, never an assumed unchanged physical table/file.
-    binding = reference.get("physical") or {}
-    pinned_read = (reference.get("operation") == "read" and type(result.get("delta_version")) is int and result["delta_version"] >= 0
-                   and isinstance(result.get("delta_table_id"), str) and bool(result["delta_table_id"].strip())
-                   and binding.get("item_id") and binding.get("kind") == "lakehouse"
-                   and result.get("profile_scope") == "full_table" and reference.get("asset_type") == "TABLE")
-    return _metadata_hash({
-        "version": SENSITIVITY_ASSESSMENT_VERSION, "policy": policy_fingerprint,
-        "contract": contract.get("provenance"),
-        "asset": {key: reference.get(key) for key in ("asset_workspace_id", "table_id", "asset_type", "profile_subject", "operation")},
-        "physical": binding,
-        "scope": result.get("profile_scope"), "max_rows": result.get("profiling_max_rows"),
-        "delta_version": result.get("delta_version"), "delta_table_id": result.get("delta_table_id"),
-        "snapshots": [] if pinned_read else snapshots,
-        "run_id": reference.get("run_id") if reference.get("operation") == "write" or not (pinned_read or snapshots) else None,
-        "columns": sorted(metrics, key=lambda row: row.get("column_name") or ""),
-    }), bool(pinned_read or snapshots)
-
-
-def _previous_sensitivity_assessment(evidence_hash, *, context):
-    """Read only matching advisory Run events; never read business data."""
-    from pyspark.sql import functions as F
-    from fabricops_kit.config.metadata_schemas import decode_metadata_dataframe
-
-    config = context["config"]
-    runs = read_lakehouse_table("METADATA_PIPELINE_RUN", store="Metadata",
-        schema=metadata_table_physical_schema(config, "METADATA_PIPELINE_RUN"),
-        context={**context, "_fabricops_suppress_io_log": True})
-    events = (decode_metadata_dataframe("METADATA_PIPELINE_RUN", runs)
-        .where(F.col("status").isin("succeeded", "ungoverned_completed"))
-        .select(F.explode("profiling").alias("event"))
-        .where((F.col("event.activity") == "standard") & (F.col("event.status") == "passed")
-               & F.col("event.results_persisted")
-               & (F.col("event.sensitivity_assessment.evidence_hash") == evidence_hash)
-               & F.col("event.sensitivity_assessment.eligible_for_reuse"))
-        .select("event.sensitivity_assessment.*").orderBy(F.col("assessed_at").desc()).limit(1))
-    row = events.first()
-    return row.asDict(recursive=True) if row is not None else None
-
-
-def assess_pipeline_profile(result, *, context):
-    """Assess already calculated aggregates; retain advisory provenance separately.
-
-    No AI call or value scan is requested. Reuse requires an applicable exact
-    approved Contract, immutable evidence and a previously conclusive result.
-    Assessment failure is explicit and advisory; it never replays a business Write.
-    """
-    from fabricops_kit.config.shared import resolve_sensitivity_policy
-    from fabricops_kit.data_contract.shared import (
-        assess_sensitivity_profile, assessment_contract_evidence, assessment_profile_evidence, row_dicts, sensitivity_policy_fingerprint,
-    )
-    from fabricops_kit.config.metadata_schemas import parse_metadata_json
-
-    reference = result.get("assessment_reference") or {}
-    plan = context["execution_plan"]
-    now = datetime.now(UTC).isoformat()
-    governance = None
-    contract = {}
-    fingerprint = evidence_hash = "unavailable"
-    try:
-        rows = row_dicts(result.get("profile"))
-        if not rows:
-            raise ValueError("Standard profile evidence is unavailable.")
-        assessment_profile_evidence({**result, "profile": rows, "frequency_profile": None}, context)
-        governance, _publication = resolve_sensitivity_policy(context["config"], context=context)
-        fingerprint = sensitivity_policy_fingerprint(governance)
-        contract = assessment_contract_evidence(reference, context)
-        evidence_hash, immutable = _sensitivity_evidence_hash(result, rows, contract, fingerprint)
-        exact_contract = contract.get("provenance") or {}
-        eligible = bool(immutable and not contract.get("unavailable")
-                        and all(exact_contract.get(key) is not None for key in (
-                            "activation_id", "contract_id", "contract_version", "payload_sha256")))
-        cached = None
-        if eligible:
-            cached = plan.evidence.get("sensitivity_assessments", {}).get(evidence_hash)
-            if cached is None:
-                try:
-                    cached = _previous_sensitivity_assessment(evidence_hash, context=context)
-                except Exception:
-                    # Unavailable history is a cache miss, never proof of unchanged data.
-                    cached = None
-        assessment = None
-        if cached and (cached.get("version") == SENSITIVITY_ASSESSMENT_VERSION
-                       and cached.get("evidence_hash") == evidence_hash
-                       and cached.get("policy_fingerprint") == fingerprint
-                       and cached.get("contract") == exact_contract and cached.get("eligible_for_reuse")):
-            try:
-                candidate = parse_metadata_json(cached["result_json"], field="sensitivity_assessment.result_json")
-                asset = {key: reference.get(key) for key in ("asset_workspace_id", "table_id", "asset_type")}
-                asset["asset_workspace_id"] = str(asset["asset_workspace_id"] or "").lower()
-                if (hashlib.sha256(cached["result_json"].encode()).hexdigest() == cached.get("result_sha256")
-                        and candidate.get("human_review_required") is False
-                        and candidate.get("classification") is not None
-                        and candidate.get("asset") == asset and candidate.get("policy_fingerprint") == fingerprint):
-                    assessment = candidate
-            except (ValueError, KeyError, TypeError, AttributeError):
-                # Invalid cache content requires a fresh assessment of valid aggregates.
-                pass
-        if assessment is None:
-            # Detach aggregate rows once. This does not evaluate the source again.
-            assessment = assess_sensitivity_profile({**result, "profile": rows, "frequency_profile": None}, context=context)
-            cached = None
-        status = "reused" if cached else "assessed"
-        if assessment.get("policy_fingerprint") != fingerprint:
-            fingerprint = assessment["policy_fingerprint"]
-            evidence_hash, _immutable = _sensitivity_evidence_hash(result, rows, contract, fingerprint)
-            eligible = False
-        eligible = bool(eligible and not assessment.get("human_review_required")
-                        and assessment.get("classification") is not None
-                        and assessment.get("policy_fingerprint") == fingerprint)
-        record = {
-            "version": SENSITIVITY_ASSESSMENT_VERSION, "status": status,
-            "assessed_at": cached["assessed_at"] if cached else now,
-            "source_run_id": cached["source_run_id"] if cached else plan.plan_id,
-            "evidence_hash": evidence_hash, "policy_fingerprint": fingerprint,
-            "eligible_for_reuse": eligible, "contract": exact_contract or None,
-            "profile_snapshot_id": assessment.get("scope", {}).get("profile_snapshot_id"),
-            "delta_version": assessment.get("scope", {}).get("delta_version"),
-            "delta_table_id": cached.get("delta_table_id") if cached else result.get("delta_table_id"),
-        }
-    except Exception:
-        status = "unavailable"
-        handling = None
-        if governance is not None:
-            rank = {level: index for index, level in enumerate(governance.classification_levels)}
-            labels = [governance.sensitivity_assessment["unresolved_handling"], contract.get("classification"),
-                      *(column.get("classification") for column in contract.get("columns", {}).values())]
-            handling = (next(reversed(rank)) if any(label is not None and label not in rank for label in labels)
-                        else max((label for label in labels if label in rank), key=rank.get, default=None))
-        assessment = {"classification": None, "approved_classification": contract.get("classification"),
-            "minimum_handling_classification": handling,
-            "human_review_required": True, "columns": [], "dataset_findings": [],
-            "scope": {"kind": result.get("profile_scope") or "unknown", **reference},
-            "limitations": ["sensitivity_assessment_unavailable"]}
-        record = {"version": SENSITIVITY_ASSESSMENT_VERSION, "status": status, "assessed_at": now,
-            "source_run_id": plan.plan_id, "evidence_hash": evidence_hash, "policy_fingerprint": fingerprint,
-            "eligible_for_reuse": False, "contract": contract.get("provenance"),
-            "profile_snapshot_id": None, "delta_version": result.get("delta_version"), "delta_table_id": result.get("delta_table_id")}
-    if result.get("historical_profile"):
-        assessment = {**assessment, "limitations": [*assessment.get("limitations", []), "historical_profile"],
-                      "human_review_required": True}
-        record["eligible_for_reuse"] = False
-    record["result_json"] = json.dumps(assessment, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-    record["result_sha256"] = hashlib.sha256(record["result_json"].encode()).hexdigest()
-    result["sensitivity_assessment"] = {**assessment, "assessment_provenance": {
-        key: value for key, value in record.items() if key != "result_json"}}
-    result["sensitivity_assessment_provenance"] = record
-    if record["eligible_for_reuse"]:
-        plan.evidence.setdefault("sensitivity_assessments", {})[evidence_hash] = record
-    return result
 
 
 def _sensitivity_reasons(assessment):
@@ -7961,9 +7786,6 @@ def sensitivity_presentation(assessment):
     if scope.get("kind") != "full_table" or "historical_profile" in assessment.get("limitations", []):
         fields.append(("Coverage", coverage))
     status = "Review required." if assessment.get("human_review_required") else ""
-    provenance = assessment.get("assessment_provenance") or {}
-    if provenance:
-        fields.append(("Assessment", f"{provenance['status'].capitalize()} · {provenance['assessed_at']}"))
     summary = "".join(f"<dt>{text(label)}</dt><dd>{text(value)}</dd>" for label, value in fields)
     reason_text = _sensitivity_reasons(assessment)
     if (columns and not assessment.get("human_review_required") and not assessment.get("limitations")
@@ -8007,20 +7829,6 @@ def sensitivity_presentation(assessment):
         + (f"<p><strong>{text(status)}</strong></p>" if status and assessed is not None else "")
         + (f"<dl>{summary}</dl>" if summary else "") + f"{notes_html}</section>"
     )
-
-
-def display_sensitivity_assessment(assessment):
-    """Show the assessment automatically; renderer failures never invalidate profiling."""
-    try:
-        from IPython import display as ip
-
-        ip.display(ip.HTML(sensitivity_presentation(assessment)))
-    except Exception:
-        print("Data Sensitivity Assessment · "
-              f"Suggested classification: {assessment.get('suggested_classification') or assessment.get('classification') or 'Unresolved'} · "
-              f"Minimum handling: {assessment.get('minimum_handling_classification') or 'Unresolved'} · "
-              f"Review required: {assessment.get('human_review_required')}")
-        print('Formatted display unavailable. Full findings are in result["sensitivity_assessment"].')
 
 
 def build_profile_presentation_rows(rows, *, title):
@@ -8096,8 +7904,6 @@ def display_profile_presentations(presentations):
         if presentation is None:
             continue
         try:
-            if presentation.get("sensitivity_assessment") is not None:
-                display_sensitivity_assessment(presentation["sensitivity_assessment"])
             print(presentation["title"])
             if not presentation["rows"]:
                 print("No statistical profile rows.")
@@ -8206,42 +8012,20 @@ def _show_previous_table_profile(table_id, previous, *, context, spark_session, 
         ).filter(
             (F.col("table_id") == table_id) & (F.col("profile_snapshot_id") == snapshot_id)
         )
-        scope = {"profile_scope": previous.get("profile_scope") or "full_table",
-                 "profiling_max_rows": previous.get("profiling_max_rows")}
-        assessed = {}
         if context.get("execution_plan") is not None:
             _key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
             profile = profile.filter((F.col("asset_workspace_id") == descriptor["asset_workspace_id"])
                                      & (F.col("asset_type") == descriptor["asset_type"]))
-            retained = {"profile": profile, **scope, "historical_profile": True,
-                "activities": {"standard": {"status": "passed", "profile_snapshot_id": snapshot_id}},
-                "assessment_reference": {**_table_assessment_reference(descriptor, context, "read"),
-                    "run_id": None, "operation": None, "profile_subject": "historical_profile"}}
-            original = previous.get("sensitivity_assessment")
-            if original:
-                from fabricops_kit.config.metadata_schemas import parse_metadata_json
-                source = parse_metadata_json(original["result_json"], field="sensitivity_assessment.result_json")
-                source_scope = source.get("scope") or {}
-                retained["assessment_reference"].update({key: source_scope.get(key) for key in (
-                    "profile_subject", "operation", "run_id", "started_at")})
-                if original.get("delta_version") is not None:
-                    retained["delta_version"] = original["delta_version"]
-                if original.get("delta_table_id") is not None:
-                    retained["delta_table_id"] = original["delta_table_id"]
-            assess_pipeline_profile(retained, context=context)
-            assessed = {key: retained[key] for key in (
-                "sensitivity_assessment", "sensitivity_assessment_provenance", "historical_profile")}
+        scope = {"profile_scope": previous.get("profile_scope") or "full_table",
+                 "profiling_max_rows": previous.get("profiling_max_rows")}
         preview = capture_profile_presentation(profile, scope=scope)
         if preview and preview["rows"]:
             preview["title"] = (
                 f"Profiling skipped; showing previous state as of {timestamp} "
                 f"[{zone_name}] · " + preview["title"]
             )
-            if assessed:
-                annotate_profile_sensitivity([preview], assessed["sensitivity_assessment"])
-                preview["sensitivity_assessment"] = assessed["sensitivity_assessment"]
             presentations.append(preview)
-        return assessed
+        return None
     except Exception:
         # A missing/unavailable historical preview must not invalidate a successful operation.
         pass
@@ -8271,7 +8055,6 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
         if scope == "supplied_dataframe" else "complete physical table when due; may scan all physical source rows, including rows outside the SQL query.")
     scope_reported = False
     outcomes = {}
-    standard_assessment = {}
     if not persistence_permitted(context):
         # Dry Run can inspect due work, but never consumes successful intervals.
         policy = pipeline_profiling_policy(context=context)
@@ -8297,19 +8080,14 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
                 outcomes[activity] = {"status": "skipped", "reason": "Not due for this operation"}
                 diagnostic = outcomes[activity]
                 if activity == "standard" and policy[activity].get("enabled", True) and policy[activity]["trigger"] in {operation, "read_or_write"}:
-                    historical = _show_previous_table_profile(
+                    _show_previous_table_profile(
                         table_id, history.get(activity, {}), context=context,
                         spark_session=spark_session, presentations=presentations,
                     )
-                    standard_assessment = historical or {}
             record_profiling_outcome({**descriptor, **diagnostic, "context_key": key, "activity": activity,
-                **({"sensitivity_assessment": profile["sensitivity_assessment_provenance"]}
-                   if activity == "standard" and profile.get("sensitivity_assessment_provenance") else
-                   {"sensitivity_assessment": standard_assessment["sensitivity_assessment_provenance"]}
-                   if activity == "standard" and standard_assessment else {}),
                 "trigger": operation, "pipeline_run_id": context["execution_plan"].plan_id,
                 "executed_at": datetime.now(UTC).isoformat()}, context=context, spark_session=spark_session)
-        return {**profile, **standard_assessment, "status": "passed", "activities": outcomes, "persistence_status": "disabled",
+        return {**profile, "status": "passed", "activities": outcomes, "persistence_status": "disabled",
                 "row_count": profile.get("row_count") if scope != "bounded_selection" else None, **profile_scope,
                 "profiled_row_count": profile.get("row_count"),
                 "assessment_reference": _table_assessment_reference(descriptor, context, operation)}
@@ -8331,13 +8109,10 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
                 "already_completed" if settings["frequency"] == "first" else "interval_not_elapsed")}
             outcomes[activity] = skipped
             if activity == "standard":
-                historical = _show_previous_table_profile(
+                _show_previous_table_profile(
                     table_id, history.get(activity, {}), context=context,
                     spark_session=spark_session, presentations=presentations,
                 )
-                standard_assessment = historical or {}
-                if standard_assessment:
-                    skipped["sensitivity_assessment"] = standard_assessment["sensitivity_assessment_provenance"]
             record_profiling_outcome({**base, **skipped}, context=context, spark_session=spark_session)
             continue
         if verbose and not scope_reported:
@@ -8363,10 +8138,6 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
                 outcomes[activity]["data_sample"] = outcome["data_sample"]
             if activity == "standard" and outcome.get("delta_version") is not None:
                 outcomes[activity]["delta_version"] = outcome["delta_version"]
-            if activity == "standard" and outcome.get("sensitivity_assessment_provenance") is not None:
-                outcomes[activity]["sensitivity_assessment"] = outcome["sensitivity_assessment_provenance"]
-                standard_assessment = {name: outcome[name] for name in (
-                    "sensitivity_assessment", "sensitivity_assessment_provenance")}
             record_profiling_outcome({**base, **outcomes[activity]}, context=context, spark_session=spark_session)
             completion_recorded = True
         except BaseException as exc:
@@ -8381,7 +8152,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
             if profile is not None and hasattr(profile, "unpersist"):
                 profile.unpersist()
     counts = [outcome.get("row_count") for outcome in outcomes.values() if outcome.get("row_count") is not None]
-    return {"status": "passed", "activities": outcomes, **standard_assessment,
+    return {"status": "passed", "activities": outcomes,
             "row_count": counts[0] if counts and scope == "full_table" else None, **profile_scope,
             "profiled_row_count": counts[0] if counts else None,
             "assessment_reference": _table_assessment_reference(descriptor, context, operation)}
@@ -9542,13 +9313,15 @@ def execute_table_profile(
             descriptor = {**identity, "asset_type": "TABLE", "asset_workspace_id": identity.get("asset_workspace_id")
                           or get_store(config, active_workspace_id, identity["store"]).workspace_id}
             result.update(scope, assessment_reference=_table_assessment_reference(descriptor, context, operation))
-            assess_pipeline_profile(result, context=context)
+        if "standard" in selected_activities and result.get("profile") is not None:
+            # Detach compact statistical rows while the profiling cache is owned.
+            # A later explicit assessment must not replay lazy source aggregates.
+            retained_profile = result["profile"]
+            result["profile"] = spark_session.createDataFrame(retained_profile.collect(), retained_profile.schema)
+            retained_profile.unpersist()
         if include_presentation and "standard" in selected_activities and result.get("profile") is not None:
             presentation = capture_profile_presentation(result["profile"], scope=scope,
                 dry_run=not persistence_permitted(context), table=physical_identity if identity is not None else None)
-            if presentation is not None and result.get("sensitivity_assessment") is not None:
-                annotate_profile_sensitivity([presentation], result["sensitivity_assessment"])
-                presentation["sensitivity_assessment"] = result["sensitivity_assessment"]
             if presentations is None:
                 display_profile_presentations([presentation])
             elif presentation is not None:

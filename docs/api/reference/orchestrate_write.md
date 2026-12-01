@@ -194,25 +194,17 @@ Pipeline-owned settings apply independently of selected Contracts; Dry Run obser
 do not consume persisted schedules. Guardrail checks run regardless
 of profiling eligibility.
 
-Standard profiling automatically assesses sensitivity from the existing
-aggregates without another source scan, value scan or AI call. The operation
-summary is followed by the suggested dataset classification and its reasons,
-then a profile table containing suggested classification, approved
-classification and minimum handling alongside the statistics. An unresolved
-classification may still require Confidential handling; it is not promoted
-to a definitive Confidential label. Approved Data Contract Enrichment is unchanged.
-Advisory results and exact policy, Contract, scope and source provenance are
-retained in METADATA_PIPELINE_RUN.profiling[].sensitivity_assessment. Dry Run
-keeps them in-session. Reuse requires the same policy and exact approved
-Contract, an exact retained snapshot or pinned Delta table ID and version,
-and a conclusive prior assessment.
-Not-due profiling may show an exact retained snapshot, explicitly labelled as
-historical rather than current table state. Disabled profiling does not trigger
-a sensitivity scan. Native Fabric display has an HTML fallback; the preview
-shows at most 100 columns and 120 characters per text cell. Display failures
-do not fail a successful operation. Unavailable assessment is advisory and
-explicitly requires review. Returned profile_result includes the assessment
-and its provenance when standard profile evidence is available.
+Standard profiling collects source evidence only. Sensitivity assessment
+is an explicit Governance review via the Data Contract widget or
+assess_data_sensitivity(); orchestration continues to enforce approved
+Data Contracts and applicable sensitive-data treatments.
+
+Not-due profiling may show a retained snapshot, explicitly labelled as
+historical rather than current table state. Disabled profiling does not run.
+Native Fabric display has an HTML fallback; the preview shows at most 100
+columns and 120 characters per text cell. Display failures do not fail a
+successful operation. Returned profile_result identifies the profile scope
+and retained snapshot for optional explicit assessment.
 
 </div>
 
@@ -225,7 +217,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/orchestrate_write.py:41`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L41-L387">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L41-L379">View on GitHub</a>
 </div>
 
 
@@ -241,7 +233,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 355 |
+| Live-critical dependencies | 313 |
 
 ### Release history
 
@@ -311,10 +303,8 @@ No related guides documented.
 <li><code>fabricops_kit.config.metadata_schemas.operation_physical_binding</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.parse_metadata_json</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.validate_metadata_value</code></li>
-<li><code>fabricops_kit.config.shared._current_governance_settings</code></li>
 <li><code>fabricops_kit.config.shared._get_fabric_runtime_context</code></li>
 <li><code>fabricops_kit.config.shared._get_fabric_runtime_metadata</code></li>
-<li><code>fabricops_kit.config.shared._governance_settings_path</code></li>
 <li><code>fabricops_kit.config.shared._normalize_path_config</code></li>
 <li><code>fabricops_kit.config.shared._validate_audit_timezone</code></li>
 <li><code>fabricops_kit.config.shared.build_column_id</code></li>
@@ -326,50 +316,17 @@ No related guides documented.
 <li><code>fabricops_kit.config.shared.is_table_not_found_error</code></li>
 <li><code>fabricops_kit.config.shared.metadata_timestamp_sort_key</code></li>
 <li><code>fabricops_kit.config.shared.normalize_audit_datetime</code></li>
-<li><code>fabricops_kit.config.shared.normalize_sensitivity_name</code></li>
-<li><code>fabricops_kit.config.shared.read_governance_settings</code></li>
 <li><code>fabricops_kit.config.shared.resolve_asset_workspace_name</code></li>
 <li><code>fabricops_kit.config.shared.resolve_fabric_context</code></li>
 <li><code>fabricops_kit.config.shared.resolve_runtime_context</code></li>
-<li><code>fabricops_kit.config.shared.resolve_sensitivity_policy</code></li>
-<li><code>fabricops_kit.config.shared.sensitivity_name_matches</code></li>
-<li><code>fabricops_kit.config.shared.sensitivity_policy_guide</code></li>
-<li><code>fabricops_kit.config.shared.sensitivity_policy_settings</code></li>
 <li><code>fabricops_kit.config.shared.stable_metadata_id</code></li>
-<li><code>fabricops_kit.config.shared.validate_ai_enrichment</code></li>
 <li><code>fabricops_kit.data_contract.scheduled_refresh._fabric_schedules_json</code></li>
 <li><code>fabricops_kit.data_contract.scheduled_refresh._time_value</code></li>
 <li><code>fabricops_kit.data_contract.scheduled_refresh.canonical_scheduled_refresh</code></li>
 <li><code>fabricops_kit.data_contract.scheduled_refresh.discover_scheduled_refresh</code></li>
 <li><code>fabricops_kit.data_contract.scheduled_refresh.normalize_scheduled_refresh</code></li>
-<li><code>fabricops_kit.data_contract.shared._ai_usage_schema</code></li>
-<li><code>fabricops_kit.data_contract.shared._assessment_asset_filter</code></li>
-<li><code>fabricops_kit.data_contract.shared._assessment_contract_payload</code></li>
-<li><code>fabricops_kit.data_contract.shared._assessment_contracts</code></li>
-<li><code>fabricops_kit.data_contract.shared._assessment_frame</code></li>
-<li><code>fabricops_kit.data_contract.shared._assessment_key</code></li>
-<li><code>fabricops_kit.data_contract.shared._assessment_snapshot</code></li>
-<li><code>fabricops_kit.data_contract.shared._metadata_io_context</code></li>
-<li><code>fabricops_kit.data_contract.shared._persist_ai_usage</code></li>
-<li><code>fabricops_kit.data_contract.shared._scan_sensitivity_values</code></li>
-<li><code>fabricops_kit.data_contract.shared._spark_detector</code></li>
-<li><code>fabricops_kit.data_contract.shared.assess_dataset_disclosure_risk</code></li>
-<li><code>fabricops_kit.data_contract.shared.assess_lineage_protection</code></li>
-<li><code>fabricops_kit.data_contract.shared.assess_sensitivity_profile</code></li>
-<li><code>fabricops_kit.data_contract.shared.assessment_contract_evidence</code></li>
-<li><code>fabricops_kit.data_contract.shared.assessment_profile_evidence</code></li>
-<li><code>fabricops_kit.data_contract.shared.assessment_value_signals</code></li>
 <li><code>fabricops_kit.data_contract.shared.file_source_identity</code></li>
-<li><code>fabricops_kit.data_contract.shared.highest_sensitivity_classification</code></li>
-<li><code>fabricops_kit.data_contract.shared.invoke_assessment_ai</code></li>
-<li><code>fabricops_kit.data_contract.shared.invoke_fabric_ai</code></li>
-<li><code>fabricops_kit.data_contract.shared.load_profile_sample</code></li>
-<li><code>fabricops_kit.data_contract.shared.load_sensitivity_assessment_skill</code></li>
 <li><code>fabricops_kit.data_contract.shared.normalize_guardrail_action</code></li>
-<li><code>fabricops_kit.data_contract.shared.parse_ai_json</code></li>
-<li><code>fabricops_kit.data_contract.shared.row_dicts</code></li>
-<li><code>fabricops_kit.data_contract.shared.sensitive_data_treatments_for_type</code></li>
-<li><code>fabricops_kit.data_contract.shared.sensitivity_policy_fingerprint</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_definitions</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_source</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_grain_contract</code></li>
@@ -480,7 +437,6 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._persist_profile_observation</code></li>
 <li><code>fabricops_kit.pipeline.shared._pipeline_run_publication_content</code></li>
 <li><code>fabricops_kit.pipeline.shared._pipeline_write_state_records</code></li>
-<li><code>fabricops_kit.pipeline.shared._previous_sensitivity_assessment</code></li>
 <li><code>fabricops_kit.pipeline.shared._processing_state_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._processing_state_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_column_expr</code></li>
@@ -498,8 +454,6 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._select_rule</code></li>
 <li><code>fabricops_kit.pipeline.shared._select_table_guardrail_rule</code></li>
 <li><code>fabricops_kit.pipeline.shared._selected_frequency_columns</code></li>
-<li><code>fabricops_kit.pipeline.shared._sensitivity_evidence_hash</code></li>
-<li><code>fabricops_kit.pipeline.shared._sensitivity_reasons</code></li>
 <li><code>fabricops_kit.pipeline.shared._show_previous_table_profile</code></li>
 <li><code>fabricops_kit.pipeline.shared._spark_profile_key_candidates</code></li>
 <li><code>fabricops_kit.pipeline.shared._spark_sql_helpers</code></li>
@@ -522,8 +476,6 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._watermark_timestamp</code></li>
 <li><code>fabricops_kit.pipeline.shared.add_row_hash</code></li>
 <li><code>fabricops_kit.pipeline.shared.add_target_audit_fields</code></li>
-<li><code>fabricops_kit.pipeline.shared.annotate_profile_sensitivity</code></li>
-<li><code>fabricops_kit.pipeline.shared.assess_pipeline_profile</code></li>
 <li><code>fabricops_kit.pipeline.shared.bridge_write_snapshot</code></li>
 <li><code>fabricops_kit.pipeline.shared.build_frequency_distribution_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared.build_pipeline_audit_fields</code></li>
@@ -540,7 +492,6 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.contract_guardrail_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.current_pipeline_session</code></li>
 <li><code>fabricops_kit.pipeline.shared.display_profile_presentations</code></li>
-<li><code>fabricops_kit.pipeline.shared.display_sensitivity_assessment</code></li>
 <li><code>fabricops_kit.pipeline.shared.display_table_identity</code></li>
 <li><code>fabricops_kit.pipeline.shared.dq_tolerance_parameter</code></li>
 <li><code>fabricops_kit.pipeline.shared.evaluate_pipeline_source_drift</code></li>
@@ -592,7 +543,6 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.schema_check_core</code></li>
 <li><code>fabricops_kit.pipeline.shared.select_sample_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.select_table_guardrail_rule</code></li>
-<li><code>fabricops_kit.pipeline.shared.sensitivity_presentation</code></li>
 <li><code>fabricops_kit.pipeline.shared.skip_table_profiling</code></li>
 <li><code>fabricops_kit.pipeline.shared.snapshot_pipeline_write_observations</code></li>
 <li><code>fabricops_kit.pipeline.shared.source_drift_requires_intervention</code></li>

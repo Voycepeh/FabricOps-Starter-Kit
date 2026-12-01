@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Add Preview `assess_data_sensitivity(profile_result, use_ai=True)` to reuse an existing profile and the canonical sensitivity skill. Results expose AI completion, recommendations and review flags; `use_ai=False` returns policy diagnostics only.
+- Simplify the sensitivity guide and calculator, with eight selectable dataset stories and a portable AI prompt that excludes raw CSV rows and values. Preserve all 58 maintained assessment cases.
+
+### Breaking changes
+
+- Remove `assess_sensitivity` and `sensitivity_options` from `profile_table()`. Replace combined calls with `profile = profile_table(...)` followed by `assessment = assess_data_sensitivity(profile, use_ai=True)`.
+- Read, Write and scheduled profiling no longer assess advisory sensitivity, annotate statistical output with classifications, or publish/reuse advisory assessment payloads. Approved Contract validation and sensitive-data treatments remain active. Historical metadata stays readable.
+
+
 ## [0.5.1] - 2026-11-23
 
 ### Changed

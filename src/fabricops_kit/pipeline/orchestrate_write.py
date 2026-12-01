@@ -97,25 +97,17 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
     do not consume persisted schedules. Guardrail checks run regardless
     of profiling eligibility.
 
-    Standard profiling automatically assesses sensitivity from the existing
-    aggregates without another source scan, value scan or AI call. The operation
-    summary is followed by the suggested dataset classification and its reasons,
-    then a profile table containing suggested classification, approved
-    classification and minimum handling alongside the statistics. An unresolved
-    classification may still require Confidential handling; it is not promoted
-    to a definitive Confidential label. Approved Data Contract Enrichment is unchanged.
-    Advisory results and exact policy, Contract, scope and source provenance are
-    retained in METADATA_PIPELINE_RUN.profiling[].sensitivity_assessment. Dry Run
-    keeps them in-session. Reuse requires the same policy and exact approved
-    Contract, an exact retained snapshot or pinned Delta table ID and version,
-    and a conclusive prior assessment.
-    Not-due profiling may show an exact retained snapshot, explicitly labelled as
-    historical rather than current table state. Disabled profiling does not trigger
-    a sensitivity scan. Native Fabric display has an HTML fallback; the preview
-    shows at most 100 columns and 120 characters per text cell. Display failures
-    do not fail a successful operation. Unavailable assessment is advisory and
-    explicitly requires review. Returned profile_result includes the assessment
-    and its provenance when standard profile evidence is available.
+    Standard profiling collects source evidence only. Sensitivity assessment
+    is an explicit Governance review via the Data Contract widget or
+    assess_data_sensitivity(); orchestration continues to enforce approved
+    Data Contracts and applicable sensitive-data treatments.
+
+    Not-due profiling may show a retained snapshot, explicitly labelled as
+    historical rather than current table state. Disabled profiling does not run.
+    Native Fabric display has an HTML fallback; the preview shows at most 100
+    columns and 120 characters per text cell. Display failures do not fail a
+    successful operation. Returned profile_result identifies the profile scope
+    and retained snapshot for optional explicit assessment.
 
     Parameters
     ----------
