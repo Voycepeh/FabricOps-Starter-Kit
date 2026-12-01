@@ -142,12 +142,14 @@
   }
 
   function renderResults(result, summary, container) {
-    const title = result.scope.column_only ? "Suggested column classification" : "Suggested dataset classification";
     const recommendation = element("div");
-    recommendation.append(element("h4", title));
+    recommendation.append(element("h4", "Recommended handling"));
     const context = element("div");
     context.className = "sensitivity-calculator__summary-context";
     renderHandling(result, recommendation, context);
+    const assessed = element("p", `Assessed classification: ${result.classification || "Not yet confirmed"}`);
+    assessed.className = "sensitivity-calculator__assessed-level";
+    context.prepend(assessed);
     const scope = result.scope.kind === "full_table" ? "Full input" : label(result.scope.kind);
     const policy = element("p", `FabricOps default policy · ${scope}`);
     policy.className = "sensitivity-calculator__policy-note";
@@ -163,7 +165,7 @@
       const table = element("table");
       table.className = "sensitivity-calculator__table";
       const headings = table.createTHead().insertRow();
-      for (const title of ["Column", "Suggested classification", "Evidence / rule"]) {
+      for (const title of ["Column", "Recommended handling", "Why it was flagged"]) {
         const head = element("th", title);
         head.scope = "col";
         headings.append(head);
@@ -184,7 +186,7 @@
       tableRegion.setAttribute("role", "region");
       tableRegion.setAttribute("aria-label", "Column results");
       tableRegion.append(table);
-      container.append(element("h4", "Column results"), tableRegion);
+      container.append(element("h4", "Column findings"), tableRegion);
     }
 
     const risk = !result.scope.column_only && result.dataset_risk;

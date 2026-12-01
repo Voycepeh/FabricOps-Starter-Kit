@@ -234,3 +234,17 @@ def test_policy_guide_examples_follow_configured_levels(monkeypatch):
     payload = calculator.default_policy_payload()
     assert list(payload["ruleExamples"]) == list(custom.classification_levels)
     assert payload["ruleExamples"]["Secret"] == ["Name contains token: embargo"]
+
+
+# Keep the public example UI aligned with the authoritative Data Contract review flow.
+def test_calculator_readability_separates_assessed_from_handling():
+    """Keep provisional classifications distinct from protective handling."""
+    page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
+    script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
+    styles = (ASSETS.parent / "stylesheets" / "sensitivity-calculator.css").read_text()
+    assert page.index("data-results hidden") < page.index("data-sample-data hidden")
+    assert page.index("sensitivity-calculator__try") < page.index("sensitivity-calculator__how")
+    assert "Recommended handling" in script
+    assert "Assessed classification:" in script
+    assert "Why it was flagged" in script
+    assert ".sensitivity-calculator__policy-scroll" in styles
