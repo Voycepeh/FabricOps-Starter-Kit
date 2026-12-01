@@ -277,7 +277,8 @@ def profile_table(
 
         evidence = result if "profile_scope" in result else {"profile_scope": "supplied_dataframe", **result}
         result["sensitivity_assessment"] = assess_sensitivity_profile(
-            evidence, dataframe=dataframe if (scan_values or options.get("ai_sample_values")) else None,
+            evidence, dataframe=dataframe if scan_values else None,
+            sample_dataframe=dataframe if options.get("ai_sample_values") else None,
             context=context, **options,
         )
     summary.finish([
