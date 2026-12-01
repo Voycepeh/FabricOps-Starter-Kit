@@ -40,7 +40,18 @@
       const heading = element("th", decision);
       heading.scope = "row";
       row.append(heading);
-      row.insertCell().textContent = guidance;
+      const cell = row.insertCell();
+      cell.textContent = guidance;
+      const examples = {
+        Unclassified: "Authorised public information",
+        Restricted: "Internal budgets, work contacts, staff IDs",
+        Confidential: "Payroll, personal identifiers, medical or academic records",
+      };
+      if (examples[decision]) {
+        const example = element("small", `Typical categories: ${examples[decision]}`);
+        example.className = "sensitivity-calculator__policy-example";
+        cell.append(example);
+      }
     }
     table.hidden = false;
   }
