@@ -318,3 +318,17 @@
   background: var(--md-default-bg-color);
 }
 .sensitivity-calculator__workspace .sensitivity-calculator__results-table table { min-inline-size: 36rem; }
+
+/* Progressive disclosure for a short, assessment-first reader journey. */
+.sensitivity-calculator__examples,
+.sensitivity-calculator__methodology { margin-block: 1.2rem; }
+.sensitivity-calculator__examples > summary,
+.sensitivity-calculator__methodology > summary { cursor: pointer; font-weight: 600; padding: 0.65rem 0; }
+.sensitivity-calculator__ai { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 1rem; margin-block: 1rem; border: 1px solid var(--md-default-fg-color--lightest); border-radius: 0.6rem; background: var(--md-default-bg-color); }
+.sensitivity-calculator__ai > div { flex: 1 1 16rem; }
+.sensitivity-calculator__ai p { margin: 0.25rem 0; }
+.sensitivity-calculator__ai small { flex-basis: 100%; color: var(--md-default-fg-color--light); }
+.sensitivity-calculator__approval { color: var(--md-default-fg-color--light); }
+.sensitivity-calculator__examples [data-policy-details] ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 0.3rem 0.9rem; margin-block: 0.5rem; padding-inline-start: 1.3rem; }
+.sensitivity-calculator__examples [data-policy-details] li { margin: 0.1rem 0; }
+.sensitivity-calculator__examples [data-policy-details] p { margin-block: 0.35rem; }
