@@ -4744,7 +4744,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
+          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
           "signature_before": null
         },
         {
@@ -4768,7 +4768,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": null
         },
         {
@@ -9565,6 +9565,7 @@
             "Parameter removed: spark_session.",
             "Optional parameter added: assess_sensitivity.",
             "Optional parameter added: context.",
+            "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: file_format.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
@@ -9576,7 +9577,7 @@
             "Optional parameter added: verbose.",
             "Default changed for frequency_top_n: None to 5."
           ],
-          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
+          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, frequency_columns = None, frequency_top_n: int | None = None, frequency_max_distinct_percent: float | None = 80.0, spark_session = None)"
         },
         {
@@ -9600,7 +9601,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": null
         },
         {
@@ -14385,6 +14386,7 @@
             "Parameter removed: spark_session.",
             "Optional parameter added: assess_sensitivity.",
             "Optional parameter added: context.",
+            "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: file_format.",
             "Optional parameter added: grain_discovery_enabled.",
             "Optional parameter added: grain_discovery_max_candidates.",
@@ -14395,7 +14397,7 @@
             "Optional parameter added: verbose.",
             "Default changed for frequency_enabled: True to False."
           ],
-          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
+          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, frequency_columns = None, frequency_enabled: bool = True, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, spark_session = None)"
         },
         {
@@ -14419,7 +14421,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": null
         },
         {
@@ -17444,6 +17446,7 @@
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Optional parameter added: assess_sensitivity.",
+            "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: file_format.",
             "Optional parameter added: read_options.",
             "Optional parameter added: relative_path.",
@@ -17451,7 +17454,7 @@
             "Default changed for frequency_enabled: True to False.",
             "Default changed for grain_discovery_enabled: True to False."
           ],
-          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
+          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = True, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = True, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
         },
         {
@@ -17477,6 +17480,7 @@
             "Parameter removed: pipeline_id.",
             "Parameter removed: previous_notebook_id.",
             "Parameter removed: previous_workspace_id.",
+            "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
             "Optional parameter added: profiling_enabled.",
@@ -17486,7 +17490,7 @@
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)"
         },
         {
@@ -20217,6 +20221,7 @@
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Optional parameter added: assess_sensitivity.",
+            "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: file_format.",
             "Optional parameter added: read_options.",
             "Optional parameter added: relative_path.",
@@ -20224,7 +20229,7 @@
             "Default changed for frequency_enabled: True to False.",
             "Default changed for grain_discovery_enabled: True to False."
           ],
-          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
+          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = True, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = True, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
         },
         {
@@ -20250,6 +20255,7 @@
             "Parameter removed: pipeline_id.",
             "Parameter removed: previous_notebook_id.",
             "Parameter removed: previous_workspace_id.",
+            "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
             "Optional parameter added: profiling_enabled.",
@@ -20259,7 +20265,7 @@
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)"
         },
         {
@@ -22942,6 +22948,7 @@
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Optional parameter added: assess_sensitivity.",
+            "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: file_format.",
             "Optional parameter added: read_options.",
             "Optional parameter added: relative_path.",
@@ -22949,7 +22956,7 @@
             "Default changed for frequency_enabled: True to False.",
             "Default changed for grain_discovery_enabled: True to False."
           ],
-          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
+          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = True, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = True, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
         },
         {
@@ -22973,6 +22980,7 @@
           "reasons": [
             "Parameter removed: observe_source.",
             "Parameter removed: source_observation_days.",
+            "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
             "Optional parameter added: profiling_enabled.",
@@ -22982,7 +22990,7 @@
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)"
         },
         {
@@ -25587,6 +25595,7 @@
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Optional parameter added: assess_sensitivity.",
+            "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: file_format.",
             "Optional parameter added: read_options.",
             "Optional parameter added: relative_path.",
@@ -25594,7 +25603,7 @@
             "Default changed for frequency_enabled: True to False.",
             "Default changed for grain_discovery_enabled: True to False."
           ],
-          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
+          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = True, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = True, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
         },
         {
@@ -25618,6 +25627,7 @@
           "reasons": [
             "Parameter removed: observe_source.",
             "Parameter removed: source_observation_days.",
+            "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
             "Optional parameter added: profiling_enabled.",
@@ -25627,7 +25637,7 @@
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)"
         },
         {
@@ -28645,13 +28655,26 @@
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Optional parameter added: assess_sensitivity.",
+            "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: file_format.",
             "Optional parameter added: read_options.",
             "Optional parameter added: relative_path.",
             "Optional parameter added: sensitivity_options."
           ],
-          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
+          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
+        },
+        {
+          "change_type": "modified",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
+          "reasons": [
+            "Optional parameter added: data_sample_enabled."
+          ],
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "added",
@@ -28668,12 +28691,12 @@
       ],
       "summary": {
         "added": 2,
-        "modified": 1,
-        "nonbreaking": 3,
+        "modified": 2,
+        "nonbreaking": 4,
         "potentially_breaking": 0,
         "removed": 4,
         "review_required": 4,
-        "total": 7
+        "total": 8
       },
       "target": "main"
     },
@@ -31590,13 +31613,26 @@
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Optional parameter added: assess_sensitivity.",
+            "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: file_format.",
             "Optional parameter added: read_options.",
             "Optional parameter added: relative_path.",
             "Optional parameter added: sensitivity_options."
           ],
-          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
+          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
           "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
+        },
+        {
+          "change_type": "modified",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
+          "reasons": [
+            "Optional parameter added: data_sample_enabled."
+          ],
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "added",
@@ -31613,12 +31649,12 @@
       ],
       "summary": {
         "added": 1,
-        "modified": 1,
-        "nonbreaking": 2,
+        "modified": 2,
+        "nonbreaking": 3,
         "potentially_breaking": 0,
         "removed": 0,
         "review_required": 0,
-        "total": 2
+        "total": 3
       },
       "target": "main"
     },
@@ -31983,7 +32019,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
+          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
         },
         {
           "change_type": "added",
@@ -32007,7 +32043,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "added",
@@ -32567,6 +32603,7 @@
           "reasons": [
             "Parameter removed: assess_sensitivity.",
             "Parameter removed: context.",
+            "Parameter removed: data_sample_enabled.",
             "Parameter removed: file_format.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
@@ -32580,7 +32617,7 @@
             "Default changed for frequency_top_n: 5 to None."
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, frequency_columns = None, frequency_top_n: int | None = None, frequency_max_distinct_percent: float | None = 80.0, spark_session = None)",
-          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
+          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
         },
         {
           "change_type": "added",
@@ -32604,7 +32641,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "modified",
@@ -33155,6 +33192,7 @@
           "reasons": [
             "Parameter removed: assess_sensitivity.",
             "Parameter removed: context.",
+            "Parameter removed: data_sample_enabled.",
             "Parameter removed: file_format.",
             "Parameter removed: grain_discovery_enabled.",
             "Parameter removed: grain_discovery_max_candidates.",
@@ -33167,7 +33205,7 @@
             "Default changed for frequency_enabled: False to True."
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, frequency_columns = None, frequency_enabled: bool = True, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, spark_session = None)",
-          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
+          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
         },
         {
           "change_type": "added",
@@ -33191,7 +33229,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "modified",
@@ -33492,6 +33530,7 @@
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Parameter removed: assess_sensitivity.",
+            "Parameter removed: data_sample_enabled.",
             "Parameter removed: file_format.",
             "Parameter removed: read_options.",
             "Parameter removed: relative_path.",
@@ -33500,7 +33539,7 @@
             "Default changed for grain_discovery_enabled: False to True."
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = True, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = True, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
-          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
+          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
         },
         {
           "change_type": "added",
@@ -33521,6 +33560,7 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
+            "Parameter removed: data_sample_enabled.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
             "Parameter removed: profiling_enabled.",
@@ -33535,7 +33575,7 @@
             "Optional parameter added: previous_workspace_id."
           ],
           "signature_after": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -33804,6 +33844,7 @@
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Parameter removed: assess_sensitivity.",
+            "Parameter removed: data_sample_enabled.",
             "Parameter removed: file_format.",
             "Parameter removed: read_options.",
             "Parameter removed: relative_path.",
@@ -33812,7 +33853,7 @@
             "Default changed for grain_discovery_enabled: False to True."
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = True, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = True, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
-          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
+          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
         },
         {
           "change_type": "added",
@@ -33833,6 +33874,7 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
+            "Parameter removed: data_sample_enabled.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
             "Parameter removed: profiling_enabled.",
@@ -33847,7 +33889,7 @@
             "Optional parameter added: previous_workspace_id."
           ],
           "signature_after": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -34116,6 +34158,7 @@
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Parameter removed: assess_sensitivity.",
+            "Parameter removed: data_sample_enabled.",
             "Parameter removed: file_format.",
             "Parameter removed: read_options.",
             "Parameter removed: relative_path.",
@@ -34124,7 +34167,7 @@
             "Default changed for grain_discovery_enabled: False to True."
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = True, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = True, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
-          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
+          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
         },
         {
           "change_type": "added",
@@ -34145,6 +34188,7 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
+            "Parameter removed: data_sample_enabled.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
             "Parameter removed: profiling_enabled.",
@@ -34157,7 +34201,7 @@
             "Optional parameter added: source_observation_days."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -34388,6 +34432,7 @@
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Parameter removed: assess_sensitivity.",
+            "Parameter removed: data_sample_enabled.",
             "Parameter removed: file_format.",
             "Parameter removed: read_options.",
             "Parameter removed: relative_path.",
@@ -34396,7 +34441,7 @@
             "Default changed for grain_discovery_enabled: False to True."
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = True, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = True, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
-          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
+          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
         },
         {
           "change_type": "added",
@@ -34417,6 +34462,7 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
+            "Parameter removed: data_sample_enabled.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
             "Parameter removed: profiling_enabled.",
@@ -34429,7 +34475,7 @@
             "Optional parameter added: source_observation_days."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -34574,13 +34620,26 @@
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Parameter removed: assess_sensitivity.",
+            "Parameter removed: data_sample_enabled.",
             "Parameter removed: file_format.",
             "Parameter removed: read_options.",
             "Parameter removed: relative_path.",
             "Parameter removed: sensitivity_options."
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
-          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
+          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
+        },
+        {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
+          "reasons": [
+            "Parameter removed: data_sample_enabled."
+          ],
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -34597,12 +34656,12 @@
       ],
       "summary": {
         "added": 4,
-        "modified": 1,
+        "modified": 2,
         "nonbreaking": 4,
-        "potentially_breaking": 1,
+        "potentially_breaking": 2,
         "removed": 2,
         "review_required": 2,
-        "total": 7
+        "total": 8
       },
       "target": "v0.5.0"
     },
@@ -34617,13 +34676,26 @@
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Parameter removed: assess_sensitivity.",
+            "Parameter removed: data_sample_enabled.",
             "Parameter removed: file_format.",
             "Parameter removed: read_options.",
             "Parameter removed: relative_path.",
             "Parameter removed: sensitivity_options."
           ],
           "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
-          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
+          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
+        },
+        {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
+          "reasons": [
+            "Parameter removed: data_sample_enabled."
+          ],
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -34640,51 +34712,26 @@
       ],
       "summary": {
         "added": 0,
-        "modified": 1,
+        "modified": 2,
         "nonbreaking": 0,
-        "potentially_breaking": 1,
+        "potentially_breaking": 2,
         "removed": 1,
         "review_required": 1,
-        "total": 2
+        "total": 3
       },
       "target": "v0.5.1"
     },
     {
       "baseline": "main",
-      "changes": [
-        {
-          "change_type": "modified",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Live",
-          "lifecycle_before": "Live",
-          "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
-          "reasons": [
-            "Optional parameter added: data_sample_enabled."
-          ],
-          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
-          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
-        },
-        {
-          "change_type": "modified",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Live",
-          "lifecycle_before": "Live",
-          "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
-          "reasons": [
-            "Optional parameter added: data_sample_enabled."
-          ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        }
-      ],
+      "changes": [],
       "summary": {
         "added": 0,
-        "modified": 2,
-        "nonbreaking": 2,
+        "modified": 0,
+        "nonbreaking": 0,
         "potentially_breaking": 0,
         "removed": 0,
         "review_required": 0,
-        "total": 2
+        "total": 0
       },
       "target": "working-tree"
     },
@@ -37697,40 +37744,15 @@
     },
     {
       "baseline": "working-tree",
-      "changes": [
-        {
-          "change_type": "modified",
-          "classification": "potentially_breaking",
-          "lifecycle_after": "Live",
-          "lifecycle_before": "Live",
-          "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
-          "reasons": [
-            "Parameter removed: data_sample_enabled."
-          ],
-          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
-          "signature_before": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)"
-        },
-        {
-          "change_type": "modified",
-          "classification": "potentially_breaking",
-          "lifecycle_after": "Live",
-          "lifecycle_before": "Live",
-          "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
-          "reasons": [
-            "Parameter removed: data_sample_enabled."
-          ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        }
-      ],
+      "changes": [],
       "summary": {
         "added": 0,
-        "modified": 2,
+        "modified": 0,
         "nonbreaking": 0,
-        "potentially_breaking": 2,
+        "potentially_breaking": 0,
         "removed": 0,
         "review_required": 0,
-        "total": 2
+        "total": 0
       },
       "target": "main"
     }
@@ -54559,6 +54581,14 @@
               "default": "False",
               "has_default": true,
               "kind": "keyword_only",
+              "name": "data_sample_enabled",
+              "required": false
+            },
+            {
+              "annotation": "bool",
+              "default": "False",
+              "has_default": true,
+              "kind": "keyword_only",
               "name": "frequency_enabled",
               "required": false
             },
@@ -54613,7 +54643,7 @@
           ],
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "return_annotation": null,
-          "signature": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
+          "signature": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, assess_sensitivity: bool = False, sensitivity_options: dict[str, Any] | None = None, context = None, verbose: bool = True)",
           "source_path": "src/fabricops_kit/pipeline/profile_table.py",
           "source_qualified_name": "fabricops_kit.pipeline.profile_table.profile_table"
         },
@@ -54675,6 +54705,14 @@
               "default": "False",
               "has_default": true,
               "kind": "keyword_only",
+              "name": "data_sample_enabled",
+              "required": false
+            },
+            {
+              "annotation": "bool",
+              "default": "False",
+              "has_default": true,
+              "kind": "keyword_only",
               "name": "source_drift_enabled",
               "required": false
             },
@@ -54697,7 +54735,7 @@
           ],
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "return_annotation": null,
-          "signature": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "source_path": "src/fabricops_kit/pipeline/setup_pipeline.py",
           "source_qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline"
         },
@@ -54913,7 +54951,7 @@
       "certainty": "certain",
       "lifecycle_source": "public_api_registry",
       "notes": [],
-      "revision": "2d4dae170151082948316ac129a3d566d0a62674",
+      "revision": "cd74f73ae3d99d29893d9887a84e2c7458d989f6",
       "source_kind": "git_branch",
       "version": "main"
     },
@@ -56634,7 +56672,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:7b2a7ef00b2f265acf2d2def143038f91af4865934011632492f08e49ca37927",
+      "source_digest": "sha256:806ae04a5928ab3a8ccaa20d9dc100b1bf32adb826a315062d62ad7c6e1a5a2a",
       "source_kind": "working_tree",
       "version": "working-tree"
     }

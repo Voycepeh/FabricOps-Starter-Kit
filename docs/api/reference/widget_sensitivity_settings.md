@@ -50,7 +50,7 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `profile_result` | `dict or pyspark.sql.Row` | No | `None` | Existing profile evidence, such as the complete result of profile_table(). When supplied, the widget uses it in place of the Metadata picker. |
+| `profile_result` | `dict or pyspark.sql.Row` | No | `None` | Existing profile evidence; otherwise select a Metadata profile snapshot. |
 | `context` | `dict` | No | `None` | Fabric notebook configuration and Metadata routing. |
 
 </div>
@@ -58,7 +58,7 @@ Required describes the Python signature. An optional parameter may still be need
 ## Returns
 
 dict
-    Rendered widget, controls and notebook actions for testing and publishing.
+    Rendered widget, editable controls and explicit authoring actions.
 
 ## Raises / Errors
 
@@ -68,12 +68,9 @@ Not documented yet
 
 <div class="reference-docstring-intro" markdown="1">
 
-The package defaults work before the first publication. Select an existing
-snapshot from METADATA_DATA_PROFILED or supply a profile result directly.
-Settings start collapsed behind the top-right gear/status control, which
-shows the active settings source and saved publisher/time when available.
-Testing evaluates the candidate against that profile without AI.
-Publish stores the exact tested version and records the signed-in publisher.
+Manual, imported and optional AI drafts use the same safe validator. Names
+and patterns suggest handling; the Data Steward approves the Data Contract.
+Advanced settings retain published category policies and ranked levels.
 
 </div>
 
@@ -84,9 +81,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_sensitivity_settings.py:16`
+`fabricops_kit/widgets/widget_sensitivity_settings.py:18`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_sensitivity_settings.py#L16-L220">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_sensitivity_settings.py#L18-L417">View on GitHub</a>
 </div>
 
 

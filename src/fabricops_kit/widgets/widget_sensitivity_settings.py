@@ -1,132 +1,307 @@
-"""Notebook entry point for workspace sensitivity policy publishing."""
+"""Notebook entry point for workspace sensitivity rulebook publishing."""
 
+from dataclasses import replace
 from html import escape
 import json
 
 from fabricops_kit.config.shared import (
     DEFAULT_AI_ENRICHMENT, GovernanceConfig, publish_governance_settings, read_governance_settings,
     resolve_fabric_context, resolve_sensitivity_policy, sensitivity_policy_settings, validate_ai_enrichment,
+    validate_sensitivity_rule,
 )
-from fabricops_kit.data_contract.shared import assess_sensitivity_profile
+from fabricops_kit.data_contract.shared import assess_sensitivity_profile, classification_levels_in_use
 from fabricops_kit.io.shared import get_spark_session
 from fabricops_kit.widgets import shared
 from fabricops_kit.widgets.enrichment_shared import suggest_sensitivity_rule
 
 
 def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
-    """Edit, test and publish the sensitivity policy for the Governance Lakehouse.
+    """Edit a deterministic rulebook, test Metadata evidence and explicitly publish.
 
-    The package defaults work before the first publication. Select an existing
-    snapshot from METADATA_DATA_PROFILED or supply a profile result directly.
-    Settings start collapsed behind the top-right gear/status control, which
-    shows the active settings source and saved publisher/time when available.
-    Testing evaluates the candidate against that profile without AI.
-    Publish stores the exact tested version and records the signed-in publisher.
+    Manual, imported and optional AI drafts use the same safe validator. Names
+    and patterns suggest handling; the Data Steward approves the Data Contract.
+    Advanced settings retain published category policies and ranked levels.
 
     Parameters
     ----------
     profile_result : dict or pyspark.sql.Row, optional
-        Existing profile evidence, such as the complete result of profile_table().
-        When supplied, the widget uses it in place of the Metadata picker.
+        Existing profile evidence; otherwise select a Metadata profile snapshot.
     context : dict, optional
         Fabric notebook configuration and Metadata routing.
 
     Returns
     -------
     dict
-        Rendered widget, controls and notebook actions for testing and publishing.
+        Rendered widget, editable controls and explicit authoring actions.
 
     Examples
     --------
     >>> settings = widget_sensitivity_settings()
 
     """
-    from dataclasses import replace
     from fabricops_kit.activated_pipeline.shared import metadata_records
     from fabricops_kit.data_contract.shared import assessment_profile_choices, dataset_display_name
 
     config, _, runtime = resolve_fabric_context(context=context)
     spark = get_spark_session(context=runtime)
     active, publication = resolve_sensitivity_policy(config, context=runtime, spark=spark)
+    draft_policy = active
     authoring = read_governance_settings("data_contract_widget", context=runtime, spark=spark)
     ai_config = validate_ai_enrichment((authoring["settings"] or DEFAULT_AI_ENRICHMENT) if authoring else active.ai_enrichment)
-    defaults = sensitivity_policy_settings(GovernanceConfig())
     widgets = shared.require_ipywidgets()
     snapshots, labels = {}, {}
     if profile_result is None:
         snapshots = assessment_profile_choices({**runtime, "_spark_session": spark})
-        labels = {
-            (row.get("table_id"), str(row.get("asset_workspace_id") or "").lower(), row.get("asset_type")):
-            dataset_display_name(row)
-            for row in metadata_records("METADATA_DATA_CATALOGUE", context=runtime, spark_session=spark)
-        }
-    kind = widgets.Dropdown(description="Rule type", options=[("Column category", "category"), ("Dataset combination", "combination")])
-    category = widgets.Text(description="Category code")
-    combination = widgets.Text(description="Category codes", placeholder="payroll, institutional_identifier")
-    classification = widgets.Dropdown(description="Classification", options=list(active.classification_levels))
-    personal = widgets.Checkbox(description="This category contains personal data", indent=False,
-        tooltip="Mark findings for this category as containing personal data.")
-    sensitive = widgets.Checkbox(description="This category contains sensitive data", indent=False,
-        tooltip="Mark findings for this category as sensitive, including non-personal sensitive information.")
-    linkage = widgets.Checkbox(description="Apply only when these records can be linked", indent=False,
-        tooltip="Require confirmed linkage before this combination changes the classification.")
-    revise = widgets.Checkbox(description="Replace the existing rule for this category or combination", indent=False)
-    requirement = widgets.Textarea(description="Business requirement", rows=2)
-    allow_ai = widgets.Checkbox(value=active.sensitivity_assessment["ai_endpoint_approved"],
-        description="Approve the Fabric AI endpoint for sensitivity rule drafting", indent=False,
-        tooltip="Allows optional AI drafting; testing the policy uses the selected profile without AI.")
-    ai_draft = widgets.Button(description="Suggest rule with Fabric AI",
-        disabled=not (allow_ai.value and ai_config["enabled"]))
-    advanced = widgets.Textarea(description="Rule JSON", rows=4)
-    advanced_panel = widgets.Accordion([widgets.VBox([advanced])], selected_index=None)
-    advanced_panel.set_title(0, "Review or edit rule JSON")
+        labels = {(row.get("table_id"), str(row.get("asset_workspace_id") or "").lower(), row.get("asset_type")):
+                  dataset_display_name(row) for row in metadata_records(
+                      "METADATA_DATA_CATALOGUE", context=runtime, spark_session=spark)}
+    revision = publication.get("revision", 0)
+    tested = None
+    editing = None
+    rows = widgets.VBox(layout=widgets.Layout(width="100%", height="320px", max_height="460px", overflow="auto"))
+    status = widgets.HTML()
+    changes = widgets.HTML()
+    name = widgets.Text(description="Rule name", placeholder="Salary information")
+    signal = widgets.Dropdown(description="Signal", options=[("Column name", "column_name"),
+        ("Value detector", "value_detector"), ("Dataset risk", "dataset_risk")])
+    matcher = widgets.Dropdown(description="Match", options=[("Exact name", "exact"),
+        ("Contains token", "contains_token"), ("Starts with", "prefix"), ("Ends with", "suffix")])
+    terms = widgets.Text(description="Terms (comma separated)", placeholder="salary, payroll")
+    classification = widgets.Dropdown(description="Suggested level", options=list(active.classification_levels))
+    explanation = widgets.Textarea(description="Why review this?", rows=2)
+    enabled = widgets.Checkbox(value=True, description="Enable this rule", indent=False)
+    add = widgets.Button(description="Add rule", button_style="primary")
+    cancel = widgets.Button(description="Cancel")
+    editor = shared.form_section(widgets, title="Rule", children=[
+        shared.form_grid(widgets, [name, signal, matcher, terms, classification]), explanation,
+        enabled, shared.action_row(widgets, [add, cancel])])
+    editor.layout.display = "none"
+    new = widgets.Button(description="Add rule", button_style="primary")
+    describe = widgets.Button(description="Describe with AI")
+    import_button = widgets.Button(description="Import rule")
+    requirement = widgets.Textarea(description="Describe the rule", rows=2,
+        placeholder="Suggest Confidential handling for column names containing salary.")
+    copy_prompt = widgets.Button(description="Copy prompt")
+    prompt = widgets.Textarea(description="Prompt to copy to your approved assistant", rows=7)
+    prompt.layout.display = "none"
+    imported = widgets.Textarea(description="Paste rule JSON", rows=6)
+    validate = widgets.Button(description="Validate draft")
+    adopt = widgets.Button(description="Add validated draft", disabled=True, button_style="primary")
+    validated = None
+    allow_ai = widgets.Checkbox(value=active.sensitivity_assessment["ai_endpoint_approved"], indent=False,
+        description="Approve the Fabric AI endpoint for optional rule drafting")
+    ai = widgets.Button(description="Suggest with Fabric AI", disabled=not (
+        active.sensitivity_assessment["ai_endpoint_approved"] and ai_config["enabled"]))
+    import_panel = shared.form_section(widgets, title="Review a draft", children=[requirement,
+        shared.action_row(widgets, [copy_prompt, ai]), prompt, imported,
+        shared.action_row(widgets, [validate, adopt, widgets.Button(description="Back to rules")])])
+    import_panel.layout.display = "none"
     dataset = widgets.Dropdown(description="Dataset", options=[("Select a profiled dataset", None), *sorted(
-        (f"{labels.get(identity, identity[0])} · {identity[1]}", identity) for identity in snapshots
-    )])
+        (f"{labels.get(identity, identity[0])} · {identity[1]}", identity) for identity in snapshots)])
     profile_control = dataset if profile_result is None else widgets.HTML("<p>Using the supplied profile result.</p>")
-    mappings = widgets.Textarea(description="Test column categories", placeholder="annual_pay=payroll", rows=3)
-    linked = widgets.Dropdown(description="Sensitive linkage", options=[("Unknown", None), ("Yes", True), ("No", False)])
-    test = widgets.Button(description="Test rule", button_style="primary")
+    linked = widgets.Dropdown(description="Verified sensitive linkage", options=[("Unknown", None), ("Yes", True), ("No", False)])
+    test = widgets.Button(description="Test policy", button_style="primary")
     publish = widgets.Button(description="Publish tested policy", disabled=True)
+    # Legacy policy remains auditable, editable and testable without defining the normal authoring flow.
+    legacy = widgets.Textarea(description="Retained category and combination policy", rows=7,
+        value=json.dumps({key: active.sensitivity_assessment[key] for key in ("categories", "combinations")}, indent=2))
+    apply_legacy = widgets.Button(description="Apply legacy policy edits")
+    mappings = widgets.Textarea(description="Test legacy column categories", placeholder="column=category", rows=2)
+    level = widgets.Dropdown(description="Classification level", options=list(active.classification_levels))
+    level_name = widgets.Text(description="Label", value=level.value)
+    level_description = widgets.Textarea(description="Description", value=active.classification_levels[level.value], rows=2)
+    migration = widgets.Dropdown(description="Replacement when retiring", options=list(active.classification_levels))
+    reviewed = widgets.Checkbox(description="I reviewed the protective order migration", indent=False)
+    level_add = widgets.Button(description="Add level")
+    level_save = widgets.Button(description="Save label and description")
+    up, down, retire = (widgets.Button(description=text) for text in ("Move up", "Move down", "Retire level"))
     reset = widgets.Button(description="Reset to defaults")
     confirm_reset = widgets.Checkbox(description="Confirm restoring FabricOps defaults", indent=False)
-    status = widgets.HTML()
-    tested = None
-    revision = publication.get("revision", 0)
-
-    def update_controls(_change=None):
-        category.layout.display = personal.layout.display = sensitive.layout.display = "" if kind.value == "category" else "none"
-        combination.layout.display = linkage.layout.display = "" if kind.value == "combination" else "none"
-        categories = {item.strip() for item in combination.value.split(",") if item.strip()}
-        existing = (category.value.strip() in active.sensitivity_assessment["categories"] if kind.value == "category"
-                    else any(set(rule["categories"]) == categories for rule in active.sensitivity_assessment["combinations"]))
-        revise.layout.display = "" if existing else "none"
 
     def invalidate(_change=None):
         nonlocal tested
         tested = None
         publish.disabled = True
-        update_controls()
 
-    def candidate():
-        if advanced.value.strip():
-            draft = advanced.value
-        elif kind.value == "category":
-            draft = {"rule_type": "category", "category": category.value.strip(), "classification": classification.value,
-                     "personal": personal.value, "sensitive": sensitive.value}
+    def refresh():
+        invalidate()
+        old = {rule["rule_id"]: rule for rule in active.sensitivity_assessment["rules"]}
+        current = {rule["rule_id"]: rule for rule in draft_policy.sensitivity_assessment["rules"]}
+        added = len(current.keys() - old.keys())
+        removed = len(old.keys() - current.keys())
+        edited = sum(current[key] != old[key] for key in current.keys() & old.keys())
+        level_changes = list(active.classification_levels.items()) != list(draft_policy.classification_levels.items())
+        changes.value = (f"<p>Published version {revision} · Draft: {added} added, {edited} edited, {removed} deleted."
+            + (" Classification levels changed (least to most protective): "
+               + escape(" → ".join(draft_policy.classification_levels)) + "." if level_changes else "") + "</p>")
+        items = [widgets.HTML("<b>Rule name · Match · Suggested level · Enabled · Actions</b>")]
+        for rule in current.values():
+            caption = widgets.HTML(f"<b>{escape(rule['name'])}</b><br>{escape(rule['match_type'].replace('_', ' '))}: "
+                f"{escape(', '.join(rule['terms']))} · {escape(rule['suggested_classification'])}")
+            toggle = widgets.Checkbox(value=rule["enabled"], description="Enabled", indent=False,
+                layout=widgets.Layout(width="auto"))
+            edit, delete = widgets.Button(description="Edit"), widgets.Button(description="Delete")
+            toggle.observe(lambda change, key=rule["rule_id"]: toggle_rule(key, change["new"]), names="value")
+            edit.on_click(lambda _, key=rule["rule_id"]: edit_rule(key))
+            delete.on_click(lambda _, key=rule["rule_id"]: delete_rule(key))
+            caption.layout = widgets.Layout(flex="1 1 300px", min_width="0")
+            items.append(widgets.GridBox([caption, shared.action_row(widgets, [toggle, edit, delete])],
+                layout=widgets.Layout(width="100%", align_items="center", grid_gap="8px 16px",
+                    grid_template_columns="repeat(auto-fit, minmax(min(100%, 360px), 1fr))")))
+        rows.children = items
+        options = list(draft_policy.classification_levels)
+        for control in (classification, level, migration):
+            selected = control.value
+            control.options = options
+            if selected in options:
+                control.value = selected
+        legacy.value = json.dumps({key: draft_policy.sensitivity_assessment[key]
+                                   for key in ("categories", "combinations")}, indent=2)
+
+    def rules_changed(rules):
+        nonlocal draft_policy
+        draft_policy = replace(draft_policy, sensitivity_assessment={**draft_policy.sensitivity_assessment, "rules": rules})
+        refresh()
+
+    def toggle_rule(key, value):
+        rules_changed([{**rule, "enabled": value} if rule["rule_id"] == key else rule
+                       for rule in draft_policy.sensitivity_assessment["rules"]])
+
+    def delete_rule(key):
+        rules_changed([rule for rule in draft_policy.sensitivity_assessment["rules"] if rule["rule_id"] != key])
+
+    def edit_rule(key=None):
+        nonlocal editing
+        editing = key
+        rule = next((rule for rule in draft_policy.sensitivity_assessment["rules"] if rule["rule_id"] == key), None)
+        name.value = rule["name"] if rule else ""
+        signal.value = rule["signal_type"] if rule else "column_name"
+        matcher.value = rule["match_type"] if rule else "contains_token"
+        terms.value = ", ".join(rule["terms"]) if rule else ""
+        explanation.value = rule["explanation"] if rule else ""
+        enabled.value = rule["enabled"] if rule else True
+        if rule:
+            classification.value = rule["suggested_classification"]
+        add.description = "Update rule" if key else "Add rule"
+        rulebook.layout.display = "none"
+        editor.layout.display = ""
+        import_panel.layout.display = "none"
+
+    def add_rule():
+        nonlocal draft_policy
+        candidate = {"name": name.value, "signal_type": signal.value, "match_type": matcher.value,
+            "terms": [item.strip() for item in terms.value.split(",")], "enabled": enabled.value,
+            "suggested_classification": classification.value, "explanation": explanation.value}
+        if editing:
+            candidate["rule_id"] = editing
+        draft_policy = draft_policy.with_sensitivity_rule(candidate, requirement=explanation.value, replace_existing=bool(editing))
+        editor.layout.display = "none"
+        rulebook.layout.display = ""
+        refresh()
+
+    def signal_changed(_change=None):
+        matcher.options = ({"column_name": [("Exact name", "exact"), ("Contains token", "contains_token"),
+            ("Starts with", "prefix"), ("Ends with", "suffix")], "value_detector": [("Supported detector", "detector")],
+            "dataset_risk": [("Risk signal", "risk_signal")]}[signal.value])
+        terms.placeholder = {"column_name": "salary, payroll", "value_detector": "email, phone, payment_card, nric_fin",
+            "dataset_risk": "identifiable_sensitive, unknown_identifiability, small_groups"}[signal.value]
+
+    def validate_import():
+        nonlocal validated
+        rule = validate_sensitivity_rule(imported.value, draft_policy.classification_levels)
+        draft_policy.with_sensitivity_rule(rule, requirement=rule["explanation"])
+        validated = rule
+        adopt.disabled = False
+        status.value = f"<p>Validated: {escape(rule['name'])} → {escape(rule['suggested_classification'])}. Add, test, then publish.</p>"
+        return rule
+
+    def invalidate_import(_change=None):
+        nonlocal validated
+        validated = None
+        adopt.disabled = True
+        invalidate()
+
+    def adopt_import():
+        nonlocal draft_policy
+        if validated is None:
+            raise ValueError("Validate the draft before adding it.")
+        draft_policy = draft_policy.with_sensitivity_rule(validated, requirement=validated["explanation"])
+        invalidate_import()
+        import_panel.layout.display = "none"
+        rulebook.layout.display = ""
+        refresh()
+
+    def show_import():
+        rulebook.layout.display = "none"
+        import_panel.layout.display = ""
+        editor.layout.display = "none"
+
+    def make_prompt():
+        prompt.value = draft_policy.sensitivity_rule_prompt(requirement.value)
+        prompt.layout.display = ""
+        return prompt.value
+
+    def suggest():
+        if not (active.sensitivity_assessment["ai_endpoint_approved"] and ai_config["enabled"]):
+            raise ValueError("Publish endpoint approval and enable AI authoring before requesting Fabric AI.")
+        imported.value = suggest_sensitivity_rule(draft_policy, requirement=requirement.value,
+            ai_config=ai_config, spark_session=spark, usage=[], runtime_context=runtime, operation="sensitivity_rule_ai")
+        validate_import()
+
+    def apply_legacy_edits():
+        nonlocal draft_policy
+        values = json.loads(legacy.value)
+        if not isinstance(values, dict) or set(values) != {"categories", "combinations"}:
+            raise ValueError("Keep the retained categories and combinations objects.")
+        draft_policy = replace(draft_policy, sensitivity_assessment={**draft_policy.sensitivity_assessment,
+            **values, "include_default_categories": False})
+        refresh()
+
+    def selected_level(_change=None):
+        if level.value:
+            level_name.value = level.value
+            level_description.value = draft_policy.classification_levels[level.value]
+
+    def change_level(action):
+        nonlocal draft_policy
+        levels = dict(draft_policy.classification_levels)
+        renames = {}
+        selected = level.value
+        if action == "add":
+            if level_name.value in levels:
+                raise ValueError("Choose a new label before adding a level.")
+            levels[level_name.value] = level_description.value
+        elif action == "save":
+            if level_name.value != selected:
+                renames[selected] = level_name.value
+                if level_name.value in levels:
+                    raise ValueError("The replacement label already exists.")
+            levels = {level_name.value if key == selected else key:
+                      level_description.value if key == selected else value for key, value in levels.items()}
+        elif action == "retire":
+            renames[selected] = migration.value
+            del levels[selected]
         else:
-            draft = {"rule_type": "combination", "categories": [item.strip() for item in combination.value.split(",") if item.strip()],
-                     "classification": classification.value, "requires_linkage": linkage.value}
-        if not advanced.value.strip() and not category.value.strip() and not combination.value.strip():
-            policy = active
-        else:
-            policy = active.with_sensitivity_rule(draft, requirement=requirement.value, replace_existing=revise.value)
-        return replace(policy, sensitivity_assessment={**policy.sensitivity_assessment,
-                                                       "ai_endpoint_approved": allow_ai.value})
+            keys = list(levels)
+            index = keys.index(selected)
+            destination = index + (-1 if action == "up" else 1)
+            if not 0 <= destination < len(keys):
+                return
+            keys[index], keys[destination] = keys[destination], keys[index]
+            levels = {key: levels[key] for key in keys}
+        unsafe = bool(set(draft_policy.classification_levels) - levels.keys()) or action in {"up", "down"}
+        in_use = classification_levels_in_use(runtime, spark_session=spark) if unsafe else ()
+        draft_policy = draft_policy.with_classification_levels(levels, renames=renames, in_use=in_use,
+            review_reordering=reviewed.value)
+        refresh()
+        selected_level()
+        status.value = "<p>Level changes are in the draft. Test before publishing. First level is least protective.</p>"
 
     def test_policy():
         nonlocal tested
         invalidate()
+        if editor.layout.display != "none":
+            raise ValueError("Add or cancel the open rule before testing.")
         if profile_result is None and dataset.value is None:
             raise ValueError("Select a profiled dataset.")
         definitions = {}
@@ -137,54 +312,55 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
             if not separator or not column or not code or column in definitions:
                 raise ValueError("Enter each test column once using column=category.")
             definitions[column] = {"category": code}
-        policy = candidate()
-        if any(item["category"] not in policy.sensitivity_assessment["categories"] for item in definitions.values()):
-            raise ValueError("Use category codes from the candidate policy.")
+        policy = replace(draft_policy, sensitivity_assessment={**draft_policy.sensitivity_assessment,
+            "ai_endpoint_approved": allow_ai.value})
         evidence = profile_result
         if evidence is None:
             table_id, workspace, asset_type = dataset.value
-            evidence = {
-                "assessment_reference": {"table_id": table_id, "asset_type": asset_type, "asset_workspace_id": workspace},
-                "activities": {"standard": {"status": "passed", "profile_snapshot_id": snapshots[dataset.value]}},
-            }
+            evidence = {"assessment_reference": {"table_id": table_id, "asset_type": asset_type,
+                "asset_workspace_id": workspace}, "activities": {"standard": {
+                    "status": "passed", "profile_snapshot_id": snapshots[dataset.value]}}}
         result = assess_sensitivity_profile(evidence, column_definitions=definitions,
             sensitive_linkage=linked.value, policy_override=policy, context={**runtime, "_spark_session": spark})
-        if "standard_profile_unavailable" in result["limitations"] or "historical_profile" in result["limitations"]:
+        if {"standard_profile_unavailable", "historical_profile"} & set(result["limitations"]):
             raise ValueError("Refresh the selected dataset's profile before testing the policy.")
         available = {item["column_name"] for item in result["columns"] if item.get("observations", {}).get("row_count") is not None}
         if definitions.keys() - available:
             raise ValueError("Test column names must match the selected dataset profile.")
         tested = policy
         publish.disabled = False
-        findings = "; ".join(item.get("code", "") for item in result["dataset_findings"])
+        preview = "".join(
+            f"<li><b>{escape(item['column_name'])}</b>: "
+            f"{escape(str(item.get('suggested_classification') or item.get('minimum_handling_classification') or 'Unresolved'))}"
+            + (f" — {escape(item['rationale'])}" if item.get("rationale") else "") + "</li>"
+            for item in result["columns"][:16])
         status.value = (f"<p>Suggested handling <b>{escape(str(result['minimum_handling_classification']))}</b>"
-                        f"{' · Review required' if result['human_review_required'] else ''}</p>"
-                        f"<p>{escape(findings)}</p>")
+            f"{' · Review required' if result['human_review_required'] else ''}. Policy tested; publication is separate.</p>"
+            + (f"<ul>{preview}</ul>" if preview else ""))
         return result
 
     def save(use_defaults=False):
-        nonlocal active, revision
+        nonlocal active, draft_policy, revision
         if use_defaults and not confirm_reset.value:
             raise ValueError("Confirm the reset before publishing defaults.")
         if not use_defaults and tested is None:
             raise ValueError("Test the candidate policy before publishing.")
-        values = None if use_defaults else sensitivity_policy_settings(tested)
-        saved = publish_governance_settings("sensitivity", values, expected_revision=revision, context=runtime, spark=spark)
-        active = replace(active, sensitivity_rules={}, **(defaults if use_defaults else values))
+        candidate = GovernanceConfig() if use_defaults else tested
+        # A reset must obey the same retained-label guard as manual retirement.
+        if set(active.classification_levels) - candidate.classification_levels.keys():
+            removed = set(active.classification_levels) - candidate.classification_levels.keys()
+            if removed & classification_levels_in_use(runtime, spark_session=spark):
+                raise ValueError("A retained Data Contract uses a removed level. Migrate its Contract versions first.")
+        values = sensitivity_policy_settings(candidate)
+        saved = publish_governance_settings("sensitivity", None if use_defaults else values,
+            expected_revision=revision, context=runtime, spark=spark)
+        active = draft_policy = candidate
         revision = saved["revision"]
         update_publication({**saved, "source": "default" if use_defaults else "published"})
         confirm_reset.value = False
-        invalidate()
+        refresh()
         status.value = "<p role='status'>Policy published. Reopen current Data Contract widgets to use the new version.</p>"
         return saved
-
-    def suggest():
-        if not (active.sensitivity_assessment["ai_endpoint_approved"] and ai_config["enabled"]):
-            raise ValueError("Fabric AI rule drafting requires an approved endpoint and enabled AI authoring.")
-        advanced.value = suggest_sensitivity_rule(active, requirement=requirement.value, replace_existing=revise.value,
-            ai_config=ai_config, spark_session=spark, usage=[], runtime_context=runtime,
-            operation="sensitivity_rule_ai")
-        advanced_panel.selected_index = 0
 
     def run(action, button):
         button.disabled = True
@@ -193,28 +369,49 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         except Exception as exc:
             status.value = f"<p role='alert'>{escape(str(exc))}</p>"
         finally:
-            button.disabled = tested is None if button is publish else not (
-                active.sensitivity_assessment["ai_endpoint_approved"] and ai_config["enabled"]
-            ) if button is ai_draft else False
+            button.disabled = tested is None if button is publish else validated is None if button is adopt else False
+            ai.disabled = not (active.sensitivity_assessment["ai_endpoint_approved"] and ai_config["enabled"])
 
-    for control in (kind, category, combination, classification, personal, sensitive, linkage, revise, requirement,
-                    allow_ai, advanced, dataset, mappings, linked):
+    signal.observe(signal_changed, names="value")
+    level.observe(selected_level, names="value")
+    imported.observe(invalidate_import, names="value")
+    for control in (name, signal, matcher, terms, classification, explanation, enabled, requirement, dataset,
+                    linked, mappings, allow_ai, legacy, level_name, level_description, reviewed, migration):
         control.observe(invalidate, names="value")
-    for button, action in ((ai_draft, suggest), (test, test_policy), (publish, save), (reset, lambda: save(True))):
+    def cancel_edit():
+        editor.layout.display = import_panel.layout.display = "none"
+        rulebook.layout.display = ""
+
+    bindings = [(new, edit_rule), (add, add_rule), (cancel, cancel_edit),
+        (describe, show_import), (import_button, show_import),
+        (import_panel.children[-1].children[-1], cancel_edit), (copy_prompt, make_prompt), (ai, suggest),
+        (validate, validate_import), (adopt, adopt_import), (test, test_policy), (publish, save),
+        (apply_legacy, apply_legacy_edits), (reset, lambda: save(True))]
+    for button, action in [(level_add, "add"), (level_save, "save"), (up, "up"), (down, "down"), (retire, "retire")]:
+        bindings.append((button, lambda action=action: change_level(action)))
+    for button, action in bindings:
         button.on_click(lambda _, action=action, button=button: run(action, button))
-    update_controls()
-    settings_panel, update_publication = shared.governance_settings_panel(widgets, publication=publication, children=[
-            shared.form_section(widgets, title="Edit a rule", children=[requirement,
-                shared.form_grid(widgets, [kind, category, combination, classification]),
-                shared.form_grid(widgets, [personal, sensitive, linkage, revise, allow_ai]), ai_draft, advanced_panel]),
-            shared.form_section(widgets, title="Test and publish", children=[profile_control,
-                shared.form_grid(widgets, [mappings, linked]), test, status,
-                shared.action_row(widgets, [publish]), confirm_reset, shared.action_row(widgets, [reset])]),
-        ])
+    advanced, update_publication = shared.governance_settings_panel(widgets, publication=publication, children=[
+        shared.form_section(widgets, title="Classification levels (least to most protective)", children=[
+            shared.form_grid(widgets, [level, level_name]), level_description,
+            shared.action_row(widgets, [level_add, level_save, up, down]), reviewed, migration, retire]),
+        shared.form_section(widgets, title="Legacy policy and optional AI", children=[legacy, apply_legacy, mappings,
+            allow_ai, confirm_reset, reset])])
+    rulebook = shared.form_section(widgets, title="Rulebook", children=[changes, rows,
+        shared.action_row(widgets, [new, describe, import_button])])
+    refresh()
     root = shared.form_page(widgets, title="Sensitivity Settings", tone="governance",
-        description="Defaults apply automatically. Open settings to review, test, or publish a sensitivity policy.",
-        children=[settings_panel])
+        description="Rules suggest handling from existing Metadata. The Data Steward approves classification in the Data Contract.",
+        children=[advanced, rulebook, editor, import_panel,
+            shared.form_section(widgets, title="Test and publish", children=[profile_control, linked,
+                shared.action_row(widgets, [test, publish]), status])])
     shared.WidgetStartup("Sensitivity Settings", tone="governance").display(root)
     return {"widget": root, "controls": {"dataset": dataset, "test": test, "publish": publish, "reset": reset,
-        "requirement": requirement, "category": category, "classification": classification, "mappings": mappings,
-        "confirm_reset": confirm_reset}, "actions": {"test": test_policy, "publish": save}}
+        "requirement": requirement, "name": name, "signal": signal, "matcher": matcher, "terms": terms,
+        "classification": classification, "explanation": explanation, "enabled": enabled, "imported": imported,
+        "prompt": prompt, "adopt": adopt, "ai": ai, "mappings": mappings, "confirm_reset": confirm_reset,
+        "level": level, "level_name": level_name, "level_description": level_description, "migration": migration,
+        "reviewed": reviewed, "status": status, "changes": changes}, "actions": {
+            "test": test_policy, "publish": save, "new": edit_rule, "edit": edit_rule, "add": add_rule,
+            "delete": delete_rule, "validate": validate_import, "adopt": adopt_import, "prompt": make_prompt,
+            "suggest": suggest, "level": change_level}}

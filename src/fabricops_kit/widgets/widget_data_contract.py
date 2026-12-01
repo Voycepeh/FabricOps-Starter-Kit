@@ -4313,6 +4313,10 @@ def widget_data_contract(
                     for finding in assessment["columns"]
                 ]
                 details = [*assessment["limitations"], *assessment["residual_risks"]]
+                if not single and (risk := assessment.get("dataset_risk")):
+                    details.append("Dataset disclosure risk: " + "; ".join(
+                        f"{key.replace('_', ' ')}: {str(risk[key]).replace('_', ' ')}"
+                        for key in ("identifiability", "sensitive_inference", "group_size_evidence")))
                 details.extend(f"{item['column_name']}: suggested business category {item['suggested_business_category']}"
                                for item in assessment["columns"] if item.get("suggested_business_category"))
                 details.extend(item["code"] for item in assessment["dataset_findings"])
@@ -5002,6 +5006,8 @@ def widget_data_contract(
             ],
             layout=widgets.Layout(width="100%", min_width="0", gap="8px"),
         )
+        legacy_category_panel = widgets.Accordion([widgets.VBox([sensitivity_category])], selected_index=None)
+        legacy_category_panel.set_title(0, "Advanced: retained category mapping")
         sensitivity_panel = shared.form_section(
             widgets, title="Data Sensitivity Assessment",
             children=[widgets.HTML("<p>" + html.escape(
@@ -5010,7 +5016,7 @@ def widget_data_contract(
                 else "Sensitivity policy from notebook settings"
                 if sensitivity_publication["source"] == "notebook"
                 else "Using FabricOps sensitivity defaults"
-            ) + "</p>"), sensitivity_scope, sensitivity_category,
+            ) + "</p>"), sensitivity_scope, legacy_category_panel,
                       sensitivity_linkage, sensitivity_target, sensitivity_assist, run_assessment, sensitivity_output,
                       apply_assessed_classification, apply_treatment],
         )

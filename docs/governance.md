@@ -158,7 +158,7 @@ disable AI authoring. Published preferences are applied when the widget opens. S
 
 ![Sensitive Data governance from classification to deterministic treatment](assets/sensitive-data-governance.svg){ .fabricops-section-evidence }
 
-Use **Data Sensitivity Assessment** in the Data Contract widget to review a column or dataset before recording its classification. The default policy uses Unclassified, Restricted and Confidential, with whole-dataset review for combinations that can expose sensitive information. Configure your organisation's rules in **00 Environment Config**. [Data Sensitivity and Classification](reference/data-sensitivity-assessment.md)
+Use **Data Sensitivity Assessment** in the Data Contract widget to review a column or dataset before recording its classification. The default ordered levels are Unclassified, Restricted and Confidential. Add simple name/value rules and custom levels in **01 Governance → Sensitivity Settings**, test against Metadata profiles, then explicitly publish. Dataset disclosure risk is assessed separately from the highest included classification. Legacy category policies remain under Advanced. [Data Sensitivity and Classification](reference/data-sensitivity-assessment.md)
 
 ??? info "Under the Hood — sensitive-data authoring and enforcement"
 

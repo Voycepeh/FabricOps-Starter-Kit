@@ -285,7 +285,7 @@ distinct snapshot identity.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 203 |
+| Live-critical dependencies | 205 |
 
 ### Release history
 
@@ -366,11 +366,13 @@ distinct snapshot identity.
 <li><code>fabricops_kit.config.shared.get_store</code></li>
 <li><code>fabricops_kit.config.shared.metadata_timestamp_sort_key</code></li>
 <li><code>fabricops_kit.config.shared.normalize_audit_datetime</code></li>
+<li><code>fabricops_kit.config.shared.normalize_sensitivity_name</code></li>
 <li><code>fabricops_kit.config.shared.read_governance_settings</code></li>
 <li><code>fabricops_kit.config.shared.resolve_asset_workspace_name</code></li>
 <li><code>fabricops_kit.config.shared.resolve_fabric_context</code></li>
 <li><code>fabricops_kit.config.shared.resolve_runtime_context</code></li>
 <li><code>fabricops_kit.config.shared.resolve_sensitivity_policy</code></li>
+<li><code>fabricops_kit.config.shared.sensitivity_name_matches</code></li>
 <li><code>fabricops_kit.config.shared.sensitivity_policy_guide</code></li>
 <li><code>fabricops_kit.config.shared.sensitivity_policy_settings</code></li>
 <li><code>fabricops_kit.config.shared.stable_metadata_id</code></li>
@@ -391,6 +393,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.data_contract.shared._persist_ai_usage</code></li>
 <li><code>fabricops_kit.data_contract.shared._scan_sensitivity_values</code></li>
 <li><code>fabricops_kit.data_contract.shared._spark_detector</code></li>
+<li><code>fabricops_kit.data_contract.shared.assess_dataset_disclosure_risk</code></li>
 <li><code>fabricops_kit.data_contract.shared.assess_lineage_protection</code></li>
 <li><code>fabricops_kit.data_contract.shared.assess_sensitivity_profile</code></li>
 <li><code>fabricops_kit.data_contract.shared.assessment_contract_evidence</code></li>
@@ -405,7 +408,6 @@ distinct snapshot identity.
 <li><code>fabricops_kit.data_contract.shared.parse_ai_json</code></li>
 <li><code>fabricops_kit.data_contract.shared.row_dicts</code></li>
 <li><code>fabricops_kit.data_contract.shared.sensitive_data_treatments_for_type</code></li>
-<li><code>fabricops_kit.data_contract.shared.sensitivity_header_hint</code></li>
 <li><code>fabricops_kit.data_contract.shared.sensitivity_policy_fingerprint</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_definitions</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_source</code></li>
