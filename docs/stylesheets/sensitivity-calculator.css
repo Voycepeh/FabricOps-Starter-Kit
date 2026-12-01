@@ -332,3 +332,9 @@
 .sensitivity-calculator__examples [data-policy-details] ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 0.3rem 0.9rem; margin-block: 0.5rem; padding-inline-start: 1.3rem; }
 .sensitivity-calculator__examples [data-policy-details] li { margin: 0.1rem 0; }
 .sensitivity-calculator__examples [data-policy-details] p { margin-block: 0.35rem; }
+
+/* Readable grouped stories rather than compressed category bullet labels. */
+.sensitivity-calculator__examples [data-policy-details] .sensitivity-calculator__story-list,
+.sensitivity-calculator__examples [data-policy-details] ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap: 0.8rem; padding: 0; list-style: none; }
+.sensitivity-calculator__examples [data-policy-details] li { padding: 0.85rem 1rem; margin: 0; border: 1px solid var(--md-default-fg-color--lightest); border-radius: 0.5rem; background: var(--md-default-bg-color); }
+.sensitivity-calculator__examples [data-policy-details] li > p { margin: 0.35rem 0 0; line-height: 1.55; }
