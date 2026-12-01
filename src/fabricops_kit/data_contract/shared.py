@@ -2340,10 +2340,11 @@ def parse_ai_json(raw: str, label: str) -> Any:
 
 
 def _ai_sample_evidence(dataframe, names):
-    """Collect at most eight random rows of bounded per-column examples for opted-in AI.
+    """Collect at most eight bounded rows without a global shuffle for opted-in AI.
 
-    Sampled rows are immediately de-linked into individual columns. Recognised
-    identifier patterns are excluded, and no raw sample is returned or persisted.
+    This is a small *first-row* preview, not a representative random sample.
+    Sampled rows are immediately de-linked into individual columns; recognised
+    identifier patterns are excluded. Raw samples are not returned or persisted.
     """
     if not names:
         return {}
@@ -2353,7 +2354,9 @@ def _ai_sample_evidence(dataframe, names):
     if not selected:
         return {}
     fields = [F.col("`" + name.replace("`", "``") + "`") for name in selected]
-    rows = dataframe.select(*fields).orderBy(F.rand(seed=20261201)).limit(8).collect()
+    # A random ORDER BY requires a distributed shuffle. Limit projected rows
+    # instead: explicit review-only sampling must not sort the entire dataset.
+    rows = dataframe.select(*fields).limit(8).collect()
     examples = {}
     for name in selected:
         values = []
@@ -2896,6 +2899,7 @@ def assess_sensitivity_profile(
     *,
     dataframe=None,
     ai_sample_values=False,
+    sample_dataframe=None,
     sensitive_linkage=None,
     show_policy=False,
     policy_override=None,
@@ -2916,13 +2920,15 @@ def assess_sensitivity_profile(
     governance, policy_publication = resolve_sensitivity_policy(config, context=runtime, override=policy_override)
     policy = governance.sensitivity_assessment
     if type(ai_sample_values) is not bool or (
-            ai_sample_values and (not use_ai or dataframe is None
+            ai_sample_values and (not use_ai or sample_dataframe is None
                                   or not policy["ai_allow_value_samples"]
                                   or not policy["ai_endpoint_approved"])):
         raise ValueError(
-            "ai_sample_values requires use_ai=True, an explicit supplied DataFrame, "
+            "ai_sample_values requires use_ai=True, an explicit sample DataFrame, "
             "and Governance approval for the AI endpoint and value samples."
         )
+    if sample_dataframe is not None and not ai_sample_values:
+        raise ValueError("sample_dataframe requires ai_sample_values=True.")
     if show_policy:
         rows = sensitivity_policy_guide(governance)
         width = max(len(label) for label, _ in rows)
@@ -3174,7 +3180,7 @@ def assess_sensitivity_profile(
         table_description = approved.get("description") if description is None and not single else description
         ai_status, ai_dataset = invoke_assessment_ai(
             columns, findings, table_description if not single else None, scope, governance, runtime,
-            sample_dataframe=dataframe if ai_sample_values else None,
+            sample_dataframe=sample_dataframe if ai_sample_values else None,
         )
 
     for column in columns.values():
