@@ -82,12 +82,143 @@ def test_stale_settings_publication_cannot_write(monkeypatch):
     monkeypatch.setattr(config, "_current_governance_settings", lambda *args, **kwargs: {"revision": 2, "publication_id": "earlier"})
     monkeypatch.setattr(audit, "build_runtime_audit_fields", lambda **_: {"_committed_by": "editor", "_committed_at": None})
     monkeypatch.setattr(io, "retry_delta_metadata", lambda action: action())
-    create = Mock()
-    monkeypatch.setitem(sys.modules, "delta.tables", SimpleNamespace(DeltaTable=SimpleNamespace(createIfNotExists=create)))
+    create, open_table = Mock(), Mock()
+    monkeypatch.setattr(io, "write_delta_path", create)
+    monkeypatch.setitem(sys.modules, "delta.tables", SimpleNamespace(DeltaTable=SimpleNamespace(forPath=open_table)))
     with pytest.raises(ValueError, match="changed after this editor opened"):
         config.publish_governance_settings("sensitivity", {}, expected_revision=1,
             context={"config": {}, "scope_workspace_id": "gov"}, spark=Mock())
     create.assert_not_called()
+    open_table.assert_not_called()
+
+
+@pytest.mark.parametrize("settings", [{"roles": ["Owner"]}, None])
+@pytest.mark.parametrize("existing_other_key", [False, True])
+@pytest.mark.parametrize("outcome", ["success", "competing_publisher", "wrong_isolation"])
+def test_settings_initialization_and_reset_use_configured_path(monkeypatch, settings, existing_other_key, outcome):
+    """First publication and reset avoid the Fabric catalog and preserve other settings."""
+    from fabricops_kit.config import audit
+    from fabricops_kit.io import shared as io
+    import json
+
+    path = "/configured/metadata/misc/GOVERNANCE_WIDGET_SETTINGS"
+    records = [{"settings_key": "other", "revision": 1, "publication_id": "existing"}] if existing_other_key else []
+    initialized = existing_other_key
+    spark = Mock()
+    spark.sql.side_effect = RuntimeError("[SCHEMA_NOT_FOUND] spark_catalog.k")
+    spark.createDataFrame.side_effect = lambda rows, schema: SimpleNamespace(alias=lambda _: rows)
+    monkeypatch.setattr(config, "_governance_settings_path", lambda _: path)
+    monkeypatch.setattr(audit, "build_runtime_audit_fields", lambda **_: {
+        "_committed_by": "governance-author", "_committed_at": datetime(2026, 12, 1),
+    })
+    monkeypatch.setattr(io, "retry_delta_metadata", lambda action: action())
+
+    def current(key, **kwargs):
+        assert kwargs["path"] == path
+        matches = [row for row in records if row["settings_key"] == key]
+        return max(matches, key=lambda row: row["revision"]) if matches else None
+
+    def initialize(frame, target, *, mode, options):
+        nonlocal initialized
+        assert target == path and mode == "ignore"
+        assert options == {"delta.isolationLevel": "Serializable"}
+        assert frame.alias("unused") == []
+        initialized = True
+
+    def insert(rows):
+        def execute():
+            for values in rows:
+                row = dict(zip(("settings_key", "revision", "publication_id", "settings_json", "published_by", "published_at"), values))
+                row["settings"] = json.loads(row["settings_json"]) if row["settings_json"] is not None else None
+                if outcome == "competing_publisher":
+                    row["publication_id"] = "another-publisher-won"
+                if not any(old["settings_key"] == row["settings_key"] and old["revision"] == row["revision"] for old in records):
+                    records.append(row)
+        return SimpleNamespace(whenNotMatchedInsertAll=lambda: SimpleNamespace(execute=execute))
+
+    table = Mock()
+    table.detail.return_value.select.return_value.first.return_value = {"properties": {
+        "delta.isolationLevel": "WriteSerializable" if outcome == "wrong_isolation" else "Serializable",
+    }}
+    table.alias.return_value.merge.side_effect = lambda rows, _: insert(rows)
+
+    def for_path(session, target):
+        assert initialized and session is spark and target == path
+        return table
+
+    monkeypatch.setattr(config, "_current_governance_settings", current)
+    monkeypatch.setattr(io, "write_delta_path", initialize)
+    monkeypatch.setitem(sys.modules, "delta.tables", SimpleNamespace(DeltaTable=SimpleNamespace(forPath=for_path)))
+    context = {"config": {}, "scope_workspace_id": "gov"}
+    if outcome != "success":
+        message = "Serializable Delta isolation" if outcome == "wrong_isolation" else "changed during publication"
+        with pytest.raises(ValueError, match=message):
+            config.publish_governance_settings("sensitivity", settings, expected_revision=0, context=context, spark=spark)
+        if outcome == "wrong_isolation":
+            table.alias.assert_not_called()
+        spark.sql.assert_not_called()
+        return
+    saved = config.publish_governance_settings("sensitivity", settings, expected_revision=0, context=context, spark=spark)
+    assert saved["settings"] == settings and saved["revision"] == 1
+    assert saved["published_by"] == "governance-author"
+    config.publish_governance_settings("sensitivity", None, expected_revision=1, context=context, spark=spark)
+    assert current("sensitivity", path=path)["revision"] == 2
+    with pytest.raises(ValueError, match="changed after this editor opened"):
+        config.publish_governance_settings("sensitivity", {}, expected_revision=1, context=context, spark=spark)
+    assert len(records) == 2 + int(existing_other_key)
+    spark.sql.assert_not_called()
+
+
+def test_settings_disclosure_preserves_edits_and_updates_reset_provenance(monkeypatch):
+    """Settings start hidden; disclosure preserves edits and reset records the publisher."""
+    import ipywidgets as widgets
+    from fabricops_kit.widgets import shared
+
+    saved = {"revision": 1, "published_by": "governance-author", "published_at": "2026-12-01"}
+    publish = Mock(return_value=saved)
+    monkeypatch.setattr(config, "publish_governance_settings", publish)
+    panel = shared.governance_settings_editor(widgets, key="example", context={}, spark=None,
+        defaults={"roles_options": ["Owner"]}, current={"roles_options": ["Owner"]},
+        publication={"source": "default"}, validate=lambda value: value)
+    header, body = panel.children
+    toggle, provenance = header.children
+    assert toggle.description == "Using defaults"
+    assert body.layout.display == "none" and provenance.layout.display == "none"
+    toggle.value = True
+    assert body.layout.display == ""
+    control = body.children[1].children[0]
+    control.value = "Steward"
+    assert control.description.endswith(" *")
+    toggle.value = False
+    toggle.value = True
+    assert control.value == "Steward"
+    reset_confirm, buttons, status = body.children[-3:]
+    reset = buttons.children[1]
+    reset.click()
+    publish.assert_not_called()
+    assert "Confirm the reset" in status.value
+    reset_confirm.value = True
+    reset.click()
+    assert publish.call_args.args == ("example", None)
+    assert toggle.description == "Using defaults"
+    assert "Reset by governance-author" in provenance.value
+    assert "2026-12-01" in provenance.value
+    assert control.value == "Owner"
+    assert not control.description.endswith(" *")
+
+
+def test_settings_summary_shows_current_values_once_with_change_markers():
+    """Combine effective values and their default comparison without a separate diff."""
+    from fabricops_kit.widgets.shared import governance_settings_summary
+
+    rendered = governance_settings_summary({"source": "default"},
+        {"policy": {"classification": "Confidential", "requirement": "<protect>"}},
+        {"policy": {"classification": "Confidential", "requirement": "default text"}})
+    assert rendered.count("<details>") == 1
+    assert rendered.count('title="Changed from default"') == 1
+    assert "policy.requirement" in rendered and "&lt;protect&gt;" in rendered
+    assert "default text" not in rendered
+    assert "Changes from defaults" not in rendered
 
 
 @pytest.mark.parametrize("condition,missing", [("PATH_NOT_FOUND", True), ("INSUFFICIENT_PERMISSIONS", False)])

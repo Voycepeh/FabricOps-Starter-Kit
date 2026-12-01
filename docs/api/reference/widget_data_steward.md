@@ -84,6 +84,9 @@ RuntimeError
 
 <div class="reference-docstring-intro" markdown="1">
 
+The top-right gear/status control opens the settings editor. Defaults apply
+until explicitly customized; saved settings show their publisher and time.
+
 Spark is resolved automatically from the existing execution session.
 No session is created; Spark-dependent work raises
 ``RuntimeError`` when no session is available.
@@ -99,7 +102,7 @@ No session is created; Spark-dependent work raises
 
 `fabricops_kit/widgets/widget_data_steward.py:40`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_steward.py#L40-L275">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_steward.py#L40-L278">View on GitHub</a>
 </div>
 
 
@@ -195,7 +198,7 @@ No session is created; Spark-dependent work raises
 <li><code>fabricops_kit.widgets.shared.form_section</code></li>
 <li><code>fabricops_kit.widgets.shared.get_widget_visible_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.governance_settings_editor</code></li>
-<li><code>fabricops_kit.widgets.shared.governance_settings_summary</code></li>
+<li><code>fabricops_kit.widgets.shared.governance_settings_panel</code></li>
 <li><code>fabricops_kit.widgets.shared.list_data_stewards</code></li>
 <li><code>fabricops_kit.widgets.shared.render_custom_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.render_searchable_selector</code></li>

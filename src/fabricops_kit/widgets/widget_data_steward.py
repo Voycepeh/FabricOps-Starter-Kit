@@ -40,6 +40,9 @@ from fabricops_kit.widgets.shared import (
 def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Render current data steward create/update maintenance.
 
+    The top-right gear/status control opens the settings editor. Defaults apply
+    until explicitly customized; saved settings show their publisher and time.
+
     Spark is resolved automatically from the existing execution session.
     No session is created; Spark-dependent work raises
     ``RuntimeError`` when no session is available.
@@ -269,7 +272,7 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
         widgets,
         title="Data Steward", tone="governance",
         description="Create or update data stewards",
-        children=[selection_section, details_section, *supporting_sections, settings_editor, actions],
+        children=[settings_editor, selection_section, details_section, *supporting_sections, actions],
     )
     startup.display(container)
     return {"container": container, "existing_record": selected, "existing_record_search": selected_selector["search"], "existing_record_context": selected_selector["context"], "existing_records_by_id": row_lookup, "identity_context": None, "fields": form, "custom_fields": custom, "refresh_stewards_button": None, "refresh_existing_options": _refresh_existing_options, "refresh_steward_options": None, "after_save_callbacks": after_save_callbacks, "save_button": save, "discard_button": discard, "status": status}

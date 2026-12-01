@@ -48,6 +48,9 @@ from fabricops_kit.widgets.shared import (
 def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Render a wide, single-flow data-agreement editor.
 
+    The top-right gear/status control opens the settings editor. Defaults apply
+    until explicitly customized; saved settings show their publisher and time.
+
     Spark is resolved automatically from the existing execution session.
     No session is created; Spark-dependent work raises
     ``RuntimeError`` when no session is available.
@@ -475,7 +478,7 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
             "and the governing conditions. Specific datasets and technical delivery terms are "
             "defined later through Data Contracts."
         ),
-        children=[form_flow, settings_editor, actions],
+        children=[settings_editor, form_flow, actions],
     )
     startup.display(container)
     return {

@@ -11,6 +11,12 @@ Read [Frontend Design](../frontend-design/SKILL.md) and [FabricOps Visual Design
 
 The audience is data engineers and governance authors completing governed notebook workflows. Prioritize task clarity, stable form geometry, and readable data over decorative novelty. Keep native ipywidgets and Fabric-native DataFrame display. Do not replace the runtime with a web framework or require external fonts or assets.
 
+Design primarily for landscape desktop and laptop notebook panes. Mobile use is exceptional. Use the available horizontal space for related fields, comparisons, and editing/review panes; do not impose a narrow mobile-style column on a wide notebook. Keep labels readable above their fields and let long settings use the full available width. Choose column widths for the actual content rather than splitting every row equally.
+
+Treat narrow panes as a fallback that must remain usable, not the starting point for layout decisions. Stack related columns only when their content no longer fits. Put secondary settings behind a compact status/gear control at the top right, collapsed by default, showing defaults or custom settings and saved publisher/time when available.
+
+Show settings once and mark changed values inline with `*` plus a short legend; do not make users reconcile separate effective-settings and diff views. Avoid duplicating controls already provided as callable parameters. Give every checkbox an explicit action or policy meaning, hide conditional controls until relevant, and retain confirmation only for consequential shared changes. Use single-line controls for short scalar values and larger editors for prompts or structured content.
+
 Before editing, inventory exported widgets and embedded notebook widget flows. Inspect shared composers, owner layouts, and relevant tests. Write a compact design plan covering tokens, typography, alignment, and expansion behavior. Critique it against the actual workflows before coding.
 
 Use the canonical semantic roles in `design/brand.json` as the design identity. Preserve native widget geometry, focus and light surfaces; module-specific pastel backgrounds may remain where they aid readability. The table below describes existing widget surface treatments, not a competing global brand palette:
@@ -59,6 +65,6 @@ Use a solid workflow accent for the main action in each task area: Generate, Add
 
 Render the actual widget controls with generic, in-memory service fixtures when Fabric is unavailable. Mock I/O services, not widget rendering. Do not write preview data to Fabric. Review every exported widget and embedded pipeline setup flow, not only the landing state.
 
-Capture and inspect screenshots at wide, medium, and narrow notebook widths. Exercise populated and empty views, alternate tabs, conditional fields, disclosures, repeated rows, and confirmation states where relevant. Confirm controls fit their cells, labels do not overlap, sections share edges, and expansion does not move adjacent panels. Check mouse and keyboard interaction.
+Capture and inspect the primary flow at landscape desktop and laptop notebook widths (for example, 1440 and 1024 CSS pixels). Optimize alignment, density, editing space, and side-by-side comparisons there first. Perform a secondary narrow-pane reflow check for clipping and overflow without redesigning the desktop flow around mobile. Exercise populated and empty views, alternate tabs, conditional fields, disclosures, repeated rows, and confirmation states where relevant. Confirm controls fit their cells, labels do not overlap, sections share edges, and expansion does not move adjacent panels. Check mouse and keyboard interaction.
 
 Run focused widget tests, lint, and syntax checks. Update assertions for intentional layout changes while preserving behavioral coverage. Follow repository rules for generated source references and call-flow data. Report what was previewed, what was verified with tests, and any Fabric-only limitations. Keep screenshots outside package source unless specifically requested as documentation assets.

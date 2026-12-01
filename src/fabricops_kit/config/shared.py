@@ -1571,7 +1571,7 @@ def publish_governance_settings(key, settings, *, expected_revision, context, sp
     from delta.tables import DeltaTable
     from pyspark.sql import types as T
     from fabricops_kit.config.audit import build_runtime_audit_fields
-    from fabricops_kit.io.shared import retry_delta_metadata
+    from fabricops_kit.io.shared import retry_delta_metadata, write_delta_path
 
     path = _governance_settings_path(context)
     if path is None:
@@ -1600,8 +1600,13 @@ def publish_governance_settings(key, settings, *, expected_revision, context, sp
             return current
         if (current["revision"] if current else 0) != expected_revision:
             raise ValueError("Settings changed after this editor opened. Reopen and review the latest version.")
-        table = (DeltaTable.createIfNotExists(spark).location(path).addColumns(schema)
-                 .property("delta.isolationLevel", "Serializable").execute())
+        if current is None:
+            # Initialize by physical path, as other FabricOps metadata does.
+            # The SQL table builder invokes Fabric's session catalog even when
+            # supplied a location in a separately configured Metadata Lakehouse.
+            write_delta_path(spark.createDataFrame([], schema), path, mode="ignore",
+                             options={"delta.isolationLevel": "Serializable"})
+        table = DeltaTable.forPath(spark, path)
         if table.detail().select("properties").first()["properties"].get("delta.isolationLevel") != "Serializable":
             raise ValueError("Governance settings require Serializable Delta isolation.")
         (table.alias("target").merge(data.alias("source"),

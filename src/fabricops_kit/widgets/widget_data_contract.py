@@ -7203,13 +7203,17 @@ def widget_data_contract(
     selector_ai_information.value = ("<details><summary>AI-assisted authoring (optional)</summary>"
                                      + selector_ai_information.value + "</details>")
     editor_ai_information = ai_information()
+    settings_defaults = {key: value for key, value in DEFAULT_AI_ENRICHMENT.items()
+                         if key == "enabled" or key.endswith("_prompt")}
     authoring_preferences = shared.governance_settings_editor(
         widgets, key="data_contract_widget", context=settings_context, spark=spark,
-        defaults=DEFAULT_AI_ENRICHMENT, current={**DEFAULT_AI_ENRICHMENT, **dict(authored_ai or {})},
+        defaults=settings_defaults, current={key: (authored_ai or {}).get(key, value)
+                                             for key, value in settings_defaults.items()},
         publication={**(authoring_settings or {}), "source": (
             "published" if authoring_settings and authoring_settings["settings"] is not None
             else "notebook" if authoring_settings is None and authored_ai and authored_ai != DEFAULT_AI_ENRICHMENT else "default"
-        )}, validate=validate_ai_enrichment,
+        )}, validate=lambda values: {key: value for key, value in validate_ai_enrichment(values).items()
+                                    if key in settings_defaults},
     )
 
     open_button = widgets.Button(
@@ -7271,7 +7275,7 @@ def widget_data_contract(
         layout=widgets.Layout(width="100%", align_items="center", gap="8px", margin="16px 0 0 0"),
     )
     selector_panel = widgets.VBox(
-        [selector, selector_ai_information, authoring_preferences, selector_actions, status],
+        [selector, selector_ai_information, selector_actions, status],
         layout=widgets.Layout(width="100%", height="auto", overflow="visible", display=""),
     )
     selector_panel.add_class("fabricops-contract-selector")
@@ -7463,7 +7467,7 @@ def widget_data_contract(
     page = shared.form_page(
         widgets, title="Data Contract", tone="governance",
         description="Select, author, and review a governed dataset contract.",
-        children=[selector_panel, editor_shell],
+        children=[authoring_preferences, selector_panel, editor_shell],
     )
     page.layout.height = "auto"
     page.layout.overflow = "visible"

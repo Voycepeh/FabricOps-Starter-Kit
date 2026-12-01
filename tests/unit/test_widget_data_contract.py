@@ -586,6 +586,17 @@ def test_unregistered_workspace_uses_central_metadata_without_taking_ownership(
     assert state["current"]["workspace_id"] == "engineering-prod"
 
 
+def test_contract_settings_omit_model_parameters_already_supplied_to_the_callable(widget_runtime):
+    """Keep published preferences focused on AI enablement and drafting prompts."""
+    controls = widget_runtime["start"]()["_controls"]
+    panel = controls["page"].children[1]
+    fields = panel.children[1].children[1].children
+    labels = [field.description.removesuffix(" *") for field in fields]
+    assert "Enable AI-assisted contract drafting" in labels
+    assert not {"Model deployment name", "Reasoning effort", "Verbosity"}.intersection(labels)
+    assert "Table description prompt" in labels
+
+
 def test_data_contract_table_selector_fills_responsive_grid_cell(widget_runtime):
     """Rows allocate workspace/store equally and dataset/version at 70/30."""
     controls = widget_runtime["start"]()["_controls"]

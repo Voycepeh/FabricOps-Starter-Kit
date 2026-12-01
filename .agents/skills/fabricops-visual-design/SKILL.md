@@ -24,6 +24,8 @@ For ANY new/changed diagram, architecture, flow, workflow, data/processing illus
 
 ## Page layout and reading order
 
+For Fabric notebook widgets and settings, prioritize landscape desktop/laptop notebook panes. Use available width for related controls and editing/review comparisons; do not constrain wide panes to a mobile-style column. Optimize the main workflow at desktop and laptop widths first. Narrow/mobile reflow is a secondary usability check. Follow the widget UI skill for detailed form geometry and disclosure behavior. Documentation pages retain their own reading-width guidance below.
+
 Before styling, sketch the primary task as a short vertical outline. For an interactive page, show the starting state, the user's action, the result, and any decision they need to review. Use the [GOV.UK layout guidance](https://design-system.service.gov.uk/styles/layout/) for reading order and [Fluent 2 layout guidance](https://fluent2.microsoft.design/layout) for spacing and hierarchy. Keep FabricOps brand tokens.
 
 - Default to one main column and a continuous top-to-bottom scroll for documentation, calculators, and forms. Put the main task first, its result next, and supporting details where they become relevant.

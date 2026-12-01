@@ -18,6 +18,8 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
 
     The package defaults work before the first publication. Select an existing
     snapshot from METADATA_DATA_PROFILED or supply a profile result directly.
+    Settings start collapsed behind the top-right gear/status control, which
+    shows the active settings source and saved publisher/time when available.
     Testing evaluates the candidate against that profile without AI.
     Publish stores the exact tested version and records the signed-in publisher.
 
@@ -64,13 +66,17 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
     category = widgets.Text(description="Category code")
     combination = widgets.Text(description="Category codes", placeholder="payroll, institutional_identifier")
     classification = widgets.Dropdown(description="Classification", options=list(active.classification_levels))
-    personal = widgets.Checkbox(description="Personal data", indent=False)
-    sensitive = widgets.Checkbox(description="Sensitive data", indent=False)
-    linkage = widgets.Checkbox(description="Require linkage for this rule", indent=False)
-    revise = widgets.Checkbox(description="Revise the rule with the same category or combination", indent=False)
+    personal = widgets.Checkbox(description="This category contains personal data", indent=False,
+        tooltip="Mark findings for this category as containing personal data.")
+    sensitive = widgets.Checkbox(description="This category contains sensitive data", indent=False,
+        tooltip="Mark findings for this category as sensitive, including non-personal sensitive information.")
+    linkage = widgets.Checkbox(description="Apply only when these records can be linked", indent=False,
+        tooltip="Require confirmed linkage before this combination changes the classification.")
+    revise = widgets.Checkbox(description="Replace the existing rule for this category or combination", indent=False)
     requirement = widgets.Textarea(description="Business requirement", rows=2)
     allow_ai = widgets.Checkbox(value=active.sensitivity_assessment["ai_endpoint_approved"],
-        description="Allow requests to the approved Fabric AI endpoint", indent=False)
+        description="Approve the Fabric AI endpoint for sensitivity rule drafting", indent=False,
+        tooltip="Allows optional AI drafting; testing the policy uses the selected profile without AI.")
     ai_draft = widgets.Button(description="Suggest rule with Fabric AI",
         disabled=not (allow_ai.value and ai_config["enabled"]))
     advanced = widgets.Textarea(description="Rule JSON", rows=4)
@@ -93,6 +99,10 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
     def update_controls(_change=None):
         category.layout.display = personal.layout.display = sensitive.layout.display = "" if kind.value == "category" else "none"
         combination.layout.display = linkage.layout.display = "" if kind.value == "combination" else "none"
+        categories = {item.strip() for item in combination.value.split(",") if item.strip()}
+        existing = (category.value.strip() in active.sensitivity_assessment["categories"] if kind.value == "category"
+                    else any(set(rule["categories"]) == categories for rule in active.sensitivity_assessment["combinations"]))
+        revise.layout.display = "" if existing else "none"
 
     def invalidate(_change=None):
         nonlocal tested
@@ -167,6 +177,7 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         revision = saved["revision"]
         summary.value = shared.governance_settings_summary({**saved, "source": "default" if use_defaults else "published"},
                                                            sensitivity_policy_settings(active), defaults)
+        update_publication({**saved, "source": "default" if use_defaults else "published"})
         confirm_reset.value = False
         invalidate()
         status.value = "<p role='status'>Policy published. Reopen current Data Contract widgets to use the new version.</p>"
@@ -197,13 +208,17 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
     for button, action in ((ai_draft, suggest), (test, test_policy), (publish, save), (reset, lambda: save(True))):
         button.on_click(lambda _, action=action, button=button: run(action, button))
     update_controls()
-    root = shared.form_page(widgets, title="Sensitivity Settings", tone="governance",
-        description="Review, test, and publish the sensitivity policy used by FabricOps.", children=[
-            summary, shared.form_section(widgets, title="Edit a rule", children=[requirement, kind, category,
-                combination, classification, personal, sensitive, linkage, revise, allow_ai, ai_draft, advanced_panel]),
-            shared.form_section(widgets, title="Test and publish", children=[profile_control, mappings, linked, test, status,
-                publish, confirm_reset, reset]),
+    settings_panel, update_publication = shared.governance_settings_panel(widgets, publication=publication, children=[
+            summary, shared.form_section(widgets, title="Edit a rule", children=[requirement,
+                shared.form_grid(widgets, [kind, category, combination, classification]),
+                shared.form_grid(widgets, [personal, sensitive, linkage, revise, allow_ai]), ai_draft, advanced_panel]),
+            shared.form_section(widgets, title="Test and publish", children=[profile_control,
+                shared.form_grid(widgets, [mappings, linked]), test, status,
+                shared.action_row(widgets, [publish]), confirm_reset, shared.action_row(widgets, [reset])]),
         ])
+    root = shared.form_page(widgets, title="Sensitivity Settings", tone="governance",
+        description="Defaults apply automatically. Open settings to review, test, or publish a sensitivity policy.",
+        children=[settings_panel])
     shared.WidgetStartup("Sensitivity Settings", tone="governance").display(root)
     return {"widget": root, "controls": {"dataset": dataset, "test": test, "publish": publish, "reset": reset,
         "requirement": requirement, "category": category, "classification": classification, "mappings": mappings,

@@ -156,6 +156,15 @@ _FORM_STYLE = """<style>
 .fabricops-form :is(input,select,textarea,button,summary):focus-visible { outline:2px solid var(--form-accent); outline-offset:2px; }
 .fabricops-form .widget-toggle-buttons > div { display:flex; flex-wrap:wrap; gap:4px; }
 .fabricops-form .widget-toggle-buttons .mod-active { background:var(--form-tint); color:var(--form-accent); }
+.fabricops-settings-body pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.fabricops-form .fabricops-settings-toggle {
+    border:1px solid var(--form-border); border-radius:18px;
+    background:#fff; color:var(--form-text);
+}
+.fabricops-form .fabricops-settings-toggle.mod-active { background:var(--form-tint); }
+@container (max-width:680px) {
+    .fabricops-form .fabricops-settings-fields { grid-template-columns:minmax(0,1fr) !important; }
+}
 .fabricops-form .fabricops-actions { gap:10px; flex-wrap:wrap; }
 .fabricops-form summary { cursor:pointer; padding:7px 0; font-weight:600; color:var(--form-accent); }
 .fabricops-form details { min-width:0; max-width:100%; }
@@ -1341,8 +1350,7 @@ def sensitive_data_record_from_selection(
 
 
 def governance_settings_summary(publication, settings, defaults):
-    """Render the effective settings and their differences from the package defaults."""
-    from difflib import unified_diff
+    """Show current settings once, marking values that differ from package defaults."""
     from html import escape
 
     source = publication.get("source")
@@ -1350,12 +1358,54 @@ def governance_settings_summary(publication, settings, defaults):
              "candidate": "Tested candidate settings"}.get(source, "Using published settings")
     if publication.get("revision"):
         label += f" · v{publication['revision']} · {publication['published_by']} · {publication['published_at']}"
-    baseline = json.dumps(defaults, indent=2, ensure_ascii=False)
-    effective = json.dumps(settings, indent=2, ensure_ascii=False)
-    diff = "\n".join(unified_diff(baseline.splitlines(), effective.splitlines(), n=2, lineterm=""))
-    return (f"<p><b>{escape(label)}</b></p><details><summary>Effective settings</summary>"
-            f"<pre>{escape(effective)}</pre></details><details><summary>Changes from defaults</summary>"
-            f"<pre>{escape(diff or 'No changes.')}</pre></details>")
+    def render(values, baseline, prefix=""):
+        rows = []
+        for key, value in values.items():
+            name = f"{prefix}.{key}" if prefix else key
+            if isinstance(value, dict):
+                rows.extend(render(value, baseline.get(key, {}) if isinstance(baseline.get(key), dict) else {}, name))
+                continue
+            changed = key not in baseline or value != baseline[key]
+            marker = ' <strong title="Changed from default">* Changed from default</strong>' if changed else ""
+            content = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+            rows.append(f"<tr><td>{escape(name)}{marker}</td><td><pre>{escape(content)}</pre></td></tr>")
+        return rows
+
+    return (f"<p><b>{escape(label)}</b></p><details><summary>Current settings · * changed from default</summary>"
+            '<table style="width:100%;table-layout:fixed"><thead><tr><th>Setting</th><th>Current value</th></tr></thead><tbody>'
+            + "".join(render(settings, defaults)) + "</tbody></table></details>")
+
+
+def governance_settings_panel(widgets, *, publication, children):
+    """Keep settings behind a keyboard-accessible status control with publication provenance."""
+    from html import escape
+
+    toggle = widgets.ToggleButton(icon="cog", layout=widgets.Layout(width="auto", max_width="100%"))
+    toggle.add_class("fabricops-settings-toggle")
+    provenance = widgets.HTML(layout=widgets.Layout(width="100%"))
+    body = widgets.VBox(list(children), layout=widgets.Layout(display="none", width="100%", min_width="0"))
+    body.add_class("fabricops-settings-body")
+
+    def update(details):
+        source = details.get("source", "default")
+        toggle.description = {"default": "Using defaults", "notebook": "Using notebook settings"}.get(source, "Using custom settings")
+        toggle.tooltip = "Open or close settings"
+        author, timestamp = details.get("published_by"), details.get("published_at")
+        text = ""
+        if author or timestamp:
+            verb = "Reset by" if source == "default" else "Published by"
+            text = f"{verb} {author or 'unknown'}" + (f" · {timestamp}" if timestamp else "")
+        provenance.value = f'<div style="text-align:right;overflow-wrap:anywhere;color:#52627A;font-size:12px">{escape(text)}</div>'
+        provenance.layout.display = "" if text else "none"
+
+    def disclose(change):
+        body.layout.display = "" if change["new"] else "none"
+
+    toggle.observe(disclose, names="value")
+    update(publication)
+    header = widgets.VBox([toggle, provenance], layout=widgets.Layout(width="100%", align_items="flex-end"))
+    panel = widgets.VBox([header, body], layout=widgets.Layout(width="100%", min_width="0"))
+    return panel, update
 
 
 def governance_settings_editor(widgets, *, key, context, spark, defaults, current, publication, validate):
@@ -1363,7 +1413,8 @@ def governance_settings_editor(widgets, *, key, context, spark, defaults, curren
     from html import escape
     from fabricops_kit.config.shared import publish_governance_settings
 
-    summary = widgets.HTML(value=governance_settings_summary(publication, current, defaults))
+    summary = widgets.HTML(value="<p>* Changed from default</p>",
+                           layout=widgets.Layout(width="100%", min_width="0"))
     entries = {}
     for name, value in current.items():
         label = name.replace("_", " ").capitalize()
@@ -1373,13 +1424,36 @@ def governance_settings_editor(widgets, *, key, context, spark, defaults, curren
         elif isinstance(value, bool):
             entries[name] = (widgets.Checkbox(value=value, description=label, indent=False), bool)
         elif isinstance(value, str):
-            entries[name] = (widgets.Textarea(value=value, description=label, rows=4 if name.endswith("_prompt") else 1), str)
+            if name.endswith("_prompt"):
+                entries[name] = (widgets.Textarea(value=value, description=label, rows=6), str)
+            else:
+                entries[name] = (widgets.Text(value=value, description=label), str)
+        elif value is None or isinstance(value, (int, float)):
+            entries[name] = (widgets.Text(value=json.dumps(value), description=label), json.loads)
         else:
             control = widgets.Textarea(value=json.dumps(value, indent=2), description=label, rows=5)
             entries[name] = (control, json.loads)
+        control = entries[name][0]
+        control.layout = widgets.Layout(width="100%", min_width="0")
+        control.style = {"description_width": "initial"}
+        if name == "enabled":
+            control.description = "Enable AI-assisted contract drafting"
+            control.tooltip = "Allow optional drafting requests to the configured Fabric AI endpoint."
+        base_label = control.description
+
+        def mark_change(_change=None, *, name=name, control=control, base_label=base_label):
+            try:
+                changed = entries[name][1](control.value) != defaults.get(name)
+            except (TypeError, ValueError):
+                changed = True
+            control.description = base_label + (" *" if changed else "")
+
+        control.observe(mark_change, names="value")
+        mark_change()
     publish = widgets.Button(description="Publish settings", button_style="primary")
     reset = widgets.Button(description="Reset to defaults")
-    confirm_reset = widgets.Checkbox(description="Confirm restoring FabricOps defaults", indent=False)
+    confirm_reset = widgets.Checkbox(description="Confirm restoring FabricOps defaults", indent=False,
+                                     layout=widgets.Layout(width="100%", height="auto"))
     status = widgets.HTML()
     revision = publication.get("revision", 0)
 
@@ -1393,7 +1467,13 @@ def governance_settings_editor(widgets, *, key, context, spark, defaults, curren
             revision = saved["revision"]
             source = "default" if use_defaults else "published"
             effective = defaults if use_defaults else settings
-            summary.value = governance_settings_summary({**saved, "source": source}, effective, defaults)
+            update_publication({**saved, "source": source})
+            if use_defaults:
+                for name, (control, _) in entries.items():
+                    value = effective[name]
+                    control.value = (value if isinstance(value, (str, bool)) else "\n".join(value)
+                        if isinstance(value, list) and (name.endswith("_options") or name == "visible_columns")
+                        else json.dumps(value, indent=2))
             status.value = "<p role='status'>Settings saved. Reopen this widget to use them in the authoring form.</p>"
             publish.disabled = reset.disabled = True
         except Exception as exc:
@@ -1401,9 +1481,11 @@ def governance_settings_editor(widgets, *, key, context, spark, defaults, curren
 
     publish.on_click(lambda _: save(False))
     reset.on_click(lambda _: save(True))
-    editor = widgets.Accordion([widgets.VBox([summary, *(control for control, _ in entries.values()),
-        confirm_reset, action_row(widgets, [publish, reset]), status])], selected_index=None)
-    editor.set_title(0, "Settings")
+    fields = form_grid(widgets, [control for control, _ in entries.values()])
+    fields.layout.grid_template_columns = "repeat(2,minmax(0,1fr))"
+    fields.add_class("fabricops-settings-fields")
+    editor, update_publication = governance_settings_panel(widgets, publication=publication,
+        children=[summary, fields, confirm_reset, action_row(widgets, [publish, reset]), status])
     return editor
 
 

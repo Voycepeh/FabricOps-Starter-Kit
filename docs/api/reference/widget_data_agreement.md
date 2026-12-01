@@ -84,6 +84,9 @@ RuntimeError
 
 <div class="reference-docstring-intro" markdown="1">
 
+The top-right gear/status control opens the settings editor. Defaults apply
+until explicitly customized; saved settings show their publisher and time.
+
 Spark is resolved automatically from the existing execution session.
 No session is created; Spark-dependent work raises
 ``RuntimeError`` when no session is available.
@@ -102,7 +105,7 @@ appends one complete agreement row only after final validation.
 
 `fabricops_kit/widgets/widget_data_agreement.py:48`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_agreement.py#L48-L503">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_agreement.py#L48-L506">View on GitHub</a>
 </div>
 
 
@@ -201,7 +204,7 @@ appends one complete agreement row only after final validation.
 <li><code>fabricops_kit.widgets.shared.form_section</code></li>
 <li><code>fabricops_kit.widgets.shared.get_widget_visible_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.governance_settings_editor</code></li>
-<li><code>fabricops_kit.widgets.shared.governance_settings_summary</code></li>
+<li><code>fabricops_kit.widgets.shared.governance_settings_panel</code></li>
 <li><code>fabricops_kit.widgets.shared.latest_agreement_versions</code></li>
 <li><code>fabricops_kit.widgets.shared.list_all_data_agreement_rows</code></li>
 <li><code>fabricops_kit.widgets.shared.list_data_agreements</code></li>
