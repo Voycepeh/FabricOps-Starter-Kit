@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from fabricops_kit.data_contract.shared import assess_sensitivity_profile
+from fabricops_kit.pipeline.shared import display_sensitivity_assessment
 
 
 def assess_data_sensitivity(
@@ -13,9 +14,11 @@ def assess_data_sensitivity(
     description=None,
     column_definitions=None,
     target_classification=None,
-    use_ai=True,
     sensitive_linkage=None,
-    ai_sample_values=False,
+    ai_sample_values: bool | None = None,
+    ai_model: str | None = None,
+    ai_reasoning_effort: str | None = None,
+    ai_verbosity: str | None = None,
     context=None,
 ):
     """Recommend sensitivity classifications from an existing statistical profile.
@@ -25,6 +28,10 @@ def assess_data_sensitivity(
     Engineering source, approves a Data Contract, or changes approved labels.
     Routine Read, Write and ``profile_table()`` only collect profile metrics;
     contract validation and protective treatments remain active in Engineering.
+    Assessment results and AI usage stay in-session; this call writes no FabricOps
+    Metadata and never stages or applies a Governance decision. AI settings follow
+    published Data Contract authoring settings when present, otherwise notebook
+    Governance configuration, with the same validated per-call overrides.
 
     Parameters
     ----------
@@ -41,23 +48,29 @@ def assess_data_sensitivity(
         when omitted. Sharing descriptions with AI requires Governance permission.
     column_definitions : mapping, optional
         Column names mapped to descriptions or objects with ``description`` and
-        ``category``. Categories describe meaning; only configured policy
-        mappings establish deterministic classification requirements.
+        ``category``. Categories describe meaning. Published Governance requirements
+        guide AI assessment; no local category matcher classifies data.
     target_classification : str, optional
         Configured label to check against the recommended protective handling.
-    use_ai : bool, default=True
-        Request semantic assessment through the configured, approved Fabric AI
-        endpoint. Unavailable, denied or invalid AI responses produce explicit
-        ``ai_status`` and review findings; they never count as completed AI
-        assessment. False returns deterministic policy diagnostics only.
     sensitive_linkage : bool or None, optional
         Whether columns describe the same identifiable people. None leaves this
         business fact unverified. Applies to dataset assessments only.
-    ai_sample_values : bool, default=False
-        Include only an existing matching Metadata sample, with separate
-        Governance permission for endpoint and value sharing. Requires use_ai.
-        Never collects source rows. Names and descriptions respect the existing
-        Governance sharing restrictions independently of this switch.
+    ai_sample_values : bool or None, default=None
+        Automatically include an existing matching Metadata sample when Governance approves endpoint and value sharing. True requires
+        that permission explicitly; False opts out. Missing or stale samples are
+        reported through ai_sample_status and ai_sample_reason. Samples are never
+        collected from Engineering sources by this function. Names and descriptions
+        retain their independent Governance sharing restrictions.
+    ai_model : str, optional
+        Per-call Fabric AI deployment override, matching widget_data_contract:
+        ``gpt-5-mini`` or ``gpt-5.1``. None keeps the configured model.
+    ai_reasoning_effort : str, optional
+        Per-call reasoning override: ``minimal``, ``low``, ``medium`` or ``high``.
+        None keeps the configured setting, as in widget_data_contract.
+    ai_verbosity : str, optional
+        Per-call verbosity override: ``low``, ``medium`` or ``high``. None keeps
+        the configured setting. These options never enable AI or grant endpoint,
+        description or sample-sharing permission.
     context : dict, optional
         Existing FabricOps context and approved AI configuration. Uses the active
         notebook context when omitted. Metadata reads use its configured target.
@@ -67,12 +80,26 @@ def assess_data_sensitivity(
     dict
         Structured column and dataset recommendations, explanations, review
         flags, approved classifications, minimum handling, scope and limitations.
-        ``assessment_mode`` distinguishes ``ai_assisted`` requests from
-        ``policy_diagnostics``. ``assessment_status`` is ``completed`` only when
-        the requested AI assessment completed, ``incomplete`` otherwise, or
-        ``diagnostics_only`` for deterministic diagnostics. Always inspect
+        ``assessment_mode`` is ``ai_only``. ``assessment_status`` is ``completed`` only when
+        the requested AI assessment completed, ``incomplete`` otherwise. Always inspect
         ``ai_status``, ``human_review_required`` and ``limitations`` before use.
-        Recommendations remain provisional and require Data Steward review.
+        ``ai_sample_status`` and ``ai_sample_reason`` report whether matching
+        Metadata samples were used. Recommendations remain provisional and
+        require Data Steward review.
+
+    Notes
+    -----
+    The call automatically displays a dataset summary and a readable column
+    table using the same presentation as profiling. Supplied statistics appear
+    beside suggested classifications and reasons when available. When only
+    Metadata references are supplied, the column table uses the returned
+    recommendations without another display-only read. Incomplete AI requests are labelled explicitly. Preview tables show at most
+    100 columns and 120 characters per text cell; the returned assessment remains
+    complete. Display failures never rerun assessment or prevent its return.
+    Review the recommendations and adjust the supplied descriptions or column
+    definitions when needed. Applying a decision requires the separate, explicit
+    Data Contract review and approval workflow; changing this returned dictionary
+    does not change Metadata or an approved Contract.
 
     Raises
     ------
@@ -87,27 +114,17 @@ def assess_data_sensitivity(
     Reuse a profile without another profiling scan:
 
     >>> profile = profile_table(store="Bronze", schema="demo", table_name="employees")
-    >>> assessment = assess_data_sensitivity(profile, use_ai=True)
+    >>> assessment = assess_data_sensitivity(profile)
     >>> assessment["ai_status"]
     'completed'
 
-    Run explicit policy diagnostics without AI:
-
-    >>> diagnostics = assess_data_sensitivity(profile, use_ai=False)
-    >>> diagnostics["assessment_mode"]
-    'policy_diagnostics'
-
     See Also
     --------
-    profile_table, widget_data_contract, widget_sensitivity_settings
+    profile_table, widget_data_contract, widget_data_steward
 
     """
-    if type(use_ai) is not bool:
-        raise ValueError("use_ai must be a boolean.")
-    if type(ai_sample_values) is not bool:
-        raise ValueError("ai_sample_values must be a boolean.")
-    if ai_sample_values and not use_ai:
-        raise ValueError("ai_sample_values requires use_ai=True.")
+    if ai_sample_values is not None and type(ai_sample_values) is not bool:
+        raise ValueError("ai_sample_values must be a boolean or None.")
     # Frequency DataFrames may retain a lazy Engineering source query. Only
     # detached frequency records are safe to reuse in this standalone workflow.
     frequency = profile_result.get("frequency_profile") if isinstance(profile_result, Mapping) else None
@@ -118,13 +135,15 @@ def assess_data_sensitivity(
         description=description,
         column_definitions=column_definitions,
         target_classification=target_classification,
-        use_ai=use_ai,
         sensitive_linkage=sensitive_linkage,
         ai_sample_values=ai_sample_values,
+        ai_model=ai_model,
+        ai_reasoning_effort=ai_reasoning_effort,
+        ai_verbosity=ai_verbosity,
+        persist_ai_usage=False,
         context=context,
     )
     if deferred_frequency:
         result = {**result, "limitations": [*result.get("limitations", []), "lazy_frequency_values_not_reused"]}
-    return {**result, "assessment_mode": "ai_assisted" if use_ai else "policy_diagnostics",
-            "assessment_status": ("completed" if result.get("ai_status") == "completed" else "incomplete")
-            if use_ai else "diagnostics_only"}
+    display_sensitivity_assessment(result, evidence)
+    return result

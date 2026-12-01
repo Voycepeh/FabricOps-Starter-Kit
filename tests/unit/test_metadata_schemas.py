@@ -20,6 +20,7 @@ pytestmark = pytest.mark.unit
 def test_canonical_tables_have_one_authoritative_writer_class():
     """Every canonical table belongs to exactly one ownership class."""
     expected_owners = {
+        "METADATA_SENSITIVITY_FEEDBACK": "governance",
         "METADATA_DATA_STEWARD": "governance",
         "METADATA_DATA_AGREEMENT": "governance",
         "METADATA_DATA_CONTRACT": "governance",

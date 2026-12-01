@@ -1,14 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1930" height="1048" viewBox="0 0 1930 1048" role="img" aria-label="FabricOps metadata relationship diagram">
-<rect width="1930" height="1048" fill="#FFFFFF"/>
-<rect x="17" y="16" width="1896" height="270" rx="9" fill="#F5F0FF" stroke="#BDA9FF" stroke-width="1.5"/>
-<rect x="17" y="303" width="1896" height="704" rx="9" fill="#EFF6FF" stroke="#A9C4FF" stroke-width="1.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1930" height="1278" viewBox="0 0 1930 1278" role="img" aria-label="FabricOps metadata relationship diagram">
+<rect width="1930" height="1278" fill="#FFFFFF"/>
+<rect x="17" y="16" width="1896" height="500" rx="9" fill="#F5F0FF" stroke="#BDA9FF" stroke-width="1.5"/>
+<rect x="17" y="533" width="1896" height="704" rx="9" fill="#EFF6FF" stroke="#A9C4FF" stroke-width="1.5"/>
 <text x="36" y="52" font-size="23" font-family="Segoe UI, Arial, sans-serif" font-weight="700" fill="#7C3AED">Governance policy and approval</text>
-<text x="36" y="1000" font-size="23" font-family="Segoe UI, Arial, sans-serif" font-weight="700" fill="#2563EB">Engineering records · Governance-owned metadata</text>
+<text x="36" y="1230" font-size="23" font-family="Segoe UI, Arial, sans-serif" font-weight="700" fill="#2563EB">Engineering records · Governance-owned metadata</text>
 <g id="metadata-er-relationships" aria-label="Metadata table relationships">
 <g class="metadata-er-relationship" data-from="DATA_CATALOGUE" data-to="DATA_CONTRACT" data-cardinality="1-N" data-kind="physical">
 <title>Required Contract Catalogue reference: asset_workspace_id + table_id + asset_type; the Catalogue asset must exist before draft creation through asset_workspace_id + table_id + asset_type on new records (1-N; keyed reference; application-enforced)</title>
-<path d="M425 475H193Q185 475 185 467V253" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="387" y="464" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="400" y="479.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="172" y="267" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="185" y="282.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text><text x="203" y="337" font-size="13" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">Catalogue asset</text>
+<path d="M425 705H193Q185 705 185 697V253" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="387" y="694" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="400" y="709.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="172" y="267" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="185" y="282.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text><text x="203" y="337" font-size="13" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">Catalogue asset</text>
 </g>
 <g class="metadata-er-relationship" data-from="DATA_STEWARD" data-to="DATA_AGREEMENT" data-cardinality="1-N" data-kind="physical">
 <title>One steward may participate in many agreements (1-N; keyed reference; application-enforced)</title>
@@ -22,8 +22,8 @@
 </g>
 <g class="metadata-er-relationship" data-from="PIPELINE_ACTIVATION" data-to="PIPELINE_REGISTRY" data-cardinality="1-N" data-kind="physical">
 <title>Exact independently approved package authorizes Engineering deployment; approval does not deploy (1-N; keyed reference; application-enforced)</title>
-<path d="M1745 253V423" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="1732" y="267" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1745" y="282.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="1732" y="387" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1745" y="402.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
+<path d="M1745 253V653" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="1732" y="267" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1745" y="282.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="1732" y="617" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1745" y="632.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
 </g>
 <g class="metadata-er-relationship" data-from="DATA_CONTRACT_ACTIVATION" data-to="DATA_CONTRACT" data-cardinality="N-1" data-kind="physical">
 <title>Each physical workspace/Table ID activation references one exact frozen Contract version independently of Pipeline Promotion (N-1; keyed reference; application-enforced)</title>
@@ -32,58 +32,63 @@
 </g>
 <g class="metadata-er-relationship" data-from="PIPELINE_RUN" data-to="GUARDRAIL_RESULTS" data-cardinality="1-N" data-kind="physical">
 <title>Pipeline run to recorded guardrail outcomes (1-N; keyed reference; application-enforced)</title>
-<path d="M1115 515H1205" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="1127" y="504" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1140" y="519.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="1167" y="504" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1180" y="519.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
+<path d="M1115 745H1205" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="1127" y="734" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1140" y="749.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="1167" y="734" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1180" y="749.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
 </g>
 <g class="metadata-er-relationship" data-from="DATA_CATALOGUE" data-to="DATA_PROFILED" data-cardinality="1-N" data-kind="physical">
 <title>Catalogue asset to column statistics through asset_workspace_id + table_id + asset_type on new records (1-N; keyed reference; application-enforced)</title>
-<path d="M475 598V642Q475 650 467 650H193Q185 650 185 658V735" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="462" y="612" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="475" y="627.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="172" y="699" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="185" y="714.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
+<path d="M475 828V872Q475 880 467 880H193Q185 880 185 888V965" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="462" y="842" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="475" y="857.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="172" y="929" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="185" y="944.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
 </g>
 <g class="metadata-er-relationship" data-from="DATA_CATALOGUE" data-to="DATA_PROFILED_FREQUENCY" data-cardinality="1-N" data-kind="physical">
 <title>Catalogue asset to frequency observations through asset_workspace_id + table_id + asset_type on new records (1-N; keyed reference; application-enforced)</title>
-<path d="M575 598V735" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="562" y="612" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="575" y="627.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="562" y="699" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="575" y="714.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
+<path d="M575 828V965" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="562" y="842" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="575" y="857.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="562" y="929" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="575" y="944.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
 </g>
 <g class="metadata-er-relationship" data-from="DATA_CATALOGUE" data-to="GUARDRAIL_RESULTS" data-cardinality="1-N" data-kind="reference">
 <title>Guardrail asset reference when resolved: asset_workspace_id + table_id + asset_type; not a separate Catalogue parent check (1-N; asset reference; join by physical identity)</title>
-<path d="M650 423V398Q650 390 658 390H1272Q1280 390 1280 398V423" fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 6"/>
-<rect x="637" y="387" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.4"/><text x="650" y="402.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#7C3AED">1</text><rect x="1267" y="387" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.4"/><text x="1280" y="402.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#7C3AED">N</text>
+<path d="M650 653V628Q650 620 658 620H1272Q1280 620 1280 628V653" fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 6"/>
+<rect x="637" y="617" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.4"/><text x="650" y="632.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#7C3AED">1</text><rect x="1267" y="617" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.4"/><text x="1280" y="632.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#7C3AED">N</text>
 </g>
 <g class="metadata-er-relationship" data-from="DATA_CATALOGUE" data-to="DATA_LINEAGE" data-cardinality="1-N" data-kind="reference">
 <title>Each source or target asset reference is 1:N separately: join source_asset_workspace_id + source_table_id + source_asset_type and target_asset_workspace_id + target_table_id + target_asset_type separately to the Catalogue asset key; null sources represent constants or gaps (1-N; asset reference; join by physical identity)</title>
-<path d="M625 598V702Q625 710 633 710H767Q775 710 775 718V967Q775 975 783 975H1812Q1820 975 1820 967V959" fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 6"/>
-<rect x="612" y="612" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.4"/><text x="625" y="627.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#7C3AED">1</text><rect x="1807" y="973" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.4"/><text x="1820" y="988.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#7C3AED">N</text><text x="793" y="949" font-size="13" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">Source / target</text>
+<path d="M625 828V932Q625 940 633 940H767Q775 940 775 948V1197Q775 1205 783 1205H1812Q1820 1205 1820 1197V1189" fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 6"/>
+<rect x="612" y="842" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.4"/><text x="625" y="857.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#7C3AED">1</text><rect x="1807" y="1203" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.4"/><text x="1820" y="1218.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#7C3AED">N</text><text x="793" y="1179" font-size="13" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">Source / target</text>
 </g>
 <g class="metadata-er-relationship" data-from="DATA_CATALOGUE" data-to="DATA_ACCESS" data-cardinality="1-N" data-kind="physical">
 <title>Catalogue table to observed permissions through asset_workspace_id + table_id + asset_type on new records (1-N; keyed reference; application-enforced)</title>
-<path d="M675 598V642Q675 650 683 650H957Q965 650 965 658V735" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="662" y="612" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="675" y="627.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="952" y="699" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="965" y="714.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
+<path d="M675 828V872Q675 880 683 880H957Q965 880 965 888V965" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="662" y="842" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="675" y="857.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="952" y="929" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="965" y="944.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
 </g>
 <g class="metadata-er-relationship" data-from="DATA_PROFILED" data-to="DATA_PROFILED_FREQUENCY" data-cardinality="1-N" data-kind="physical">
 <title>Optional statistical profile reference on frequency rows (1-N; keyed reference; application-enforced)</title>
-<path d="M335 821H425" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="347" y="810" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="360" y="825.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="387" y="810" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="400" y="825.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
+<path d="M335 1051H425" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="347" y="1040" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="360" y="1055.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="387" y="1040" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="400" y="1055.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
 </g>
 <g class="metadata-er-relationship" data-from="DATA_CONTRACT" data-to="GUARDRAIL_RESULTS" data-cardinality="1-N" data-kind="physical">
 <title>Contract versions to their Guardrail results (1-N; keyed reference; application-enforced)</title>
-<path d="M335 194H395V352Q395 360 403 360H1347Q1355 360 1355 368V423" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="347" y="183" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="360" y="198.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="1342" y="387" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1355" y="402.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
+<path d="M335 194H395V582Q395 590 403 590H1347Q1355 590 1355 598V653" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="347" y="183" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="360" y="198.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="1342" y="617" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1355" y="632.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
 </g>
 <g class="metadata-er-relationship" data-from="DATA_CATALOGUE" data-to="PIPELINE_RUN" data-cardinality="N-N" data-kind="nested">
 <title>Run asset participation via operations: asset_workspace_id + table_id + asset_type; participation does not prove transformation dependencies (N-N; nested asset participation; join by identity)</title>
-<path d="M725 515H815" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
-<rect x="737" y="504" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="750" y="519.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text><rect x="777" y="504" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="790" y="519.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text><text x="770" y="482" text-anchor="middle" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">via</text><text x="770" y="497" text-anchor="middle" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">operations</text>
+<path d="M725 745H815" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<rect x="737" y="734" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="750" y="749.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text><rect x="777" y="734" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="790" y="749.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text><text x="770" y="712" text-anchor="middle" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">via</text><text x="770" y="727" text-anchor="middle" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">operations</text>
 </g>
 <g class="metadata-er-relationship" data-from="PIPELINE_RUN" data-to="DATA_LINEAGE" data-cardinality="1-N" data-kind="physical">
 <title>Finalized Run to scalar output/source dependency facts; detailed graph retained in Run (1-N; keyed reference; application-enforced)</title>
-<path d="M1080 598V687Q1080 695 1088 695H1637Q1645 695 1645 703V735" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="1067" y="612" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1080" y="627.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="1632" y="699" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1645" y="714.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
+<path d="M1080 828V917Q1080 925 1088 925H1637Q1645 925 1645 933V965" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="1067" y="842" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1080" y="857.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="1632" y="929" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1645" y="944.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
 </g>
 <g class="metadata-er-relationship" data-from="DATA_CATALOGUE" data-to="DATA_SAMPLE" data-cardinality="1-N" data-kind="physical">
 <title>Catalogue asset to bounded profile sample; exact profile snapshot and Run identity required through asset_workspace_id + table_id + asset_type on new records (1-N; keyed reference; application-enforced)</title>
-<path d="M1068 638Q1080 656 1092 638M1355 683Q1373 695 1355 707" fill="none" stroke="#EFF6FF" stroke-width="8"/><path d="M715 598V630Q715 638 723 638H1068Q1080 656 1092 638H1347Q1355 638 1355 646V683Q1373 695 1355 707V735" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="702" y="612" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="715" y="627.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="1342" y="699" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1355" y="714.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
+<path d="M1068 868Q1080 886 1092 868M1355 913Q1373 925 1355 937" fill="none" stroke="#EFF6FF" stroke-width="8"/><path d="M715 828V860Q715 868 723 868H1068Q1080 886 1092 868H1347Q1355 868 1355 876V913Q1373 925 1355 937V965" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="702" y="842" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="715" y="857.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="1342" y="929" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1355" y="944.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
+</g>
+<g class="metadata-er-relationship" data-from="DATA_STEWARD" data-to="SENSITIVITY_FEEDBACK" data-cardinality="1-N" data-kind="physical">
+<title>Accountable steward to saved sensitivity reviews (1-N; keyed reference; application-enforced)</title>
+<path d="M1355 253V308" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="1322" y="267" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1335" y="282.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">1</text><rect x="1362" y="272" width="26" height="22" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/><text x="1375" y="287.5" text-anchor="middle" font-size="13" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="#2563EB">N</text>
 </g>
 </g>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_steward/" target="_blank">
@@ -137,82 +142,82 @@
 <title>Open metadata documentation: DATA_CONTRACT</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_guardrail_results/" target="_blank">
-<rect x="1205" y="423" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M1209 423H1501Q1505 423 1505 427V460H1205V427Q1205 423 1209 423Z" fill="#2563EB"/>
-<text x="1355" y="447" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">GUARDRAIL_RESULTS</text>
-<text x="1218" y="480" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
-<text x="1256" y="480" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">guardrail_result_id</text>
-<text x="1218" y="500" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text>
-<text x="1256" y="500" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">run_id</text>
-<text x="1218" y="520" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text>
-<text x="1256" y="520" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">contract_id/version</text>
-<text x="1256" y="540" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
-<text x="1256" y="560" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
-<text x="1256" y="580" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
-<g data-key-role="REF" data-key-fields="asset_workspace_id,table_id,asset_type"><title>Optional physical Catalogue asset reference when resolved; results do not require a separate Catalogue parent check</title><path d="M1250 530H1244V584H1250" fill="none" stroke="#7C3AED"/><text x="1218" y="560" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">Ref</text></g>
+<rect x="1205" y="653" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M1209 653H1501Q1505 653 1505 657V690H1205V657Q1205 653 1209 653Z" fill="#2563EB"/>
+<text x="1355" y="677" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">GUARDRAIL_RESULTS</text>
+<text x="1218" y="710" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
+<text x="1256" y="710" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">guardrail_result_id</text>
+<text x="1218" y="730" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text>
+<text x="1256" y="730" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">run_id</text>
+<text x="1218" y="750" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text>
+<text x="1256" y="750" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">contract_id/version</text>
+<text x="1256" y="770" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
+<text x="1256" y="790" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
+<text x="1256" y="810" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
+<g data-key-role="REF" data-key-fields="asset_workspace_id,table_id,asset_type"><title>Optional physical Catalogue asset reference when resolved; results do not require a separate Catalogue parent check</title><path d="M1250 760H1244V814H1250" fill="none" stroke="#7C3AED"/><text x="1218" y="790" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">Ref</text></g>
 <title>Open metadata documentation: GUARDRAIL_RESULTS</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_pipeline_run/" target="_blank">
-<rect x="815" y="423" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M819 423H1111Q1115 423 1115 427V460H815V427Q815 423 819 423Z" fill="#2563EB"/>
-<text x="965" y="447" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">PIPELINE_RUN</text>
-<text x="828" y="480" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
-<text x="866" y="480" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">run_id</text>
-<text x="866" y="504" fill="#19243A" font-size="12" font-family="Segoe UI, Arial, sans-serif">operations[].asset_workspace_id</text>
-<text x="866" y="528" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">operations[].table_id</text>
-<text x="866" y="552" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">operations[].asset_type</text>
-<g data-key-role="FK" data-key-fields="operations[].asset_workspace_id,operations[].table_id,operations[].asset_type"><title>Catalogue asset key within each operations[] entry; application-level reference, not a Delta constraint</title><path d="M860 494H854V556H860" fill="none" stroke="#2563EB"/><text x="828" y="528" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text></g>
+<rect x="815" y="653" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M819 653H1111Q1115 653 1115 657V690H815V657Q815 653 819 653Z" fill="#2563EB"/>
+<text x="965" y="677" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">PIPELINE_RUN</text>
+<text x="828" y="710" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
+<text x="866" y="710" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">run_id</text>
+<text x="866" y="734" fill="#19243A" font-size="12" font-family="Segoe UI, Arial, sans-serif">operations[].asset_workspace_id</text>
+<text x="866" y="758" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">operations[].table_id</text>
+<text x="866" y="782" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">operations[].asset_type</text>
+<g data-key-role="FK" data-key-fields="operations[].asset_workspace_id,operations[].table_id,operations[].asset_type"><title>Catalogue asset key within each operations[] entry; application-level reference, not a Delta constraint</title><path d="M860 724H854V786H860" fill="none" stroke="#2563EB"/><text x="828" y="758" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text></g>
 <title>Open metadata documentation: PIPELINE_RUN</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_catalogue/" target="_blank">
-<rect x="425" y="423" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M429 423H721Q725 423 725 427V460H425V427Q425 423 429 423Z" fill="#2563EB"/>
-<text x="575" y="447" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_CATALOGUE</text>
-<text x="476" y="480" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
-<text x="476" y="504" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
-<text x="476" y="528" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
-<text x="476" y="552" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_name</text>
-<text x="476" y="576" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">columns_json (current schema)</text>
-<g data-key-role="PK" data-key-fields="asset_workspace_id,table_id,asset_type"><title>Composite primary key</title><path d="M470 470H464V532H470" fill="none" stroke="#7C3AED"/><text x="438" y="504" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text></g>
+<rect x="425" y="653" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M429 653H721Q725 653 725 657V690H425V657Q425 653 429 653Z" fill="#2563EB"/>
+<text x="575" y="677" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_CATALOGUE</text>
+<text x="476" y="710" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
+<text x="476" y="734" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
+<text x="476" y="758" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
+<text x="476" y="782" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_name</text>
+<text x="476" y="806" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">columns_json (current schema)</text>
+<g data-key-role="PK" data-key-fields="asset_workspace_id,table_id,asset_type"><title>Composite primary key</title><path d="M470 700H464V762H470" fill="none" stroke="#7C3AED"/><text x="438" y="734" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text></g>
 <title>Open metadata documentation: DATA_CATALOGUE</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_profiled_frequency/" target="_blank">
-<rect x="425" y="735" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M429 735H721Q725 735 725 739V772H425V739Q425 735 429 735Z" fill="#2563EB"/>
-<text x="575" y="759" text-anchor="middle" font-size="13.1" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_PROFILED_FREQUENCY</text>
-<text x="438" y="792" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
-<text x="476" y="792" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">frequency_id</text>
-<text x="438" y="816" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text>
-<text x="476" y="816" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">profile_id</text>
-<text x="476" y="840" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
-<text x="476" y="864" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
-<text x="476" y="888" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
-<g data-key-role="FK" data-key-fields="asset_workspace_id,table_id,asset_type"><title>Composite foreign key to DATA_CATALOGUE, checked by FabricOps</title><path d="M470 830H464V892H470" fill="none" stroke="#2563EB"/><text x="438" y="864" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text></g>
+<rect x="425" y="965" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M429 965H721Q725 965 725 969V1002H425V969Q425 965 429 965Z" fill="#2563EB"/>
+<text x="575" y="989" text-anchor="middle" font-size="13.1" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_PROFILED_FREQUENCY</text>
+<text x="438" y="1022" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
+<text x="476" y="1022" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">frequency_id</text>
+<text x="438" y="1046" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text>
+<text x="476" y="1046" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">profile_id</text>
+<text x="476" y="1070" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
+<text x="476" y="1094" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
+<text x="476" y="1118" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
+<g data-key-role="FK" data-key-fields="asset_workspace_id,table_id,asset_type"><title>Composite foreign key to DATA_CATALOGUE, checked by FabricOps</title><path d="M470 1060H464V1122H470" fill="none" stroke="#2563EB"/><text x="438" y="1094" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text></g>
 <title>Open metadata documentation: DATA_PROFILED_FREQUENCY</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_profiled/" target="_blank">
-<rect x="35" y="735" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M39 735H331Q335 735 335 739V772H35V739Q35 735 39 735Z" fill="#2563EB"/>
-<text x="185" y="759" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_PROFILED</text>
-<text x="48" y="792" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
-<text x="86" y="792" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">profile_id</text>
-<text x="86" y="816" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
-<text x="86" y="840" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
-<text x="86" y="864" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
-<g data-key-role="FK" data-key-fields="asset_workspace_id,table_id,asset_type"><title>Composite foreign key to DATA_CATALOGUE, checked by FabricOps</title><path d="M80 806H74V868H80" fill="none" stroke="#2563EB"/><text x="48" y="840" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text></g>
+<rect x="35" y="965" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M39 965H331Q335 965 335 969V1002H35V969Q35 965 39 965Z" fill="#2563EB"/>
+<text x="185" y="989" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_PROFILED</text>
+<text x="48" y="1022" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
+<text x="86" y="1022" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">profile_id</text>
+<text x="86" y="1046" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
+<text x="86" y="1070" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
+<text x="86" y="1094" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
+<g data-key-role="FK" data-key-fields="asset_workspace_id,table_id,asset_type"><title>Composite foreign key to DATA_CATALOGUE, checked by FabricOps</title><path d="M80 1036H74V1098H80" fill="none" stroke="#2563EB"/><text x="48" y="1070" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text></g>
 <title>Open metadata documentation: DATA_PROFILED</title>
 </a>
 
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_access/" target="_blank">
-<rect x="815" y="735" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M819 735H1111Q1115 735 1115 739V772H815V739Q815 735 819 735Z" fill="#2563EB"/>
-<text x="965" y="759" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_ACCESS</text>
-<text x="828" y="792" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
-<text x="866" y="792" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">access_id</text>
-<text x="866" y="816" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
-<text x="866" y="840" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
-<text x="866" y="864" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
-<g data-key-role="FK" data-key-fields="asset_workspace_id,table_id,asset_type"><title>Composite foreign key to DATA_CATALOGUE, checked by FabricOps</title><path d="M860 806H854V868H860" fill="none" stroke="#2563EB"/><text x="828" y="840" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text></g>
+<rect x="815" y="965" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M819 965H1111Q1115 965 1115 969V1002H815V969Q815 965 819 965Z" fill="#2563EB"/>
+<text x="965" y="989" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_ACCESS</text>
+<text x="828" y="1022" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
+<text x="866" y="1022" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">access_id</text>
+<text x="866" y="1046" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
+<text x="866" y="1070" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
+<text x="866" y="1094" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
+<g data-key-role="FK" data-key-fields="asset_workspace_id,table_id,asset_type"><title>Composite foreign key to DATA_CATALOGUE, checked by FabricOps</title><path d="M860 1036H854V1098H860" fill="none" stroke="#2563EB"/><text x="828" y="1070" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text></g>
 <title>Open metadata documentation: DATA_ACCESS</title>
 </a>
 
@@ -225,49 +230,62 @@
 <title>Open metadata documentation: PIPELINE_ACTIVATION</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_pipeline_registry/" target="_blank">
-<rect x="1595" y="423" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M1599 423H1891Q1895 423 1895 427V460H1595V427Q1595 423 1599 423Z" fill="#2563EB"/>
-<text x="1745" y="447" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">PIPELINE_REGISTRY</text>
-<text x="1608" y="480" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
-<text x="1646" y="480" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">execution_workspace_id</text>
-<text x="1608" y="500" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
-<text x="1646" y="500" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">pipeline_id</text>
-<text x="1608" y="520" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
-<text x="1646" y="520" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">pipeline_version</text>
-<text x="1608" y="540" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text>
-<text x="1646" y="540" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">approval_id</text>
-<text x="1608" y="585" fill="#2563EB" font-size="12" font-family="Segoe UI, Arial, sans-serif">Engineering deployment evidence</text>
+<rect x="1595" y="653" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M1599 653H1891Q1895 653 1895 657V690H1595V657Q1595 653 1599 653Z" fill="#2563EB"/>
+<text x="1745" y="677" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">PIPELINE_REGISTRY</text>
+<text x="1608" y="710" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
+<text x="1646" y="710" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">execution_workspace_id</text>
+<text x="1608" y="730" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
+<text x="1646" y="730" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">pipeline_id</text>
+<text x="1608" y="750" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
+<text x="1646" y="750" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">pipeline_version</text>
+<text x="1608" y="770" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text>
+<text x="1646" y="770" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">approval_id</text>
+<text x="1608" y="815" fill="#2563EB" font-size="12" font-family="Segoe UI, Arial, sans-serif">Engineering deployment evidence</text>
 <title>Open metadata documentation: PIPELINE_REGISTRY</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_lineage/" target="_blank">
-<rect x="1595" y="735" width="300" height="224" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M1599 735H1891Q1895 735 1895 739V772H1595V739Q1595 735 1599 735Z" fill="#2563EB"/>
-<text x="1745" y="759" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_LINEAGE</text>
-<text x="1608" y="792" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
-<text x="1646" y="792" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">lineage_id</text>
-<text x="1608" y="812" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text>
-<text x="1646" y="812" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">run_id</text>
-<text x="1646" y="832" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">source_asset_workspace_id</text>
-<text x="1646" y="852" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">source_table_id</text>
-<text x="1646" y="872" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">source_asset_type</text>
-<text x="1646" y="892" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">target_asset_workspace_id</text>
-<text x="1646" y="912" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">target_table_id</text>
-<text x="1646" y="932" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">target_asset_type</text>
-<g data-key-role="REF" data-key-fields="source_asset_workspace_id,source_table_id,source_asset_type"><title>Source physical Catalogue asset key; join workspace, table and asset type together</title><path d="M1640 822H1634V876H1640" fill="none" stroke="#7C3AED"/><text x="1608" y="852" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">Ref</text></g>
-<g data-key-role="REF" data-key-fields="target_asset_workspace_id,target_table_id,target_asset_type"><title>Target physical Catalogue asset key; join workspace, table and asset type together</title><path d="M1640 882H1634V936H1640" fill="none" stroke="#7C3AED"/><text x="1608" y="912" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">Ref</text></g>
+<rect x="1595" y="965" width="300" height="224" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M1599 965H1891Q1895 965 1895 969V1002H1595V969Q1595 965 1599 965Z" fill="#2563EB"/>
+<text x="1745" y="989" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_LINEAGE</text>
+<text x="1608" y="1022" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
+<text x="1646" y="1022" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">lineage_id</text>
+<text x="1608" y="1042" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text>
+<text x="1646" y="1042" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">run_id</text>
+<text x="1646" y="1062" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">source_asset_workspace_id</text>
+<text x="1646" y="1082" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">source_table_id</text>
+<text x="1646" y="1102" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">source_asset_type</text>
+<text x="1646" y="1122" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">target_asset_workspace_id</text>
+<text x="1646" y="1142" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">target_table_id</text>
+<text x="1646" y="1162" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">target_asset_type</text>
+<g data-key-role="REF" data-key-fields="source_asset_workspace_id,source_table_id,source_asset_type"><title>Source physical Catalogue asset key; join workspace, table and asset type together</title><path d="M1640 1052H1634V1106H1640" fill="none" stroke="#7C3AED"/><text x="1608" y="1082" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">Ref</text></g>
+<g data-key-role="REF" data-key-fields="target_asset_workspace_id,target_table_id,target_asset_type"><title>Target physical Catalogue asset key; join workspace, table and asset type together</title><path d="M1640 1112H1634V1166H1640" fill="none" stroke="#7C3AED"/><text x="1608" y="1142" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">Ref</text></g>
 <title>Open metadata documentation: DATA_LINEAGE</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_sample/" target="_blank">
-<rect x="1205" y="735" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M1209 735H1501Q1505 735 1505 739V772H1205V739Q1205 735 1209 735Z" fill="#2563EB"/>
-<text x="1355" y="759" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_SAMPLE</text>
-<text x="1218" y="792" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
-<text x="1256" y="792" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">sample_id</text>
-<text x="1256" y="816" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
-<text x="1256" y="840" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
-<text x="1256" y="864" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
-<g data-key-role="FK" data-key-fields="asset_workspace_id,table_id,asset_type"><title>Composite foreign key to DATA_CATALOGUE, checked by FabricOps</title><path d="M1250 806H1244V868H1250" fill="none" stroke="#2563EB"/><text x="1218" y="840" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text></g>
+<rect x="1205" y="965" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M1209 965H1501Q1505 965 1505 969V1002H1205V969Q1205 965 1209 965Z" fill="#2563EB"/>
+<text x="1355" y="989" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_SAMPLE</text>
+<text x="1218" y="1022" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
+<text x="1256" y="1022" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">sample_id</text>
+<text x="1256" y="1046" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
+<text x="1256" y="1070" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
+<text x="1256" y="1094" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
+<g data-key-role="FK" data-key-fields="asset_workspace_id,table_id,asset_type"><title>Composite foreign key to DATA_CATALOGUE, checked by FabricOps</title><path d="M1250 1036H1244V1098H1250" fill="none" stroke="#2563EB"/><text x="1218" y="1070" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text></g>
 <title>Open metadata documentation: DATA_SAMPLE</title>
 </a>
-<text x="35" y="1032" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">PK: primary key · FK: foreign key · Ref: Catalogue reference · Brackets group fields · Dotted: asset reference · Dashed: operation participation · Key references are application-level · Delta tables commit independently</text>
+<text x="35" y="1262" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">PK: primary key · FK: foreign key · Ref: Catalogue reference · Brackets group fields · Dotted: asset reference · Dashed: operation participation · Key references are application-level · Delta tables commit independently</text>
+<a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_sensitivity_feedback/" target="_blank">
+<rect x="1205" y="308" width="300" height="175" rx="4" fill="white" stroke="#7C3AED" stroke-width="1.65"/>
+<path d="M1209 308H1501Q1505 308 1505 312V345H1205V312Q1205 308 1209 308Z" fill="#7C3AED"/>
+<text x="1355" y="332" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">SENSITIVITY_FEEDBACK</text>
+<text x="1218" y="365" fill="#7C3AED" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">PK</text>
+<text x="1256" y="365" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">review_id</text>
+<text x="1218" y="389" fill="#2563EB" font-weight="700" font-size="14" font-family="Segoe UI, Arial, sans-serif">FK</text>
+<text x="1256" y="389" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">steward_id</text>
+<text x="1256" y="413" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_workspace_id</text>
+<text x="1256" y="437" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">table_id</text>
+<text x="1256" y="461" fill="#19243A" font-size="14" font-family="Segoe UI, Arial, sans-serif">asset_type</text>
+<title>Open metadata documentation: SENSITIVITY_FEEDBACK</title>
+</a>
 </svg>

@@ -726,7 +726,6 @@ def test_processing_is_not_authored_or_saved_in_contract(widget_runtime, strateg
     assert "processing" not in json.loads(widget_runtime["contract"]["contract_payload_json"])["table"]
 
 
-
 def test_manifest_view_exposes_exact_canonical_dictionary_and_escapes_html():
     """Human review and notebook variables share an escaped canonical object."""
     payload = {
@@ -1740,8 +1739,6 @@ def test_ai_requests_report_progress_only_after_explicit_click(widget_runtime, m
     assert any(t["operation"] == "Opening Data Contract…" for t in state["_operation_timings"])
 
 
-
-
 def test_enabling_sensitive_treatment_does_not_automatically_lower_classification(widget_runtime):
     """Classification requires a reviewed policy decision instead of a one-rank downgrade."""
     controls = widget_runtime["open"]()["_controls"]
@@ -1795,8 +1792,6 @@ def test_accepting_description_does_not_invalidate_matching_ai_context(
 
     suggestions = state["_ai_suggestions"][scope]["columns"][column_id]
     assert suggestions["description"]["stale"] is False
-
-
 
 
 def test_description_rerun_failure_replaces_stale_success(widget_runtime, monkeypatch):
@@ -1987,7 +1982,7 @@ def test_assessment_preserves_existing_unsaved_column_draft(widget_runtime, monk
     def assess(profile_result, **kwargs):
         calls.append((profile_result, kwargs))
         return {
-            "classification": "Confidential", "minimum_handling_classification": "Confidential",
+            "ai_status": "completed", "classification": "Confidential", "minimum_handling_classification": "Confidential",
             "scope": {"kind": "full_table"}, "human_review_required": False,
             "columns": [{"column_name": "column_0", "classification": "Confidential",
                          "assessment_method": "inherited", "human_review_required": False}],
@@ -1997,13 +1992,14 @@ def test_assessment_preserves_existing_unsaved_column_draft(widget_runtime, monk
         }
 
     monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
+    monkeypatch.setattr(module.shared, "sensitivity_review_editor", lambda widgets, *a, **k: {"container": widgets.HTML()})
     controls["run_assessment"].click()
     reference, request = calls[0]
     assert reference["assessment_reference"]["column_id"] == "col-0"
     assert request["column_definitions"]["column_0"]["description"] == "Unsaved description"
     assert "target_classification" not in request and "sensitive_linkage" not in request
-    assert request["use_ai"] is False
-    assert "inherited" in controls["sensitivity_output"].value
+    assert "use_ai" not in request
+    assert "completed" in controls["sensitivity_output"].value
     assert controls["column_description"].value == "Unsaved description"
     assert controls["column_classification"].value == "Confidential"
     assert controls["table_classification"].value == "Highly Sensitive"
@@ -2026,81 +2022,6 @@ def test_assessment_preserves_existing_unsaved_column_draft(widget_runtime, monk
     assert widget_runtime["calls"]["draft"] == []
 
 
-def test_widget_displays_and_stages_conservative_suggestion_only_on_review(widget_runtime, monkeypatch):
-    """Keep an approved label visible while a stronger suggestion awaits reviewer action."""
-    state = widget_runtime["open"]()
-    controls = state["_controls"]
-    controls["top_nav"].value = "Columns"
-    controls["column_classification"].value = "Restricted"
-    monkeypatch.setattr(module, "assess_sensitivity_profile", lambda *_args, **_kwargs: {
-        "classification": "Restricted", "suggested_classification": "Confidential",
-        "approved_classification": "Restricted", "minimum_handling_classification": "Confidential",
-        "scope": {"kind": "full_table"}, "human_review_required": True,
-        "columns": [{"column_name": "column_0", "classification": "Restricted",
-                     "suggested_classification": "Confidential", "minimum_handling_classification": "Confidential",
-                     "assessment_method": "approved", "human_review_required": True,
-                     "evidence": ["contradictory_pattern_evidence"]}],
-        "limitations": [], "residual_risks": [], "dataset_findings": [], "recommended_treatments": [],
-    })
-    controls["run_assessment"].click()
-    assert "Suggested classification: Confidential" in controls["sensitivity_output"].value
-    assert "Approved Restricted" in controls["sensitivity_output"].value
-    assert controls["column_classification"].value == "Restricted"
-    assert widget_runtime["calls"]["draft"] == []
-    controls["apply_assessed_classification"].click()
-    assert controls["column_classification"].value == "Confidential"
-    assert widget_runtime["calls"]["draft"] == []
-
-
-def test_widget_stages_shared_engine_column_and_combination_classification(widget_runtime, monkeypatch):
-    """Carry a Confidential dataset decision into the draft even when both column decisions are Restricted."""
-    actual_assess = module.assess_sensitivity_profile
-    policy = module.GovernanceConfig()
-    widget_runtime["config"].governance_config = policy
-    widget_runtime["enrichment"][:] = [
-        row for row in widget_runtime["enrichment"] if row["enrichment_type"] != "Classification"
-    ]
-    state = widget_runtime["open"]()
-    controls = state["_controls"]
-    controls["top_nav"].value = "Columns"
-
-    def assess(_profile, **kwargs):
-        definitions = kwargs["column_definitions"]
-        rows = [{"COLUMN_NAME": name, "DATA_TYPE": "string"} for name in definitions]
-        kwargs["context"] = {"scope_workspace_id": "dev", "config": types.SimpleNamespace(governance_config=policy)}
-        profile = rows[0] if _profile["assessment_reference"].get("column_id") else {
-            "profile": rows, "profile_scope": "full_table",
-        }
-        # Exercise staging of combined-data findings supplied by the assessment engine.
-        # The widget itself does not assert linkage or request a target classification.
-        assert "sensitive_linkage" not in kwargs and "target_classification" not in kwargs
-        return actual_assess(profile, sensitive_linkage=True if "profile" in profile else None, **kwargs)
-
-    monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
-    controls["run_assessment"].click()
-    controls["apply_assessed_classification"].click()
-    assert controls["column_classification"].value == "Restricted"
-    controls["column_select"].value = "col-1"
-    controls["run_assessment"].click()
-    controls["apply_assessed_classification"].click()
-    assert controls["column_classification"].value == "Restricted"
-    assert controls["table_classification"].value == "Restricted"
-
-    controls["top_nav"].value = "Table"
-    controls["run_assessment"].click()
-    assert "identifiable sensitive information" in controls["sensitivity_output"].value
-    assert controls["table_classification"].value == "Restricted"
-    controls["apply_assessed_classification"].click()
-    assert controls["table_classification"].value == "Confidential"
-    assert controls["column_classification"].value == "Restricted"
-    assert any(row.get("enrichment_level") == "table" and row.get("value") == "Confidential"
-               for row in state["current"]["enrichment"])
-    assert widget_runtime["calls"]["draft"] == []
-    controls["save_data_contract"].click()
-    assert any(row.get("enrichment_level") == "table" and row.get("value") == "Confidential"
-               for row in widget_runtime["enrichment"])
-
-
 def test_switching_columns_preserves_suggestions_and_drafts(widget_runtime, monkeypatch):
     """Lazy suggestions and user drafts survive bounded column navigation."""
     state, captures = _generate_initial_suggestions(widget_runtime, monkeypatch)
@@ -2120,8 +2041,6 @@ def test_switching_columns_preserves_suggestions_and_drafts(widget_runtime, monk
     controls["rerun_column_description"].click()
     assert captures["enrichment"][-1]["column_name"] == "column_1"
     assert len(captures["enrichment"]) == calls_before + 1
-
-
 
 
 def test_rerun_uses_current_editable_context_and_never_persists(widget_runtime, monkeypatch):
@@ -2181,15 +2100,6 @@ def test_immutable_contract_does_not_run_authoring_ai(widget_runtime, monkeypatc
     assert controls["add_manual_rule"].disabled is True
     assert controls["apply_business_rule"].disabled is True
     assert controls["delete_business_rule"].disabled is True
-
-
-
-
-
-
-
-
-
 
 
 def test_new_table_guardrails_require_and_save_canonical_parameters(widget_runtime):
@@ -3545,9 +3455,6 @@ def test_sidebar_has_no_duplicate_configuration_buttons(widget_runtime):
     assert len(controls["guardrail_sidebar"].children) == 2
 
 
-
-
-
 @pytest.mark.parametrize("finish", ["select_key", "disable_grain"])
 def test_correcting_incomplete_grain_clears_only_its_own_errors(widget_runtime, finish):
     """An unfinished Grain key must not attach errors to unrelated valid edits."""
@@ -3590,7 +3497,6 @@ def test_sidebar_skips_rebuilding_unchanged_configuration(widget_runtime):
     controls["table_description"].value = "Only descriptive Enrichment changed"
     assert controls["sidebar_groups"]["read"] is group
     assert not group.closed
-
 
 
 def test_removed_column_definitions_are_reviewed_and_explicitly_removed(widget_runtime):
@@ -3835,8 +3741,6 @@ def test_saved_numeric_bucket_restores_after_viewing_text_column(widget_runtime)
     assert not reopened['_validation_errors']
 
 
-
-
 def test_numeric_columns_offer_bucket_tokenize_remove_without_mask(widget_runtime):
     """Numeric identifiers can be tokenized; numerical measures can be bucketed."""
     controls = widget_runtime['open']()['_controls']
@@ -3848,8 +3752,6 @@ def test_categorical_columns_offer_mask_tokenize_remove_without_bucket(widget_ru
     _use_text_identifier(widget_runtime)
     controls = widget_runtime['open']()['_controls']
     assert {value for _label, value in controls['sensitive_treatment'].options} == {'mask', 'tokenize', 'remove'}
-
-
 
 
 def test_saved_incompatible_treatment_requires_explicit_repair(widget_runtime):
@@ -4799,20 +4701,21 @@ def test_sensitivity_assessment_uses_the_current_tab_and_existing_descriptions(w
     calls = []
     def assess(reference, **request):
         calls.append((reference, request))
-        return {"classification": None, "minimum_handling_classification": "Restricted",
+        return {"ai_status": "completed", "classification": None, "minimum_handling_classification": "Restricted",
             "scope": {"kind": "full_table"}, "human_review_required": True,
             "columns": [{"column_name": name, "classification": None, "assessment_method": "inconclusive",
                          "human_review_required": True, "evidence": [], "rationale": "Needs review."}
                         for name in request["column_definitions"]],
             "limitations": [], "residual_risks": [], "dataset_findings": [], "recommended_treatments": []}
     monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
+    monkeypatch.setattr(module.shared, "sensitivity_review_editor", lambda widgets, *a, **k: {"container": widgets.HTML()})
     c["run_assessment"].click()
     assert "column_id" not in calls[-1][0]["assessment_reference"]
     assert calls[-1][1]["description"] == "Unsaved dataset purpose"
     assert set(calls[-1][1]["column_definitions"]) == {"column_0", "column_1"}
     c["top_nav"].value = "Columns"
     assert c["sensitivity_panel"] in c["right_pane"].children
-    assert c["apply_assessed_classification"].disabled
+    assert "apply_assessed_classification" not in c
     c["column_description"].value = "Unsaved selected-column purpose"
     c["run_assessment"].click()
     assert calls[-1][0]["assessment_reference"]["column_id"] == "col-0"
@@ -4820,6 +4723,6 @@ def test_sensitivity_assessment_uses_the_current_tab_and_existing_descriptions(w
     assert calls[-1][1]["column_definitions"] == {"column_0": {"description": "Unsaved selected-column purpose"}}
     assert "sensitive_linkage" not in calls[-1][1] and "target_classification" not in calls[-1][1]
     c["top_nav"].value = "Table"
-    assert c["apply_assessed_classification"].disabled
+    assert "apply_assessed_classification" not in c
     assert "Run the assessment again" in c["sensitivity_output"].value
     assert widget_runtime["calls"]["draft"] == []

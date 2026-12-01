@@ -271,7 +271,7 @@ distinct snapshot identity.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 162 |
+| Live-critical dependencies | 163 |
 
 ### Release history
 
@@ -433,6 +433,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared.persistence_permitted</code></li>
 <li><code>fabricops_kit.pipeline.shared.pipeline_physical_bindings</code></li>
 <li><code>fabricops_kit.pipeline.shared.pipeline_record_content</code></li>
+<li><code>fabricops_kit.pipeline.shared.profile_presentation_html</code></li>
 <li><code>fabricops_kit.pipeline.shared.publish_profile_sample</code></li>
 <li><code>fabricops_kit.pipeline.shared.read_file_participant</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_catalogue_table_identity</code></li>

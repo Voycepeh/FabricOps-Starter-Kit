@@ -44,14 +44,13 @@ def test_published_policy_takes_precedence_with_an_explicit_reset(monkeypatch):
     })
     configured = {"governance_config": legacy}
     context = {"config": configured, "scope_workspace_id": "gov"}
-    profile = {"profile_scope": "full_table", "profile": [{"COLUMN_NAME": "amount", "DATA_TYPE": "int"}]}
-    definitions = {"amount": {"category": "internal_budget"}}
     state = {"row": None}
     read = Mock(side_effect=lambda *_, **__: state["row"])
     monkeypatch.setattr(config, "read_governance_settings", read)
 
     def run(**kwargs):
-        return assess_sensitivity_profile(profile, column_definitions=definitions, context=context, **kwargs)
+        policy, publication = config.resolve_sensitivity_policy(configured, context=context, **kwargs)
+        return {"classification": policy.sensitivity_assessment["categories"].get("internal_budget", {}).get("classification"), "policy_source": publication["source"], "policy_version": publication.get("revision")}
 
     assert run()["classification"] == "Confidential"
     assert run()["policy_source"] == "notebook"
@@ -62,7 +61,7 @@ def test_published_policy_takes_precedence_with_an_explicit_reset(monkeypatch):
     assert run()["classification"] is None
     assert run()["policy_source"] == "default"
     calls = read.call_count
-    assert run(policy_override=legacy)["classification"] == "Confidential"
+    assert run(override=legacy)["classification"] == "Confidential"
     assert read.call_count == calls
 
 
@@ -244,63 +243,3 @@ def test_changed_field_labels_show_saved_publisher_and_distinguish_unsaved_edits
     assert "Unsaved change" in field.description and "first-author" not in field.description
     body.children[-2].children[0].click()
     assert "Saved by second-author" in field.description and "2026-12-01" in field.description
-
-
-@pytest.mark.parametrize("use_supplied_profile", [False, True])
-def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkeypatch, use_supplied_profile):
-    """A rule test uses existing profile evidence and a later edit requires a new test."""
-    module = importlib.import_module("fabricops_kit.widgets.widget_sensitivity_settings")
-    governance = GovernanceConfig()
-    monkeypatch.setattr(module, "resolve_fabric_context", lambda **_: ({}, "gov", {}))
-    monkeypatch.setattr(module, "resolve_sensitivity_policy", lambda *_, **__: (governance, {"source": "default"}))
-    monkeypatch.setattr(module, "get_spark_session", lambda **_: object())
-    monkeypatch.setattr(module.shared.WidgetStartup, "display", lambda *args: None)
-    from fabricops_kit.activated_pipeline import shared as activation
-    from fabricops_kit.data_contract import shared as contracts
-    choices = Mock(return_value={("staff", "prod", "TABLE"): "snapshot-a"})
-    monkeypatch.setattr(contracts, "assessment_profile_choices", choices)
-    catalogue = Mock(return_value=[{
-        "table_id": "staff", "asset_workspace_id": "prod", "asset_type": "TABLE", "table_name": "staff",
-    }, {"table_id": "unprofiled", "asset_workspace_id": "prod", "asset_type": "TABLE", "table_name": "unprofiled"}])
-    monkeypatch.setattr(activation, "metadata_records", catalogue)
-    assess = Mock(return_value={
-        "limitations": [], "columns": [{"column_name": "fee", "observations": {"row_count": 10}}],
-        "minimum_handling_classification": "Confidential", "human_review_required": False, "dataset_findings": [],
-    })
-    monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
-    publish = Mock(return_value={"revision": 1, "published_by": "governance", "published_at": "2026-11-30"})
-    monkeypatch.setattr(module, "publish_governance_settings", publish)
-    profile = {"profile": [{"COLUMN_NAME": "fee", "ROW_COUNT": 10}]} if use_supplied_profile else None
-    ui = module.widget_sensitivity_settings(profile_result=profile)
-    controls, actions = ui["controls"], ui["actions"]
-    assert ui["controls"]["authoring_view"].children[0].children[0].children[0].description == "Using defaults"
-    assert controls["publish"].disabled
-    publish.assert_not_called()
-    actions["new"]()
-    controls["name"].value = "Embargoed fees"
-    controls["terms"].value = "fee"
-    controls["explanation"].value = "Protect fees until the embargo is lifted."
-    controls["requirement"].value = "Protect fees until the embargo is lifted."
-    controls["classification"].value = "Confidential"
-    if profile is None:
-        assert [value for _, value in controls["dataset"].options] == [None, ("staff", "prod", "TABLE")]
-        controls["dataset"].value = ("staff", "prod", "TABLE")
-    else:
-        choices.assert_not_called()
-        catalogue.assert_not_called()
-    actions["add"]()
-    actions["test"]()
-    if profile is None:
-        assert assess.call_args.args[0]["activities"]["standard"] == {"status": "passed", "profile_snapshot_id": "snapshot-a"}
-    else:
-        assert assess.call_args.args[0] is profile
-    assert not controls["publish"].disabled
-    assert assess.call_args.kwargs["policy_override"].sensitivity_assessment["rules"][-1]["suggested_classification"] == "Confidential"
-    controls["requirement"].value += " Review each year."
-    assert controls["publish"].disabled
-    with pytest.raises(ValueError, match="Test the candidate"):
-        actions["publish"]()
-    actions["test"]()
-    actions["publish"]()
-    assert publish.call_args.kwargs["expected_revision"] == 0
-    assert "governance" in controls["authoring_view"].children[0].children[0].children[1].value

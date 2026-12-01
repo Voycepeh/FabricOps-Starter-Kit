@@ -179,6 +179,12 @@ METADATA_TABLE_MODELS = {
                           {"related_table": "METADATA_DATA_CONTRACT", "fields": ["operations"], "cardinality": "N:M", "statement": "Exact Contract definitions used by actual operations."},
                           {"related_table": "METADATA_DATA_CATALOGUE", "fields": ["operations[].asset_workspace_id", "operations[].table_id", "operations[].asset_type"], "cardinality": "N:M", "statement": "Project Run operations to the Catalogue using operations[].asset_workspace_id, common Table ID and asset type. One Run can contain many assets."}],
     },
+    "METADATA_SENSITIVITY_FEEDBACK": {
+        "purpose": "Retains explicit authorised sensitivity reviews without raw sample rows or automatic Contract changes.",
+        "grain": "One saved Data Contract sensitivity review.",
+        "primary_key": list(METADATA_PRIMARY_KEYS["METADATA_SENSITIVITY_FEEDBACK"]),
+        "foreign_keys": [{"local_field": "steward_id", "referenced_table": "METADATA_DATA_STEWARD", "referenced_field": "steward_id", "cardinality": "N:1", "statement": "The review is saved by an authorised representative of the accountable steward."}], "relationships": [],
+    },
     "METADATA_DATA_STEWARD": {
         "purpose": "Identifies the people responsible for governing data.",
         "grain": "One registered Data Steward.",
@@ -289,6 +295,7 @@ METADATA_TABLE_MODELS = {
 # delegate the physical Delta write to internal helpers. Keep this separate from
 # per-column provenance; do not list read-only access resolution as a writer.
 METADATA_EXPLORER_WRITE_ENTRYPOINTS = {
+    "METADATA_SENSITIVITY_FEEDBACK": ["widget_data_contract"],
     "METADATA_DATA_STEWARD": ["widget_data_steward"],
     "METADATA_DATA_AGREEMENT": ["widget_data_agreement"],
     "METADATA_DATA_CONTRACT": ["widget_data_contract"],
@@ -306,6 +313,7 @@ METADATA_EXPLORER_WRITE_ENTRYPOINTS = {
 }
 
 METADATA_REFERENCE_ORDER = [
+    "METADATA_SENSITIVITY_FEEDBACK",
     "METADATA_PIPELINE_ACTIVATION",
     "METADATA_PIPELINE_REGISTRY",
     "METADATA_PIPELINE_RUN",
@@ -338,6 +346,10 @@ _UNTRACED_AGREEMENT_STEWARD_OWNER = {
 }
 
 METADATA_COLUMN_OWNERS = {
+    "METADATA_SENSITIVITY_FEEDBACK": {
+        "__default__": ["fabricops_kit.data_contract.shared.save_sensitivity_review"],
+        "__audit__": ["fabricops_kit.config.audit.build_runtime_audit_fields"],
+    },
     "METADATA_DATA_STEWARD": {
         "__default__": [
             "fabricops_kit.widgets.widget_data_steward.widget_data_steward",
@@ -892,7 +904,7 @@ PUBLIC_SYMBOL_DOCS = [
  {'kind': 'function',
   'module': 'widgets.widget_data_steward',
   'function_type': 'callable',
-  'summary_override': 'Render the standalone data-steward intake widget.',
+  'summary_override': 'Manage Data Stewards, lineage ownership, dataset agreements and domain AI guidance.',
   'symbol_name': 'widget_data_steward',
   'template_notebook': '01_governance',
   'template_segment': 'Agreement intake',
@@ -2029,25 +2041,12 @@ PUBLIC_SYMBOL_DOCS.append({
 
 
 PUBLIC_SYMBOL_DOCS.append({
-    "kind": "function", "module": "widgets.widget_sensitivity_settings",
-    "function_type": "callable", "symbol_name": "widget_sensitivity_settings",
-    "summary_override": "Review, test, and publish the shared sensitivity policy.",
-    "template_notebook": "01_governance", "template_segment": "Sensitivity Settings",
-    "use_when": "Open in Governance to inspect the defaults or edit and test a shared policy.",
-    "returns": "Rendered widget, its controls, and the test and publish actions.",
-    "side_effects": "Opening and testing read Metadata. Publishing appends an audited settings version.",
-    "preferred_example": "settings = widget_sensitivity_settings()",
-    "related_functions": ["profile_table", "widget_data_contract"],
-})
-
-
-PUBLIC_SYMBOL_DOCS.append({
     "kind": "function", "module": "pipeline.assess_data_sensitivity",
     "function_type": "callable", "symbol_name": "assess_data_sensitivity",
     "summary_override": "Explicitly assess an existing profile with the shared sensitivity skill.",
-    "use_when": "Request AI-assisted sensitivity recommendations, or deterministic policy diagnostics, without profiling again.",
+    "use_when": "Request AI-assisted sensitivity recommendations, without profiling again.",
     "returns": "Structured column and dataset recommendations, explanations, review flags, AI status and assessment mode.",
-    "side_effects": "Reads existing Metadata as needed and requests configured, approved Fabric AI by default. Does not scan Engineering sources or approve Contracts.",
-    "preferred_example": 'profile = profile_table(dataframe=orders_df)\nassessment = assess_data_sensitivity(profile, use_ai=True)',
-    "related_functions": ["profile_table", "widget_data_contract", "widget_sensitivity_settings"],
+    "side_effects": "Reads existing Metadata as needed, requests configured, approved Fabric AI by default, and displays a dataset summary and column recommendations. Results and AI usage stay in-session; writes no FabricOps Metadata and never scans Engineering sources or approves Contracts.",
+    "preferred_example": 'profile = profile_table(dataframe=orders_df)\nassessment = assess_data_sensitivity(profile)',
+    "related_functions": ["profile_table", "widget_data_contract", "widget_data_steward"],
 })

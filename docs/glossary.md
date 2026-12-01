@@ -181,8 +181,8 @@ Terms are grouped by where their meaning comes from: FabricOps, Microsoft Fabric
 </details>
 
 <details id="data-sensitivity-assessment">
-<summary><strong>Data Sensitivity Assessment</strong> — Advisory assessment of personal and non-personal data sensitivity using ordered Governance rules and existing profile evidence.</summary>
-<p>Data Sensitivity Assessment uses Metadata profile snapshots, applicable Data Contracts and verified column lineage. Explicit AI assessment uses a versioned skill to reason about meaning, identifiability and combined disclosure risk; teaching examples are not executable policy. Without authoritative requirements or sufficient contextual assessment, classification remains unresolved. Routine Read, Write and profile_table collect statistical profiles without advisory sensitivity assessment. assess_data_sensitivity explicitly reuses supplied profiles and existing Metadata, defaults to approved Fabric AI, and reports incomplete AI requests; use_ai=False returns policy diagnostics only. Historical METADATA_PIPELINE_RUN advisory records remain readable, while new runs publish statistical outcomes only. Governance assessment and approval remain in the Data Contract widget. Suggested classification and minimum handling remain separate from approved Data Contract Enrichment; unresolved classification can still require Confidential handling. Explicit assessment can recommend treatment for a requested lower classification.</p>
+<summary><strong>Data Sensitivity Assessment</strong> — AI-only advisory classification of column meaning and combined dataset disclosure risk from existing profile context.</summary>
+<p>Data Sensitivity Assessment uses one versioned AI skill across the explicit Engineering function and Data Contract widget. It reads existing Metadata profiles, applicable Contracts, permitted matching samples and scoped published domain guidance without scanning Engineering sources. Missing AI leaves assessment incomplete without deterministic fallback. Feedback is saved explicitly by authorised stewards in Data Contract; reviewed guidance is published in Data Steward. Approved classifications remain in Data Contracts, separate from provisional AI suggestions. Routine Read, Write and profile_table do not run advisory classification.</p>
 </details>
 
 <details id="processing-state">
@@ -296,8 +296,13 @@ Terms are grouped by where their meaning comes from: FabricOps, Microsoft Fabric
 
 <details id="data-steward">
 <summary><strong>Data Steward</strong> — A person or role responsible for maintaining the meaning, quality expectations, governance rules, classification, and appropriate use of data.</summary>
-<p>A Data Steward helps maintain trusted governance context for data, including its business meaning, ownership or accountability, sensitivity, quality expectations, intended use, and governance decisions. FabricOps uses active Data Stewards as the provider and recipient parties in Data Agreements.</p>
+<p>A Data Steward is accountable for datasets within assigned domains independently of sharing agreements. Published lineage can inherit one upstream steward; multiple upstream stewards record a dataset stewardship agreement naming the final accountable steward and continuing source responsibilities. Authorised stewards review sensitivity in Data Contract and maintain scoped, versioned prompt guidance in Data Steward.</p>
 <p><strong>Also known as:</strong> data stewards</p>
+</details>
+
+<details id="dataset-stewardship-agreement">
+<summary><strong>dataset stewardship agreement</strong> — A reviewed ownership decision identifying contributing stewards and the final accountable steward for one dataset.</summary>
+<p>A dataset stewardship agreement records the output physical dataset, upstream tables and available column contributions, continuing responsibilities and restrictions, rationale, and each participating steward approval. It is retained in the versioned dataset_stewardship registry in GOVERNANCE_WIDGET_SETTINGS. Sharing permissions remain governed separately by Data Agreements. Changed lineage or contributor ownership requires review.</p>
 </details>
 
 <details id="data-sensitivity">

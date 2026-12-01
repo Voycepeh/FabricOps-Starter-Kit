@@ -37,7 +37,7 @@ def test_full_refresh_demo_preserves_sensitivity_uncertainty_without_ai(spark_se
         column_definitions={"customer_personal_email": {"category": "personal_contact"}},
     )
     assert contact["classification"] is None
-    assert contact["minimum_handling_classification"] == "Confidential"  # Observed format, not a confirmed business meaning.
+    assert contact["minimum_handling_classification"] is None  # No heuristic fallback when AI is unavailable.
 
     profile = {"profile_scope": "full_table", "profile": [
         {"COLUMN_NAME": field.name, "DATA_TYPE": field.dataType.simpleString()} for field in summary.schema
@@ -47,7 +47,8 @@ def test_full_refresh_demo_preserves_sensitivity_uncertainty_without_ai(spark_se
     unverified = assess_sensitivity_profile(profile, column_definitions=definitions)
     linked = assess_sensitivity_profile(profile, column_definitions=definitions, sensitive_linkage=True)
     assert unverified["classification"] is None
-    assert linked["classification"] == "Confidential"
+    assert linked["classification"] is None
+    assert linked["ai_status"] == "unavailable"
     assert {column["classification"] for column in linked["columns"] if column["column_name"] in definitions} == {None}
 
 

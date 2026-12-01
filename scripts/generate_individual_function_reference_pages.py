@@ -223,6 +223,7 @@ METADATA_FIELD_DESCRIPTIONS = {
 PHYSICAL_ASSET_WORKSPACE_ID = "ID of the Fabric workspace that contains the physical asset."
 
 ASSET_WORKSPACE_DESCRIPTIONS = {
+    "METADATA_SENSITIVITY_FEEDBACK": PHYSICAL_ASSET_WORKSPACE_ID + " Identifies the dataset reviewed by its accountable steward.",
     "METADATA_DATA_CATALOGUE": PHYSICAL_ASSET_WORKSPACE_ID,
     "METADATA_DATA_CONTRACT": PHYSICAL_ASSET_WORKSPACE_ID + " Part of the required Catalogue reference for this Contract version.",
     **dict.fromkeys(
@@ -5818,7 +5819,7 @@ def main() -> None:
             "description": "Initialize metadata tables, then use the Governance widgets and assessment callable. Each function retains its own lifecycle status.",
             "functions": (
                 "setup_metadata_tables", "widget_data_steward", "widget_data_agreement",
-                "widget_data_contract", "widget_sensitivity_settings", "assess_data_sensitivity",
+                "widget_data_contract", "assess_data_sensitivity",
                 "widget_activate_data_contract", "widget_activate_pipeline",
             ),
             "open": False,

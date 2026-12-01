@@ -1,0 +1,3992 @@
+{
+  "schema_version": 1,
+  "purpose": "Saved AI-assisted illustrations for the eight synthetic website demos only; never a classification policy or Governance approval.",
+  "prepared_by": "Codex (AI assistant), using the canonical assessment skill and supplied synthetic scenarios",
+  "prepared_on": "2026-12-02",
+  "canonical_skill_sha256": "d022f8ad5b1446013581c76286c9a2b0e7acf58f0590df0586a27201cde12361",
+  "canonical_skill_version": 2,
+  "teaching_examples": [
+    {
+      "id": "public_release",
+      "title": "Public release",
+      "principle": "Consider actual release authorization and disclosure impact; a public-looking name is insufficient.",
+      "examples": [
+        {
+          "id": "C14",
+          "title": "Approved public campus map",
+          "csv": "campus_map\nMain campus map\nLibrary floor plan\nVisitor parking map\n",
+          "column_definitions": {
+            "campus_map": {
+              "category": "authorised_public_release"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider actual release authorization and disclosure impact; a public-looking name is insufficient."
+        },
+        {
+          "id": "C15",
+          "title": "Campus map with unknown release status",
+          "csv": "campus_map\nMain campus map\nLibrary floor plan\nVisitor parking map\n",
+          "column_definitions": {
+            "campus_map": {
+              "description": "Campus map"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider actual release authorization and disclosure impact; a public-looking name is insufficient."
+        },
+        {
+          "id": "C32",
+          "title": "General-release university newsletter",
+          "csv": "newsletter\nSpring campus newsletter\nLibrary news digest\nCommunity events update\n",
+          "column_definitions": {
+            "newsletter": {
+              "category": "authorised_public_release"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider actual release authorization and disclosure impact; a public-looking name is insufficient."
+        }
+      ]
+    },
+    {
+      "id": "business_operations",
+      "title": "Internal business information",
+      "principle": "Consider purpose, audience, obligations and the consequences of disclosure.",
+      "examples": [
+        {
+          "id": "C04",
+          "title": "Same amount name used for internal budget",
+          "csv": "amount\n4200\n5150\n6380\n",
+          "column_definitions": {
+            "amount": {
+              "category": "internal_budget"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider purpose, audience, obligations and the consequences of disclosure."
+        },
+        {
+          "id": "C06",
+          "title": "Institutional email solely for business use",
+          "csv": "email\nalex.tan@example.org\nmira.lee@example.org\nsam.ong@example.org\n",
+          "column_definitions": {
+            "email": {
+              "category": "business_contact"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider purpose, audience, obligations and the consequences of disclosure."
+        },
+        {
+          "id": "C08",
+          "title": "Staff number in isolation",
+          "csv": "staff_number\nST-1042\nST-1087\nST-1163\n",
+          "column_definitions": {
+            "staff_number": {
+              "category": "institutional_identifier"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider purpose, audience, obligations and the consequences of disclosure."
+        },
+        {
+          "id": "C09",
+          "title": "Student number in isolation",
+          "csv": "student_number\nSTU-2028\nSTU-2141\nSTU-2186\n",
+          "column_definitions": {
+            "student_number": {
+              "category": "institutional_identifier"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "An assigned student number can be linkable without automatically being Confidential in isolation. Under the policy-specific Appendix 3 p.25 illustration, assess its actual identifying context; do not generalise that exception into a universal rule."
+        },
+        {
+          "id": "C16",
+          "title": "De-identified salary band",
+          "csv": "salary_band\n\"3,500–4,499\"\n\"4,500–5,499\"\n\"5,500–6,499\"\n",
+          "column_definitions": {
+            "salary_band": {
+              "category": "deidentified_employment_statistics"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider purpose, audience, obligations and the consequences of disclosure."
+        },
+        {
+          "id": "C17",
+          "title": "Vendor bank account with explicit category",
+          "csv": "account_number\nACCT-DEMO-1904\nACCT-DEMO-2456\nACCT-DEMO-2763\n",
+          "column_definitions": {
+            "account_number": {
+              "category": "vendor_bank_account",
+              "description": "Vendor bank account number"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider purpose, audience, obligations and the consequences of disclosure."
+        },
+        {
+          "id": "C21",
+          "title": "Internal staff circular with explicit category",
+          "csv": "message\nConfirm leave plans by Friday\nStaff briefing moved to Room 204\nSubmit equipment requests\n",
+          "column_definitions": {
+            "message": {
+              "category": "internal_staff_communication",
+              "description": "Internal management circular addressed to staff"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider purpose, audience, obligations and the consequences of disclosure."
+        },
+        {
+          "id": "C23",
+          "title": "Business phone explicitly tagged",
+          "csv": "phone\n+1 202 555 0142\n+1 202 555 0163\n+1 202 555 0178\n",
+          "column_definitions": {
+            "phone": {
+              "category": "business_contact"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider purpose, audience, obligations and the consequences of disclosure."
+        },
+        {
+          "id": "C28",
+          "title": "Routine internal investment review",
+          "csv": "review\nQuarterly investment review\nCost and yield check\nAllocation update\n",
+          "column_definitions": {
+            "review": {
+              "category": "internal_investment_record"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider purpose, audience, obligations and the consequences of disclosure."
+        },
+        {
+          "id": "C29",
+          "title": "Internal management accounting record",
+          "csv": "ledger\nLab equipment renewal\nFacilities recharge\nTraining expense accrual\n",
+          "column_definitions": {
+            "ledger": {
+              "category": "internal_financial_record"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider purpose, audience, obligations and the consequences of disclosure."
+        },
+        {
+          "id": "C33",
+          "title": "Routine employment training record",
+          "csv": "course\nAnnual safety refresher\nRecords management\nService desk induction\n",
+          "column_definitions": {
+            "course": {
+              "category": "routine_employment_record"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider purpose, audience, obligations and the consequences of disclosure."
+        },
+        {
+          "id": "C38",
+          "title": "Accidental equipment damage",
+          "csv": "asset_loss_case\nDemo case 051 screen damaged in transit\nDemo case 063 projector water damage\n",
+          "column_definitions": {
+            "asset_loss_case": {
+              "category": "nonfraudulent_asset_loss"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Fraud or accidental damage alone does not establish disclosure impact. Assess the actual investigation, personal information, obligations and consequences before choosing a level."
+        }
+      ]
+    },
+    {
+      "id": "personal_sensitive",
+      "title": "Personal and sensitive information",
+      "principle": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed.",
+      "examples": [
+        {
+          "id": "C03",
+          "title": "Payroll with explicit category",
+          "csv": "amount\n4200\n5150\n6380\n",
+          "column_definitions": {
+            "amount": {
+              "category": "payroll",
+              "description": "Monthly employee base salary"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C05",
+          "title": "Personal email, category supplied",
+          "csv": "email\nalex.tan@example.org\nmira.lee@example.org\nsam.ong@example.org\n",
+          "column_definitions": {
+            "email": {
+              "category": "personal_contact"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C10",
+          "title": "Government-issued identifier, category supplied",
+          "csv": "national_identifier\nDEMO-ID-0482\nDEMO-ID-0677\nDEMO-ID-1043\n",
+          "column_definitions": {
+            "national_identifier": {
+              "category": "personal_identifier"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C11",
+          "title": "Student mark",
+          "csv": "mark\n78\n92\n64\n",
+          "column_definitions": {
+            "mark": {
+              "category": "academic_record"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C12",
+          "title": "Exam paper",
+          "csv": "paper\nStatistics final exam\nHistory midterm\nBiology practical exam\n",
+          "column_definitions": {
+            "paper": {
+              "category": "examination_material"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C13",
+          "title": "Medical diagnosis",
+          "csv": "diagnosis\nSeasonal asthma\nMigraine\nIron deficiency\n",
+          "column_definitions": {
+            "diagnosis": {
+              "category": "health_record"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C18",
+          "title": "Employee bank account with explicit category",
+          "csv": "account_number\nACCT-DEMO-1904\nACCT-DEMO-2456\nACCT-DEMO-2763\n",
+          "column_definitions": {
+            "account_number": {
+              "category": "employee_bank_account",
+              "description": "Employee bank account number"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C19",
+          "title": "Admissions decision with explicit category",
+          "csv": "decision\nAdmitted\nWaitlisted\nApplication withdrawn\n",
+          "column_definitions": {
+            "decision": {
+              "category": "admissions_record",
+              "description": "Individual admissions application outcome"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C20",
+          "title": "Appraisal comments with explicit category",
+          "csv": "comments\nMet all review goals\nNeeds refresher training\nExceeded service targets\n",
+          "column_definitions": {
+            "comments": {
+              "category": "employee_appraisal",
+              "description": "Individual employee performance appraisal"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C22",
+          "title": "Significant legal or financial impact explicitly tagged",
+          "csv": "incident_report\nVendor contract dispute\nPotential grant repayment\nUnreported audit variance\n",
+          "column_definitions": {
+            "incident_report": {
+              "category": "significant_disclosure_impact"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C25",
+          "title": "Confidential individual alumni record",
+          "csv": "alumni_record\n\"Alumni record A-107, class of 2019\"\n\"Alumni record A-214, class of 2021\"\n\"Alumni record A-404, class of 2023\"\n",
+          "column_definitions": {
+            "alumni_record": {
+              "category": "alumni_personal_record"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C26",
+          "title": "Confidential donor record",
+          "csv": "gift\nGift D-182: 250\nGift D-275: 750\nGift D-304: 1200\n",
+          "column_definitions": {
+            "gift": {
+              "category": "donation_record"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C27",
+          "title": "Investment covered by a confidentiality obligation",
+          "csv": "investment\nProject Alder term sheet\nProject Birch draft valuation\nProject Cedar due diligence\n",
+          "column_definitions": {
+            "investment": {
+              "category": "investment_under_confidentiality"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C30",
+          "title": "Student bank account",
+          "csv": "account\nACCT-DEMO-3251\nACCT-DEMO-3418\nACCT-DEMO-3660\n",
+          "column_definitions": {
+            "account": {
+              "category": "individual_bank_account"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C31",
+          "title": "Payment card with business category",
+          "csv": "payment_card\n4111111111111111\n5555555555554444\n4000000000000002\n",
+          "column_definitions": {
+            "payment_card": {
+              "category": "payment_card"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C34",
+          "title": "Student offence case outcome",
+          "csv": "case_outcome\nDemo case 018 warning issued\nDemo case 021 appeal in progress\n",
+          "column_definitions": {
+            "case_outcome": {
+              "category": "student_offence_record"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C35",
+          "title": "Sensitive inquiry findings",
+          "csv": "finding\nDemo procurement inquiry draft findings\nDemo committee confidential deliberation record\n",
+          "column_definitions": {
+            "finding": {
+              "category": "sensitive_governance_proceedings"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C36",
+          "title": "Data leak involving protected records",
+          "csv": "incident_summary\nDemo report of exposed assessment results\nDemo report of exposed payroll exports\n",
+          "column_definitions": {
+            "incident_summary": {
+              "category": "sensitive_data_leak_incident"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Consider who can be identified and what private, sensitive or proprietary facts could be disclosed."
+        },
+        {
+          "id": "C37",
+          "title": "Fraudulent loss of equipment",
+          "csv": "asset_loss_case\nDemo case 031 false disposal claim\nDemo case 042 fraudulent replacement claim\n",
+          "column_definitions": {
+            "asset_loss_case": {
+              "category": "fraudulent_asset_loss"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Fraud or accidental damage alone does not establish disclosure impact. Assess the actual investigation, personal information, obligations and consequences before choosing a level."
+        }
+      ]
+    },
+    {
+      "id": "name_value_hints",
+      "title": "Column names and value patterns",
+      "principle": "Names and formats are clues, not reliable evidence of meaning or a complete classification.",
+      "examples": [
+        {
+          "id": "C01",
+          "title": "Unlabelled numeric amount",
+          "csv": "amount\n4200\n5150\n6380\n",
+          "column_definitions": {},
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Names and formats are clues, not reliable evidence of meaning or a complete classification."
+        },
+        {
+          "id": "C07",
+          "title": "Email-shaped value of unknown business use",
+          "csv": "email\nalex.tan@example.org\nmira.lee@example.org\nsam.ong@example.org\n",
+          "column_definitions": {},
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Names and formats are clues, not reliable evidence of meaning or a complete classification."
+        },
+        {
+          "id": "C24",
+          "title": "Payment-card pattern from synthetic test number",
+          "csv": "payment_reference\n4111111111111111\nINVOICE-1903\nINVOICE-1904\n",
+          "column_definitions": {},
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "Names and formats are clues, not reliable evidence of meaning or a complete classification."
+        }
+      ]
+    },
+    {
+      "id": "combined_disclosure",
+      "title": "Information combined across columns",
+      "principle": "Assess relationships and possible sensitive inference, without requiring particular category names.",
+      "examples": [
+        {
+          "id": "T01",
+          "title": "Approved public map and approved press release",
+          "csv": "map,release\nMain campus map,New library hours announced\nVisitor parking map,Open day programme released\nNorth campus map,Public lecture schedule\n",
+          "column_definitions": {
+            "map": {
+              "category": "authorised_public_release"
+            },
+            "release": {
+              "category": "authorised_public_release"
+            }
+          },
+          "context": {},
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T02",
+          "title": "Public map and internal operating budget",
+          "csv": "map,budget\nMain campus map,125000\nVisitor parking map,94000\nNorth campus map,168000\n",
+          "column_definitions": {
+            "map": {
+              "category": "authorised_public_release"
+            },
+            "budget": {
+              "category": "internal_budget"
+            }
+          },
+          "context": {},
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T03",
+          "title": "Public programme name and identifiable exam marks",
+          "csv": "programme,marks\nApplied statistics,78\nEnvironmental science,92\nPublic policy,64\n",
+          "column_definitions": {
+            "programme": {
+              "category": "authorised_public_release"
+            },
+            "marks": {
+              "category": "academic_record"
+            }
+          },
+          "context": {},
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T04",
+          "title": "Staff number linked to employment salary band",
+          "csv": "staff_number,salary_band\nST-1042,\"3,500–4,499\"\nST-1087,\"4,500–5,499\"\nST-1163,\"5,500–6,499\"\n",
+          "column_definitions": {
+            "staff_number": {
+              "category": "institutional_identifier"
+            },
+            "salary_band": {
+              "category": "deidentified_employment_statistics"
+            }
+          },
+          "context": {
+            "sensitiveLinkage": true
+          },
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T05",
+          "title": "Business directory with institution ID and work email only",
+          "csv": "staff_number,email\nST-1042,alex.tan@example.org\nST-1087,mira.lee@example.org\nST-1163,sam.ong@example.org\n",
+          "column_definitions": {
+            "staff_number": {
+              "category": "institutional_identifier"
+            },
+            "email": {
+              "category": "business_contact"
+            }
+          },
+          "context": {
+            "sensitiveLinkage": false
+          },
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T06",
+          "title": "Staff number linked to sensitive individual training outcomes",
+          "csv": "staff_number,outcome\nST-1042,remedial module assigned\nST-1087,Coaching review pending\nST-1163,Accommodation plan in place\n",
+          "column_definitions": {
+            "staff_number": {
+              "category": "institutional_identifier"
+            },
+            "outcome": {
+              "category": "routine_employment_record",
+              "description": "Sensitive remedial training outcome now attributable to an individual staff member"
+            }
+          },
+          "context": {
+            "sensitiveLinkage": true
+          },
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T07",
+          "title": "Approved map and unknown free-text notes",
+          "csv": "map,notes\nMain campus map,Check whether appendix is ready\nVisitor parking map,Call back after review\nNorth campus map,Hold for more detail\n",
+          "column_definitions": {
+            "map": {
+              "category": "authorised_public_release"
+            }
+          },
+          "context": {},
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T08",
+          "title": "Restricted operating budget and unknown comments",
+          "csv": "budget,comments\n125000,Met all review goals\n94000,Needs refresher training\n168000,Exceeded service targets\n",
+          "column_definitions": {
+            "budget": {
+              "category": "internal_budget"
+            }
+          },
+          "context": {},
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T09",
+          "title": "Incompatible join granularity: contact for aggregate report plus unrelated large-cohort salary band",
+          "csv": "report_owner,salary_band\nanalytics@example.org,\"3,500–4,499\"\nanalytics@example.org,\"4,500–5,499\"\nanalytics@example.org,\"5,500–6,499\"\n",
+          "column_definitions": {
+            "report_owner": {
+              "category": "business_contact"
+            },
+            "salary_band": {
+              "category": "deidentified_employment_statistics"
+            }
+          },
+          "context": {
+            "sensitiveLinkage": false
+          },
+          "lesson": "Do not infer a sensitive relationship from co-occurrence or a category pair. Check granularity, actual linkage and remaining inference risk. A group-size threshold never proves anonymity."
+        },
+        {
+          "id": "T10",
+          "title": "Age band and department, group sizes unavailable; review",
+          "csv": "age_band,department\n20–29,Facilities\n30–39,Library\n40–49,Research\n",
+          "column_definitions": {
+            "age_band": {
+              "category": "quasi_identifier"
+            },
+            "department": {
+              "category": "quasi_identifier"
+            }
+          },
+          "context": {},
+          "lesson": "Assess demographic linkage and realistic external information separately from each standalone attribute. Distinct counts are not joint group sizes; neither a small synthetic sample nor a group-size threshold establishes population anonymity."
+        },
+        {
+          "id": "T11",
+          "title": "Student number linked to sensitive support status",
+          "csv": "student_number,support_status\nSTU-2028,Captioning accommodation\nSTU-2141,Medical absence on record\nSTU-2186,Extended assessment time\n",
+          "column_definitions": {
+            "student_number": {
+              "category": "institutional_identifier"
+            },
+            "support_status": {
+              "category": "health_record",
+              "description": "Sensitive individual disability accommodations"
+            }
+          },
+          "context": {
+            "sensitiveLinkage": true
+          },
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T12",
+          "title": "Sample with a release tag but unknown remaining coverage",
+          "csv": "public_title\nCampus map\nLibrary hours\nVisitor guide\n",
+          "column_definitions": {
+            "public_title": {
+              "category": "authorised_public_release"
+            }
+          },
+          "context": {
+            "profileScope": "bounded_selection"
+          },
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T13",
+          "title": "Internal programme fields without any individual linkage",
+          "csv": "exchange_programme,internship_type\nNordic semester exchange,Industry placement\nPacific field studies,Research placement\nUrban planning studio,Community placement\n",
+          "column_definitions": {
+            "exchange_programme": {
+              "category": "internal_programme_information",
+              "description": "Internal study abroad programme catalogue"
+            },
+            "internship_type": {
+              "category": "internal_programme_information",
+              "description": "Internal internship programme category"
+            }
+          },
+          "context": {},
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T14",
+          "title": "Employee values removed from a complete output; remaining operating budget",
+          "csv": "budget,fiscal_year\n125000,2024\n94000,2025\n168000,2026\n",
+          "column_definitions": {
+            "budget": {
+              "category": "internal_budget"
+            },
+            "fiscal_year": {
+              "category": "internal_budget"
+            }
+          },
+          "context": {},
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T15",
+          "title": "Email shape conflicts with a public release tag",
+          "csv": "published_contact\nhelpdesk@example.org\nmedia@example.org\nevents@example.org\n",
+          "column_definitions": {
+            "published_contact": {
+              "category": "authorised_public_release"
+            }
+          },
+          "context": {},
+          "lesson": "A public-release claim that conflicts with personal-looking values needs review. Preserve an applicable approved Contract but do not treat an unverified release tag as approval."
+        },
+        {
+          "id": "T16",
+          "title": "Work contact actually links people to a sensitive salary band",
+          "csv": "email,salary_band\nalex.tan@example.org,\"3,500–4,499\"\nmira.lee@example.org,\"4,500–5,499\"\nsam.ong@example.org,\"5,500–6,499\"\n",
+          "column_definitions": {
+            "email": {
+              "category": "business_contact"
+            },
+            "salary_band": {
+              "category": "deidentified_employment_statistics"
+            }
+          },
+          "context": {
+            "sensitiveLinkage": true
+          },
+          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+        },
+        {
+          "id": "T17",
+          "title": "Two restricted fields with linkability still unknown",
+          "csv": "staff_number,salary_band\nST-1042,\"3,500–4,499\"\nST-1087,\"4,500–5,499\"\nST-1163,\"5,500–6,499\"\n",
+          "column_definitions": {
+            "staff_number": {
+              "category": "institutional_identifier"
+            },
+            "salary_band": {
+              "category": "deidentified_employment_statistics"
+            }
+          },
+          "context": {},
+          "lesson": "A conservative deterministic handling floor is not proof of each field's standalone meaning. Preserve approved or explicit minimum protection; if a fallback cannot be distinguished from a mandatory floor, retain the floor and ask for its provenance. Confirm actual record grain and linkage before escalating a combined dataset."
+        },
+        {
+          "id": "T18",
+          "title": "Policy-specific student attributes versus an identifiable student dataset",
+          "story": "An institutional profile supplies only column distinct counts, with no raw sample rows. Interpret the standalone attributes under the stated policy, then separately consider whether their combination constitutes identifiable student-level personal information. The dataset can require more protection than individual columns.",
+          "profile": {
+            "profile_scope": "unknown",
+            "profile": [
+              {
+                "column_name": "College",
+                "distinct_count": 3
+              },
+              {
+                "column_name": "Degree Type",
+                "distinct_count": 4
+              },
+              {
+                "column_name": "Gender",
+                "distinct_count": 2
+              },
+              {
+                "column_name": "Programme",
+                "distinct_count": 59
+              },
+              {
+                "column_name": "Residency",
+                "distinct_count": 3
+              },
+              {
+                "column_name": "Student ID",
+                "distinct_count": 13889
+              },
+              {
+                "column_name": "Year",
+                "distinct_count": 1
+              }
+            ]
+          },
+          "column_definitions": {
+            "College": {
+              "description": "College affiliation; precise institutional use requires confirmation."
+            },
+            "Degree Type": {
+              "description": "Type of academic degree."
+            },
+            "Gender": {
+              "description": "A demographic attribute that may contribute to identifying a student."
+            },
+            "Programme": {
+              "description": "Academic degree programme, covered by the stated policy's Restricted student-data examples."
+            },
+            "Residency": {
+              "description": "Residency attribute that may contribute to contextual identification."
+            },
+            "Student ID": {
+              "description": "Institution-assigned student number; potentially linkable, not automatically Confidential independently."
+            },
+            "Year": {
+              "description": "Year or period; may be public or internal depending on its business meaning and release context."
+            }
+          },
+          "context": {},
+          "policy_reference": {
+            "organisation": "National University of Singapore",
+            "document": "Data Management Policy",
+            "version": "4.0",
+            "appendix": "3",
+            "public_policy_index": "https://libguides.nus.edu.sg/rdm/policies",
+            "provenance": "Appendix page references and policy summaries supplied in the task; the controlled v4.0 document was not independently retrieved.",
+            "pages": {
+              "22-23": "When uncertain, NUS Restricted is the minimum handling classification.",
+              "23": "A compilation retains its highest required component protection; applicable disclosure-impact or sensitive-identification criteria can require Confidential.",
+              "25": "NUS-assigned identifiers, including student numbers, are not necessarily Confidential independently; actual identifying context matters.",
+              "28": "Academic degree programmes appear among Restricted Student Data examples."
+            }
+          },
+          "illustrative_reasoning": {
+            "scope": "Provisional teaching proposals under this specific policy, not approved classifications or universal rules.",
+            "standalone_proposals": {
+              "College": "Restricted",
+              "Degree Type": "Restricted",
+              "Gender": "Restricted",
+              "Programme": "Restricted",
+              "Residency": "Restricted",
+              "Student ID": "Restricted",
+              "Year": "Potentially Unclassified, subject to business meaning and release context; otherwise unsupported."
+            },
+            "dataset_proposal": "Confidential, conditional on these being identifiable student-level personal records.",
+            "relationships": "College, Programme, Gender, Residency, Student ID and other attributes can form identifying combinations; explain actual linkage rather than classifying by a header.",
+            "unknowns": "Distinct counts alone establish neither actual small-group sizes nor external reidentification. Record grain, business meaning, linkage and final classification require Data Steward validation."
+          },
+          "lesson": "Standalone column proposals and combined disclosure risk are separate. Under the stated policy an institutional identifier or programme can be Restricted independently, while identifiable academic and demographic records may warrant a Confidential dataset. A constant Year field is not automatically Unclassified. Preserve applicable policy handling without copying a provisional fallback or dataset label onto every column."
+        },
+        {
+          "id": "S01",
+          "title": "Joint group sizes below the Spark threshold",
+          "csv": "department,age_band\nA,20–29\nB,30–39\n",
+          "column_definitions": {
+            "department": {
+              "category": "quasi_identifier"
+            },
+            "age_band": {
+              "category": "quasi_identifier"
+            }
+          },
+          "context": {},
+          "lesson": "Do not infer a sensitive relationship from co-occurrence or a category pair. Check granularity, actual linkage and remaining inference risk. A group-size threshold never proves anonymity."
+        },
+        {
+          "id": "S02",
+          "title": "Joint group sizes meet the Spark threshold",
+          "csv": "department,age_band\nA,20–29\nA,20–29\nA,20–29\nA,20–29\nA,20–29\nB,30–39\nB,30–39\nB,30–39\nB,30–39\nB,30–39\n",
+          "column_definitions": {
+            "department": {
+              "category": "quasi_identifier"
+            },
+            "age_band": {
+              "category": "quasi_identifier"
+            }
+          },
+          "context": {},
+          "lesson": "Do not infer a sensitive relationship from co-occurrence or a category pair. Check granularity, actual linkage and remaining inference risk. A group-size threshold never proves anonymity."
+        }
+      ]
+    },
+    {
+      "id": "uncertainty",
+      "title": "Missing and ambiguous information",
+      "principle": "Keep uncertainty explicit and retain protective handling while a reviewer resolves it.",
+      "examples": [
+        {
+          "id": "C02",
+          "title": "Salary described without a category code",
+          "csv": "amount\n4200\n5150\n6380\n",
+          "column_definitions": {
+            "amount": {
+              "description": "Monthly employee base salary"
+            }
+          },
+          "context": {
+            "columnOnly": true
+          },
+          "lesson": "A meaningful description can support an AI assessment even without a category code. Confirm that the amounts represent individual employee pay; exact matching the word payroll is unnecessary."
+        }
+      ]
+    }
+  ],
+  "classification_levels": {
+    "Unclassified": "Approved for general or public release with minimal disclosure impact.",
+    "Restricted": "For authorised internal use, including information whose classification is still uncertain.",
+    "Confidential": "Sensitive or critical information, including personal or proprietary information and high-impact disclosures."
+  },
+  "datasets": {
+    "public-facilities": {
+      "preview": {
+        "profile": {
+          "profile": [
+            {
+              "column_name": "facility_code",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "F001",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "F003"
+            },
+            {
+              "column_name": "facility_name",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "Central library",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "Visitor centre"
+            },
+            {
+              "column_name": "opening_hours",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "08:00–20:00",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "10:00–17:00"
+            },
+            {
+              "column_name": "access_notes",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "Closed on public holidays",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "Step-free access"
+            }
+          ],
+          "profile_scope": "full_table"
+        },
+        "columns": [
+          {
+            "column_name": "facility_code",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "facility_name",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "opening_hours",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "access_notes",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          }
+        ],
+        "definitions": {},
+        "exampleRows": [
+          [
+            "F001",
+            "Central library",
+            "09:00–18:00",
+            "Public entrance on east side"
+          ],
+          [
+            "F002",
+            "Community hall",
+            "08:00–20:00",
+            "Step-free access"
+          ],
+          [
+            "F003",
+            "Visitor centre",
+            "10:00–17:00",
+            "Closed on public holidays"
+          ]
+        ],
+        "columnOnly": false
+      },
+      "rendered": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Unclassified",
+        "suggested_classification": "Unclassified",
+        "minimum_handling_classification": "Unclassified",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "The scenario explicitly states these facility locations, opening hours and visitor notes are approved for public release. The columns serve that published purpose and contain no individual records. That stated release context, rather than harmless-looking names, supports Unclassified.",
+        "suggestion_reasons": [
+          "The scenario explicitly states these facility locations, opening hours and visitor notes are approved for public release. The columns serve that published purpose and contain no individual records. That stated release context, rather than harmless-looking names, supports Unclassified."
+        ],
+        "columns": [
+          {
+            "column_name": "facility_code",
+            "classification": "Unclassified",
+            "suggested_classification": "Unclassified",
+            "minimum_handling_classification": "Unclassified",
+            "approved_classification": null,
+            "category": "authorised_public_release",
+            "rationale": "Public facility reference used in an explicitly approved public directory.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "facility_name",
+            "classification": "Unclassified",
+            "suggested_classification": "Unclassified",
+            "minimum_handling_classification": "Unclassified",
+            "approved_classification": null,
+            "category": "authorised_public_release",
+            "rationale": "Published facility name within the approved release scope.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "opening_hours",
+            "classification": "Unclassified",
+            "suggested_classification": "Unclassified",
+            "minimum_handling_classification": "Unclassified",
+            "approved_classification": null,
+            "category": "authorised_public_release",
+            "rationale": "Opening hours are intentionally published visitor information.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "access_notes",
+            "classification": "Unclassified",
+            "suggested_classification": "Unclassified",
+            "minimum_handling_classification": "Unclassified",
+            "approved_classification": null,
+            "category": "authorised_public_release",
+            "rationale": "Visitor access guidance is explicitly within the approved public release.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false,
+        "profile_presentation": {
+          "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
+          "headers": [
+            "Column",
+            "Illustrative classification",
+            "Assessment reason",
+            "Type",
+            "Rows",
+            "Non-null",
+            "Nulls",
+            "Null %",
+            "Distinct",
+            "Distinct % (all rows)",
+            "Mean",
+            "Std. deviation",
+            "Minimum",
+            "25th percentile",
+            "Median",
+            "75th percentile",
+            "Maximum"
+          ],
+          "rows": [
+            [
+              "facility_code",
+              "Unclassified",
+              "Public facility reference used in an explicitly approved public directory.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "F001",
+              "—",
+              "—",
+              "—",
+              "F003"
+            ],
+            [
+              "facility_name",
+              "Unclassified",
+              "Published facility name within the approved release scope.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "Central library",
+              "—",
+              "—",
+              "—",
+              "Visitor centre"
+            ],
+            [
+              "opening_hours",
+              "Unclassified",
+              "Opening hours are intentionally published visitor information.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "08:00–20:00",
+              "—",
+              "—",
+              "—",
+              "10:00–17:00"
+            ],
+            [
+              "access_notes",
+              "Unclassified",
+              "Visitor access guidance is explicitly within the approved public release.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "Closed on public holidays",
+              "—",
+              "—",
+              "—",
+              "Step-free access"
+            ]
+          ],
+          "column_names": [
+            "facility_code",
+            "facility_name",
+            "opening_hours",
+            "access_notes"
+          ]
+        },
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Unclassified</h3><p>The scenario explicitly states these facility locations, opening hours and visitor notes are approved for public release. The columns serve that published purpose and contain no individual records. That stated release context, rather than harmless-looking names, supports Unclassified.</p><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+      },
+      "source_sha256": "9f8cd766b3c8b6bb302077cbb8d14c0bc98cff30211852182c9999422dced533",
+      "assessment": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Unclassified",
+        "suggested_classification": "Unclassified",
+        "minimum_handling_classification": "Unclassified",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "The scenario explicitly states these facility locations, opening hours and visitor notes are approved for public release. The columns serve that published purpose and contain no individual records. That stated release context, rather than harmless-looking names, supports Unclassified.",
+        "suggestion_reasons": [
+          "The scenario explicitly states these facility locations, opening hours and visitor notes are approved for public release. The columns serve that published purpose and contain no individual records. That stated release context, rather than harmless-looking names, supports Unclassified."
+        ],
+        "columns": [
+          {
+            "column_name": "facility_code",
+            "classification": "Unclassified",
+            "suggested_classification": "Unclassified",
+            "minimum_handling_classification": "Unclassified",
+            "approved_classification": null,
+            "category": "authorised_public_release",
+            "rationale": "Public facility reference used in an explicitly approved public directory.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "facility_name",
+            "classification": "Unclassified",
+            "suggested_classification": "Unclassified",
+            "minimum_handling_classification": "Unclassified",
+            "approved_classification": null,
+            "category": "authorised_public_release",
+            "rationale": "Published facility name within the approved release scope.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "opening_hours",
+            "classification": "Unclassified",
+            "suggested_classification": "Unclassified",
+            "minimum_handling_classification": "Unclassified",
+            "approved_classification": null,
+            "category": "authorised_public_release",
+            "rationale": "Opening hours are intentionally published visitor information.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "access_notes",
+            "classification": "Unclassified",
+            "suggested_classification": "Unclassified",
+            "minimum_handling_classification": "Unclassified",
+            "approved_classification": null,
+            "category": "authorised_public_release",
+            "rationale": "Visitor access guidance is explicitly within the approved public release.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false
+      }
+    },
+    "office-budget": {
+      "preview": {
+        "profile": {
+          "profile": [
+            {
+              "column_name": "department",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "Customer support",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "Operations"
+            },
+            {
+              "column_name": "cost_centre",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "CC101",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "CC103"
+            },
+            {
+              "column_name": "financial_year",
+              "data_type": "bigint",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 1,
+              "distinct_percent": 33.333,
+              "mean_value": 2027,
+              "stddev_value": 0.0,
+              "min_value": "2027",
+              "percentile_25_value": 2027.0,
+              "median_value": 2027.0,
+              "percentile_75_value": 2027.0,
+              "max_value": "2027"
+            },
+            {
+              "column_name": "planned_budget",
+              "data_type": "bigint",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": 13166.666666666666,
+              "stddev_value": 4368.4474740270525,
+              "min_value": "9500",
+              "percentile_25_value": 10750.0,
+              "median_value": 12000.0,
+              "percentile_75_value": 15000.0,
+              "max_value": "18000"
+            }
+          ],
+          "profile_scope": "full_table"
+        },
+        "columns": [
+          {
+            "column_name": "department",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "cost_centre",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "financial_year",
+            "data_type": "bigint",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 1
+          },
+          {
+            "column_name": "planned_budget",
+            "data_type": "bigint",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          }
+        ],
+        "definitions": {},
+        "exampleRows": [
+          [
+            "Operations",
+            "CC101",
+            "2027",
+            "18000"
+          ],
+          [
+            "Finance",
+            "CC102",
+            "2027",
+            "12000"
+          ],
+          [
+            "Customer support",
+            "CC103",
+            "2027",
+            "9500"
+          ]
+        ],
+        "columnOnly": false
+      },
+      "rendered": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Restricted",
+        "suggested_classification": "Restricted",
+        "minimum_handling_classification": "Restricted",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "These are internal departmental spending plans, accounting references and budget periods. No individual pay or personal records are described. Internal financial planning supports Restricted; neither the absence of names nor routine amounts establishes public-release permission.",
+        "suggestion_reasons": [
+          "These are internal departmental spending plans, accounting references and budget periods. No individual pay or personal records are described. Internal financial planning supports Restricted; neither the absence of names nor routine amounts establishes public-release permission."
+        ],
+        "columns": [
+          {
+            "column_name": "department",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_programme_information",
+            "rationale": "Internal department context for an organizational spending plan.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "cost_centre",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Internal accounting reference; no individual financial account is described.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "financial_year",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Budget-period context belongs to the internal planning record.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "planned_budget",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_budget",
+            "rationale": "Departmental planned spending is internal financial information, not individual remuneration.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false,
+        "profile_presentation": {
+          "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
+          "headers": [
+            "Column",
+            "Illustrative classification",
+            "Assessment reason",
+            "Type",
+            "Rows",
+            "Non-null",
+            "Nulls",
+            "Null %",
+            "Distinct",
+            "Distinct % (all rows)",
+            "Mean",
+            "Std. deviation",
+            "Minimum",
+            "25th percentile",
+            "Median",
+            "75th percentile",
+            "Maximum"
+          ],
+          "rows": [
+            [
+              "department",
+              "Restricted",
+              "Internal department context for an organizational spending plan.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "Customer support",
+              "—",
+              "—",
+              "—",
+              "Operations"
+            ],
+            [
+              "cost_centre",
+              "Restricted",
+              "Internal accounting reference; no individual financial account is described.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "CC101",
+              "—",
+              "—",
+              "—",
+              "CC103"
+            ],
+            [
+              "financial_year",
+              "Restricted",
+              "Budget-period context belongs to the internal planning record.",
+              "bigint",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "1",
+              "33.33%",
+              "2,027",
+              "0",
+              "2027",
+              "2,027",
+              "2,027",
+              "2,027",
+              "2027"
+            ],
+            [
+              "planned_budget",
+              "Restricted",
+              "Departmental planned spending is internal financial information, not individual remuneration.",
+              "bigint",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "1.317e+04",
+              "4,368",
+              "9500",
+              "1.075e+04",
+              "1.2e+04",
+              "1.5e+04",
+              "18000"
+            ]
+          ],
+          "column_names": [
+            "department",
+            "cost_centre",
+            "financial_year",
+            "planned_budget"
+          ]
+        },
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Restricted</h3><p>These are internal departmental spending plans, accounting references and budget periods. No individual pay or personal records are described. Internal financial planning supports Restricted; neither the absence of names nor routine amounts establishes public-release permission.</p><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+      },
+      "source_sha256": "d4cda48fb74703f07760e03c8842ca897b0f1539581688abe80f72fcd5544f99",
+      "assessment": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Restricted",
+        "suggested_classification": "Restricted",
+        "minimum_handling_classification": "Restricted",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "These are internal departmental spending plans, accounting references and budget periods. No individual pay or personal records are described. Internal financial planning supports Restricted; neither the absence of names nor routine amounts establishes public-release permission.",
+        "suggestion_reasons": [
+          "These are internal departmental spending plans, accounting references and budget periods. No individual pay or personal records are described. Internal financial planning supports Restricted; neither the absence of names nor routine amounts establishes public-release permission."
+        ],
+        "columns": [
+          {
+            "column_name": "department",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_programme_information",
+            "rationale": "Internal department context for an organizational spending plan.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "cost_centre",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Internal accounting reference; no individual financial account is described.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "financial_year",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Budget-period context belongs to the internal planning record.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "planned_budget",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_budget",
+            "rationale": "Departmental planned spending is internal financial information, not individual remuneration.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false
+      }
+    },
+    "staff-directory": {
+      "preview": {
+        "profile": {
+          "profile": [
+            {
+              "column_name": "staff_number",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "EMP001",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "EMP003"
+            },
+            {
+              "column_name": "display_name",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "Alex Example",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "Sam Demo"
+            },
+            {
+              "column_name": "work_email",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "alex@example.org",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "sam@example.org"
+            },
+            {
+              "column_name": "office_phone",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "+1 202 555 0101",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "+1 202 555 0103"
+            }
+          ],
+          "profile_scope": "full_table"
+        },
+        "columns": [
+          {
+            "column_name": "staff_number",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "display_name",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "work_email",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "office_phone",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          }
+        ],
+        "definitions": {},
+        "exampleRows": [
+          [
+            "EMP001",
+            "Alex Example",
+            "alex@example.org",
+            "+1 202 555 0101"
+          ],
+          [
+            "EMP002",
+            "Morgan Sample",
+            "morgan@example.org",
+            "+1 202 555 0102"
+          ],
+          [
+            "EMP003",
+            "Sam Demo",
+            "sam@example.org",
+            "+1 202 555 0103"
+          ]
+        ],
+        "columnOnly": false
+      },
+      "rendered": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Restricted",
+        "suggested_classification": "Restricted",
+        "minimum_handling_classification": "Restricted",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "The supplied purpose is an internal directory of business contacts. Work-use names, addresses and phone numbers do not become sensitive personal contact records merely because their formats identify people. Staff references remain linkable, but this scenario explicitly excludes sensitive linkage; Restricted fits the stated internal use.",
+        "suggestion_reasons": [
+          "The supplied purpose is an internal directory of business contacts. Work-use names, addresses and phone numbers do not become sensitive personal contact records merely because their formats identify people. Staff references remain linkable, but this scenario explicitly excludes sensitive linkage; Restricted fits the stated internal use."
+        ],
+        "columns": [
+          {
+            "column_name": "staff_number",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "institutional_identifier",
+            "rationale": "Internal staff identifier can link to other systems; no sensitive linked fact is supplied here.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "display_name",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "business_contact",
+            "rationale": "Business directory name used for internal contact, with no private attribute described.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "work_email",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "business_contact",
+            "rationale": "Explicitly a work contact address, rather than an assumed personal email address.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "office_phone",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "business_contact",
+            "rationale": "Explicitly an office contact number for the internal business directory.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false,
+        "profile_presentation": {
+          "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
+          "headers": [
+            "Column",
+            "Illustrative classification",
+            "Assessment reason",
+            "Type",
+            "Rows",
+            "Non-null",
+            "Nulls",
+            "Null %",
+            "Distinct",
+            "Distinct % (all rows)",
+            "Mean",
+            "Std. deviation",
+            "Minimum",
+            "25th percentile",
+            "Median",
+            "75th percentile",
+            "Maximum"
+          ],
+          "rows": [
+            [
+              "staff_number",
+              "Restricted",
+              "Internal staff identifier can link to other systems; no sensitive linked fact is supplied here.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "EMP001",
+              "—",
+              "—",
+              "—",
+              "EMP003"
+            ],
+            [
+              "display_name",
+              "Restricted",
+              "Business directory name used for internal contact, with no private attribute described.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "Alex Example",
+              "—",
+              "—",
+              "—",
+              "Sam Demo"
+            ],
+            [
+              "work_email",
+              "Restricted",
+              "Explicitly a work contact address, rather than an assumed personal email address.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "alex@example.org",
+              "—",
+              "—",
+              "—",
+              "sam@example.org"
+            ],
+            [
+              "office_phone",
+              "Restricted",
+              "Explicitly an office contact number for the internal business directory.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "+1 202 555 0101",
+              "—",
+              "—",
+              "—",
+              "+1 202 555 0103"
+            ]
+          ],
+          "column_names": [
+            "staff_number",
+            "display_name",
+            "work_email",
+            "office_phone"
+          ]
+        },
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Restricted</h3><p>The supplied purpose is an internal directory of business contacts. Work-use names, addresses and phone numbers do not become sensitive personal contact records merely because their formats identify people. Staff references remain linkable, but this scenario explicitly excludes sensitive linkage; Restricted fits the stated internal use.</p><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+      },
+      "source_sha256": "566be81986c8b706d9e4d6aaa198de4f4427a49e75f272d88e0a70629ec1c09e",
+      "assessment": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Restricted",
+        "suggested_classification": "Restricted",
+        "minimum_handling_classification": "Restricted",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "The supplied purpose is an internal directory of business contacts. Work-use names, addresses and phone numbers do not become sensitive personal contact records merely because their formats identify people. Staff references remain linkable, but this scenario explicitly excludes sensitive linkage; Restricted fits the stated internal use.",
+        "suggestion_reasons": [
+          "The supplied purpose is an internal directory of business contacts. Work-use names, addresses and phone numbers do not become sensitive personal contact records merely because their formats identify people. Staff references remain linkable, but this scenario explicitly excludes sensitive linkage; Restricted fits the stated internal use."
+        ],
+        "columns": [
+          {
+            "column_name": "staff_number",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "institutional_identifier",
+            "rationale": "Internal staff identifier can link to other systems; no sensitive linked fact is supplied here.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "display_name",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "business_contact",
+            "rationale": "Business directory name used for internal contact, with no private attribute described.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "work_email",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "business_contact",
+            "rationale": "Explicitly a work contact address, rather than an assumed personal email address.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "office_phone",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "business_contact",
+            "rationale": "Explicitly an office contact number for the internal business directory.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false
+      }
+    },
+    "employee-payroll": {
+      "preview": {
+        "profile": {
+          "profile": [
+            {
+              "column_name": "employee_number",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "EMP001",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "EMP003"
+            },
+            {
+              "column_name": "employee_name",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "Alex Example",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "Sam Demo"
+            },
+            {
+              "column_name": "monthly_salary",
+              "data_type": "bigint",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": 4666.666666666667,
+              "stddev_value": 450.92497528228944,
+              "min_value": "4200",
+              "percentile_25_value": 4450.0,
+              "median_value": 4700.0,
+              "percentile_75_value": 4900.0,
+              "max_value": "5100"
+            },
+            {
+              "column_name": "bank_account",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "DEMO-ACCOUNT-001",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "DEMO-ACCOUNT-003"
+            }
+          ],
+          "profile_scope": "full_table"
+        },
+        "columns": [
+          {
+            "column_name": "employee_number",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "employee_name",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "monthly_salary",
+            "data_type": "bigint",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "bank_account",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          }
+        ],
+        "definitions": {},
+        "exampleRows": [
+          [
+            "EMP001",
+            "Alex Example",
+            "4200",
+            "DEMO-ACCOUNT-001"
+          ],
+          [
+            "EMP002",
+            "Morgan Sample",
+            "5100",
+            "DEMO-ACCOUNT-002"
+          ],
+          [
+            "EMP003",
+            "Sam Demo",
+            "4700",
+            "DEMO-ACCOUNT-003"
+          ]
+        ],
+        "columnOnly": false
+      },
+      "rendered": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Confidential",
+        "suggested_classification": "Confidential",
+        "minimum_handling_classification": "Confidential",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "Each row explicitly links an identified employee to individual pay and a personal bank reference. Disclosure would reveal attributable financial information. Confidential is driven by that declared meaning and actual row linkage, rather than a payroll keyword or account-like format alone.",
+        "suggestion_reasons": [
+          "Each row explicitly links an identified employee to individual pay and a personal bank reference. Disclosure would reveal attributable financial information. Confidential is driven by that declared meaning and actual row linkage, rather than a payroll keyword or account-like format alone."
+        ],
+        "columns": [
+          {
+            "column_name": "employee_number",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "institutional_identifier",
+            "rationale": "Employee reference identifies a person; the linked payroll dataset requires Confidential protection.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "employee_name",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "personal_identifier",
+            "rationale": "Employee name is identifying context; Confidential is required for the linked financial record.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "monthly_salary",
+            "classification": "Confidential",
+            "suggested_classification": "Confidential",
+            "minimum_handling_classification": "Confidential",
+            "approved_classification": null,
+            "category": "payroll",
+            "rationale": "The description establishes individual employee remuneration linked to that employee.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "bank_account",
+            "classification": "Confidential",
+            "suggested_classification": "Confidential",
+            "minimum_handling_classification": "Confidential",
+            "approved_classification": null,
+            "category": "employee_bank_account",
+            "rationale": "The reference belongs to an employee bank account, not merely an organizational vendor account.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false,
+        "profile_presentation": {
+          "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
+          "headers": [
+            "Column",
+            "Illustrative classification",
+            "Assessment reason",
+            "Type",
+            "Rows",
+            "Non-null",
+            "Nulls",
+            "Null %",
+            "Distinct",
+            "Distinct % (all rows)",
+            "Mean",
+            "Std. deviation",
+            "Minimum",
+            "25th percentile",
+            "Median",
+            "75th percentile",
+            "Maximum"
+          ],
+          "rows": [
+            [
+              "employee_number",
+              "Restricted",
+              "Employee reference identifies a person; the linked payroll dataset requires Confidential protection.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "EMP001",
+              "—",
+              "—",
+              "—",
+              "EMP003"
+            ],
+            [
+              "employee_name",
+              "Restricted",
+              "Employee name is identifying context; Confidential is required for the linked financial record.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "Alex Example",
+              "—",
+              "—",
+              "—",
+              "Sam Demo"
+            ],
+            [
+              "monthly_salary",
+              "Confidential",
+              "The description establishes individual employee remuneration linked to that employee.",
+              "bigint",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "4,667",
+              "450.9",
+              "4200",
+              "4,450",
+              "4,700",
+              "4,900",
+              "5100"
+            ],
+            [
+              "bank_account",
+              "Confidential",
+              "The reference belongs to an employee bank account, not merely an organizational vendor account.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "DEMO-ACCOUNT-001",
+              "—",
+              "—",
+              "—",
+              "DEMO-ACCOUNT-003"
+            ]
+          ],
+          "column_names": [
+            "employee_number",
+            "employee_name",
+            "monthly_salary",
+            "bank_account"
+          ]
+        },
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Confidential</h3><p>Each row explicitly links an identified employee to individual pay and a personal bank reference. Disclosure would reveal attributable financial information. Confidential is driven by that declared meaning and actual row linkage, rather than a payroll keyword or account-like format alone.</p><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+      },
+      "source_sha256": "5e9f697efb0769005bd7b8fc22cb7fb5dcaaf154d267273714e6d550fdec5c21",
+      "assessment": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Confidential",
+        "suggested_classification": "Confidential",
+        "minimum_handling_classification": "Confidential",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "Each row explicitly links an identified employee to individual pay and a personal bank reference. Disclosure would reveal attributable financial information. Confidential is driven by that declared meaning and actual row linkage, rather than a payroll keyword or account-like format alone.",
+        "suggestion_reasons": [
+          "Each row explicitly links an identified employee to individual pay and a personal bank reference. Disclosure would reveal attributable financial information. Confidential is driven by that declared meaning and actual row linkage, rather than a payroll keyword or account-like format alone."
+        ],
+        "columns": [
+          {
+            "column_name": "employee_number",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "institutional_identifier",
+            "rationale": "Employee reference identifies a person; the linked payroll dataset requires Confidential protection.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "employee_name",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "personal_identifier",
+            "rationale": "Employee name is identifying context; Confidential is required for the linked financial record.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "monthly_salary",
+            "classification": "Confidential",
+            "suggested_classification": "Confidential",
+            "minimum_handling_classification": "Confidential",
+            "approved_classification": null,
+            "category": "payroll",
+            "rationale": "The description establishes individual employee remuneration linked to that employee.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "bank_account",
+            "classification": "Confidential",
+            "suggested_classification": "Confidential",
+            "minimum_handling_classification": "Confidential",
+            "approved_classification": null,
+            "category": "employee_bank_account",
+            "rationale": "The reference belongs to an employee bank account, not merely an organizational vendor account.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false
+      }
+    },
+    "customer-orders": {
+      "preview": {
+        "profile": {
+          "profile": [
+            {
+              "column_name": "order_id",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "ORD001",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "ORD003"
+            },
+            {
+              "column_name": "customer_email",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "customer.one@example.org",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "customer.two@example.org"
+            },
+            {
+              "column_name": "shipping_postcode",
+              "data_type": "bigint",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 2,
+              "distinct_percent": 66.667,
+              "mean_value": 10001.333333333334,
+              "stddev_value": 0.5773502691896257,
+              "min_value": "10001",
+              "percentile_25_value": 10001.0,
+              "median_value": 10001.0,
+              "percentile_75_value": 10001.5,
+              "max_value": "10002"
+            },
+            {
+              "column_name": "order_total",
+              "data_type": "double",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": 85.13333333333333,
+              "stddev_value": 35.05143839178834,
+              "min_value": "49.9",
+              "percentile_25_value": 67.7,
+              "median_value": 85.5,
+              "percentile_75_value": 102.75,
+              "max_value": "120.0"
+            }
+          ],
+          "profile_scope": "full_table"
+        },
+        "columns": [
+          {
+            "column_name": "order_id",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "customer_email",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "shipping_postcode",
+            "data_type": "bigint",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 2
+          },
+          {
+            "column_name": "order_total",
+            "data_type": "double",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          }
+        ],
+        "definitions": {},
+        "exampleRows": [
+          [
+            "ORD001",
+            "customer.one@example.org",
+            "10001",
+            "85.5"
+          ],
+          [
+            "ORD002",
+            "customer.two@example.org",
+            "10002",
+            "120"
+          ],
+          [
+            "ORD003",
+            "customer.three@example.org",
+            "10001",
+            "49.9"
+          ]
+        ],
+        "columnOnly": false
+      },
+      "rendered": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Confidential",
+        "suggested_classification": "Confidential",
+        "minimum_handling_classification": "Confidential",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "The scenario describes order records combining personal customer contact details, delivery area and purchase amount. This can disclose a person's purchasing activity and approximate location. Confidential protects that personal commercial context; an individual postcode or amount alone would not establish the same conclusion.",
+        "suggestion_reasons": [
+          "The scenario describes order records combining personal customer contact details, delivery area and purchase amount. This can disclose a person's purchasing activity and approximate location. Confidential protects that personal commercial context; an individual postcode or amount alone would not establish the same conclusion."
+        ],
+        "columns": [
+          {
+            "column_name": "order_id",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Internal order identifier; sensitivity increases when linked to the customer record.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "customer_email",
+            "classification": "Confidential",
+            "suggested_classification": "Confidential",
+            "minimum_handling_classification": "Confidential",
+            "approved_classification": null,
+            "category": "personal_contact",
+            "rationale": "Explicitly a personal customer contact address in an order record.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "shipping_postcode",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "quasi_identifier",
+            "rationale": "Delivery area is an indirect identifier; linkage to personal contacts increases dataset risk.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "order_total",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Order amount alone is internal commercial information; the identified order record is Confidential.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false,
+        "profile_presentation": {
+          "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
+          "headers": [
+            "Column",
+            "Illustrative classification",
+            "Assessment reason",
+            "Type",
+            "Rows",
+            "Non-null",
+            "Nulls",
+            "Null %",
+            "Distinct",
+            "Distinct % (all rows)",
+            "Mean",
+            "Std. deviation",
+            "Minimum",
+            "25th percentile",
+            "Median",
+            "75th percentile",
+            "Maximum"
+          ],
+          "rows": [
+            [
+              "order_id",
+              "Restricted",
+              "Internal order identifier; sensitivity increases when linked to the customer record.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "ORD001",
+              "—",
+              "—",
+              "—",
+              "ORD003"
+            ],
+            [
+              "customer_email",
+              "Confidential",
+              "Explicitly a personal customer contact address in an order record.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "customer.one@example.org",
+              "—",
+              "—",
+              "—",
+              "customer.two@example.org"
+            ],
+            [
+              "shipping_postcode",
+              "Restricted",
+              "Delivery area is an indirect identifier; linkage to personal contacts increases dataset risk.",
+              "bigint",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "2",
+              "66.67%",
+              "1e+04",
+              "0.5774",
+              "10001",
+              "1e+04",
+              "1e+04",
+              "1e+04",
+              "10002"
+            ],
+            [
+              "order_total",
+              "Restricted",
+              "Order amount alone is internal commercial information; the identified order record is Confidential.",
+              "double",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "85.13",
+              "35.05",
+              "49.9",
+              "67.7",
+              "85.5",
+              "102.8",
+              "120.0"
+            ]
+          ],
+          "column_names": [
+            "order_id",
+            "customer_email",
+            "shipping_postcode",
+            "order_total"
+          ]
+        },
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Confidential</h3><p>The scenario describes order records combining personal customer contact details, delivery area and purchase amount. This can disclose a person&#x27;s purchasing activity and approximate location. Confidential protects that personal commercial context; an individual postcode or amount alone would not establish the same conclusion.</p><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+      },
+      "source_sha256": "c7ea8e97183054b181fe3bb69edbf32b77b5efe75c4014024c736a8d73a00c5a",
+      "assessment": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Confidential",
+        "suggested_classification": "Confidential",
+        "minimum_handling_classification": "Confidential",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "The scenario describes order records combining personal customer contact details, delivery area and purchase amount. This can disclose a person's purchasing activity and approximate location. Confidential protects that personal commercial context; an individual postcode or amount alone would not establish the same conclusion.",
+        "suggestion_reasons": [
+          "The scenario describes order records combining personal customer contact details, delivery area and purchase amount. This can disclose a person's purchasing activity and approximate location. Confidential protects that personal commercial context; an individual postcode or amount alone would not establish the same conclusion."
+        ],
+        "columns": [
+          {
+            "column_name": "order_id",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Internal order identifier; sensitivity increases when linked to the customer record.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "customer_email",
+            "classification": "Confidential",
+            "suggested_classification": "Confidential",
+            "minimum_handling_classification": "Confidential",
+            "approved_classification": null,
+            "category": "personal_contact",
+            "rationale": "Explicitly a personal customer contact address in an order record.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "shipping_postcode",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "quasi_identifier",
+            "rationale": "Delivery area is an indirect identifier; linkage to personal contacts increases dataset risk.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "order_total",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Order amount alone is internal commercial information; the identified order record is Confidential.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false
+      }
+    },
+    "payment-transactions": {
+      "preview": {
+        "profile": {
+          "profile": [
+            {
+              "column_name": "transaction_id",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "TX001",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "TX003"
+            },
+            {
+              "column_name": "processed_date",
+              "data_type": "date",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 2,
+              "distinct_percent": 66.667,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "2027-01-05",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "2027-01-06"
+            },
+            {
+              "column_name": "amount",
+              "data_type": "double",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": 85.13333333333333,
+              "stddev_value": 35.05143839178834,
+              "min_value": "49.9",
+              "percentile_25_value": 67.7,
+              "median_value": 85.5,
+              "percentile_75_value": 102.75,
+              "max_value": "120.0"
+            },
+            {
+              "column_name": "payment_reference",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "4111111111111111",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "INVOICE-DEMO-003"
+            }
+          ],
+          "profile_scope": "full_table"
+        },
+        "columns": [
+          {
+            "column_name": "transaction_id",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "processed_date",
+            "data_type": "date",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 2
+          },
+          {
+            "column_name": "amount",
+            "data_type": "double",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "payment_reference",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          }
+        ],
+        "definitions": {},
+        "exampleRows": [
+          [
+            "TX001",
+            "2027-01-05",
+            "85.5",
+            "4111111111111111"
+          ],
+          [
+            "TX002",
+            "2027-01-05",
+            "120",
+            "INVOICE-DEMO-002"
+          ],
+          [
+            "TX003",
+            "2027-01-06",
+            "49.9",
+            "INVOICE-DEMO-003"
+          ]
+        ],
+        "columnOnly": false
+      },
+      "rendered": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": null,
+        "suggested_classification": "Confidential",
+        "minimum_handling_classification": "Confidential",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "The known fields describe internal transactions. The payment-reference field has unconfirmed business meaning and mixes invoice-like references with a synthetic card test value. A format match does not prove real payment credentials. Use Confidential as a precautionary recommendation until the field's permitted contents are confirmed; this is an explicit uncertainty, not a fabricated definitive finding.",
+        "suggestion_reasons": [
+          "The known fields describe internal transactions. The payment-reference field has unconfirmed business meaning and mixes invoice-like references with a synthetic card test value. A format match does not prove real payment credentials. Use Confidential as a precautionary recommendation until the field's permitted contents are confirmed; this is an explicit uncertainty, not a fabricated definitive finding."
+        ],
+        "columns": [
+          {
+            "column_name": "transaction_id",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Internal transaction reference; no personal identity is established by this field alone.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "processed_date",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Internal processing date; it adds transaction context but does not itself establish sensitive identity.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "amount",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Internal transaction amount; no individual remuneration or personal account is established.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "payment_reference",
+            "classification": null,
+            "suggested_classification": "Confidential",
+            "minimum_handling_classification": "Confidential",
+            "approved_classification": null,
+            "category": null,
+            "rationale": "Precautionary Confidential handling: confirm whether this field may contain real payment credentials. A synthetic card test pattern is not proof.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [
+          "Does payment_reference permit real card or account credentials, or only non-sensitive invoice identifiers?"
+        ],
+        "governance_approval": false,
+        "profile_presentation": {
+          "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
+          "headers": [
+            "Column",
+            "Illustrative classification",
+            "Assessment reason",
+            "Type",
+            "Rows",
+            "Non-null",
+            "Nulls",
+            "Null %",
+            "Distinct",
+            "Distinct % (all rows)",
+            "Mean",
+            "Std. deviation",
+            "Minimum",
+            "25th percentile",
+            "Median",
+            "75th percentile",
+            "Maximum"
+          ],
+          "rows": [
+            [
+              "transaction_id",
+              "Restricted",
+              "Internal transaction reference; no personal identity is established by this field alone.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "TX001",
+              "—",
+              "—",
+              "—",
+              "TX003"
+            ],
+            [
+              "processed_date",
+              "Restricted",
+              "Internal processing date; it adds transaction context but does not itself establish sensitive identity.",
+              "date",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "2",
+              "66.67%",
+              "—",
+              "—",
+              "2027-01-05",
+              "—",
+              "—",
+              "—",
+              "2027-01-06"
+            ],
+            [
+              "amount",
+              "Restricted",
+              "Internal transaction amount; no individual remuneration or personal account is established.",
+              "double",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "85.13",
+              "35.05",
+              "49.9",
+              "67.7",
+              "85.5",
+              "102.8",
+              "120.0"
+            ],
+            [
+              "payment_reference",
+              "Confidential (precautionary)",
+              "Precautionary Confidential handling: confirm whether this field may contain real payment credentials. A synthetic card t",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "4111111111111111",
+              "—",
+              "—",
+              "—",
+              "INVOICE-DEMO-003"
+            ]
+          ],
+          "column_names": [
+            "transaction_id",
+            "processed_date",
+            "amount",
+            "payment_reference"
+          ]
+        },
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Confidential (precautionary)</h3><p>The known fields describe internal transactions. The payment-reference field has unconfirmed business meaning and mixes invoice-like references with a synthetic card test value. A format match does not prove real payment credentials. Use Confidential as a precautionary recommendation until the field&#x27;s permitted contents are confirmed; this is an explicit uncertainty, not a fabricated definitive finding.</p><ul><li>Does payment_reference permit real card or account credentials, or only non-sensitive invoice identifiers?</li></ul><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+      },
+      "source_sha256": "a83f76f94f4c468d8013a169fc33fed31ae4bf17aba89b9030acb43f6197bb9f",
+      "assessment": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": null,
+        "suggested_classification": "Confidential",
+        "minimum_handling_classification": "Confidential",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "The known fields describe internal transactions. The payment-reference field has unconfirmed business meaning and mixes invoice-like references with a synthetic card test value. A format match does not prove real payment credentials. Use Confidential as a precautionary recommendation until the field's permitted contents are confirmed; this is an explicit uncertainty, not a fabricated definitive finding.",
+        "suggestion_reasons": [
+          "The known fields describe internal transactions. The payment-reference field has unconfirmed business meaning and mixes invoice-like references with a synthetic card test value. A format match does not prove real payment credentials. Use Confidential as a precautionary recommendation until the field's permitted contents are confirmed; this is an explicit uncertainty, not a fabricated definitive finding."
+        ],
+        "columns": [
+          {
+            "column_name": "transaction_id",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Internal transaction reference; no personal identity is established by this field alone.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "processed_date",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Internal processing date; it adds transaction context but does not itself establish sensitive identity.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "amount",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_financial_record",
+            "rationale": "Internal transaction amount; no individual remuneration or personal account is established.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "payment_reference",
+            "classification": null,
+            "suggested_classification": "Confidential",
+            "minimum_handling_classification": "Confidential",
+            "approved_classification": null,
+            "category": null,
+            "rationale": "Precautionary Confidential handling: confirm whether this field may contain real payment credentials. A synthetic card test pattern is not proof.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [
+          "Does payment_reference permit real card or account credentials, or only non-sensitive invoice identifiers?"
+        ],
+        "governance_approval": false
+      }
+    },
+    "wellbeing-survey": {
+      "preview": {
+        "profile": {
+          "profile": [
+            {
+              "column_name": "response_id",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "RESP001",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "RESP003"
+            },
+            {
+              "column_name": "department",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 2,
+              "distinct_percent": 66.667,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "Finance",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "Operations"
+            },
+            {
+              "column_name": "age_band",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 2,
+              "distinct_percent": 66.667,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "30–39",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "40–49"
+            },
+            {
+              "column_name": "health_notes",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "Reports recurring back pain",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "Requests wellbeing follow-up"
+            }
+          ],
+          "profile_scope": "full_table"
+        },
+        "columns": [
+          {
+            "column_name": "response_id",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "department",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 2
+          },
+          {
+            "column_name": "age_band",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 2
+          },
+          {
+            "column_name": "health_notes",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          }
+        ],
+        "definitions": {},
+        "exampleRows": [
+          [
+            "RESP001",
+            "Operations",
+            "30–39",
+            "Requests ergonomic support"
+          ],
+          [
+            "RESP002",
+            "Finance",
+            "40–49",
+            "Reports recurring back pain"
+          ],
+          [
+            "RESP003",
+            "Operations",
+            "30–39",
+            "Requests wellbeing follow-up"
+          ]
+        ],
+        "columnOnly": false
+      },
+      "rendered": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Confidential",
+        "suggested_classification": "Confidential",
+        "minimum_handling_classification": "Confidential",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "The descriptions establish individual health-related responses. Department and age band create plausible linkage opportunities, while population group sizes and reidentification risk remain unverified. Removing names does not establish anonymity. Confidential protects the health records without claiming that the small synthetic sample proves real-world identifiability.",
+        "suggestion_reasons": [
+          "The descriptions establish individual health-related responses. Department and age band create plausible linkage opportunities, while population group sizes and reidentification risk remain unverified. Removing names does not establish anonymity. Confidential protects the health records without claiming that the small synthetic sample proves real-world identifiability."
+        ],
+        "columns": [
+          {
+            "column_name": "response_id",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "institutional_identifier",
+            "rationale": "Response identifier may enable linkage; its existence does not establish anonymity.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "department",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "quasi_identifier",
+            "rationale": "Department is an indirect identifier that may narrow a respondent's identity in combination.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "age_band",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "quasi_identifier",
+            "rationale": "Age range is an indirect identifier; no safe population group size has been verified.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "health_notes",
+            "classification": "Confidential",
+            "suggested_classification": "Confidential",
+            "minimum_handling_classification": "Confidential",
+            "approved_classification": null,
+            "category": "health_record",
+            "rationale": "Explicitly an individual health-related response, even though direct names are absent.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [
+          "For any real release, confirm population group sizes, access to linkage information and intended audience."
+        ],
+        "governance_approval": false,
+        "profile_presentation": {
+          "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
+          "headers": [
+            "Column",
+            "Illustrative classification",
+            "Assessment reason",
+            "Type",
+            "Rows",
+            "Non-null",
+            "Nulls",
+            "Null %",
+            "Distinct",
+            "Distinct % (all rows)",
+            "Mean",
+            "Std. deviation",
+            "Minimum",
+            "25th percentile",
+            "Median",
+            "75th percentile",
+            "Maximum"
+          ],
+          "rows": [
+            [
+              "response_id",
+              "Restricted",
+              "Response identifier may enable linkage; its existence does not establish anonymity.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "RESP001",
+              "—",
+              "—",
+              "—",
+              "RESP003"
+            ],
+            [
+              "department",
+              "Restricted",
+              "Department is an indirect identifier that may narrow a respondent's identity in combination.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "2",
+              "66.67%",
+              "—",
+              "—",
+              "Finance",
+              "—",
+              "—",
+              "—",
+              "Operations"
+            ],
+            [
+              "age_band",
+              "Restricted",
+              "Age range is an indirect identifier; no safe population group size has been verified.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "2",
+              "66.67%",
+              "—",
+              "—",
+              "30–39",
+              "—",
+              "—",
+              "—",
+              "40–49"
+            ],
+            [
+              "health_notes",
+              "Confidential",
+              "Explicitly an individual health-related response, even though direct names are absent.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "Reports recurring back pain",
+              "—",
+              "—",
+              "—",
+              "Requests wellbeing follow-up"
+            ]
+          ],
+          "column_names": [
+            "response_id",
+            "department",
+            "age_band",
+            "health_notes"
+          ]
+        },
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Confidential</h3><p>The descriptions establish individual health-related responses. Department and age band create plausible linkage opportunities, while population group sizes and reidentification risk remain unverified. Removing names does not establish anonymity. Confidential protects the health records without claiming that the small synthetic sample proves real-world identifiability.</p><ul><li>For any real release, confirm population group sizes, access to linkage information and intended audience.</li></ul><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+      },
+      "source_sha256": "da7d27b9fe9ce8e8155643ef2a836b47529c5bf54b4e1d9a9030922c234e62e1",
+      "assessment": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Confidential",
+        "suggested_classification": "Confidential",
+        "minimum_handling_classification": "Confidential",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "The descriptions establish individual health-related responses. Department and age band create plausible linkage opportunities, while population group sizes and reidentification risk remain unverified. Removing names does not establish anonymity. Confidential protects the health records without claiming that the small synthetic sample proves real-world identifiability.",
+        "suggestion_reasons": [
+          "The descriptions establish individual health-related responses. Department and age band create plausible linkage opportunities, while population group sizes and reidentification risk remain unverified. Removing names does not establish anonymity. Confidential protects the health records without claiming that the small synthetic sample proves real-world identifiability."
+        ],
+        "columns": [
+          {
+            "column_name": "response_id",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "institutional_identifier",
+            "rationale": "Response identifier may enable linkage; its existence does not establish anonymity.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "department",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "quasi_identifier",
+            "rationale": "Department is an indirect identifier that may narrow a respondent's identity in combination.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "age_band",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "quasi_identifier",
+            "rationale": "Age range is an indirect identifier; no safe population group size has been verified.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "health_notes",
+            "classification": "Confidential",
+            "suggested_classification": "Confidential",
+            "minimum_handling_classification": "Confidential",
+            "approved_classification": null,
+            "category": "health_record",
+            "rationale": "Explicitly an individual health-related response, even though direct names are absent.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [
+          "For any real release, confirm population group sizes, access to linkage information and intended audience."
+        ],
+        "governance_approval": false
+      }
+    },
+    "warehouse-inventory": {
+      "preview": {
+        "profile": {
+          "profile": [
+            {
+              "column_name": "sku",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "SKU001",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "SKU003"
+            },
+            {
+              "column_name": "warehouse",
+              "data_type": "string",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 2,
+              "distinct_percent": 66.667,
+              "mean_value": null,
+              "stddev_value": null,
+              "min_value": "North",
+              "percentile_25_value": null,
+              "median_value": null,
+              "percentile_75_value": null,
+              "max_value": "South"
+            },
+            {
+              "column_name": "quantity_on_hand",
+              "data_type": "bigint",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": 58.333333333333336,
+              "stddev_value": 56.19905100029122,
+              "min_value": "10",
+              "percentile_25_value": 27.5,
+              "median_value": 45.0,
+              "percentile_75_value": 82.5,
+              "max_value": "120"
+            },
+            {
+              "column_name": "reorder_point",
+              "data_type": "bigint",
+              "row_count": 3,
+              "non_null_count": 3,
+              "null_count": 0,
+              "null_percent": 0.0,
+              "distinct_count": 3,
+              "distinct_percent": 100.0,
+              "mean_value": 25,
+              "stddev_value": 5.0,
+              "min_value": "20",
+              "percentile_25_value": 22.5,
+              "median_value": 25.0,
+              "percentile_75_value": 27.5,
+              "max_value": "30"
+            }
+          ],
+          "profile_scope": "full_table"
+        },
+        "columns": [
+          {
+            "column_name": "sku",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "warehouse",
+            "data_type": "string",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 2
+          },
+          {
+            "column_name": "quantity_on_hand",
+            "data_type": "bigint",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          },
+          {
+            "column_name": "reorder_point",
+            "data_type": "bigint",
+            "row_count": 3,
+            "null_count": 0,
+            "distinct_count": 3
+          }
+        ],
+        "definitions": {},
+        "exampleRows": [
+          [
+            "SKU001",
+            "North",
+            "120",
+            "30"
+          ],
+          [
+            "SKU002",
+            "South",
+            "45",
+            "20"
+          ],
+          [
+            "SKU003",
+            "North",
+            "10",
+            "25"
+          ]
+        ],
+        "columnOnly": false
+      },
+      "rendered": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Restricted",
+        "suggested_classification": "Restricted",
+        "minimum_handling_classification": "Restricted",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "Stock quantities, storage-site references and reorder thresholds describe internal operational planning with no personal records. Restricted is appropriate for the stated internal audience. No supplied fact establishes a stronger security or confidentiality obligation, and absence of personal data does not authorize public release.",
+        "suggestion_reasons": [
+          "Stock quantities, storage-site references and reorder thresholds describe internal operational planning with no personal records. Restricted is appropriate for the stated internal audience. No supplied fact establishes a stronger security or confidentiality obligation, and absence of personal data does not authorize public release."
+        ],
+        "columns": [
+          {
+            "column_name": "sku",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_programme_information",
+            "rationale": "Internal product reference within an operational stock record.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "warehouse",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_programme_information",
+            "rationale": "Internal storage-site reference; no security-sensitive site detail is established.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "quantity_on_hand",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_programme_information",
+            "rationale": "Internal stock position can reveal operational capacity and availability.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "reorder_point",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_programme_information",
+            "rationale": "Internal replenishment setting reveals operational planning, rather than personal data.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false,
+        "profile_presentation": {
+          "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
+          "headers": [
+            "Column",
+            "Illustrative classification",
+            "Assessment reason",
+            "Type",
+            "Rows",
+            "Non-null",
+            "Nulls",
+            "Null %",
+            "Distinct",
+            "Distinct % (all rows)",
+            "Mean",
+            "Std. deviation",
+            "Minimum",
+            "25th percentile",
+            "Median",
+            "75th percentile",
+            "Maximum"
+          ],
+          "rows": [
+            [
+              "sku",
+              "Restricted",
+              "Internal product reference within an operational stock record.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "—",
+              "—",
+              "SKU001",
+              "—",
+              "—",
+              "—",
+              "SKU003"
+            ],
+            [
+              "warehouse",
+              "Restricted",
+              "Internal storage-site reference; no security-sensitive site detail is established.",
+              "string",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "2",
+              "66.67%",
+              "—",
+              "—",
+              "North",
+              "—",
+              "—",
+              "—",
+              "South"
+            ],
+            [
+              "quantity_on_hand",
+              "Restricted",
+              "Internal stock position can reveal operational capacity and availability.",
+              "bigint",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "58.33",
+              "56.2",
+              "10",
+              "27.5",
+              "45",
+              "82.5",
+              "120"
+            ],
+            [
+              "reorder_point",
+              "Restricted",
+              "Internal replenishment setting reveals operational planning, rather than personal data.",
+              "bigint",
+              "3",
+              "3",
+              "0",
+              "0.00%",
+              "3",
+              "100.00%",
+              "25",
+              "5",
+              "20",
+              "22.5",
+              "25",
+              "27.5",
+              "30"
+            ]
+          ],
+          "column_names": [
+            "sku",
+            "warehouse",
+            "quantity_on_hand",
+            "reorder_point"
+          ]
+        },
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Restricted</h3><p>Stock quantities, storage-site references and reorder thresholds describe internal operational planning with no personal records. Restricted is appropriate for the stated internal audience. No supplied fact establishes a stronger security or confidentiality obligation, and absence of personal data does not authorize public release.</p><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+      },
+      "source_sha256": "eacc98fa688d1106c73b9790359a9265aad4ec05a53e51d51bce2d36bad20a80",
+      "assessment": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "prepared_demo",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Restricted",
+        "suggested_classification": "Restricted",
+        "minimum_handling_classification": "Restricted",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "Stock quantities, storage-site references and reorder thresholds describe internal operational planning with no personal records. Restricted is appropriate for the stated internal audience. No supplied fact establishes a stronger security or confidentiality obligation, and absence of personal data does not authorize public release.",
+        "suggestion_reasons": [
+          "Stock quantities, storage-site references and reorder thresholds describe internal operational planning with no personal records. Restricted is appropriate for the stated internal audience. No supplied fact establishes a stronger security or confidentiality obligation, and absence of personal data does not authorize public release."
+        ],
+        "columns": [
+          {
+            "column_name": "sku",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_programme_information",
+            "rationale": "Internal product reference within an operational stock record.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "warehouse",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_programme_information",
+            "rationale": "Internal storage-site reference; no security-sensitive site detail is established.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "quantity_on_hand",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_programme_information",
+            "rationale": "Internal stock position can reveal operational capacity and availability.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          },
+          {
+            "column_name": "reorder_point",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "internal_programme_information",
+            "rationale": "Internal replenishment setting reveals operational planning, rather than personal data.",
+            "human_review_required": true,
+            "assessment_method": "saved_illustrative_ai_review"
+          }
+        ],
+        "dataset_findings": [],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false
+      }
+    }
+  }
+}

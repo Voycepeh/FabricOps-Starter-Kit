@@ -51,7 +51,9 @@ def test_defaults():
 def _runtime(monkeypatch, *, response="description", error=None, stats=None, failure=None):
     conf = Mock()
     aifunc = SimpleNamespace(default_conf=conf)
-    monkeypatch.setattr(module.importlib, "import_module", lambda name: aifunc)
+    original_import = module.importlib.import_module
+    monkeypatch.setattr(module.importlib, "import_module", lambda name, *a, **kw:
+        aifunc if name == "synapse.ml.spark.aifunc" else original_import(name, *a, **kw))
     result = Mock()
     result.persist.return_value = result
     result.collect.side_effect = failure
@@ -261,3 +263,53 @@ def test_ai_usage_schema_is_standalone_from_canonical_metadata():
     assert "AI_TOKEN_USAGE" not in metadata_table_schema_registry()
     schema = module._ai_usage_schema()
     assert {"usage_id", "input_tokens", "output_tokens", "_notebook_id"} <= set(schema.fieldNames())
+
+
+@pytest.mark.parametrize("outcome", ["succeeded", "provider_error", "execution_error"])
+def test_runtime_only_ai_requests_do_not_persist_usage(monkeypatch, outcome):
+    """An in-session review never writes telemetry, including when the provider fails."""
+    _, spark, result = _runtime(
+        monkeypatch, error="provider detail" if outcome == "provider_error" else None,
+        failure=RuntimeError("execution detail") if outcome == "execution_error" else None,
+    )
+    audit = Mock()
+    monkeypatch.setattr(module, "_persist_ai_usage", audit)
+    usage = []
+    if outcome == "succeeded":
+        assert module.invoke_fabric_ai("prompt", spark_session=spark, persist_usage=False, usage=usage) == "description"
+    else:
+        with pytest.raises(module.AIProviderError if outcome == "provider_error" else module.AIExecutionError):
+            module.invoke_fabric_ai("prompt", spark_session=spark, persist_usage=False, usage=usage)
+    audit.assert_not_called()
+    assert usage[0]["persistence_status"] == "in_session"
+    result.collect.assert_called_once()
+
+
+@pytest.mark.parametrize("outcome", ["succeeded", "provider_error", "execution_error"])
+def test_standalone_assessment_keeps_real_shared_provider_read_only(monkeypatch, outcome):
+    """Exercise the complete assessment/provider path and forbid every Metadata writer."""
+    from fabricops_kit import assess_data_sensitivity
+    import json
+
+    response = json.dumps({"columns": [{"ref": "c0", "classification": "Restricted", "personal": None,
+        "sensitive": None, "rationale": "Review the supplied business context."}],
+        "dataset_classification": "Restricted", "dataset_rationale": "Confirm the intended business use."})
+    _, spark, result = _runtime(monkeypatch, response=response,
+        error="provider detail" if outcome == "provider_error" else None,
+        failure=RuntimeError("execution detail") if outcome == "execution_error" else None)
+    write, audit = Mock(), Mock()
+    monkeypatch.setattr(module, "write_lakehouse_table", write)
+    monkeypatch.setattr(module, "_persist_ai_usage", audit)
+    monkeypatch.setattr(module, "assessment_contract_evidence", lambda *_: {})
+    monkeypatch.setattr(module, "assess_lineage_protection", lambda *_: {})
+    usage = []
+    assessment = assess_data_sensitivity({"profile_scope": "full_table", "profile": [
+        {"COLUMN_NAME": "value", "DATA_TYPE": "string"}]},
+        context={"scope_workspace_id": "test", "_spark_session": spark, "_assessment_ai_usage": usage,
+                 "config": SimpleNamespace(governance_config=GovernanceConfig(
+                     ai_enrichment={"enabled": True}, sensitivity_assessment={"ai_endpoint_approved": True}))})
+    write.assert_not_called()
+    audit.assert_not_called()
+    assert usage[0]["persistence_status"] == "in_session"
+    assert assessment["assessment_status"] == ("completed" if outcome == "succeeded" else "incomplete")
+    result.collect.assert_called_once()

@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1930" height="1048" viewBox="0 0 1930 1048" role="img" aria-label="FabricOps metadata relationship diagram">
-<rect width="1930" height="1048" fill="#FFFFFF"/>
-<rect x="17" y="16" width="1896" height="270" rx="9" fill="#F5F0FF" stroke="#BDA9FF" stroke-width="1.5"/>
-<rect x="17" y="303" width="1896" height="704" rx="9" fill="#EFF6FF" stroke="#A9C4FF" stroke-width="1.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1930" height="1278" viewBox="0 0 1930 1278" role="img" aria-label="FabricOps metadata relationship diagram">
+<rect width="1930" height="1278" fill="#FFFFFF"/>
+<rect x="17" y="16" width="1896" height="500" rx="9" fill="#F5F0FF" stroke="#BDA9FF" stroke-width="1.5"/>
+<rect x="17" y="533" width="1896" height="704" rx="9" fill="#EFF6FF" stroke="#A9C4FF" stroke-width="1.5"/>
 <text x="36" y="52" font-size="23" font-family="Segoe UI, Arial, sans-serif" font-weight="700" fill="#7C3AED">Governance policy and approval</text>
-<text x="36" y="1000" font-size="23" font-family="Segoe UI, Arial, sans-serif" font-weight="700" fill="#2563EB">Engineering records · Governance-owned metadata</text>
+<text x="36" y="1230" font-size="23" font-family="Segoe UI, Arial, sans-serif" font-weight="700" fill="#2563EB">Engineering records · Governance-owned metadata</text>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_steward/" target="_blank">
 <rect x="1205" y="78" width="300" height="175" rx="4" fill="white" stroke="#7C3AED" stroke-width="1.65"/>
 <path d="M1209 78H1501Q1505 78 1505 82V115H1205V82Q1205 78 1209 78Z" fill="#7C3AED"/>
@@ -29,40 +29,40 @@
 <title>Open metadata documentation: DATA_CONTRACT</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_guardrail_results/" target="_blank">
-<rect x="1205" y="423" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M1209 423H1501Q1505 423 1505 427V460H1205V427Q1205 423 1209 423Z" fill="#2563EB"/>
-<text x="1355" y="447" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">GUARDRAIL_RESULTS</text>
+<rect x="1205" y="653" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M1209 653H1501Q1505 653 1505 657V690H1205V657Q1205 653 1209 653Z" fill="#2563EB"/>
+<text x="1355" y="677" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">GUARDRAIL_RESULTS</text>
 <title>Open metadata documentation: GUARDRAIL_RESULTS</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_pipeline_run/" target="_blank">
-<rect x="815" y="423" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M819 423H1111Q1115 423 1115 427V460H815V427Q815 423 819 423Z" fill="#2563EB"/>
-<text x="965" y="447" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">PIPELINE_RUN</text>
+<rect x="815" y="653" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M819 653H1111Q1115 653 1115 657V690H815V657Q815 653 819 653Z" fill="#2563EB"/>
+<text x="965" y="677" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">PIPELINE_RUN</text>
 <title>Open metadata documentation: PIPELINE_RUN</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_catalogue/" target="_blank">
-<rect x="425" y="423" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M429 423H721Q725 423 725 427V460H425V427Q425 423 429 423Z" fill="#2563EB"/>
-<text x="575" y="447" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_CATALOGUE</text>
+<rect x="425" y="653" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M429 653H721Q725 653 725 657V690H425V657Q425 653 429 653Z" fill="#2563EB"/>
+<text x="575" y="677" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_CATALOGUE</text>
 <title>Open metadata documentation: DATA_CATALOGUE</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_profiled_frequency/" target="_blank">
-<rect x="425" y="735" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M429 735H721Q725 735 725 739V772H425V739Q425 735 429 735Z" fill="#2563EB"/>
-<text x="575" y="759" text-anchor="middle" font-size="13.1" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_PROFILED_FREQUENCY</text>
+<rect x="425" y="965" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M429 965H721Q725 965 725 969V1002H425V969Q425 965 429 965Z" fill="#2563EB"/>
+<text x="575" y="989" text-anchor="middle" font-size="13.1" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_PROFILED_FREQUENCY</text>
 <title>Open metadata documentation: DATA_PROFILED_FREQUENCY</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_profiled/" target="_blank">
-<rect x="35" y="735" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M39 735H331Q335 735 335 739V772H35V739Q35 735 39 735Z" fill="#2563EB"/>
-<text x="185" y="759" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_PROFILED</text>
+<rect x="35" y="965" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M39 965H331Q335 965 335 969V1002H35V969Q35 965 39 965Z" fill="#2563EB"/>
+<text x="185" y="989" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_PROFILED</text>
 <title>Open metadata documentation: DATA_PROFILED</title>
 </a>
 
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_access/" target="_blank">
-<rect x="815" y="735" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M819 735H1111Q1115 735 1115 739V772H815V739Q815 735 819 735Z" fill="#2563EB"/>
-<text x="965" y="759" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_ACCESS</text>
+<rect x="815" y="965" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M819 965H1111Q1115 965 1115 969V1002H815V969Q815 965 819 965Z" fill="#2563EB"/>
+<text x="965" y="989" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_ACCESS</text>
 <title>Open metadata documentation: DATA_ACCESS</title>
 </a>
 
@@ -73,22 +73,28 @@
 <title>Open metadata documentation: PIPELINE_ACTIVATION</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_pipeline_registry/" target="_blank">
-<rect x="1595" y="423" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M1599 423H1891Q1895 423 1895 427V460H1595V427Q1595 423 1599 423Z" fill="#2563EB"/>
-<text x="1745" y="447" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">PIPELINE_REGISTRY</text>
+<rect x="1595" y="653" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M1599 653H1891Q1895 653 1895 657V690H1595V657Q1595 653 1599 653Z" fill="#2563EB"/>
+<text x="1745" y="677" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">PIPELINE_REGISTRY</text>
 <title>Open metadata documentation: PIPELINE_REGISTRY</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_lineage/" target="_blank">
-<rect x="1595" y="735" width="300" height="224" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M1599 735H1891Q1895 735 1895 739V772H1595V739Q1595 735 1599 735Z" fill="#2563EB"/>
-<text x="1745" y="759" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_LINEAGE</text>
+<rect x="1595" y="965" width="300" height="224" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M1599 965H1891Q1895 965 1895 969V1002H1595V969Q1595 965 1599 965Z" fill="#2563EB"/>
+<text x="1745" y="989" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_LINEAGE</text>
 <title>Open metadata documentation: DATA_LINEAGE</title>
 </a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_sample/" target="_blank">
-<rect x="1205" y="735" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
-<path d="M1209 735H1501Q1505 735 1505 739V772H1205V739Q1205 735 1209 735Z" fill="#2563EB"/>
-<text x="1355" y="759" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_SAMPLE</text>
+<rect x="1205" y="965" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M1209 965H1501Q1505 965 1505 969V1002H1205V969Q1205 965 1209 965Z" fill="#2563EB"/>
+<text x="1355" y="989" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_SAMPLE</text>
 <title>Open metadata documentation: DATA_SAMPLE</title>
 </a>
-<text x="35" y="1032" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">PK: primary key · FK: foreign key · Ref: Catalogue reference · Brackets group fields · Dotted: asset reference · Dashed: operation participation · Key references are application-level · Delta tables commit independently</text>
+<text x="35" y="1262" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">PK: primary key · FK: foreign key · Ref: Catalogue reference · Brackets group fields · Dotted: asset reference · Dashed: operation participation · Key references are application-level · Delta tables commit independently</text>
+<a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_sensitivity_feedback/" target="_blank">
+<rect x="1205" y="308" width="300" height="175" rx="4" fill="white" stroke="#7C3AED" stroke-width="1.65"/>
+<path d="M1209 308H1501Q1505 308 1505 312V345H1205V312Q1205 308 1209 308Z" fill="#7C3AED"/>
+<text x="1355" y="332" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">SENSITIVITY_FEEDBACK</text>
+<title>Open metadata documentation: SENSITIVITY_FEEDBACK</title>
+</a>
 </svg>

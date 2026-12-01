@@ -4,6 +4,7 @@
   // The physical table details are loaded from the generated, canonical
   // reference page only when selected. Logical/future entities remain explicit.
   const definitions = [
+    ["SENSITIVITY_FEEDBACK", "governance", ["review_id"], ["steward_id"], "metadata_sensitivity_feedback/"],
     ["DATA_STEWARD", "governance", ["steward_id"], [], "metadata_data_steward/"],
     ["DATA_AGREEMENT", "governance", ["agreement_id", "agreement_version"], ["provider_steward_id", "recipient_steward_id"], "metadata_data_agreement/"],
     ["DATA_CONTRACT", "governance", ["contract_id", "contract_version"], [], "metadata_data_contract/"],

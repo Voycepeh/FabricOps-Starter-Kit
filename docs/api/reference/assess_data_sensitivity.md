@@ -11,7 +11,7 @@ Explicitly assess an existing profile with the shared sensitivity skill.
 
 ## Usage notes
 
-Request AI-assisted sensitivity recommendations, or deterministic policy diagnostics, without profiling again.
+Request AI-assisted sensitivity recommendations, without profiling again.
 
 
 ## Example usage
@@ -20,7 +20,7 @@ Request AI-assisted sensitivity recommendations, or deterministic policy diagnos
 
 ```python
 profile = profile_table(dataframe=orders_df)
-assessment = assess_data_sensitivity(profile, use_ai=True)
+assessment = assess_data_sensitivity(profile)
 ```
 
 </div>
@@ -40,9 +40,11 @@ def assess_data_sensitivity(
     description=None,
     column_definitions=None,
     target_classification=None,
-    use_ai=True,
     sensitive_linkage=None,
-    ai_sample_values=False,
+    ai_sample_values: bool | None=None,
+    ai_model: str | None=None,
+    ai_reasoning_effort: str | None=None,
+    ai_verbosity: str | None=None,
     context=None,
 ):
 ```
@@ -61,11 +63,13 @@ Required describes the Python signature. An optional parameter may still be need
 | --- | --- | --- | --- | --- |
 | `profile_result` | `mapping` | Yes | `—` | A result from ``profile_table()`` or an orchestration ``profile_result``, or one canonical profile row. Supplied aggregate rows are reused. When only a governed asset reference is available, existing Metadata profiles may be read; missing profiles remain unavailable and are never regenerated. Statistical rows from profiling are detached from the source. Lazy Spark frequency DataFrames are excluded with a limitation to prevent source scans; detached frequency records supplied as lists may be reused. |
 | `description` | `str` | No | `None` | Business purpose of the dataset. Uses the applicable Contract description when omitted. Sharing descriptions with AI requires Governance permission. |
-| `column_definitions` | `mapping` | No | `None` | Column names mapped to descriptions or objects with ``description`` and ``category``. Categories describe meaning; only configured policy mappings establish deterministic classification requirements. |
+| `column_definitions` | `mapping` | No | `None` | Column names mapped to descriptions or objects with ``description`` and ``category``. Categories describe meaning. Published Governance requirements guide AI assessment; no local category matcher classifies data. |
 | `target_classification` | `str` | No | `None` | Configured label to check against the recommended protective handling. |
-| `use_ai` | `bool` | No | `True` | Request semantic assessment through the configured, approved Fabric AI endpoint. Unavailable, denied or invalid AI responses produce explicit ``ai_status`` and review findings; they never count as completed AI assessment. False returns deterministic policy diagnostics only. |
 | `sensitive_linkage` | `bool or None` | No | `None` | Whether columns describe the same identifiable people. None leaves this business fact unverified. Applies to dataset assessments only. |
-| `ai_sample_values` | `bool` | No | `False` | Include only an existing matching Metadata sample, with separate Governance permission for endpoint and value sharing. Requires use_ai. Never collects source rows. Names and descriptions respect the existing Governance sharing restrictions independently of this switch. |
+| `ai_sample_values` | `bool \| None` | No | `None` | Automatically include an existing matching Metadata sample when Governance approves endpoint and value sharing. True requires that permission explicitly; False opts out. Missing or stale samples are reported through ai_sample_status and ai_sample_reason. Samples are never collected from Engineering sources by this function. Names and descriptions retain their independent Governance sharing restrictions. |
+| `ai_model` | `str \| None` | No | `None` | Per-call Fabric AI deployment override, matching widget_data_contract: ``gpt-5-mini`` or ``gpt-5.1``. None keeps the configured model. |
+| `ai_reasoning_effort` | `str \| None` | No | `None` | Per-call reasoning override: ``minimal``, ``low``, ``medium`` or ``high``. None keeps the configured setting, as in widget_data_contract. |
+| `ai_verbosity` | `str \| None` | No | `None` | Per-call verbosity override: ``low``, ``medium`` or ``high``. None keeps the configured setting. These options never enable AI or grant endpoint, description or sample-sharing permission. |
 | `context` | `dict` | No | `None` | Existing FabricOps context and approved AI configuration. Uses the active notebook context when omitted. Metadata reads use its configured target. |
 
 </div>
@@ -78,23 +82,12 @@ Reuse a profile without another profiling scan:
 
 ```python
 profile = profile_table(store="Bronze", schema="demo", table_name="employees")
-assessment = assess_data_sensitivity(profile, use_ai=True)
+assessment = assess_data_sensitivity(profile)
 assessment["ai_status"]
 ```
 
 ```text
 'completed'
-```
-
-Run explicit policy diagnostics without AI:
-
-```python
-diagnostics = assess_data_sensitivity(profile, use_ai=False)
-diagnostics["assessment_mode"]
-```
-
-```text
-'policy_diagnostics'
 ```
 
 </div>
@@ -104,12 +97,12 @@ diagnostics["assessment_mode"]
 dict
     Structured column and dataset recommendations, explanations, review
     flags, approved classifications, minimum handling, scope and limitations.
-    ``assessment_mode`` distinguishes ``ai_assisted`` requests from
-    ``policy_diagnostics``. ``assessment_status`` is ``completed`` only when
-    the requested AI assessment completed, ``incomplete`` otherwise, or
-    ``diagnostics_only`` for deterministic diagnostics. Always inspect
+    ``assessment_mode`` is ``ai_only``. ``assessment_status`` is ``completed`` only when
+    the requested AI assessment completed, ``incomplete`` otherwise. Always inspect
     ``ai_status``, ``human_review_required`` and ``limitations`` before use.
-    Recommendations remain provisional and require Data Steward review.
+    ``ai_sample_status`` and ``ai_sample_reason`` report whether matching
+    Metadata samples were used. Recommendations remain provisional and
+    require Data Steward review.
 
 ## Raises / Errors
 
@@ -118,6 +111,24 @@ TypeError
 ValueError
     If switches, business context, profile identities or policy settings are
     invalid, or sample sharing lacks the required Governance permissions.
+
+## Notes
+
+<div class="reference-docstring-notes" markdown="1">
+
+The call automatically displays a dataset summary and a readable column
+table using the same presentation as profiling. Supplied statistics appear
+beside suggested classifications and reasons when available. When only
+Metadata references are supplied, the column table uses the returned
+recommendations without another display-only read. Incomplete AI requests are labelled explicitly. Preview tables show at most
+100 columns and 120 characters per text cell; the returned assessment remains
+complete. Display failures never rerun assessment or prevent its return.
+Review the recommendations and adjust the supplied descriptions or column
+definitions when needed. Applying a decision requires the separate, explicit
+Data Contract review and approval workflow; changing this returned dictionary
+does not change Metadata or an approved Contract.
+
+</div>
 
 ## Behavior and scope
 
@@ -128,6 +139,10 @@ skill and shared Governance engine. It never calls a profiler, scans an
 Engineering source, approves a Data Contract, or changes approved labels.
 Routine Read, Write and ``profile_table()`` only collect profile metrics;
 contract validation and protective treatments remain active in Engineering.
+Assessment results and AI usage stay in-session; this call writes no FabricOps
+Metadata and never stages or applies a Governance decision. AI settings follow
+published Data Contract authoring settings when present, otherwise notebook
+Governance configuration, with the same validated per-call overrides.
 
 </div>
 
@@ -138,9 +153,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/assess_data_sensitivity.py:10`
+`fabricops_kit/pipeline/assess_data_sensitivity.py:11`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L10-L130">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L149">View on GitHub</a>
 </div>
 
 

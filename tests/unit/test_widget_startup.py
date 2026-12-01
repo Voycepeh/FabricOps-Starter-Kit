@@ -27,6 +27,8 @@ def test_public_widget_displays_before_services_without_duplicate_reads(name, mo
     module = import_module("fabricops_kit.widgets." + name)
     config = framework_config() if name == "widget_data_contract" else agreement_config()
     reads = []
+    if name == "widget_data_steward":
+        monkeypatch.setattr(module, "stewardship_editor", lambda widgets, **_: {"container": widgets.HTML()})
 
     def read(label, result):
         def service(*args, **kwargs):

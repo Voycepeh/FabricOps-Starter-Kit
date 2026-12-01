@@ -1527,3 +1527,254 @@ def agreement_widget_settings(widgets, *, config, context, spark, kind):
     editor = governance_settings_editor(widgets, key=kind, context=context, spark=spark, defaults=defaults,
                                         current=current, publication=publication, validate=validate)
     return config, editor
+
+
+def stewardship_editor(widgets, *, context, spark):
+    """Compose Governance ownership and guidance controls inside Data Steward."""
+    from fabricops_kit.data_contract import shared as contracts
+    from fabricops_kit.config.shared import resolve_sensitivity_policy, sensitivity_policy_settings, publish_governance_settings
+    import json
+    state = {"publication": None, "registry": None, "proposal": None}
+    status = status_message(widgets)
+    config, workspace, runtime = config_shared.resolve_fabric_context(context=context)
+    domains = widgets.Dropdown(description="Domain", options=[("Select domain", "")])
+    domain_name = widgets.Text(description="Domain name")
+    stewards = list_data_stewards(config, workspace, spark_session=spark, missing_ok=True)
+    steward = widgets.Dropdown(description="Steward", options=[("Select steward", "")] + [
+        (row["steward_name"], row["steward_id"]) for row in stewards])
+    principals = widgets.Textarea(description="Fabric user IDs", placeholder="One authorised Fabric principal ID per line")
+    workspace_id = widgets.Text(description="Asset workspace")
+    table_id = widgets.Text(description="Table ID")
+    asset_type = widgets.Dropdown(description="Asset type", options=["TABLE", "FILE"])
+    rationale = widgets.Textarea(description="Ownership rationale", placeholder="Who benefits most and why should this domain be accountable?")
+    responsibilities = widgets.Textarea(description="Responsibilities", placeholder="Source contributions, responsibilities and continuing restrictions")
+    ownership = widgets.HTML()
+    agreements = widgets.Dropdown(description="Agreement", options=[("Select proposal", "")])
+    approval_steward = widgets.Dropdown(description="Approving steward", options=steward.options)
+    agreement_details = widgets.HTML()
+    agreement_confirm = widgets.Checkbox(description="I reviewed these contributions, responsibilities and final ownership", value=False)
+    requirement = widgets.Textarea(description="Lesson or feedback", placeholder="Describe the contextual correction to consider")
+    proposal = widgets.Textarea(description="Proposed guidance", layout=widgets.Layout(width="100%", height="240px"))
+    proposal_notes = widgets.HTML()
+    resolution = widgets.Textarea(description="Review rationale", placeholder="Explain conflict resolution and evaluation against the demo/teaching cases")
+    confirmed = widgets.Checkbox(description="I reviewed policy conflicts and evaluation cases", value=False)
+    policy, policy_publication = resolve_sensitivity_policy(config, context=context, spark=spark)
+    administrators = widgets.Textarea(description="Governance administrators", value="\n".join(state["registry"]["administrators"]) if state["registry"] else "", placeholder="One Fabric principal ID per line")
+    permissions = {name: widgets.Checkbox(value=policy.sensitivity_assessment[name], description=label)
+        for name, label in (("ai_endpoint_approved", "Approve Fabric AI endpoint for sensitivity assessment"),
+            ("ai_allow_descriptions", "Allow names, descriptions and review rationales to be sent to AI"),
+            ("ai_allow_value_samples", "Allow matching Metadata sample values to be sent to AI"))}
+    controls = {}
+
+    def button(name, label, callback):
+        control = widgets.Button(description=label, button_style="primary" if name in {"save_domain", "publish"} else "")
+        def run(_):
+            control.disabled = True
+            try:
+                callback()
+            except Exception as exc:
+                status.value = '<p role="alert">' + _html_escape(str(exc)) + '</p>'
+            finally:
+                control.disabled = False
+        control.on_click(run)
+        controls[name] = control
+        return control
+
+    def refresh():
+        registry, publication = contracts.stewardship_registry(context=context, spark_session=spark)
+        state.update(registry=registry, publication=publication)
+        administrators.value = "\n".join(registry["administrators"])
+        previous = domains.value
+        domains.options = [("Select domain", "")] + [(name, name) for name in sorted(registry["domains"])]
+        if previous in registry["domains"]:
+            domains.value = previous
+        agreements.options = [("Select proposal", "")] + [(f"{item['domain']}: {json.loads(key_asset)[1]} ({key})", key)
+            for key, item in registry["agreements"].items() if item["status"] == "proposed"
+            for key_asset in [contracts.stewardship_asset_key(item["asset"])]]
+        status.value = '<p role="status">Stewardship revision ' + str(publication["revision"] if publication else 0) + ' loaded.</p>'
+
+    def change(action, values):
+        result = contracts.publish_stewardship_change(action, values,
+            expected_revision=state["publication"]["revision"] if state["publication"] else 0,
+            context=context, spark_session=spark)
+        refresh()
+        status.value = '<p role="status">Saved stewardship revision ' + str(result["revision"]) + '.</p>'
+
+    def publish_policy():
+        contracts.publish_stewardship_change("policy", {"permissions": {name: field.value for name, field in permissions.items()},
+            "policy_revision": policy_publication.get("revision", 0)},
+            expected_revision=state["publication"]["revision"] if state["publication"] else 0,
+            context=context, spark_session=spark)
+        status.value = '<p role="status">AI sharing policy published. Reopen editors before further policy changes.</p>'
+
+    def asset():
+        return {"asset_workspace_id": workspace_id.value.strip(), "table_id": table_id.value.strip(), "asset_type": asset_type.value}
+
+    def inspect():
+        result = contracts.dataset_stewardship(asset(), context=context, spark_session=spark)
+        rows = ''.join('<tr>' + ''.join('<td>' + _html_escape(item.get(key) or '—') + '</td>'
+            for key in ("source_table_id", "source_column_name", "target_column_name", "dependency_type")) + '</tr>'
+            for item in result.get("contributions", []))
+        ownership.value = '<p><b>' + _html_escape(result["status"]) + '</b> · ' + _html_escape(result.get("steward_id") or result.get("reason") or '') + '</p>' + (
+            '<div style="overflow:auto"><table><thead><tr><th>Source table</th><th>Source column</th><th>Output column</th><th>Dependency</th></tr></thead><tbody>' + rows + '</tbody></table></div>' if rows else '')
+
+    def assign(action):
+        change(action, {"asset": asset(), "domain": domains.value, "rationale": rationale.value,
+                        "responsibilities": responsibilities.value})
+        inspect()
+
+    def suggest():
+        result = contracts.suggest_steward_guidance(domains.value, requirement.value, context=context, spark_session=spark)
+        state["proposal"] = {**result, "domain": domains.value}
+        proposal.value = json.dumps(result["items"], ensure_ascii=False, indent=2)
+        proposal_notes.value = '<p>' + _html_escape(result["summary"]) + '</p><ul>' + ''.join(
+            '<li>' + _html_escape(item) + '</li>' for item in result["conflicts"]) + '</ul>'
+        confirmed.value = False
+
+    def publish():
+        candidate = state["proposal"]
+        if not candidate or candidate["domain"] != domains.value:
+            raise ValueError("Ask AI to propose guidance for the selected domain first.")
+        if candidate["registry_revision"] != state["publication"]["revision"]:
+            raise ValueError("Registry changed; generate and review a fresh proposal.")
+        if not resolution.value.strip():
+            raise ValueError("Record how conflicts were resolved and which evaluation cases were reviewed.")
+        change("guidance", {"domain": domains.value, "items": json.loads(proposal.value),
+            "review_confirmed": confirmed.value, "review_rationale": resolution.value,
+            "review_ids": candidate["review_ids"]})
+        state["proposal"] = None
+
+    def show_agreement(change):
+        agreement_confirm.value = False
+        item = state["registry"]["agreements"].get(change["new"])
+        if not item:
+            agreement_details.value = ""
+            return
+        parties = ", ".join(item["required_stewards"])
+        approved = ", ".join(item["approvals"]) or "None yet"
+        details = "".join('<tr><td>' + _html_escape(row.get("source_table_id") or "Unknown") + '</td><td>'
+            + _html_escape(row.get("source_column_name") or "Table-level dependency") + '</td><td>'
+            + _html_escape(row.get("target_column_name") or "Unknown") + '</td></tr>' for row in item["contributions"])
+        agreement_details.value = '<p><b>Final accountable domain: ' + _html_escape(item["domain"]) + '</b><br>' + _html_escape(item["rationale"]) + '</p><p>Required stewards: ' + _html_escape(parties) + '<br>Approved: ' + _html_escape(approved) + '</p><p>' + _html_escape(item["responsibilities"]) + '</p><div style="overflow:auto"><table><thead><tr><th>Source table</th><th>Source column</th><th>Output column</th></tr></thead><tbody>' + details + '</tbody></table></div>'
+    agreements.observe(show_agreement, names="value")
+
+    def load_domain(change):
+        domain = change["new"]
+        if domain:
+            domain_name.value = domain
+            steward.value = state["registry"]["domains"][domain]
+            principals.value = '\n'.join(state["registry"]["memberships"].get(steward.value, []))
+        state["proposal"] = None
+        proposal.value = json.dumps(state["registry"]["guidance"].get(domain, {}).get("items", []), indent=2)
+        confirmed.value = False
+    domains.observe(load_domain, names="value")
+    refresh()
+    policy_editor = widgets.Accordion(children=[widgets.VBox([*permissions.values(), button("policy", "Publish AI sharing permissions", publish_policy), administrators, button("administrators", "Save Governance administrators", lambda: change("administrators", {"principals": administrators.value.splitlines()}))])], selected_index=None)
+    policy_editor.set_title(0, "Central Governance AI permissions")
+    domain_page = widgets.VBox([policy_editor, form_grid(widgets, [domain_name, steward, principals]),
+        button("save_domain", "Save domain and authorisation", lambda: change("domain", {"domain": domain_name.value, "steward_id": steward.value, "principals": principals.value.splitlines()}))])
+    ownership_page = widgets.VBox([form_grid(widgets, [workspace_id, table_id, asset_type]),
+        button("inspect", "Inspect lineage ownership", inspect), ownership,
+        form_grid(widgets, [rationale, responsibilities]),
+        action_row(widgets, [button("assign", "Assign accountable steward", lambda: assign("assign")),
+            button("propose", "Propose stewardship agreement", lambda: assign("propose_agreement"))]),
+        agreements, agreement_details, approval_steward, agreement_confirm,
+        button("approve", "Approve as selected steward", lambda: change("approve_agreement", {"agreement_id": agreements.value, "steward_id": approval_steward.value, "confirmed": agreement_confirm.value}))])
+    guidance_page = widgets.VBox([requirement, button("suggest", "Suggest guidance improvements", suggest), proposal_notes,
+        proposal, resolution, confirmed, button("publish", "Publish reviewed guidance", publish)])
+    pages = widgets.Tab(children=[domain_page, ownership_page, guidance_page])
+    for index, title in enumerate(("Domain authority", "Dataset ownership", "Sensitivity guidance")):
+        pages.set_title(index, title)
+    root = form_section(widgets, title="Dataset stewardship and sensitivity guidance", children=[
+        widgets.HTML('<p>Assign ownership independently of sharing agreements. Contributing stewards and the final steward approve a mixed dataset agreement.</p>'),
+        action_row(widgets, [button("refresh", "Refresh stewardship", refresh), button("bootstrap", "Initialize Governance ownership", lambda: change("bootstrap", {}))]),
+        domains, pages, status])
+    return {"container": root, "tabs": pages, "state": state, "controls": controls, "domain": domains, "steward": steward,
+        "asset_workspace_id": workspace_id, "table_id": table_id, "asset_type": asset_type,
+        "rationale": rationale, "responsibilities": responsibilities, "proposal": proposal,
+        "principals": principals, "domain_name": domain_name, "agreements": agreements, "agreement_confirm": agreement_confirm, "agreement_details": agreement_details, "approval_steward": approval_steward,
+        "requirement": requirement, "resolution": resolution, "confirmed": confirmed, "permissions": permissions, "status": status}
+
+
+def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
+    """Compose a Data Contract-only review table with explicit save and stage actions."""
+    from fabricops_kit.data_contract import shared as contracts
+    import uuid
+    rows, editors, dataset_fields = [], {}, []
+    grid_columns = "minmax(100px,1fr) minmax(100px,1fr) minmax(200px,2fr) minmax(100px,1fr) minmax(140px,1fr) minmax(220px,2fr)"
+    status = status_message(widgets)
+    policy, _ = config_shared.resolve_sensitivity_policy(context["config"], context=context, spark=spark)
+    labels = [("Select classification", "")] + [(label, label) for label in policy.classification_levels]
+    try:
+        contracts.require_dataset_steward(assessment["asset"], context=context, spark_session=spark)
+        allowed = assessment.get("ai_status") == "completed"
+    except (ValueError, PermissionError):
+        allowed = False
+    findings = [*([("dataset", assessment.get("ai_dataset_classification"), assessment.get("dataset_rationale"), assessment.get("approved_classification"))] if not assessment["scope"].get("column_only") else []),
+        *[("column:" + item["column_name"], item.get("ai_suggested_classification"), item.get("rationale"), item.get("approved_classification")) for item in assessment["columns"]]]
+    for name, suggestion, reason, approved in findings:
+        choice = widgets.Dropdown(description="Reviewer decision" if name == "dataset" else name.removeprefix("column:") + " classification", tooltip=name, options=labels, value=suggestion if suggestion in policy.classification_levels else "", disabled=not allowed,
+            layout=widgets.Layout(width="100%"))
+        rationale = widgets.Textarea(description="Override rationale" if name == "dataset" else name.removeprefix("column:") + " override rationale", tooltip=name, placeholder="Required when changing the AI suggestion", disabled=not allowed,
+            layout=widgets.Layout(width="100%", height="65px"))
+        editors[name] = {"classification": choice, "rationale": rationale}
+        if name == "dataset":
+            dataset_fields = [form_section(widgets, title="Dataset assessment", children=[
+                widgets.HTML('<p><b>AI suggestion: ' + _html_escape(suggestion or 'Unresolved') + '</b> · Approved: ' + _html_escape(approved or 'None') + '</p><p>' + _html_escape(reason or 'AI assessment incomplete') + '</p>'),
+                form_grid(widgets, [choice, rationale])])]
+            continue
+        cells = [widgets.HTML('<b>' + _html_escape(name.removeprefix('column:')) + '</b>'),
+            widgets.HTML(_html_escape(suggestion or 'Unresolved')), widgets.HTML(_html_escape(reason or 'AI assessment incomplete')),
+            widgets.HTML(_html_escape(approved or '—')), choice, rationale]
+        row = widgets.GridBox(cells, layout=widgets.Layout(width="100%", min_width="960px", grid_template_columns=grid_columns, grid_gap="8px"))
+        row.add_class("fabricops-assessment-review-row")
+        rows.append(row)
+    save = widgets.Button(description="Save review", button_style="primary", disabled=not allowed)
+    apply = widgets.Button(description="Stage reviewed classifications", disabled=True)
+    saved = {"review_id": str(uuid.uuid4()), "decisions": None}
+    def invalidate(_):
+        saved["decisions"] = None
+        saved["review_id"] = str(uuid.uuid4())
+        apply.disabled = True
+    for controls in editors.values():
+        for control in controls.values():
+            control.observe(invalidate, names="value")
+    def save_review(_):
+        save.disabled = True
+        try:
+            decisions = {name: {key: control.value for key, control in controls.items()} for name, controls in editors.items()}
+            contracts.save_sensitivity_review(assessment, decisions, context=context, spark_session=spark, review_id=saved["review_id"])
+            saved["decisions"] = decisions
+            apply.disabled = False
+            status.value = '<p role="status">Review saved. Classifications can now be staged for Contract approval.</p>'
+        except Exception as exc:
+            status.value = '<p role="alert">' + _html_escape(str(exc)) + '</p>'
+        finally:
+            save.disabled = not allowed
+    def stage_review(_):
+        try:
+            contracts.require_dataset_steward(assessment["asset"], context=context, spark_session=spark)
+            if saved["decisions"] is None:
+                raise ValueError("Save the reviewed decisions before staging.")
+            stage(saved["decisions"])
+            status.value = '<p role="status">Reviewed classifications staged. Save and freeze the Contract separately.</p>'
+        except Exception as exc:
+            status.value = '<p role="alert">' + _html_escape(str(exc)) + '</p>'
+    save.on_click(save_review)
+    apply.on_click(stage_review)
+    header = widgets.GridBox([widgets.HTML('<b>' + title + '</b>') for title in
+        ("Column", "AI suggestion", "AI rationale", "Approved", "Reviewer classification", "Override rationale")],
+        layout=widgets.Layout(width="100%", min_width="960px", grid_template_columns=grid_columns, grid_gap="8px"))
+    header.add_class("fabricops-assessment-review-header")
+    style = widgets.HTML("""<style>
+.fabricops-assessment-review-header {background:var(--form-tint);padding:10px 8px;border-bottom:1px solid var(--form-border)}
+.fabricops-assessment-review-row {background:#fff;padding:10px 8px;border-bottom:1px solid var(--form-border);align-items:start}
+.fabricops-assessment-review-row .widget-label {position:absolute!important;width:1px!important;height:1px!important;overflow:hidden;clip-path:inset(50%)}
+.fabricops-assessment-review-row .widget-html-content {overflow-wrap:anywhere}
+.fabricops-assessment-review-row .widget-inline-hbox {display:block!important}
+.fabricops-assessment-review-row textarea {height:72px!important;min-height:72px!important}
+</style>""")
+    table = widgets.VBox([header, *rows], tabbable=True, layout=widgets.Layout(width="100%", overflow="auto"))
+    message = widgets.HTML('<p>Accountable domain: ' + _html_escape(assessment.get("stewardship", {}).get("domain") or "Unassigned") + '. AI suggestions require human review. Only the authorised accountable steward can save feedback and stage classifications.</p>')
+    return {"container": widgets.VBox([style, message, *dataset_fields, table, action_row(widgets, [save, apply]), status]),
+        "editors": editors, "save": save, "stage": apply, "status": status}

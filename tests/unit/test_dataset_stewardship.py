@@ -1,0 +1,303 @@
+"""Governance authority, lineage inheritance and explicit review boundaries."""
+
+import json
+from copy import deepcopy
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from fabricops_kit import GovernanceConfig
+from fabricops_kit.data_contract import shared
+
+
+A = {"asset_workspace_id": "physical", "table_id": "hr", "asset_type": "TABLE"}
+B = {**A, "table_id": "finance"}
+C = {**A, "table_id": "combined"}
+
+
+def registry():
+    """Provide authoritative domains independent of any sharing agreement."""
+    root = {"format_version": 1, "administrators": ["governor"],
+        "memberships": {"hr": ["alice"], "finance": ["bob"], "it": ["carol"]},
+        "domains": {"HR": "hr", "Finance": "finance", "IT": "it"},
+        "assignments": {}, "agreements": {}, "guidance": {}}
+    empty = shared.resolve_dataset_steward(A, registry=root, lineage=[])["lineage_fingerprint"]
+    for asset, domain, owner in ((A, "HR", "hr"), (B, "Finance", "finance")):
+        root["assignments"][shared.stewardship_asset_key(asset)] = {
+            "domain": domain, "steward_id": owner, "lineage_fingerprint": empty}
+    return root
+
+
+def dependency(source=A, target=C, **updates):
+    """Represent real published column-lineage facts, not activity participation."""
+    return {"lineage_version": 1, "record_type": "COLUMN_DEPENDENCY", "publication_status": "published",
+        "run_id": "run-1", "coverage": "complete", "_committed_at": "2026-12-01T00:00:00",
+        **{"source_" + key: value for key, value in source.items()},
+        **{"target_" + key: value for key, value in target.items()},
+        "source_column_name": "id", "target_column_name": "id", "dependency_type": "VALUE", **updates}
+
+
+def test_stewardship_exists_without_a_sharing_agreement():
+    """Direct ownership is meaningful before any sharing contract exists."""
+    result = shared.resolve_dataset_steward(A, registry=registry(), lineage=[])
+    assert result["status"] == "resolved" and result["steward_id"] == "hr"
+    assert result["source"] == "explicit"
+
+
+def test_single_steward_inherits_through_multiple_lineage_hops():
+    """Same-owner transformations retain domain authority transitively."""
+    result = shared.resolve_dataset_steward(B, registry={**registry(), "assignments": {
+        shared.stewardship_asset_key(A): registry()["assignments"][shared.stewardship_asset_key(A)]}},
+        lineage=[dependency(A, C), dependency(C, B)])
+    assert (result["status"], result["steward_id"], result["domain"]) == ("resolved", "hr", "HR")
+
+
+def test_mixed_stewards_do_not_guess_the_biggest_beneficiary():
+    """HR plus Finance needs an explicit accountability decision."""
+    result = shared.resolve_dataset_steward(C, registry=registry(), lineage=[dependency(A), dependency(B)])
+    assert result["status"] == "conflict" and result["contributors"] == ["finance", "hr"]
+    assert len(result["contributions"]) == 2 and "steward_id" not in result
+
+
+@pytest.mark.parametrize("extra", [
+    {"coverage": "partial"}, {"record_type": "CAPTURE_GAP", "source_table_id": None},
+])
+def test_incomplete_lineage_cannot_grant_inherited_authority(extra):
+    """A known upstream owner does not fill gaps in dependency capture."""
+    result = shared.resolve_dataset_steward(C, registry=registry(), lineage=[dependency(**extra)])
+    assert result["status"] != "resolved"
+
+
+def test_unpublished_and_legacy_activity_rows_never_assign_ownership():
+    """Failed writes and pre-lineage observations are not ownership evidence."""
+    for updates in ({"publication_status": "failed"}, {"lineage_version": None}):
+        assert shared.resolve_dataset_steward(C, registry=registry(), lineage=[dependency(**updates)])["status"] == "unresolved"
+
+
+def test_latest_run_replaces_old_dependencies():
+    """A removed Finance source must not keep governing a later HR-only output."""
+    lineage = [dependency(B), dependency(A, run_id="run-2", _committed_at="2026-12-02T00:00:00")]
+    result = shared.resolve_dataset_steward(C, registry=registry(), lineage=lineage)
+    assert result["status"] == "resolved" and result["steward_id"] == "hr"
+
+
+def test_approved_assignment_is_flagged_when_sources_change():
+    """Lineage changes never silently reassign the accountable steward."""
+    root = registry()
+    before = shared.resolve_dataset_steward(C, registry=root, lineage=[dependency(A)])
+    root["assignments"][shared.stewardship_asset_key(C)] = {
+        "domain": "IT", "steward_id": "it", "lineage_fingerprint": before["lineage_fingerprint"]}
+    result = shared.resolve_dataset_steward(C, registry=root, lineage=[dependency(A), dependency(B)])
+    assert result["status"] == "review_required" and result["steward_id"] == "it"
+
+
+def test_lineage_cycle_fails_closed():
+    """Cycles without explicit source authority cannot manufacture an owner."""
+    root = registry()
+    root["assignments"] = {}
+    assert shared.resolve_dataset_steward(A, registry=root, lineage=[dependency(A, B), dependency(B, A)])["status"] == "unresolved"
+
+
+@pytest.fixture
+def governed(monkeypatch):
+    """Use real Governance decisions with in-memory physical services."""
+    state = {"registry": registry(), "revision": 1, "actor": "governor", "lineage": [dependency(A), dependency(B)]}
+    def read(**_):
+        return deepcopy(state["registry"]), {"revision": state["revision"]}
+    def publish(key, values, *, expected_revision, **_):
+        assert key == shared.STEWARDSHIP_SETTINGS_KEY and expected_revision == state["revision"]
+        state.update(registry=deepcopy(values), revision=state["revision"] + 1)
+        return {"revision": state["revision"], "settings": values}
+    monkeypatch.setattr(shared, "stewardship_registry", read)
+    monkeypatch.setattr(shared, "stewardship_actor", lambda: state["actor"])
+    monkeypatch.setattr(shared, "stewardship_lineage", lambda **_: state["lineage"])
+    monkeypatch.setattr("fabricops_kit.config.shared.publish_governance_settings", publish)
+    return state
+
+
+def change(state, action, **values):
+    """Run the mutation seam, retaining its permission and concurrency checks."""
+    return shared.publish_stewardship_change(action, values, expected_revision=state["revision"], context={}, spark_session=Mock())
+
+
+def test_agreement_requires_each_party_then_assigns_final_it_steward(governed):
+    """Contributors retain responsibility while IT becomes accountable for the result."""
+    change(governed, "propose_agreement", asset=C, domain="IT", rationale="IT owns the cross-domain reporting service.",
+        responsibilities="HR and Finance retain source restrictions and source quality responsibility.")
+    agreement_id = next(iter(governed["registry"]["agreements"]))
+    with pytest.raises(PermissionError):
+        change(governed, "approve_agreement", agreement_id=agreement_id, confirmed=True, steward_id="hr")
+    for actor, steward in (("alice", "hr"), ("bob", "finance")):
+        governed["actor"] = actor
+        change(governed, "approve_agreement", agreement_id=agreement_id, confirmed=True, steward_id=steward)
+        assert shared.stewardship_asset_key(C) not in governed["registry"]["assignments"]
+    governed["actor"] = "carol"
+    change(governed, "approve_agreement", agreement_id=agreement_id, confirmed=True, steward_id="it")
+    result = shared.resolve_dataset_steward(C, registry=governed["registry"], lineage=governed["lineage"])
+    assert result["status"] == "resolved" and result["steward_id"] == "it"
+    assert result["contributors"] == ["finance", "hr"] and result["agreement_id"] == agreement_id
+
+
+def test_manual_assignment_cannot_bypass_multi_steward_agreement(governed):
+    """Central Governance must obtain contributor approval for a mixed dataset."""
+    with pytest.raises(ValueError, match="agreement"):
+        change(governed, "assign", asset=C, domain="IT", rationale="Reporting")
+
+
+def test_stale_agreement_and_stale_editor_are_rejected(governed):
+    """Never approve a different set of source contributions after review."""
+    change(governed, "propose_agreement", asset=C, domain="IT", rationale="Reporting", responsibilities="Keep source restrictions")
+    identity = next(iter(governed["registry"]["agreements"]))
+    governed.update(actor="alice", lineage=[dependency(A)])
+    with pytest.raises(ValueError, match="changed"):
+        change(governed, "approve_agreement", agreement_id=identity, confirmed=True, steward_id="hr")
+    with pytest.raises(ValueError, match="changed"):
+        shared.publish_stewardship_change("bootstrap", {}, expected_revision=0, context={}, spark_session=Mock())
+
+
+def test_engineer_and_wrong_domain_cannot_publish_guidance(governed):
+    """Permissions are checked at publication even if a hidden button is invoked."""
+    for actor in ("engineer", "bob"):
+        governed["actor"] = actor
+        with pytest.raises(PermissionError):
+            change(governed, "guidance", domain="HR", items=[], review_confirmed=True, review_rationale="Reviewed")
+
+
+def test_reviewed_guidance_is_versioned_and_duplicates_are_rejected(governed):
+    """One consolidated guidance set replaces the previous set in a retained revision."""
+    governed["actor"] = "alice"
+    item = {"id": "context", "guidance": "Check identifier linkage in context.", "rationale": "IDs differ by use."}
+    with pytest.raises(ValueError, match="duplicate"):
+        change(governed, "guidance", domain="HR", items=[item, item], review_confirmed=True, review_rationale="Reviewed")
+    change(governed, "guidance", domain="HR", items=[item], review_confirmed=True, review_rationale="Reviewed all teaching cases")
+    change(governed, "guidance", domain="HR", items=[], review_confirmed=True, review_rationale="Retire this contextual lesson")
+    assert governed["registry"]["guidance"]["HR"]["version"] == 2
+
+
+def test_actor_does_not_accept_notebook_context_impersonation(monkeypatch):
+    """An absent live Fabric identity cannot be replaced by a context dictionary."""
+    from fabricops_kit.config import shared as config
+    monkeypatch.setattr(config, "_get_fabric_runtime_context", lambda: (None, "offline"))
+    monkeypatch.setattr(config, "get_default_fabric_context", lambda: {"user_id": "governor"})
+    with pytest.raises(PermissionError):
+        shared.stewardship_actor()
+
+
+@pytest.fixture
+def review_runtime(monkeypatch):
+    """Use the real review validator and append function with storage-only substitutions."""
+    from fabricops_kit.activated_pipeline import shared as activation
+    policy = GovernanceConfig()
+    state = {"rows": []}
+    monkeypatch.setattr(shared, "require_dataset_steward", lambda *a, **k: {"steward_id": "hr", "domain": "HR"})
+    monkeypatch.setattr(shared, "stewardship_registry", lambda **_: (registry(), {"revision": 1}))
+    monkeypatch.setattr(shared, "stewardship_actor", lambda: "alice")
+    monkeypatch.setattr(shared, "resolve_sensitivity_policy", lambda *a, **k: (policy, {"source": "default"}))
+    monkeypatch.setattr(shared, "resolve_fabric_context", lambda **_: ({}, "gov", {}))
+    monkeypatch.setattr("fabricops_kit.config.audit.build_runtime_audit_fields", lambda **_: {})
+    def append(table, mutation, **_):
+        assert table == "METADATA_SENSITIVITY_FEEDBACK"
+        state["rows"], result = mutation(state["rows"])
+        return result
+    monkeypatch.setattr(activation, "mutate_metadata", append)
+    state["assessment"] = {"ai_status": "completed", "asset": A, "stewardship_revision": 1,
+        "policy_fingerprint": shared.sensitivity_policy_fingerprint(policy), "scope": {"kind": "full_table"},
+        "columns": [{"column_name": "identifier", "ai_suggested_classification": "Restricted", "rationale": "Context matters."}],
+        "ai_dataset_classification": "Confidential", "dataset_rationale": "Review the combination.",
+        "prompt_identity": {"sha256": "prompt-hash", "version": 2}, "guidance_version": 3, "model": "gpt-5.1",
+        "raw_sample_rows": [{"identifier": "DO_NOT_PERSIST_SAMPLE"}]}
+    state["decisions"] = {"dataset": {"classification": "Confidential", "rationale": ""},
+        "column:identifier": {"classification": "Restricted", "rationale": ""}}
+    return state
+
+
+def test_review_requires_override_rationale_and_preserves_provenance(review_runtime):
+    """Explicit feedback stores decisions, version provenance and no raw sample dictionaries."""
+    state = review_runtime
+    state["decisions"]["column:identifier"]["classification"] = "Confidential"
+    arguments = {"context": {"config": {}}, "spark_session": Mock(), "review_id": "00000000-0000-0000-0000-000000000001"}
+    with pytest.raises(ValueError, match="rationale"):
+        shared.save_sensitivity_review(state["assessment"], state["decisions"], **arguments)
+    assert state["rows"] == []
+    state["decisions"]["column:identifier"]["rationale"] = "These identifiers link directly to named individuals."
+    shared.save_sensitivity_review(state["assessment"], state["decisions"], **arguments)
+    shared.save_sensitivity_review(state["assessment"], state["decisions"], **arguments)
+    assert len(state["rows"]) == 1
+    saved = json.loads(state["rows"][0]["review_json"])
+    assert saved["prompt"]["sha256"] == "prompt-hash" and saved["guidance_version"] == 3
+    assert "DO_NOT_PERSIST_SAMPLE" not in json.dumps(state["rows"])
+    assert saved["decisions"] == state["decisions"]
+
+
+def test_changed_policy_or_incomplete_ai_cannot_save_a_review(review_runtime):
+    """Saved feedback must describe the exact policy and a completed assessment."""
+    state = review_runtime
+    for updates in ({"ai_status": "provider_unavailable"}, {"stewardship_revision": 0}, {"policy_fingerprint": "old"}):
+        with pytest.raises(ValueError):
+            shared.save_sensitivity_review({**state["assessment"], **updates}, state["decisions"],
+                context={"config": {}}, spark_session=Mock(), review_id="00000000-0000-0000-0000-000000000001")
+    assert not state["rows"]
+
+
+def test_data_contract_review_controls_save_before_staging_and_invalidate_edits(review_runtime, monkeypatch):
+    """Exercise native widget callbacks while keeping Governance persistence separate from staging."""
+    import ipywidgets as widgets
+    from fabricops_kit.widgets import shared as ui
+    state = review_runtime
+    staged = []
+    editor = ui.sensitivity_review_editor(widgets, state["assessment"], context={"config": {}}, spark=Mock(), stage=staged.append)
+    assert not state["rows"] and not staged and editor["stage"].disabled
+    control = editor["editors"]["column:identifier"]
+    control["classification"].value = "Confidential"
+    editor["save"].click()
+    assert not state["rows"] and "rationale" in editor["status"].value
+    control["rationale"].value = "The identifier links to named individuals."
+    editor["save"].click()
+    assert len(state["rows"]) == 1 and not staged and not editor["stage"].disabled
+    editor["save"].click()
+    assert len(state["rows"]) == 1  # Repeated unchanged saves reuse the same review identity.
+    editor["stage"].click()
+    assert staged[0]["column:identifier"]["classification"] == "Confidential"
+    control["rationale"].value = "Updated context"
+    assert editor["stage"].disabled
+
+
+def test_review_controls_are_read_only_for_engineering_identity(review_runtime, monkeypatch):
+    """A renderable assessment does not grant review permissions."""
+    import ipywidgets as widgets
+    from fabricops_kit.widgets import shared as ui
+    monkeypatch.setattr(shared, "require_dataset_steward", Mock(side_effect=PermissionError("Wrong scope")))
+    editor = ui.sensitivity_review_editor(widgets, review_runtime["assessment"], context={"config": {}}, spark=Mock(), stage=Mock())
+    assert editor["save"].disabled and editor["stage"].disabled
+    assert all(control.disabled for row in editor["editors"].values() for control in row.values())
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_review_permission_checks_current_steward_registration(monkeypatch, active):
+    """Disabling a registered steward prevents approval even if membership remains published."""
+    monkeypatch.setattr(shared, "dataset_stewardship", lambda *a, **k: {
+        "status": "resolved", "steward_id": "hr", "domain": "HR", "registry_revision": 1})
+    monkeypatch.setattr(shared, "stewardship_registry", lambda **_: (registry(), {"revision": 1}))
+    monkeypatch.setattr(shared, "resolve_fabric_context", lambda **_: ({}, "gov", {}))
+    monkeypatch.setattr(shared, "read_lakehouse_table", lambda *a, **k: [{"steward_id": "hr", "is_active": active}])
+    monkeypatch.setattr(shared, "stewardship_actor", lambda: "alice")
+    if active:
+        assert shared.require_dataset_steward(A, context={}, spark_session=Mock())["steward_id"] == "hr"
+    else:
+        with pytest.raises(ValueError, match="inactive"):
+            shared.require_dataset_steward(A, context={}, spark_session=Mock())
+
+
+def test_review_cannot_discard_inherited_or_included_protection(review_runtime):
+    """AI-only suggestions do not bypass mandatory handling or compilation requirements."""
+    state = review_runtime
+    state["assessment"]["columns"][0]["inherited_handling_classification"] = "Confidential"
+    arguments = {"context": {"config": {}}, "spark_session": Mock(), "review_id": "00000000-0000-0000-0000-000000000001"}
+    with pytest.raises(ValueError, match="inherited"):
+        shared.save_sensitivity_review(state["assessment"], state["decisions"], **arguments)
+    state["decisions"]["column:identifier"] = {"classification": "Confidential", "rationale": "Retain upstream protection."}
+    state["decisions"]["dataset"] = {"classification": "Unclassified", "rationale": "Release requested."}
+    with pytest.raises(ValueError, match="highest included"):
+        shared.save_sensitivity_review(state["assessment"], state["decisions"], **arguments)
+    assert not state["rows"]

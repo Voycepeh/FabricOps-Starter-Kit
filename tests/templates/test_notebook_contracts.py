@@ -808,3 +808,47 @@ def test_living_file_write_callers_use_current_public_keywords(relative):
                 signature = inspect.signature(functions[call.func.id])
                 keywords = {keyword.arg: object() for keyword in call.keywords if keyword.arg is not None}
                 signature.bind(*[object() for _ in call.args], **keywords)
+
+
+@pytest.mark.parametrize("relative,transform,inspection,write,source_key,profile_count", [
+    ("notebooks/02_pipeline.ipynb", "transform", "sensitivity-inspection", "write-heading", "read_1", 1),
+    ("DemoData/02A_full_refresh_demo.ipynb", "transform", "sensitivity-inspection", "write-heading", "orders", 2),
+    ("DemoData/02B_incremental_append_demo.ipynb", "transform", "sensitivity-inspection", "write-heading", "incremental_append_all", 1),
+    ("DemoData/02B_incremental_append_demo.ipynb", "transform-full", "sensitivity-inspection-full", "write-2-heading", "full_append_new_only", 1),
+    ("DemoData/02C_scd_demo.ipynb", "transform", "sensitivity-inspection", "write-heading", "product_master", 1),
+])
+def test_optional_sensitivity_inspection_reuses_read_or_chains_profile(relative, transform, inspection, write, source_key, profile_count):
+    """Every optional flow passes profiles, never rows, and remains inactive by default."""
+    import inspect
+    from fabricops_kit import assess_data_sensitivity, profile_table
+
+    notebook = _load_notebook(ROOT / "templates" / relative)
+    cells = {cell.id: cell for cell in notebook.cells}
+    ids = [cell.id for cell in notebook.cells]
+    assert ids.index(transform) < ids.index(inspection) < ids.index(write)
+    text = cells[inspection.replace("sensitivity-inspection", "sensitivity-inspection-heading")].source
+    assert "never profiles" in text
+    assert "assess_data_sensitivity/#signature" in text and "profile_table/#signature" in text
+    assert "data_sample_enabled=True" in text and "writes no FabricOps Metadata" in text
+    assert "automatically show a suggested dataset classification" not in "\n".join(cell.source for cell in notebook.cells)
+    source = cells[inspection].source
+    assert not ast.parse(source).body
+    uncommented = "\n".join(line[2:] if line.startswith("# ") else line for line in source.splitlines())
+    profiles, assessments = [], []
+    retained = {"profile": "existing-read-statistics"}
+    def profile(**kwargs):
+        inspect.signature(profile_table).bind(**kwargs)
+        value = {"profile": kwargs["dataframe"]}
+        profiles.append(value)
+        return value
+    def assess(value, **kwargs):
+        inspect.signature(assess_data_sensitivity).bind(value, **kwargs)
+        assert value is (profiles[-1] if profiles else retained)
+        assessments.append(value)
+        return {"assessment_status": "completed"}
+    namespace = {"profile_table": profile, "assess_data_sensitivity": assess,
+                 "sources": {source_key: {"profile_result": retained}},
+                 "transformed_df": object(), "customer_summary_df": object(),
+                 "incremental_append_all_df": object(), "full_append_new_only_df": object()}
+    exec(compile(uncommented, f"{relative}:{inspection}", "exec"), namespace)
+    assert len(profiles) == profile_count and len(assessments) == profile_count + 1

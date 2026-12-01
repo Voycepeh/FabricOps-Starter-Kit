@@ -150,7 +150,7 @@ def test_governance_save_sections_share_white_card_layout(monkeypatch):
     agreement = _render(monkeypatch)
     steward = _render_steward(monkeypatch)
     for controls, heading in ((agreement, "Save agreement"), (steward, "Save steward")):
-        actions = controls["container"].children[-1]
+        actions = controls["container"].children[-2 if heading == "Save steward" else -1]
         assert actions.layout.kwargs["border"] == "1px solid #dce4ed"
         assert heading in actions.children[0].value
         assert controls["status"] is actions.children[-1]
@@ -458,3 +458,9 @@ def test_steward_selector_search_population_and_save_paths_remain_unchanged(monk
     assert writes[-1]["steward_id"] == "33333333-3333-4333-8333-333333333333"
     assert writes[-1]["custom_fields"] == {"group": "New group"}
     assert "Data steward saved successfully: New Steward. Form cleared." in controls["status"].value
+
+
+@pytest.fixture(autouse=True)
+def isolate_stewardship_composer(monkeypatch):
+    """Keep existing intake assertions focused; ownership controls have separate native-widget tests."""
+    monkeypatch.setattr(steward_widget, "stewardship_editor", lambda widgets, **_: {"container": widgets.HTML()})

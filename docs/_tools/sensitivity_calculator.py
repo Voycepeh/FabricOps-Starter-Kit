@@ -10,9 +10,9 @@ from types import SimpleNamespace
 
 from fabricops_kit import GovernanceConfig
 from fabricops_kit.config.shared import sensitivity_policy_guide
-from fabricops_kit.data_contract.shared import assess_sensitivity_profile, load_sensitivity_assessment_skill
+from fabricops_kit.data_contract.shared import load_sensitivity_assessment_skill
 from fabricops_kit.pipeline.shared import (
-    annotate_profile_sensitivity, build_profile_presentation_rows, resolve_profiled_columns, sensitivity_presentation,
+    build_profile_presentation_rows, resolve_profiled_columns,
 )
 
 
@@ -108,6 +108,7 @@ def default_policy_payload():
     """Build the display labels and guide from the FabricOps defaults."""
     return {
         "classificationLevels": list(DEFAULT.classification_levels),
+        "classificationMeanings": dict(DEFAULT.classification_levels),
         "policyGuide": sensitivity_policy_guide(DEFAULT),
         "exampleGroups": load_sensitivity_assessment_skill()["groups"],
         "handlingPolicy": {key: DEFAULT.sensitivity_assessment[key]
@@ -146,17 +147,56 @@ def handle_message(request_json):
             "defaultPolicy": default_policy_payload(),
         })
 
-    if action != "assess":
+    if action not in {"prepare_prompt", "demo_assessment"}:
         raise ValueError("Unsupported calculator action.")
-    result = assess_sensitivity_profile(
-        request["profile"], column_definitions=request["definitions"],
-        target_classification=request.get("target"), use_ai=False, sensitive_linkage=request.get("sensitiveLinkage"),
-        context={"config": SimpleNamespace(governance_config=DEFAULT), "scope_workspace_id": "docs"},
-    )
     rows = request["profile"]["profile"]
     rows = [rows] if isinstance(rows, dict) else rows
-    presentation = build_profile_presentation_rows(rows, title="Statistical profile · Complete CSV input · Browser calculation (not persisted)")
-    annotate_profile_sensitivity([presentation], result)
+    presentation = build_profile_presentation_rows(rows,
+        title="Statistical profile · Complete CSV input · Browser calculation (not persisted)")
+    if action == "prepare_prompt":
+        # Uploaded data is profiled, never classified by a local fallback.
+        return json.dumps({"assessment_mode": "unassessed_upload", "assessment_status": "not_assessed",
+            "profile_presentation": presentation,
+            "sensitivity_presentation_html": (
+                '<section class="sensitivity-calculator__upload-ready"><h3>Profile ready for AI assessment</h3>'
+                '<p>Copy the prompt pack below into your approved GPT or AI assistant. '
+                'No sensitivity classification has been generated for this upload.</p></section>')})
+    stored = request.get("assessment")
+    names = {row["column_name"] for row in rows}
+    if (not isinstance(stored, dict) or stored.get("assessment_mode") != "illustrative_demo"
+            or stored.get("governance_approval") is not False
+            or {column.get("column_name") for column in stored.get("columns", [])} != names
+            or len(stored.get("columns", [])) != len(names)
+            or any(column.get("suggested_classification") not in DEFAULT.classification_levels
+                   for column in stored.get("columns", []))):
+        raise ValueError("The saved demo assessment does not match this example.")
+    result = dict(stored)
+    columns = {column["column_name"]: column for column in stored["columns"]}
+    annotated = []
+    for name, row in zip(presentation["column_names"], presentation["rows"], strict=True):
+        column = columns[name]
+        label = column["suggested_classification"]
+        if column["classification"] is None:
+            label += " (precautionary)"
+        annotated.append((row[0], label, column["rationale"][:120], *row[1:]))
+    presentation["headers"][1:1] = ["Illustrative classification", "Assessment reason"]
+    presentation["rows"] = annotated
     result["profile_presentation"] = presentation
-    result["sensitivity_presentation_html"] = sensitivity_presentation(result)
+    result["sensitivity_presentation_html"] = render_saved_demo_assessment(stored)
     return json.dumps(result)
+
+
+def render_saved_demo_assessment(assessment):
+    """Render an already authored synthetic illustration without assessing or approving data."""
+    from html import escape
+
+    label = escape(assessment["suggested_classification"])
+    if assessment["classification"] is None:
+        label += " (precautionary)"
+    questions = assessment.get("unresolved_questions") or []
+    details = ("<ul>" + "".join("<li>" + escape(question) + "</li>" for question in questions) + "</ul>") if questions else ""
+    return ('<section class="sensitivity-calculator__upload-ready" aria-label="Saved demo assessment">'
+        '<p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p>'
+        + '<h3>Example dataset classification: ' + label + '</h3>'
+        + '<p>' + escape(assessment["dataset_rationale"]) + '</p>' + details
+        + '<p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>')

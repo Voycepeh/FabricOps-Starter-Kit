@@ -57,7 +57,7 @@ def notebook(code=None):
 def test_canonical_tables_and_separate_grains():
     """Verify all canonical tables retain their separate grains."""
     registry = metadata_table_schema_registry()
-    assert len(registry) == 14
+    assert len(registry) == 15
     assert metadata_table_owner(service.ACTIVATION_TABLE) == "governance"
     assert {"record_type", "leases_json", "git_commit_sha", "deployment_id", "table_id", "contract_id"}.isdisjoint(registry[service.REGISTRY_TABLE].fieldNames())
     assert {"execution_workspace_id", "pipeline_id", "pipeline_version", "snapshot_uri"} <= set(registry[service.REGISTRY_TABLE].fieldNames())

@@ -277,7 +277,6 @@ def test_public_callable_list_uses_compact_contract_authoring_surface():
         'orchestrate_read',
         'orchestrate_write',
         'widget_data_contract',
-        'widget_sensitivity_settings',
         'widget_activate_pipeline',
         'widget_activate_data_contract',
         'widget_data_steward',

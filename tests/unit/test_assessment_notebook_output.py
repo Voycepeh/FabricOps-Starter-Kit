@@ -1,0 +1,182 @@
+"""Explicit assessment presentation, shared AI settings and approved sample boundaries."""
+
+import json
+from copy import deepcopy
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from fabricops_kit import GovernanceConfig, assess_data_sensitivity
+from fabricops_kit.data_contract import shared as engine
+from fabricops_kit.pipeline import shared as presentation
+
+
+@pytest.fixture
+def assessment_runtime(monkeypatch):
+    """Use the real assessment engine and replace only Metadata and AI transports."""
+    profile = {"profile_scope": "full_table", "profile": [
+        {"COLUMN_NAME": "opaque", "DATA_TYPE": "string", "ROW_COUNT": 8, "NULL_COUNT": 0,
+         "profile_snapshot_id": "snapshot"},
+        {"COLUMN_NAME": "amount", "DATA_TYPE": "double", "ROW_COUNT": 8, "NULL_COUNT": 1,
+         "profile_snapshot_id": "snapshot"}],
+        "assessment_reference": {"asset_workspace_id": "data", "asset_type": "TABLE", "table_id": "orders"}}
+    def context(*, enabled=True, endpoint=True, samples=True):
+        return {"scope_workspace_id": "governance", "metadata_workspace_id": "governance",
+                "config": SimpleNamespace(governance_config=GovernanceConfig(
+                    ai_enrichment={"enabled": enabled}, sensitivity_assessment={
+                        "ai_endpoint_approved": endpoint, "ai_allow_value_samples": samples}))}
+    loader = Mock(return_value={"capture_status": "captured", "reason": None,
+                               "rows": [{"opaque": "PRIVATE_SAMPLE_SENTINEL", "amount": 42}]})
+    monkeypatch.setattr(engine, "load_profile_sample", loader)
+    monkeypatch.setattr(engine, "assessment_contract_evidence", lambda *_: {})
+    monkeypatch.setattr(engine, "assess_lineage_protection", lambda *_: {})
+    calls = []
+    def provider(prompt, **kwargs):
+        calls.append((json.loads(prompt.rsplit("\n", 1)[1]), kwargs))
+        return json.dumps({"columns": [
+            {"ref": "c0", "classification": "Confidential", "personal": True, "sensitive": True,
+             "rationale": "The supplied sample indicates personal information requiring review."},
+            {"ref": "c1", "classification": "Restricted", "personal": False, "sensitive": None,
+             "rationale": "The supplied amount needs its business purpose confirmed."}],
+            "dataset_classification": "Confidential", "dataset_rationale": "Review the link between identifying and financial information."})
+    monkeypatch.setattr(engine, "invoke_fabric_ai", provider)
+    rendered = []
+    monkeypatch.setattr("IPython.display.display", lambda value: rendered.append(value.data))
+    return SimpleNamespace(profile=profile, context=context, loader=loader, calls=calls, rendered=rendered)
+
+
+def test_default_ai_reuses_approved_matching_samples_and_widget_engine(assessment_runtime):
+    """Default standalone assessment reaches the same AI engine and sample inputs as Governance."""
+    state = assessment_runtime
+    result = assess_data_sensitivity(state.profile, context=state.context())
+    assert result["ai_status"] == result["assessment_status"] == "completed"
+    assert result["ai_sample_status"] == "captured"
+    state.loader.assert_called_once()
+    assert state.loader.call_args.kwargs["profile_snapshot_id"] == "snapshot"
+    assert state.loader.call_args.kwargs["active_workspace_id"] == "data"
+    assert state.loader.call_args.kwargs["metadata_workspace_id"] == "governance"
+    assert state.calls[0][1]["persist_usage"] is False
+    assert state.calls[0][0]["sample_rows"] == [{"c0": "PRIVATE_SAMPLE_SENTINEL", "c1": 42}]
+    governance = engine.assess_sensitivity_profile(state.profile, context=state.context(), ai_sample_values=True)
+    assert result["columns"] == governance["columns"]
+    assert result["dataset_findings"] == governance["dataset_findings"]
+    assert result["classification"] == governance["classification"]
+    assert state.calls[0][0] == state.calls[1][0]
+
+
+def test_ai_overrides_match_widget_names_and_preserve_configuration(assessment_runtime):
+    """Per-call model options reach Fabric AI without mutating shared settings."""
+    state = assessment_runtime
+    context = state.context()
+    before = deepcopy(context["config"].governance_config.ai_enrichment)
+    result = assess_data_sensitivity(state.profile, context=context, ai_model="gpt-5.1",
+                                    ai_reasoning_effort="high", ai_verbosity="low")
+    supplied = state.calls[0][1]["ai_config"]
+    assert (supplied["model_deployment_name"], supplied["reasoning_effort"], supplied["verbosity"]) == (
+        "gpt-5.1", "high", "low")
+    assert supplied["enabled"] is True and result["ai_sample_status"] == "captured"
+    assert context["config"].governance_config.ai_enrichment == before
+
+
+@pytest.mark.parametrize("options", [
+    {"ai_model": "unknown"}, {"ai_reasoning_effort": "extreme"}, {"ai_verbosity": "maximum"},
+])
+def test_invalid_ai_overrides_fail_before_sample_or_ai_work(assessment_runtime, options):
+    """Validate through the same bounded AI settings validator as the widget."""
+    state = assessment_runtime
+    with pytest.raises(ValueError, match="ai_enrichment"):
+        assess_data_sensitivity(state.profile, context=state.context(), **options)
+    state.loader.assert_not_called()
+    assert not state.calls
+
+
+@pytest.mark.parametrize("settings,status", [
+    ({"samples": False}, "not_permitted"), ({"endpoint": False}, "not_permitted"),
+    ({"enabled": False}, "ai_unavailable"),
+])
+def test_auto_samples_never_override_governance_or_enabled_settings(assessment_runtime, settings, status):
+    """Selecting a model cannot enable AI or grant value-sharing permission."""
+    state = assessment_runtime
+    result = assess_data_sensitivity(state.profile, context=state.context(**settings), ai_model="gpt-5.1")
+    state.loader.assert_not_called()
+    assert result["ai_sample_status"] == status
+    assert result["ai_sample_reason"]
+    if state.calls:
+        assert "sample_rows" not in state.calls[0][0]
+    else:
+        assert result["assessment_status"] == "incomplete"
+
+
+def test_sample_opt_out_and_diagnostics_do_not_load_values(assessment_runtime):
+    """Explicit opt-out and use_ai=False remain independent caller choices."""
+    state = assessment_runtime
+    result = assess_data_sensitivity(state.profile, context=state.context(), ai_sample_values=False)
+    assert result["ai_sample_status"] == "disabled"
+    assert "sample_rows" not in state.calls[0][0]
+    state.calls.clear()
+    with pytest.raises(TypeError, match="use_ai"):
+        assess_data_sensitivity(state.profile, context=state.context(), use_ai=False)
+    state.loader.assert_not_called()
+    assert not state.calls
+
+
+def test_missing_or_stale_metadata_sample_is_visible_without_source_fallback(assessment_runtime):
+    """Incomplete sample coverage stays visible while permitted metadata-only AI proceeds."""
+    state = assessment_runtime
+    state.loader.return_value = {"capture_status": "unavailable", "reason": "stale_profile_snapshot", "rows": []}
+    result = assess_data_sensitivity(state.profile, context=state.context())
+    assert result["ai_status"] == "completed" and result["ai_sample_status"] == "unavailable"
+    assert result["ai_sample_reason"] == "stale_profile_snapshot"
+    assert "sample_rows" not in state.calls[0][0]
+    assert "stale profile snapshot" in state.rendered[0]
+
+
+def test_assessment_displays_summary_then_annotated_statistics(assessment_runtime):
+    """Show familiar profiling columns beside escaped recommendations, without sample rows."""
+    state = assessment_runtime
+    assess_data_sensitivity(state.profile, context=state.context())
+    assert len(state.rendered) == 2
+    assert "Suggested dataset classification" in state.rendered[0]
+    assert "AI status" in state.rendered[0] and "Value sample" in state.rendered[0]
+    assert "Column sensitivity recommendations" in state.rendered[1]
+    assert all(name in state.rendered[1] for name in ("opaque", "amount", "Suggested classification", "Assessment reason", "Rows", "Nulls"))
+    assert "overflow-x:auto" in state.rendered[1]
+    assert "PRIVATE_SAMPLE_SENTINEL" not in "".join(state.rendered)
+
+
+def test_reference_only_display_uses_returned_recommendations_without_reading(assessment_runtime, monkeypatch):
+    """A display-only fallback never reopens Metadata or Engineering sources."""
+    state = assessment_runtime
+    result = assess_data_sensitivity(state.profile, context=state.context())
+    state.rendered.clear()
+    monkeypatch.setattr(engine, "_assessment_frame", Mock(side_effect=AssertionError("display-only Metadata read")))
+    result["columns"][0]["column_name"] = "<untrusted>"
+    presentation.display_sensitivity_assessment(result, {"assessment_reference": {"table_id": "orders"}})
+    assert len(state.rendered) == 2
+    assert "&lt;untrusted&gt;" in state.rendered[1] and "<untrusted>" not in state.rendered[1]
+    assert "Suggested classification" in state.rendered[1]
+
+
+def test_display_failure_returns_assessment_without_repeating_ai(assessment_runtime, monkeypatch):
+    """A failed notebook renderer cannot invalidate or repeat a completed model request."""
+    state = assessment_runtime
+    monkeypatch.setattr("IPython.display.display", Mock(side_effect=RuntimeError("display unavailable")))
+    result = assess_data_sensitivity(state.profile, context=state.context())
+    assert result["assessment_status"] == "completed" and len(state.calls) == 1
+
+
+def test_standalone_inherits_published_widget_ai_settings(assessment_runtime, monkeypatch):
+    """Both entrypoints follow the same published model settings before per-call overrides."""
+    state = assessment_runtime
+    settings = {"enabled": True, "model_deployment_name": "gpt-5.1",
+                "reasoning_effort": "medium", "verbosity": "high"}
+    published = Mock(side_effect=lambda key, **_: {"settings": settings} if key == "data_contract_widget" else None)
+    monkeypatch.setattr(engine, "read_governance_settings", published)
+    result = assess_data_sensitivity(state.profile, context=state.context(enabled=False), ai_verbosity="low")
+    assert published.call_args_list[0].args[0] == "data_contract_widget"
+    supplied = state.calls[0][1]["ai_config"]
+    assert (supplied["model_deployment_name"], supplied["reasoning_effort"], supplied["verbosity"]) == (
+        "gpt-5.1", "medium", "low")
+    assert result["ai_status"] == "completed" and result["ai_sample_status"] == "captured"
+    assert settings["verbosity"] == "high"

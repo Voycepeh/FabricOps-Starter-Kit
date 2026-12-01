@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "purpose": "58 illustrative cases for contextual reasoning; there is no executable classification answer key.",
   "groups": [
     {
@@ -110,12 +110,12 @@
           "context": {
             "columnOnly": true
           },
-          "lesson": "Consider purpose, audience, obligations and the consequences of disclosure."
+          "lesson": "An assigned student number can be linkable without automatically being Confidential in isolation. Under the policy-specific Appendix 3 p.25 illustration, assess its actual identifying context; do not generalise that exception into a universal rule."
         },
         {
           "id": "C16",
           "title": "De-identified salary band",
-          "csv": "salary_band\n\"3,500\u20134,499\"\n\"4,500\u20135,499\"\n\"5,500\u20136,499\"\n",
+          "csv": "salary_band\n\"3,500–4,499\"\n\"4,500–5,499\"\n\"5,500–6,499\"\n",
           "column_definitions": {
             "salary_band": {
               "category": "deidentified_employment_statistics"
@@ -595,7 +595,7 @@
         {
           "id": "T04",
           "title": "Staff number linked to employment salary band",
-          "csv": "staff_number,salary_band\nST-1042,\"3,500\u20134,499\"\nST-1087,\"4,500\u20135,499\"\nST-1163,\"5,500\u20136,499\"\n",
+          "csv": "staff_number,salary_band\nST-1042,\"3,500–4,499\"\nST-1087,\"4,500–5,499\"\nST-1163,\"5,500–6,499\"\n",
           "column_definitions": {
             "staff_number": {
               "category": "institutional_identifier"
@@ -671,7 +671,7 @@
         {
           "id": "T09",
           "title": "Incompatible join granularity: contact for aggregate report plus unrelated large-cohort salary band",
-          "csv": "report_owner,salary_band\nanalytics@example.org,\"3,500\u20134,499\"\nanalytics@example.org,\"4,500\u20135,499\"\nanalytics@example.org,\"5,500\u20136,499\"\n",
+          "csv": "report_owner,salary_band\nanalytics@example.org,\"3,500–4,499\"\nanalytics@example.org,\"4,500–5,499\"\nanalytics@example.org,\"5,500–6,499\"\n",
           "column_definitions": {
             "report_owner": {
               "category": "business_contact"
@@ -688,7 +688,7 @@
         {
           "id": "T10",
           "title": "Age band and department, group sizes unavailable; review",
-          "csv": "age_band,department\n20\u201329,Facilities\n30\u201339,Library\n40\u201349,Research\n",
+          "csv": "age_band,department\n20–29,Facilities\n30–39,Library\n40–49,Research\n",
           "column_definitions": {
             "age_band": {
               "category": "quasi_identifier"
@@ -698,7 +698,7 @@
             }
           },
           "context": {},
-          "lesson": "Do not infer a sensitive relationship from co-occurrence or a category pair. Check granularity, actual linkage and remaining inference risk. A group-size threshold never proves anonymity."
+          "lesson": "Assess demographic linkage and realistic external information separately from each standalone attribute. Distinct counts are not joint group sizes; neither a small synthetic sample nor a group-size threshold establishes population anonymity."
         },
         {
           "id": "T11",
@@ -779,7 +779,7 @@
         {
           "id": "T16",
           "title": "Work contact actually links people to a sensitive salary band",
-          "csv": "email,salary_band\nalex.tan@example.org,\"3,500\u20134,499\"\nmira.lee@example.org,\"4,500\u20135,499\"\nsam.ong@example.org,\"5,500\u20136,499\"\n",
+          "csv": "email,salary_band\nalex.tan@example.org,\"3,500–4,499\"\nmira.lee@example.org,\"4,500–5,499\"\nsam.ong@example.org,\"5,500–6,499\"\n",
           "column_definitions": {
             "email": {
               "category": "business_contact"
@@ -796,7 +796,7 @@
         {
           "id": "T17",
           "title": "Two restricted fields with linkability still unknown",
-          "csv": "staff_number,salary_band\nST-1042,\"3,500\u20134,499\"\nST-1087,\"4,500\u20135,499\"\nST-1163,\"5,500\u20136,499\"\n",
+          "csv": "staff_number,salary_band\nST-1042,\"3,500–4,499\"\nST-1087,\"4,500–5,499\"\nST-1163,\"5,500–6,499\"\n",
           "column_definitions": {
             "staff_number": {
               "category": "institutional_identifier"
@@ -806,29 +806,104 @@
             }
           },
           "context": {},
-          "lesson": "Do not infer a sensitive relationship from co-occurrence or a category pair. Check granularity, actual linkage and remaining inference risk. A group-size threshold never proves anonymity."
+          "lesson": "A conservative deterministic handling floor is not proof of each field's standalone meaning. Preserve approved or explicit minimum protection; if a fallback cannot be distinguished from a mandatory floor, retain the floor and ask for its provenance. Confirm actual record grain and linkage before escalating a combined dataset."
         },
         {
           "id": "T18",
-          "title": "Previously verified age band and department link people to sensitive details",
-          "csv": "age_band,department\n20\u201329,Facilities\n30\u201339,Library\n40\u201349,Research\n",
+          "title": "Policy-specific student attributes versus an identifiable student dataset",
+          "story": "An institutional profile supplies only column distinct counts, with no raw sample rows. Interpret the standalone attributes under the stated policy, then separately consider whether their combination constitutes identifiable student-level personal information. The dataset can require more protection than individual columns.",
+          "profile": {
+            "profile_scope": "unknown",
+            "profile": [
+              {
+                "column_name": "College",
+                "distinct_count": 3
+              },
+              {
+                "column_name": "Degree Type",
+                "distinct_count": 4
+              },
+              {
+                "column_name": "Gender",
+                "distinct_count": 2
+              },
+              {
+                "column_name": "Programme",
+                "distinct_count": 59
+              },
+              {
+                "column_name": "Residency",
+                "distinct_count": 3
+              },
+              {
+                "column_name": "Student ID",
+                "distinct_count": 13889
+              },
+              {
+                "column_name": "Year",
+                "distinct_count": 1
+              }
+            ]
+          },
           "column_definitions": {
-            "age_band": {
-              "category": "quasi_identifier"
+            "College": {
+              "description": "College affiliation; precise institutional use requires confirmation."
             },
-            "department": {
-              "category": "quasi_identifier"
+            "Degree Type": {
+              "description": "Type of academic degree."
+            },
+            "Gender": {
+              "description": "A demographic attribute that may contribute to identifying a student."
+            },
+            "Programme": {
+              "description": "Academic degree programme, covered by the stated policy's Restricted student-data examples."
+            },
+            "Residency": {
+              "description": "Residency attribute that may contribute to contextual identification."
+            },
+            "Student ID": {
+              "description": "Institution-assigned student number; potentially linkable, not automatically Confidential independently."
+            },
+            "Year": {
+              "description": "Year or period; may be public or internal depending on its business meaning and release context."
             }
           },
-          "context": {
-            "sensitiveLinkage": true
+          "context": {},
+          "policy_reference": {
+            "organisation": "National University of Singapore",
+            "document": "Data Management Policy",
+            "version": "4.0",
+            "appendix": "3",
+            "public_policy_index": "https://libguides.nus.edu.sg/rdm/policies",
+            "provenance": "Appendix page references and policy summaries supplied in the task; the controlled v4.0 document was not independently retrieved.",
+            "pages": {
+              "22-23": "When uncertain, NUS Restricted is the minimum handling classification.",
+              "23": "A compilation retains its highest required component protection; applicable disclosure-impact or sensitive-identification criteria can require Confidential.",
+              "25": "NUS-assigned identifiers, including student numbers, are not necessarily Confidential independently; actual identifying context matters.",
+              "28": "Academic degree programmes appear among Restricted Student Data examples."
+            }
           },
-          "lesson": "Assess relationships and possible sensitive inference, without requiring particular category names."
+          "illustrative_reasoning": {
+            "scope": "Provisional teaching proposals under this specific policy, not approved classifications or universal rules.",
+            "standalone_proposals": {
+              "College": "Restricted",
+              "Degree Type": "Restricted",
+              "Gender": "Restricted",
+              "Programme": "Restricted",
+              "Residency": "Restricted",
+              "Student ID": "Restricted",
+              "Year": "Potentially Unclassified, subject to business meaning and release context; otherwise unsupported."
+            },
+            "dataset_proposal": "Confidential, conditional on these being identifiable student-level personal records.",
+            "relationships": "College, Programme, Gender, Residency, Student ID and other attributes can form identifying combinations; explain actual linkage rather than classifying by a header.",
+            "unknowns": "Distinct counts alone establish neither actual small-group sizes nor external reidentification. Record grain, business meaning, linkage and final classification require Data Steward validation."
+          },
+          "lesson": "Standalone column proposals and combined disclosure risk are separate. Under the stated policy an institutional identifier or programme can be Restricted independently, while identifiable academic and demographic records may warrant a Confidential dataset. A constant Year field is not automatically Unclassified. Preserve applicable policy handling without copying a provisional fallback or dataset label onto every column."
         },
         {
           "id": "S01",
           "title": "Joint group sizes below the Spark threshold",
-          "csv": "department,age_band\nA,20\u201329\nB,30\u201339\n",
+          "csv": "department,age_band\nA,20–29\nB,30–39\n",
           "column_definitions": {
             "department": {
               "category": "quasi_identifier"
@@ -843,7 +918,7 @@
         {
           "id": "S02",
           "title": "Joint group sizes meet the Spark threshold",
-          "csv": "department,age_band\nA,20\u201329\nA,20\u201329\nA,20\u201329\nA,20\u201329\nA,20\u201329\nB,30\u201339\nB,30\u201339\nB,30\u201339\nB,30\u201339\nB,30\u201339\n",
+          "csv": "department,age_band\nA,20–29\nA,20–29\nA,20–29\nA,20–29\nA,20–29\nB,30–39\nB,30–39\nB,30–39\nB,30–39\nB,30–39\n",
           "column_definitions": {
             "department": {
               "category": "quasi_identifier"

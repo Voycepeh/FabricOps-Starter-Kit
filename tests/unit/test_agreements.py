@@ -654,3 +654,9 @@ def test_canonical_steward_schema_identity_and_existing_order():
     assert type(steward_id.dataType).__name__ == "StringType"
     assert steward_id.nullable is False
     assert all(field.nullable for field in schema.fields[1:6])
+
+
+@pytest.fixture(autouse=True)
+def isolate_stewardship_composer(monkeypatch):
+    """Keep existing intake assertions focused; ownership controls have separate native-widget tests."""
+    monkeypatch.setattr(steward_widget, "stewardship_editor", lambda widgets, **_: {"container": widgets.HTML()})

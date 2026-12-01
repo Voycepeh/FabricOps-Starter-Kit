@@ -7,7 +7,7 @@
 
 > This function is part of the supported FabricOps public contract. Changes to its signature, behaviour, public export, or Live-critical dependencies require Live-contract review.
 
-Render the standalone data-steward intake widget.
+Manage Data Stewards, lineage ownership, dataset agreements and domain AI guidance.
 
 <p class="reference-catalogue-item-meta reference-catalogue-item-badges">
 <span class="reference-chip">01_governance</span>
@@ -100,9 +100,9 @@ No session is created; Spark-dependent work raises
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_data_steward.py:40`
+`fabricops_kit/widgets/widget_data_steward.py:41`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_steward.py#L40-L278">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_steward.py#L41-L281">View on GitHub</a>
 </div>
 
 
@@ -118,7 +118,7 @@ No session is created; Spark-dependent work raises
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 82 |
+| Live-critical dependencies | 85 |
 
 ### Release history
 
@@ -168,6 +168,8 @@ No session is created; Spark-dependent work raises
 <li><code>fabricops_kit.config.shared.read_governance_settings</code></li>
 <li><code>fabricops_kit.config.shared.resolve_fabric_context</code></li>
 <li><code>fabricops_kit.config.shared.resolve_runtime_context</code></li>
+<li><code>fabricops_kit.config.shared.resolve_sensitivity_policy</code></li>
+<li><code>fabricops_kit.config.shared.sensitivity_policy_settings</code></li>
 <li><code>fabricops_kit.io.shared._join_lakehouse_area_path</code></li>
 <li><code>fabricops_kit.io.shared._normalize_schema_name</code></li>
 <li><code>fabricops_kit.io.shared._normalize_table_name</code></li>
@@ -206,6 +208,7 @@ No session is created; Spark-dependent work raises
 <li><code>fabricops_kit.widgets.shared.serialize_custom_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.standard_widget</code></li>
 <li><code>fabricops_kit.widgets.shared.status_message</code></li>
+<li><code>fabricops_kit.widgets.shared.stewardship_editor</code></li>
 <li><code>fabricops_kit.widgets.shared.to_bool</code></li>
 <li><code>fabricops_kit.widgets.shared.to_iso_date</code></li>
 <li><code>fabricops_kit.widgets.shared.widget_common</code></li>
