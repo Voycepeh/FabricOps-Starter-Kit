@@ -16,8 +16,8 @@ from time import perf_counter
 from datetime import UTC, datetime, timedelta
 from typing import Any, Mapping
 
-from fabricops_kit.config.shared import DEFAULT_CLASSIFICATION_LEVELS, GovernanceConfig, metadata_timestamp_sort_key, normalize_audit_datetime, resolve_fabric_context, validate_ai_enrichment
-from fabricops_kit.data_contract import assess_data_sensitivity
+from fabricops_kit.config.shared import DEFAULT_AI_ENRICHMENT, DEFAULT_CLASSIFICATION_LEVELS, GovernanceConfig, metadata_timestamp_sort_key, normalize_audit_datetime, read_governance_settings, resolve_fabric_context, resolve_sensitivity_policy, validate_ai_enrichment
+from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 from fabricops_kit.data_contract import shared as contracts
 from fabricops_kit.io.shared import get_spark_session
 from fabricops_kit.pipeline.shared import dq_tolerance_parameter
@@ -1090,7 +1090,7 @@ def widget_data_contract(
     Long operations show an animated progress indicator and record elapsed seconds in
     ``_operation_timings``. Spark stays on the notebook thread. Text authoring updates
     on blur or Enter, while searches remain live. Full Review content is built on demand.
-    Save and Freeze validate pending editor input through both buttons and returned actions.
+    Save validates pending editor input. Freeze is part of Governance activation.
     Optional AI request failures do not block valid manually authored contracts.
     Manual Completeness, Uniqueness, Value Set, Range, and Pattern authoring can
     stage the same configuration as one independent rule per selected column.
@@ -1192,8 +1192,11 @@ def widget_data_contract(
         else:
             raise ValueError("FabricOps Metadata Lakehouse is not configured for any workspace.")
         active_workspace_id = routing_workspace_id
-    governance_config = getattr(config, "governance_config", None)
-    configured_ai = dict(getattr(governance_config, "ai_enrichment", {}) or {})
+    settings_context = {**resolved, "metadata_workspace_id": routing_workspace_id}
+    governance_config, sensitivity_publication = resolve_sensitivity_policy(config, context=settings_context)
+    authoring_settings = read_governance_settings("data_contract_widget", context=settings_context)
+    authored_ai = (authoring_settings["settings"] or DEFAULT_AI_ENRICHMENT) if authoring_settings else getattr(governance_config, "ai_enrichment", {})
+    configured_ai = dict(authored_ai or {})
     for key, override in (("model_deployment_name", ai_model),
                           ("reasoning_effort", ai_reasoning_effort), ("verbosity", ai_verbosity)):
         if override is not None:
@@ -1276,7 +1279,7 @@ def widget_data_contract(
                     candidates = [controls.get(key) for key in (
                         "top_nav", "table", "workspace_select", "store_select", "contract", "column_select",
                         "open", "save_data_contract", "discard_data_contract",
-                        "freeze", "freeze_confirm", "change_table", "confirm_exit_discard",
+                        "change_table", "confirm_exit_discard",
                         "confirm_discard_data_contract",
                     )] + state["_ai_buttons"]
                     seen = set()
@@ -1705,6 +1708,7 @@ def widget_data_contract(
         )
         state["contracts"] = latest["contracts"]
         select(str(state["dataset_id"]), int(state["contract_version"]))
+        render()
         return result
 
     state.update(
@@ -1923,7 +1927,7 @@ def widget_data_contract(
             return
         row = current["contract"]
         editable = str(row.get("status") or "").lower() == "draft"
-        table_exit_row.layout.display = ""
+        table_exit_row.layout.display = "none" if editable else ""
         enrichments, guardrails = current_rows()
 
         def session_guardrails() -> list[dict[str, Any]]:
@@ -4259,7 +4263,7 @@ def widget_data_contract(
                         reference["column_id"] = build_column_id(state["dataset_id"], selection[0]["column_name"])
                 if single and not selection:
                     raise ValueError("Select a column to assess.")
-                assessment = assess_data_sensitivity(
+                assessment = assess_sensitivity_profile(
                     {"assessment_reference": reference},
                     description=next(iter(definitions.values()))["description"] if single else table_description.value,
                     column_definitions=definitions, target_classification=sensitivity_target.value or None,
@@ -4270,6 +4274,9 @@ def widget_data_contract(
                              "metadata_workspace_id": routing_workspace_id, "_spark_session": spark,
                              "_assessment_ai_settings": ai_enrichment, "_assessment_ai_usage": state["ai_usage"]},
                 )
+                if ("policy_version" in assessment
+                        and assessment["policy_version"] != sensitivity_publication.get("revision")):
+                    raise ValueError("The sensitivity policy changed. Reopen the Data Contract widget before staging results.")
                 assessment_state["result"] = assessment
                 label = html.escape(str(assessment["classification"] or "Unresolved"))
                 floor = html.escape(str(assessment["minimum_handling_classification"] or "Unresolved"))
@@ -4981,7 +4988,13 @@ def widget_data_contract(
         )
         sensitivity_panel = shared.form_section(
             widgets, title="Data Sensitivity Assessment",
-            children=[sensitivity_scope, sensitivity_category,
+            children=[widgets.HTML("<p>" + html.escape(
+                f"Sensitivity policy v{sensitivity_publication['revision']}"
+                if sensitivity_publication.get("revision")
+                else "Sensitivity policy from notebook settings"
+                if sensitivity_publication["source"] == "notebook"
+                else "Using FabricOps sensitivity defaults"
+            ) + "</p>"), sensitivity_scope, sensitivity_category,
                       sensitivity_linkage, sensitivity_target, sensitivity_assist, run_assessment, sensitivity_output,
                       apply_assessed_classification, apply_treatment],
         )
@@ -6901,7 +6914,7 @@ def widget_data_contract(
             discard_contract_button = widgets.Button(
                 description="Discard",
                 layout=widgets.Layout(width="auto", min_width="110px"),
-                tooltip="Discard unsaved edits and return to the saved draft",
+                tooltip="Discard unsaved edits and return to datasets",
             )
             confirm_discard_contract = widgets.Button(
                 description="Discard unsaved changes",
@@ -6925,82 +6938,10 @@ def widget_data_contract(
                     display="none", gap="8px",
                 ),
             )
-            pending_engineering_review = any(
-                str(rule.get("rule_type") or "") == "custom_expression"
-                and rule.get("is_active", True)
-                and bool(_parameters(rule).get("engineering_review_required", True))
-                and str(_parameters(rule).get("engineering_review_status") or "pending").lower()
-                != "approved"
-                for rule in session_guardrails()
-            )
-            freeze_button = widgets.Button(
-                description=f"Freeze v{row['contract_version']}…",
-                disabled=pending_engineering_review,
-                layout=widgets.Layout(width="auto", min_width="130px"),
-                tooltip="Validate and make this version immutable; confirmation required",
-            )
-            freeze_confirm = widgets.VBox(layout=widgets.Layout(display="none"))
-            freeze_cancel = widgets.Button(description="Cancel")
-            freeze_confirm_message = widgets.HTML()
-            freeze_confirm_button = widgets.Button(button_style="primary")
-            freeze_confirm.children = (
-                freeze_confirm_message,
-                widgets.HBox(
-                    [freeze_cancel, freeze_confirm_button],
-                    layout=widgets.Layout(gap="8px"),
-                ),
-            )
-
             def save_contract_clicked(_button: Any) -> None:
                 try:
                     save_data_contract_session()
                 except (TypeError, ValueError, RuntimeError) as exc:
-                    set_status(str(exc), error=True)
-
-            def freeze_clicked(_button: Any) -> None:
-                pending_review = any(
-                    str(rule.get("rule_type") or "") == "custom_expression"
-                    and rule.get("is_active", True)
-                    and bool(_parameters(rule).get("engineering_review_required", True))
-                    and str(_parameters(rule).get("engineering_review_status") or "pending").lower()
-                    != "approved"
-                    for rule in session_guardrails()
-                )
-                if pending_review:
-                    set_status(
-                        "Complete Engineering review for all active Custom Expression Data Quality rules before freezing.",
-                        error=True,
-                    )
-                    return
-                if state.get("dirty"):
-                    freeze_confirm_message.value = (
-                        f"<b>Save and freeze Data Contract v{row['contract_version']}?</b><br>"
-                        "Your staged changes will be saved first, then this version will become immutable. "
-                        "Further changes require a new contract version."
-                    )
-                    freeze_confirm_button.description = f"Save & Freeze v{row['contract_version']}"
-                else:
-                    freeze_confirm_message.value = (
-                        f"<b>Freeze Data Contract v{row['contract_version']}?</b><br>"
-                        "This version will become immutable. Further changes require a new contract version."
-                    )
-                    freeze_confirm_button.description = f"Freeze v{row['contract_version']}"
-                freeze_confirm.layout.display = ""
-
-            def freeze_cancel_clicked(_button: Any) -> None:
-                freeze_confirm.layout.display = "none"
-
-            @busy_action("Saving and freezing Data Contract…")
-            def freeze_confirm_clicked(_button: Any) -> None:
-                try:
-                    freeze_confirm_button.disabled = True
-                    if state.get("dirty"):
-                        save_data_contract_session(return_to_selector_after=False)
-                    freeze()
-                    render()
-                    set_status(f"Data Contract v{row['contract_version']} is FROZEN.")
-                except (TypeError, ValueError, RuntimeError) as exc:
-                    freeze_confirm_button.disabled = False
                     set_status(str(exc), error=True)
 
             def discard_contract_clicked(_button: Any) -> None:
@@ -7026,11 +6967,8 @@ def widget_data_contract(
             discard_contract_button.on_click(discard_contract_clicked)
             confirm_discard_contract.on_click(confirm_discard_contract_clicked)
             cancel_discard_contract.on_click(cancel_discard_contract_clicked)
-            freeze_button.on_click(freeze_clicked)
-            freeze_cancel.on_click(freeze_cancel_clicked)
-            freeze_confirm_button.on_click(freeze_confirm_clicked)
-            action_buttons = shared.action_row(widgets, [save_contract_button, discard_contract_button, freeze_button])
-            sidebar_actions.children = (action_buttons, discard_contract_confirm, freeze_confirm)
+            action_buttons = shared.action_row(widgets, [save_contract_button, discard_contract_button])
+            sidebar_actions.children = (action_buttons, discard_contract_confirm)
 
             sidebar_actions.layout.display = ""
         else:
@@ -7056,7 +6994,7 @@ def widget_data_contract(
         view_content["Review"] = (review_left, review_right)
         view_content["Logs"] = (
             (),
-            (timing_panel, editor_ai_information, ai_usage_view),
+            (timing_panel, ai_usage_view),
         )
         nonlocal sidebar_content
         header_row = widgets.HBox(
@@ -7193,8 +7131,6 @@ def widget_data_contract(
             "discard_data_contract_confirm": discard_contract_confirm,
             "confirm_discard_data_contract": confirm_discard_contract,
             "cancel_discard_data_contract": cancel_discard_contract,
-            "freeze": freeze_button if editable else None,
-            "freeze_confirm": freeze_confirm_button if editable else None,
         })
 
         def refresh_ai_controls() -> None:
@@ -7221,39 +7157,23 @@ def widget_data_contract(
 
         def dispose_editor() -> None:
             close_sidebar_widgets(editor_roots, preserve=(
-                table_exit_row, table_exit_confirm, editor_ai_information, ai_usage_view, timing_panel,
+                table_exit_row, table_exit_confirm, ai_usage_view, timing_panel,
                 contract_nav_row, top_nav, sidebar_actions, operation_progress, status, section_heading,
             ))
         state["_dispose_editor"] = dispose_editor
 
-    def ai_information() -> Any:
-        """Show effective settings before opt-in and inside the editor."""
-        settings = state["ai_settings"]
-        return widgets.HTML(
-            "<div style='font:13px Segoe UI,system-ui,sans-serif;color:#243449;max-width:100%;overflow-wrap:anywhere;'>"
-            "<strong>AI-assisted authoring</strong><br>Provider: Microsoft Fabric AI Functions<br>"
-            f"Model: {html.escape(settings['model_deployment_name'])}; "
-            f"Reasoning effort: {html.escape(settings['reasoning_effort'] or 'provider/model default')}; "
-            f"Verbosity: {html.escape(settings['verbosity'] or 'provider/model default')}<br>"
-            "Billing: Fabric capacity consumption. AI is optional; manual authoring remains available.<br>"
-            f"{html.escape(ai_configuration_error)}<br>"
-            "Availability depends on Microsoft's supported regions, tenant settings and eligible paid capacity. "
-            "Stronger models and higher reasoning may increase consumption and latency."
-            "<details><summary>Setup, consumption and stronger model example</summary>"
-            "<p>Requires Runtime 2.0 and the tenant setting ‘Users can use Copilot and other features powered by Azure OpenAI’. "
-            "Review all suggestions before accepting them. Opening and navigation make zero AI requests. Generate, Suggest and Re-run consume Fabric AI capacity only when requested.</p>"
-            "<pre style='white-space:pre-wrap;'>widget_data_contract(\n"
-            '    ai_model="gpt-5.1",\n    ai_reasoning_effort="high",\n    ai_verbosity="medium",\n)</pre>'
-            "<p>Model calls use the Copilot and AI meter, reported as the AI Functions operation. "
-            "Spark execution consumes capacity separately. Token statistics below are measured; AI capacity estimates use published token rates. "
-            "Per-request CU consumption is not exposed by the documented PySpark stats interface; inspect exact consumption in the "
-            "<a href='https://learn.microsoft.com/en-us/fabric/enterprise/metrics-app'>Fabric Capacity Metrics app</a>. "
-            "See <a href='https://learn.microsoft.com/en-us/fabric/data-science/ai-functions/billing'>Microsoft billing guidance</a> "
-            "and <a href='https://learn.microsoft.com/en-us/fabric/data-science/ai-functions/overview#prerequisites'>prerequisites</a>. "
-            "The separate Copilot capacity allocation feature is distinct from AI Functions billing. "
-            "Azure AI Foundry is a future option with separate Azure billing; this widget does not support it.</p>"
-            "</details></div>", layout=widgets.Layout(width="100%", min_width="0"),
-        )
+    authoring_information = widgets.HTML(
+        "<p><b>AI-assisted authoring and prompts</b><br>"
+        "Optional drafting uses Microsoft Fabric AI Functions and consumes Fabric capacity only when requested. "
+        "Manual authoring remains available. Review suggestions before accepting them. "
+        "The default prompts work without customization.</p>"
+        f"<p>Model: {html.escape(state['ai_settings']['model_deployment_name'])}; "
+        f"reasoning: {html.escape(state['ai_settings']['reasoning_effort'] or 'provider default')}; "
+        f"verbosity: {html.escape(state['ai_settings']['verbosity'] or 'provider default')}. "
+        "Change these through the function parameters.</p>"
+        + (f"<p>{html.escape(ai_configuration_error)}</p>" if ai_configuration_error else ""),
+        layout=widgets.Layout(width="100%", min_width="0"),
+    )
 
     ai_usage_view = widgets.HTML()
 
@@ -7263,10 +7183,18 @@ def widget_data_contract(
         ai_usage_view.value = _ai_usage_html(state["ai_usage"], dataset_label="File" if source.get("asset_type") == "FILE" else "Table")
 
     refresh_ai_usage()
-    selector_ai_information = ai_information()
-    selector_ai_information.value = ("<details><summary>AI-assisted authoring (optional)</summary>"
-                                     + selector_ai_information.value + "</details>")
-    editor_ai_information = ai_information()
+    settings_defaults = {key: value for key, value in DEFAULT_AI_ENRICHMENT.items()
+                         if key == "enabled" or key.endswith("_prompt")}
+    authoring_preferences = shared.governance_settings_editor(
+        widgets, key="data_contract_widget", context=settings_context, spark=spark,
+        defaults=settings_defaults, current={key: (authored_ai or {}).get(key, value)
+                                             for key, value in settings_defaults.items()},
+        publication={**(authoring_settings or {}), "source": (
+            "published" if authoring_settings and authoring_settings["settings"] is not None
+            else "notebook" if authoring_settings is None and authored_ai and authored_ai != DEFAULT_AI_ENRICHMENT else "default"
+        )}, validate=lambda values: {key: value for key, value in validate_ai_enrichment(values).items()
+                                    if key in settings_defaults}, information=authoring_information,
+    )
 
     open_button = widgets.Button(
         description="Open Data Contract",
@@ -7282,7 +7210,7 @@ def widget_data_contract(
 
     ai_availability = widgets.HTML(
         html.escape(ai_configuration_error) if ai_configuration_error else "" if ai_enrichment.get("enabled") else
-        "<span style='color:#666;font-size:12px;'>AI suggestions unavailable: disabled in 00_env_config.</span>"
+        "<span style='color:#666;font-size:12px;'>AI drafting is off. Open the gear control to enable it when needed.</span>"
     )
     change_table_button = widgets.Button(
         description="Back to datasets",
@@ -7327,7 +7255,7 @@ def widget_data_contract(
         layout=widgets.Layout(width="100%", align_items="center", gap="8px", margin="16px 0 0 0"),
     )
     selector_panel = widgets.VBox(
-        [selector, selector_ai_information, selector_actions, status],
+        [selector, selector_actions, status],
         layout=widgets.Layout(width="100%", height="auto", overflow="visible", display=""),
     )
     selector_panel.add_class("fabricops-contract-selector")
@@ -7518,8 +7446,8 @@ def widget_data_contract(
     render()
     page = shared.form_page(
         widgets, title="Data Contract", tone="governance",
-        description="Select, author, review, and freeze one governed dataset contract.",
-        children=[selector_panel, editor_shell],
+        description="Select, author, and review a governed dataset contract.",
+        children=[authoring_preferences, selector_panel, editor_shell],
     )
     page.layout.height = "auto"
     page.layout.overflow = "visible"
@@ -7535,7 +7463,7 @@ def widget_data_contract(
         "contract": contract_control, "contract_search": contract_selector["search"],
         "open": open_button, "open_progress": open_progress,
         "operation_progress": operation_progress,
-        "selector_ai_information": selector_ai_information, "editor_ai_information": editor_ai_information,
+        "authoring_information": authoring_information, "authoring_preferences": authoring_preferences,
         "ai_usage": ai_usage_view, "timing_panel": timing_panel,
         "change_table": change_table_button,
         "table_exit_row": table_exit_row,

@@ -12,22 +12,183 @@ from unittest.mock import Mock
 import pytest
 
 from fabricops_kit import profile_table
+from fabricops_kit.pipeline import shared as presentation
+from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 
 
 def _rows(dataframe):
     return {row["COLUMN_NAME"]: row.asDict() for row in dataframe.collect()}
 
 
+def test_opt_in_adds_assessment_without_reprofiling(monkeypatch):
+    """Keep default profiling independent and reuse its one result when opted in."""
+    profiler = importlib.import_module("fabricops_kit.pipeline.profile_table")
+    engine = importlib.import_module("fabricops_kit.data_contract.shared")
+    profile = {"profile": [{"COLUMN_NAME": "salary", "DATA_TYPE": "decimal(12,2)"}], "profile_scope": "full_table"}
+    execute = Mock(side_effect=lambda **_: dict(profile))
+    assess = Mock(wraps=engine.assess_sensitivity_profile)
+    monkeypatch.setattr(profiler, "execute_table_profile", execute)
+    monkeypatch.setattr(engine, "assess_sensitivity_profile", assess)
+    display_assessment = Mock()
+    monkeypatch.setattr(profiler, "display_sensitivity_assessment", display_assessment)
+    source = {"store": "Bronze", "schema": "demo", "table_name": "staff"}
+    assert profile_table(**source) == profile
+    assess.assert_not_called()
+    display_assessment.assert_not_called()
+    execute.reset_mock()
+
+    result = profile_table(**source, assess_sensitivity=True,
+                           sensitivity_options={"column_definitions": {"salary": {"category": "payroll"}}})
+    execute.assert_called_once()
+    assess.assert_called_once()
+    assert result["profile"] is profile["profile"]
+    assert result["sensitivity_assessment"]["classification"] == "Confidential"
+    assert execute.call_args.kwargs["include_presentation"] is True
+    assert execute.call_args.kwargs["verbose"] is False
+    display_assessment.assert_called_once_with(result["sensitivity_assessment"])
+
+
+def test_assessment_presentation_keeps_unknowns_and_escapes_content():
+    """Render review and coverage explicitly without leaking statistical values."""
+    assessment = {
+        "classification": None, "minimum_handling_classification": "Confidential",
+        "human_review_required": True, "scope": {"kind": "supplied_dataframe"},
+        "columns": [{"column_name": "<script>alert(1)</script>", "classification": None,
+                     "human_review_required": True, "MIN_VALUE": "private@example.test"}],
+        "limitations": ["unverified_lineage"],
+    }
+    markup = presentation._sensitivity_presentation(assessment)
+    assert "Unresolved" in markup
+    assert "Suggested dataset classification: Unresolved" in markup
+    assert "Confidential" in markup
+    assert "Review required" in markup
+    assert "Supplied DataFrame" in markup
+    assert "unverified lineage" in markup
+    assert "&lt;script&gt;" in markup and "<script>" not in markup
+    assert "private@example.test" not in markup
+    assert "Suggested dataset classification: Unresolved" in presentation._sensitivity_presentation({})
+
+
+def test_dataset_reason_counts_classified_columns_without_confusing_handling():
+    """Explain inherited classification, keeping precautionary handling separate."""
+    assessment = {"classification": "Confidential", "columns": [
+        {"column_name": name, "classification": "Confidential"} for name in ("email", "phone", "address")
+    ]}
+    reasons = " ".join(presentation._sensitivity_reasons(assessment))
+    assert "3 columns are assessed as Confidential: email, phone, address" in reasons
+    assessment["classification"] = None
+    assessment["minimum_handling_classification"] = "Confidential"
+    assessment["columns"][0]["classification"] = None
+    reasons = " ".join(presentation._sensitivity_reasons(assessment))
+    assert "unresolved" in reasons and "email" in reasons
+    assert "inherits" not in reasons
+
+
+def test_dataset_reason_names_only_the_columns_in_a_matched_combination():
+    """Explain the actual rule match without inventing an identification claim."""
+    assessment = {
+        "classification": "Confidential",
+        "columns": [
+            {"column_name": "staff_number", "category": "institutional_identifier", "classification": "Restricted"},
+            {"column_name": "salary_band", "category": "employment_statistics", "classification": "Restricted"},
+            {"column_name": "region", "category": "public", "classification": "Unclassified"},
+        ],
+        "dataset_findings": [{"code": "sensitive_combination", "classification": "Confidential",
+                              "categories": ["institutional_identifier", "employment_statistics"]}],
+    }
+    reasons = " ".join(presentation._sensitivity_reasons(assessment))
+    assert "staff_number, salary_band" in reasons
+    assert "configured Confidential rule" in reasons
+    assert "region" not in reasons
+    assert "identifiable person" not in reasons
+    assessment["dataset_findings"].append({"code": "identifiable_sensitive_information"})
+    assert "identifiable person" in " ".join(presentation._sensitivity_reasons(assessment))
+
+
+def test_combined_profile_joins_by_exact_column_name_and_preserves_statistics():
+    """Long display names cannot mix classifications, and all metrics stay intact."""
+    prefix = "x" * 120
+    preview = {"headers": ["Column", "Type", "Rows", "Nulls"],
+               "column_names": [prefix + "A", prefix + "B"],
+               "rows": [(prefix, "string", "10", "2"), (prefix, "string", "30", "4")]}
+    assessment = {"columns": [
+        {"column_name": prefix + "B", "classification": "Confidential"},
+        {"column_name": prefix + "A", "classification": "Restricted"},
+    ]}
+    presentation.annotate_profile_sensitivity([None, preview], assessment)
+    assert preview["headers"] == ["Column", "Suggested classification", "Approved classification", "Minimum handling", "Assessment reason", "Type", "Rows", "Nulls"]
+    assert preview["rows"][0][1] == "Restricted"
+    assert preview["rows"][1][1] == "Confidential"
+    assert preview["rows"][0][-2:] == ("10", "2")
+    assert preview["rows"][1][-2:] == ("30", "4")
+
+
+def test_dataset_summary_precedes_the_annotated_statistical_table(monkeypatch):
+    """Show one dataset explanation, then the existing metrics with assessment columns."""
+    profiler = importlib.import_module("fabricops_kit.pipeline.profile_table")
+    events = []
+    preview = {"headers": ["Column", "Type", "Rows"], "column_names": ["salary"],
+               "rows": [("salary", "double", "25")]}
+
+    def execute(**kwargs):
+        kwargs["presentations"].append(preview)
+        return {"profile": [{"COLUMN_NAME": "salary", "DATA_TYPE": "double"}], "profile_scope": "full_table"}
+
+    monkeypatch.setattr(profiler, "execute_table_profile", execute)
+    monkeypatch.setattr(profiler, "display_sensitivity_assessment", lambda _: events.append("summary"))
+    monkeypatch.setattr(profiler, "display_profile_presentations", lambda _: events.append("table"))
+    result = profile_table(dataframe=Mock(), assess_sensitivity=True,
+                           sensitivity_options={"column_definitions": {"salary": {"category": "payroll"}}})
+    assert events == ["summary", "table"]
+    assert preview["rows"][0][1] == "Confidential"
+    assert preview["rows"][0][-1] == "25"
+    assert result["profile"] == [{"COLUMN_NAME": "salary", "DATA_TYPE": "double"}]
+
+
+def test_assessment_display_failure_preserves_profile_result(monkeypatch, capsys):
+    """A notebook renderer failure must not fail successful profiling or assessment."""
+    from IPython import display as ip
+
+    profiler = importlib.import_module("fabricops_kit.pipeline.profile_table")
+    monkeypatch.setattr(profiler, "execute_table_profile", Mock(return_value={
+        "profile": [{"COLUMN_NAME": "amount", "DATA_TYPE": "double"}],
+    }))
+    monkeypatch.setattr(ip, "display", Mock(side_effect=RuntimeError("renderer unavailable")))
+    result = profile_table(dataframe=Mock(), assess_sensitivity=True, verbose=False)
+    assert "sensitivity_assessment" in result
+    output = capsys.readouterr().out
+    assert "FabricOps PROFILE Summary" in output
+    assert "Formatted display unavailable" in output
+
+
+@pytest.mark.parametrize("options", [
+    {"assess_sensitivity": False, "sensitivity_options": {"show_policy": True}},
+    {"assess_sensitivity": True, "sensitivity_options": {"scan_values": True}},
+    {"assess_sensitivity": True, "sensitivity_options": {"use_ai": "false"}},
+])
+def test_invalid_sensitivity_options_fail_before_profiling(monkeypatch, options):
+    """Reject conflicting options before dispatching a Spark job."""
+    profiler = importlib.import_module("fabricops_kit.pipeline.profile_table")
+    execute = Mock()
+    monkeypatch.setattr(profiler, "execute_table_profile", execute)
+    with pytest.raises(ValueError):
+        profile_table(store="Bronze", table_name="orders", **options)
+    execute.assert_not_called()
+
+
 def test_profile_table_public_signature_and_removed_symbols():
     """Expose only the consolidated signature."""
     import fabricops_kit
     import fabricops_kit.pipeline as pipeline
+    assert not hasattr(fabricops_kit, "assess_data_sensitivity")
 
     assert str(inspect.signature(profile_table)) == (
         "(*, dataframe=None, store: 'str | None' = None, schema: 'str | None' = None, "
-        "table_name: 'str | None' = None, table_id: 'str | None' = None, grain_discovery_enabled: 'bool' = False, grain_discovery_max_columns: 'int' = 3, grain_discovery_max_candidates: 'int' = 8, frequency_columns=None, "
+        "table_name: 'str | None' = None, table_id: 'str | None' = None, relative_path: 'str | None' = None, "
+        "file_format: 'str | None' = None, read_options: 'dict[str, Any] | None' = None, "
+        "grain_discovery_enabled: 'bool' = False, grain_discovery_max_columns: 'int' = 3, grain_discovery_max_candidates: 'int' = 8, frequency_columns=None, "
         "frequency_enabled: 'bool' = False, frequency_top_n: 'int | None' = 5, frequency_max_distinct_percent: 'float | None' = 80.0, "
-        "context=None, verbose: 'bool' = True)"
+        "assess_sensitivity: 'bool' = False, sensitivity_options: 'dict[str, Any] | None' = None, context=None, verbose: 'bool' = True)"
     )
     for name in ("profile_dataframe", "profile_frequency_distribution", "profile_and_register_table"):
         assert not hasattr(fabricops_kit, name)
@@ -48,12 +209,11 @@ def test_dataframe_only_profiles_without_metadata_writes_and_prints(spark_sessio
     frequency = result["frequency_profile"].collect()
     assert {(row.VALUE, row.FREQUENCY_COUNT) for row in frequency} == {(None, 1), ("A", 2)}
     output = capsys.readouterr().out
-    assert "FabricOps Profile" in output
-    assert "1. Identity → DataFrame only; no governed table_id" in output
-    assert "2. Profiling backend → PySpark" in output
-    assert "3. Statistical profile → calculated" in output
-    assert "4. Frequency profile → calculated" in output
-    assert "5. Metadata persistence → skipped; DataFrame-only profiling does not invent a table_id" in output
+    assert "FabricOps PROFILE Summary" in output
+    assert "Supplied DataFrame" in output
+    assert "Statistical profile" in output and "Calculated" in output
+    assert "Frequency profile" in output
+    assert "does not invent a table_id" not in output
 
 
 def test_dataframe_only_raw_file_shape_does_not_invent_identity(spark_session):
@@ -68,12 +228,56 @@ def test_dataframe_only_raw_file_shape_does_not_invent_identity(spark_session):
     assert result["frequency_profile"] is None
 
 
+def test_profile_and_assess_lakehouse_file_with_the_same_coordinates(spark_session, monkeypatch, tmp_path, capsys):
+    """Use the Spark CSV reader and preserve a FILE selection without metadata writes."""
+    pipeline = importlib.import_module("fabricops_kit.pipeline.shared")
+    assessment = importlib.import_module("fabricops_kit.data_contract.shared")
+    csv_reader = importlib.import_module("fabricops_kit.io.read_lakehouse_csv")
+    io = importlib.import_module("fabricops_kit.io.shared")
+    source = tmp_path / "orders.csv"
+    source.write_text("contact;amount\ncustomer@example.test;20\n", encoding="utf-8")
+
+    def resolve_file(store, path, *, context):
+        assert (store, path) == ("Bronze", "incoming/orders.csv")
+        return Mock(kind="lakehouse", workspace_id="source-workspace", item_id="lakehouse"), path, str(source)
+
+    monkeypatch.setattr(io, "resolve_configured_file_path", resolve_file)
+    monkeypatch.setattr(csv_reader, "resolve_configured_file_path", resolve_file)
+    monkeypatch.setattr(pipeline, "write_lakehouse_table", lambda *a, **k: pytest.fail("must not write"))
+    monkeypatch.setattr(assessment, "assessment_contract_evidence", lambda *a: {})
+    context = {"config": Mock(governance_config=None), "scope_workspace_id": "dev", "_spark_session": spark_session}
+    coordinates = {"store": "Bronze", "relative_path": "incoming/orders.csv", "file_format": "csv",
+                   "read_options": {"sep": ";", "inferSchema": True}}
+    profile = profile_table(**coordinates, frequency_enabled=True, frequency_columns=["contact"], context=context)
+    assert _rows(profile["profile"])["amount"]["DATA_TYPE"] == "int"
+    assert profile["frequency_profile"].first().VALUE == "customer@example.test"
+    assert profile["assessment_reference"]["table_id"].startswith("file:")
+    capsys.readouterr()
+
+    direct = profile_table(**coordinates, assess_sensitivity=True, context=context)["sensitivity_assessment"]
+    reused = assess_sensitivity_profile(profile, context=context)
+    assert "customer@example.test" not in capsys.readouterr().out
+    assert direct["asset"] == reused["asset"] == {
+        "table_id": profile["assessment_reference"]["table_id"],
+        "asset_type": "FILE",
+        "asset_workspace_id": "source-workspace",
+    }
+    assert direct["scope"]["profile_subject"] == "file_selection"
+    assert direct["scope"]["kind"] == "supplied_dataframe"
+    assert direct["minimum_handling_classification"] == reused["minimum_handling_classification"] == "Confidential"
+
+
 @pytest.mark.parametrize(
     "kwargs,message",
     [
         ({}, "Provide dataframe"),
         ({"table_id": "x", "store": "source", "table_name": "orders"}, "cannot be combined"),
         ({"store": "source"}, "both store and table_name"),
+        ({"store": "source", "relative_path": "orders.csv"}, "store, relative_path, and file_format"),
+        ({"store": "source", "relative_path": "orders.csv", "file_format": "csv", "table_name": "orders"},
+         "cannot be combined"),
+        ({"store": "source", "relative_path": "orders.csv", "file_format": "csv", "dataframe": object()},
+         "cannot be combined"),
     ],
 )
 def test_profile_table_rejects_invalid_identity_forms(kwargs, message):
@@ -116,13 +320,8 @@ def test_dataframe_plus_identity_does_not_reread(spark_session, monkeypatch, cap
     assert canonical.call_args.kwargs["workspace_id"] == "remote"
     assert canonical.call_args.kwargs["active_workspace_id"] == "dev"
     output = capsys.readouterr().out
-    assert "1. Table → source.dbo.orders" in output
-    assert "   Input → supplied DataFrame" in output
-    assert "2. Profiling backend → PySpark" in output
-    assert "5. Profile snapshot → created new activity snapshot" in output
-    assert "6. Frequency profile metadata → skipped; no frequency profile generated" in output
-    assert "7. Catalogue → registered or updated table schema" in output
-    assert "existing load strategy and parameters preserved" in output
+    assert "source.dbo.orders" in output
+    assert "FabricOps PROFILE Summary" in output
 
 
 def test_physical_warehouse_uses_compact_sql_profilers(spark_session, monkeypatch, capsys):
@@ -202,9 +401,9 @@ def test_physical_warehouse_uses_compact_sql_profilers(spark_session, monkeypatc
     assert "CONVERT(VARCHAR(MAX)" in queries[1].upper()
     assert "CONVERT(VARCHAR(MAX)" in queries[3].upper()
     output = capsys.readouterr().out
-    assert "2. Profiling backend → Warehouse SQL pushdown" in output
-    assert "3. Statistical profile → calculated" in output
-    assert "4. Frequency profile → calculated" in output
+    assert "FabricOps PROFILE Summary" in output
+    assert "Statistical profile" in output and "Calculated" in output
+    assert "Frequency profile" in output and "Calculated" in output
 
 
 
@@ -716,6 +915,30 @@ def test_failed_governed_profile_removes_uncommitted_snapshot(
     assert "summary" in events
     assert ("frequency" in events) is (failure_stage == "catalogue")
     assert ("cleanup failed" in capsys.readouterr().out) is cleanup_fails
+
+
+def test_cleanup_failure_reports_diagnostic_without_replacing_primary_error(monkeypatch, capsys):
+    """Exercise cleanup diagnostics independently of local Spark availability."""
+    module = importlib.import_module("fabricops_kit.pipeline.shared")
+    profiled = Mock()
+    profiled.cache.return_value = profiled
+    monkeypatch.setattr(module, "get_store", lambda *a, **kw: Mock(workspace_id="dev"))
+    monkeypatch.setattr(module, "_profile_snapshot_id", lambda **kw: "snapshot")
+    monkeypatch.setattr(module, "_canonical_profiled_dataframe", lambda *a, **kw: profiled)
+    monkeypatch.setattr(module, "table_catalogue_observation", lambda *a, **kw: {})
+    monkeypatch.setattr(module, "_stage_catalogue_profile_retry", lambda **kw: False)
+    monkeypatch.setattr(module, "_replace_snapshot_rows", Mock())
+    monkeypatch.setattr(module, "_replace_frequency_rows", Mock(side_effect=RuntimeError("frequency failed")))
+    monkeypatch.setattr(module, "_delete_profile_snapshot", Mock(side_effect=RuntimeError("cleanup failed")))
+    observation = {"identity": {"store": "Metadata", "table_id": "example"},
+        "profile": profiled, "frequency_profile": None, "grain_candidates": [], "row_count": 1,
+        "activities": {"standard"}, "grain_discovery_max_columns": 2, "source_df": None,
+        "source_fields": [], "replace_frequency": True}
+    with pytest.raises(RuntimeError, match="^frequency failed$"):
+        module._persist_profile_observation(observation, context={"config": {}, "scope_workspace_id": "dev"},
+                                            spark_session=None, emit=Mock())
+    assert "cleanup failed" in capsys.readouterr().out
+    profiled.unpersist.assert_called_once()
 
 
 def test_profile_table_frequency_top_n_defaults_to_five():

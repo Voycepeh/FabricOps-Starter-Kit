@@ -168,7 +168,7 @@ METADATA_TABLE_MODELS = {
     "METADATA_PIPELINE_RUN": {
         "purpose": "Records Run participation, execution outcomes and exact per-operation Contract versions.",
         "grain": "One authoritative execution with validated JSON operations, profiling, failures and versioned provenance.",
-        "implementation_notes": "Fresh runs use schema version 4 and pin execution workspace, Pipeline version, promotion ID, Governed notebook and execution identity. Operations retain exact Contract ID/version/payload hash and are the authoritative source/target participation record. Flatten operations with pipeline_participation(); exclude not_started declarations and retain operation status independently of Run status. Table publication_status is retained when known; missing historical publication status means unknown. Join projected operations to the Catalogue using operations[].asset_workspace_id, common table_id and asset_type. Operations use table_id and asset_type for every asset, with one typed source_assets array for inputs. Released Run JSON remains unchanged and is interpreted when read. Participation does not prove transformation dependencies. Prepared Writes additionally retain an optional bounded versioned Catalyst graph in operations[].lineage, describing source columns, transformations, dependency roles and complete/partial/unknown coverage for the Write input. Graphs are captured before framework checkpoints and retained with publication status; finalized graphs are projected automatically to scalar METADATA_DATA_LINEAGE facts; historical Runs remain absent rather than backfilled. Run JSON/content hashing and whole-row CAS remain. Historical null provenance is excluded from original hash projections. Setup evolves compatible schemas automatically while preserving Run history and Processing State.",
+        "implementation_notes": "Fresh runs use schema version 4 and pin execution workspace, Pipeline version, promotion ID, Governed notebook and execution identity. Operations retain exact Contract ID/version/payload hash and are the authoritative source/target participation record. Flatten operations with pipeline_participation(); exclude not_started declarations and retain operation status independently of Run status. Table publication_status is retained when known; missing historical publication status means unknown. Join projected operations to the Catalogue using operations[].asset_workspace_id, common table_id and asset_type. Operations use table_id and asset_type for every asset, with one typed source_assets array for inputs. Released Run JSON remains unchanged and is interpreted when read. Participation does not prove transformation dependencies. Prepared Writes additionally retain an optional bounded versioned Catalyst graph in operations[].lineage, describing source columns, transformations, dependency roles and complete/partial/unknown coverage for the Write input. Graphs are captured before framework checkpoints and retained with publication status; finalized graphs are projected automatically to scalar METADATA_DATA_LINEAGE facts; historical Runs remain absent rather than backfilled. Run JSON/content hashing and whole-row CAS remain. Historical null provenance is excluded from original hash projections. Standard profiling events may include sensitivity_assessment: a versioned advisory record with an aggregate-evidence hash, policy fingerprint, exact frozen Contract reference, original assessment time and Run, exact profile snapshot or pinned Delta table ID and version, and a validated result_json/result_sha256 pair. Suggested classifications and minimum handling do not overwrite approved Data Contract Enrichment. Reuse requires unchanged immutable evidence, the same applicable approved Contract and policy, and a conclusive prior assessment. Historical snapshot displays are explicitly marked and unavailable assessment requires review. Dry Run keeps assessments in-session. The optional member stays absent in retained Run JSON, preserving released hashes. Setup evolves compatible schemas automatically while preserving Run history and Processing State.",
         "primary_key": list(METADATA_PRIMARY_KEYS["METADATA_PIPELINE_RUN"]),
         "foreign_keys": [
             {"local_field": "promotion_id", "referenced_table": "METADATA_PIPELINE_REGISTRY", "referenced_field": "promotion_id", "cardinality": "N:1", "statement": "Exact captured immutable Pipeline Promotion; superseded versions remain resolvable."},
@@ -1212,25 +1212,25 @@ PUBLIC_SYMBOL_DOCS = [
  {'kind': 'function',
   'module': 'pipeline',
   'function_type': 'callable',
-  'summary_override': 'Profile a Spark DataFrame or complete governed table and return statistical and frequency results.',
+  'summary_override': 'Profile a Spark DataFrame, governed table, or Lakehouse file selection.',
   'symbol_name': 'profile_table',
   'template_notebook': '02_pipeline',
   'template_segment': 'Profiling',
-  'use_when': 'Use for non-persistent DataFrame profiling or governed table profiling and metadata persistence.',
+  'use_when': 'Use for in-memory DataFrame or file profiling, or to persist a governed table profile.',
   'do_not_use_when': 'Do not associate a partial incremental batch with a complete-source governed profile.',
-  'parameters': 'keyword-only dataframe or governed identity, plus optional frequency controls.',
+  'parameters': 'Keyword-only DataFrame, table identity, or file selection, plus optional frequency controls.',
   'returns': 'Dictionary with profile (statistical Spark DataFrame) and frequency_profile (frequency Spark DataFrame or None).',
   'raises': 'Raises ValueError for missing or conflicting identity inputs and invalid frequency settings.',
   'side_effects': 'Writes METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY only when governed identity is supplied.',
-  'fabric_context': 'Governed mode requires 00_env_config; DataFrame-only mode does not resolve or write metadata.',
+  'fabric_context': 'Direct table and file inputs require configured Fabric stores. A supplied DataFrame without an identity does not use Metadata routing.',
   'ai_verification': 'Verify whether persistence is intended and provide table_id explicitly when associating a supplied DataFrame with a governed table.',
   'preferred_example': 'result = profile_table(dataframe=orders_df)\nstatistical_profile = result["profile"]',
   'related_functions': ['orchestrate_read', 'orchestrate_write'],
-  'expanded_purpose': 'Profiles an exact supplied DataFrame or complete physical table. Governed identities persist METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY; DataFrame-only calls remain in memory.',
-  'when_to_use': 'Use dataframe= for exploration without persistence, or supply governed identity to register and persist a complete table profile. Use frequency_columns=[] to skip frequency calculations.',
+  'expanded_purpose': 'Profiles a Spark DataFrame, a physical table, or a Lakehouse file selection. Governed table profiles can persist METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY. File selections and DataFrame-only profiles stay in memory.',
+  'when_to_use': 'Supply a DataFrame for exploration, table coordinates for governed profiling, or a configured store and file selector. Enable frequency profiling explicitly.',
   'glossary_terms': ['Data Catalogue', 'Profile', 'source table', 'target table'],
-  'return_interpretation': 'Use result["profile"] for statistical rows and result["frequency_profile"] for selected frequency distributions. Governed rows include snapshot identities and audit fields; DataFrame-only calls do not write metadata.',
-  'common_failure_causes': ['Supply dataframe or a complete governed identity; do not mix table_id and physical coordinates.', 'Selected frequency columns must exist. frequency_top_n limits retained values, not grouping cost.', 'Governed profiling requires configured metadata routing, write permission, and Delta support.'],
+  'return_interpretation': 'Use result["profile"] for statistical rows and result["frequency_profile"] for selected frequency distributions. Governed table rows include snapshot identities and audit fields. Direct file profiles include the FILE asset reference and selection scope.',
+  'common_failure_causes': ['Supply a DataFrame, complete table identity, or complete file selection. File and table selectors are mutually exclusive.', 'Selected frequency columns must exist. frequency_top_n limits retained values, not grouping cost.', 'Governed profiling requires configured metadata routing, write permission, and Delta support.'],
   'related_guides': [{'title': 'Pipeline Execution', 'path': '../../guided-demo/02-build-and-run-etl.md'}]},
  {'kind': 'function',
   'module': 'pipeline',
@@ -1468,7 +1468,7 @@ PUBLIC_SYMBOL_DOCS = [
  'use_when': 'Call after setup_notebook() and before Read, Transform and Write. FabricOps resolves the logical Pipeline ID internally from the current notebook and Registry.',
  'related_functions': ['setup_notebook', 'finalize_pipeline', 'widget_data_contract', 'orchestrate_read', 'orchestrate_write'],
  'return_interpretation': 'Returns a context-local session exposing the Registry-resolved logical Pipeline ID, optional Dry Run Contract preview and execution reporting. finalize_pipeline records completion; interrupted runs remain incomplete. Governed is blocked pending signed-in Fabric validation.',
- 'expanded_purpose': 'Reuse initialized notebook configuration without rerunning 00_env_config. Dry Run may preview selected frozen Contracts. Ungoverned publishes without activated Contracts but cannot write protected assets. Governed cannot start until signed-in Fabric validation is integrated.',
+ 'expanded_purpose': 'Reuse initialized notebook configuration without rerunning 00_env_config. Dry Run can validate selected saved drafts and frozen Contracts. Ungoverned publishes without activated Contracts but cannot write protected assets. Governed cannot start until signed-in Fabric validation is integrated.',
  'common_failure_causes': ['Missing, failed or outdated setup_notebook() initialization.', 'Invalid frozen contract selections.', 'Missing explicit persistent Pipeline ID or pending Governed deployment verification.']},
 
 
@@ -1562,11 +1562,11 @@ FOCUSED_FUNCTION_DOC_UPDATES = {
 
 
     "profile_table": {
-        "expanded_purpose": 'Profiles an exact supplied DataFrame or complete physical table. Governed identities persist METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY; DataFrame-only calls remain in memory.',
-        "when_to_use": 'Use dataframe= for exploration without persistence, or supply governed identity to register and persist a complete table profile. Use frequency_columns=[] to skip frequency calculations.',
+        "expanded_purpose": 'Profiles a Spark DataFrame, a physical table, or a Lakehouse file selection. Governed table profiles can persist METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY. File selections and DataFrame-only profiles stay in memory.',
+        "when_to_use": 'Supply a DataFrame for exploration, table coordinates for governed profiling, or a configured store and file selector. Enable frequency profiling explicitly.',
         "returns": 'Dictionary with profile (statistical Spark DataFrame) and frequency_profile (frequency Spark DataFrame or None).',
-        "return_interpretation": 'Use result["profile"] for statistical rows and result["frequency_profile"] for selected frequency distributions. Governed rows include snapshot identities and audit fields; DataFrame-only calls do not write metadata.',
-        "common_failure_causes": ['Supply dataframe or a complete governed identity; do not mix table_id and physical coordinates.', 'Selected frequency columns must exist. frequency_top_n limits retained values, not grouping cost.', 'Governed profiling requires configured metadata routing, write permission, and Delta support.'],
+        "return_interpretation": 'Use result["profile"] for statistical rows and result["frequency_profile"] for selected frequency distributions. Governed table rows include snapshot identities and audit fields. Direct file profiles include the FILE asset reference and selection scope.',
+        "common_failure_causes": ['Supply a DataFrame, complete table identity, or complete file selection. File and table selectors are mutually exclusive.', 'Selected frequency columns must exist. frequency_top_n limits retained values, not grouping cost.', 'Governed profiling requires configured metadata routing, write permission, and Delta support.'],
         "preferred_example": 'result = profile_table(dataframe=orders_df)\nstatistical_profile = result["profile"]',
     },
 }
@@ -1786,11 +1786,11 @@ PUBLIC_SYMBOL_DOCS_SUPPLEMENTAL = {'setup_notebook': {'expanded_purpose': 'Valid
                                                      'invalid.',
                                                      'Warehouse connector support is unavailable.',
                                                      'The caller lacks write permission.']},
- 'profile_table': {'expanded_purpose': 'Profiles an exact supplied DataFrame or complete physical table. Governed identities persist METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY; DataFrame-only calls remain in memory.',
-                       'when_to_use': 'Use dataframe= for exploration without persistence, or supply governed identity to register and persist a complete table profile. Use frequency_columns=[] to skip frequency calculations.',
+ 'profile_table': {'expanded_purpose': 'Profiles a Spark DataFrame, a physical table, or a Lakehouse file selection. Governed table profiles can persist METADATA_DATA_CATALOGUE, METADATA_DATA_PROFILED, and METADATA_DATA_PROFILED_FREQUENCY. File selections and DataFrame-only profiles stay in memory.',
+                       'when_to_use': 'Supply a DataFrame for exploration, table coordinates for governed profiling, or a configured store and file selector. Enable frequency profiling explicitly.',
                        'glossary_terms': ['evidence', 'source data', 'target table'],
-                       'return_interpretation': 'Use result["profile"] for statistical rows and result["frequency_profile"] for selected frequency distributions. Governed rows include snapshot identities and audit fields; DataFrame-only calls do not write metadata.',
-                       'common_failure_causes': ['Supply dataframe or a complete governed identity; do not mix table_id and physical coordinates.', 'Selected frequency columns must exist. frequency_top_n limits retained values, not grouping cost.', 'Governed profiling requires configured metadata routing, write permission, and Delta support.']},
+                       'return_interpretation': 'Use result["profile"] for statistical rows and result["frequency_profile"] for selected frequency distributions. Governed table rows include snapshot identities and audit fields. Direct file profiles include the FILE asset reference and selection scope.',
+                       'common_failure_causes': ['Supply a DataFrame, complete table identity, or complete file selection. File and table selectors are mutually exclusive.', 'Selected frequency columns must exist. frequency_top_n limits retained values, not grouping cost.', 'Governed profiling requires configured metadata routing, write permission, and Delta support.']},
 
  'enforce_freshness': {'expanded_purpose': 'Checks whether the latest value in a freshness column '
                                            'is recent enough for the configured maximum lag before '
@@ -2012,15 +2012,13 @@ PUBLIC_SYMBOL_DOCS.append({
 
 
 PUBLIC_SYMBOL_DOCS.append({
-    "kind": "function", "module": "data_contract.assess_data_sensitivity",
-    "function_type": "callable", "symbol_name": "assess_data_sensitivity",
-    "summary_override": "Assess personal and non-personal data sensitivity using profile and verified governance evidence.",
-    "template_notebook": "01_governance", "template_segment": "Data Sensitivity Assessment",
-    "use_when": "Use after profiling, during Data Contract authoring, or when reviewing the actual output of a treatment.",
-    "returns": "Advisory dictionary with column and dataset findings, profile scope, minimum handling and conditional treatments.",
-    "side_effects": "Reads relevant metadata. Explicit local scans run on Spark. Opted-in AI uses existing operational telemetry.",
-    "fabric_context": "A standalone profile row needs no Fabric configuration. Governed resolution and local Spark scans need their existing Fabric context.",
-    "preferred_example": "assessment = assess_data_sensitivity(profile_result, column_definitions={'salary': {'category': 'payroll'}})",
-    "related_functions": ["profile_table", "widget_data_contract", "orchestrate_read", "orchestrate_write"],
-    "related_guides": [{"title": "Sensitive data decisions", "path": "../../governance.md#sensitive-data-discovery-classification-and-treatment"}],
+    "kind": "function", "module": "widgets.widget_sensitivity_settings",
+    "function_type": "callable", "symbol_name": "widget_sensitivity_settings",
+    "summary_override": "Review, test, and publish the shared sensitivity policy.",
+    "template_notebook": "01_governance", "template_segment": "Sensitivity Settings",
+    "use_when": "Open in Governance to inspect the defaults or edit and test a shared policy.",
+    "returns": "Rendered widget, its controls, and the test and publish actions.",
+    "side_effects": "Opening and testing read Metadata. Publishing appends an audited settings version.",
+    "preferred_example": "settings = widget_sensitivity_settings()",
+    "related_functions": ["profile_table", "widget_data_contract"],
 })

@@ -84,6 +84,9 @@ RuntimeError
 
 <div class="reference-docstring-intro" markdown="1">
 
+The top-right gear/status control opens the settings editor. Defaults apply
+until explicitly customized; saved settings show their publisher and time.
+
 Spark is resolved automatically from the existing execution session.
 No session is created; Spark-dependent work raises
 ``RuntimeError`` when no session is available.
@@ -100,9 +103,9 @@ appends one complete agreement row only after final validation.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_data_agreement.py:47`
+`fabricops_kit/widgets/widget_data_agreement.py:48`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_agreement.py#L47-L497">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_agreement.py#L48-L506">View on GitHub</a>
 </div>
 
 
@@ -118,7 +121,7 @@ appends one complete agreement row only after final validation.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 89 |
+| Live-critical dependencies | 96 |
 
 ### Release history
 
@@ -152,8 +155,10 @@ appends one complete agreement row only after final validation.
 <li><code>fabricops_kit.config.metadata_schemas.migrate_asset_references</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.parse_metadata_json</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.validate_metadata_value</code></li>
+<li><code>fabricops_kit.config.shared._current_governance_settings</code></li>
 <li><code>fabricops_kit.config.shared._get_fabric_runtime_context</code></li>
 <li><code>fabricops_kit.config.shared._get_fabric_runtime_metadata</code></li>
+<li><code>fabricops_kit.config.shared._governance_settings_path</code></li>
 <li><code>fabricops_kit.config.shared._normalize_path_config</code></li>
 <li><code>fabricops_kit.config.shared._validate_audit_timezone</code></li>
 <li><code>fabricops_kit.config.shared.get_audit_timezone</code></li>
@@ -162,6 +167,8 @@ appends one complete agreement row only after final validation.
 <li><code>fabricops_kit.config.shared.get_store</code></li>
 <li><code>fabricops_kit.config.shared.metadata_timestamp_sort_key</code></li>
 <li><code>fabricops_kit.config.shared.normalize_audit_datetime</code></li>
+<li><code>fabricops_kit.config.shared.publish_governance_settings</code></li>
+<li><code>fabricops_kit.config.shared.read_governance_settings</code></li>
 <li><code>fabricops_kit.config.shared.resolve_fabric_context</code></li>
 <li><code>fabricops_kit.config.shared.resolve_runtime_context</code></li>
 <li><code>fabricops_kit.io.shared._join_lakehouse_area_path</code></li>
@@ -187,6 +194,7 @@ appends one complete agreement row only after final validation.
 <li><code>fabricops_kit.widgets.shared._parse_agreement_version</code></li>
 <li><code>fabricops_kit.widgets.shared.action_row</code></li>
 <li><code>fabricops_kit.widgets.shared.active_steward</code></li>
+<li><code>fabricops_kit.widgets.shared.agreement_widget_settings</code></li>
 <li><code>fabricops_kit.widgets.shared.checkbox_group</code></li>
 <li><code>fabricops_kit.widgets.shared.collect_custom_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.config_value</code></li>
@@ -195,6 +203,8 @@ appends one complete agreement row only after final validation.
 <li><code>fabricops_kit.widgets.shared.form_page</code></li>
 <li><code>fabricops_kit.widgets.shared.form_section</code></li>
 <li><code>fabricops_kit.widgets.shared.get_widget_visible_fields</code></li>
+<li><code>fabricops_kit.widgets.shared.governance_settings_editor</code></li>
+<li><code>fabricops_kit.widgets.shared.governance_settings_panel</code></li>
 <li><code>fabricops_kit.widgets.shared.latest_agreement_versions</code></li>
 <li><code>fabricops_kit.widgets.shared.list_all_data_agreement_rows</code></li>
 <li><code>fabricops_kit.widgets.shared.list_data_agreements</code></li>

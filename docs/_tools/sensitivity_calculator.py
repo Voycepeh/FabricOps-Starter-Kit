@@ -7,9 +7,9 @@ import re
 from datetime import date
 from types import SimpleNamespace
 
-from fabricops_kit import GovernanceConfig, assess_data_sensitivity
+from fabricops_kit import GovernanceConfig
 from fabricops_kit.config.shared import _unique_policy_json_keys, sensitivity_policy_guide
-from fabricops_kit.data_contract.shared import assessment_value_signals
+from fabricops_kit.data_contract.shared import assess_sensitivity_profile, assessment_value_signals
 
 
 DEFAULT = GovernanceConfig()
@@ -238,7 +238,7 @@ def handle_message(request_json):
 
     if action != "assess":
         raise ValueError("Unsupported calculator action.")
-    return json.dumps(assess_data_sensitivity(
+    return json.dumps(assess_sensitivity_profile(
         request["profile"], column_definitions=request["definitions"],
         target_classification=request.get("target"), use_ai=False, sensitive_linkage=request.get("sensitiveLinkage"),
         context={"config": SimpleNamespace(governance_config=DEFAULT), "scope_workspace_id": "docs"},

@@ -1,6 +1,6 @@
 # Step 5. Activate Contracts and deploy the notebook
 
-Use the saved 02A Dry Run submission from [Step 04](04-validate-frozen-data-contract.md). Governance activates the frozen Contracts and approves that submission. Engineering deploys the approved snapshot.
+Use the saved 02A Dry Run submission from [Step 04](04-validate-frozen-data-contract.md). Governance reviews and activates the saved Contracts, then approves that submission. Engineering deploys the approved snapshot.
 
 !!! important "Fabric acceptance remains pending"
     Governed execution is blocked until signed-in Fabric validation is complete. Promotion metadata and saved-code checks alone cannot establish execution-time code identity. Only the notebook is frozen; imported dependencies are not.
@@ -11,14 +11,14 @@ Use the saved 02A Dry Run submission from [Step 04](04-validate-frozen-data-cont
 
 ## Activate the source and target Contracts { #activate-the-physical-table-contracts }
 
-Activate the five frozen versions selected in Step 04, including the Orders CSV source and both table targets.
+Activate the five saved versions selected in Step 04, including the Orders CSV source and both table targets.
 
 </div>
 </div>
 
 1. Use a Governance-authorized identity and the configured central Metadata Lakehouse.
 2. Scope the notebook context to the **physical table workspace**, including any intentional cross-workspace source or target.
-3. Open `widget_activate_data_contract(TABLE_ID, CONTRACT_ID, VERSION, workspace_id=PHYSICAL_WORKSPACE_ID)`, select the applicable exact effective Agreement, review the frozen payload and physical workspace, then explicitly confirm activation.
+3. Open `widget_activate_data_contract(TABLE_ID, CONTRACT_ID, VERSION, workspace_id=PHYSICAL_WORKSPACE_ID)`, select the applicable exact effective Agreement, review the saved payload and physical workspace, then explicitly confirm activation. For a draft, choose **Freeze and activate**. If the draft changed since your Dry Run, repeat the Dry Run before approving the pipeline submission.
 4. Repeat for every source and target. `METADATA_DATA_CONTRACT_ACTIVATION` stores these independent selections. The global frozen definition remains unchanged; authoring evidence workspace does not select activation scope.
 
 Contract definitions and versions are global, but activation is scoped to each physical workspace/table (or file source). If `02_pipeline` is cloned to another Engineering workspace, activate the exact required Contract versions for that workspace's physical sources and targets as well.

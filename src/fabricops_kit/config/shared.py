@@ -9,7 +9,7 @@ import hashlib
 import json
 
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from uuid import uuid4
 from pathlib import Path
@@ -750,6 +750,101 @@ class GovernanceConfig:
         )
 
 
+    def sensitivity_rule_prompt(self, requirement: str, *, replace_existing: bool = False) -> str:
+        """Build a rule-authoring prompt for an approved chat assistant using policy vocabulary."""
+        catalogue = {
+            name: {key: value for key, value in rule.items() if key != "requirement"}
+            for name, rule in self.sensitivity_assessment["categories"].items()
+        }
+        context = {"requirement": _sensitivity_rule_requirement(requirement),
+                   "classification_levels": self.classification_levels, "categories": catalogue}
+        if replace_existing:
+            context["combinations"] = [
+                {key: value for key, value in rule.items() if key != "requirement"}
+                for rule in self.sensitivity_assessment["combinations"]
+            ]
+        revision = ("Revise an existing rule using the same category code or the same combination "
+                    "categories and linkage condition. Return null if the existing rule is ambiguous. "
+                    if replace_existing else "")
+        return (
+            'Draft one FabricOps sensitivity rule that expresses the business requirement below. '
+            'Apply the policy as written. Use only configured classification labels. '
+            'For one business category, return {"rule_type":"category","category":"snake_case_code",'
+            '"classification":"configured label","personal":null,"sensitive":null}. '
+            'The indicators can be true, false or null. Reuse the existing code for an equivalent category. '
+            'For a dataset rule, return {"rule_type":"combination","categories":["existing_category_a",'
+            '"existing_category_b"],"classification":"configured label","requires_linkage":true}. '
+            'Combination rules match when all categories are present. Set requires_linkage to true '
+            'only when attribution to a person or sensitive group must be confirmed. '
+            'Do not infer categories from column names or values. If a single rule would misstate the requirement '
+            'or the classification depends on missing context, return null. Return only JSON without code fences.\n\n'
+            + revision + json.dumps(context, ensure_ascii=False)
+        )
+
+    def with_sensitivity_rule(
+        self, draft: str | Mapping[str, Any] | None, *, requirement: str, replace_existing: bool = False,
+    ) -> GovernanceConfig:
+        """Validate one category or combination draft as JSON or a mapping and return a candidate policy.
+
+        Review the candidate before using it in an assessment or saving it as policy.
+        Set replace_existing=True to revise an existing category or an existing
+        combination with the same categories and linkage condition.
+        """
+        requirement = _sensitivity_rule_requirement(requirement)
+        if isinstance(draft, str):
+            try:
+                draft = json.loads(draft, object_pairs_hook=_unique_policy_json_keys)
+            except json.JSONDecodeError as error:
+                raise ValueError("Paste the rule as plain JSON.") from error
+        if draft is None:
+            raise ValueError("The assistant could not express this requirement as one rule. Clarify it or edit the policy manually.")
+        if not isinstance(draft, Mapping):
+            raise ValueError("Enter one JSON object containing a sensitivity rule.")
+        rule = dict(draft)
+        kind = rule.pop("rule_type", None)
+        if not isinstance(rule.get("classification"), str) or rule["classification"] not in self.classification_levels:
+            raise ValueError("Choose a configured classification for the rule draft.")
+        policy = self.sensitivity_assessment
+        categories = dict(policy["categories"])
+        combinations = list(policy["combinations"])
+        legacy_rules = dict(self.sensitivity_rules)
+        if kind == "category":
+            name = rule.pop("category", None)
+            if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,79}", name):
+                raise ValueError("Use a lower-case category code with letters, digits and underscores.")
+            if set(rule) - {"classification", "personal", "sensitive"}:
+                raise ValueError("A category draft supports classification, personal and sensitive.")
+            existing = categories.get(name)
+            if replace_existing and existing is None:
+                raise ValueError(f"Category {name!r} is missing from the active policy.")
+            if existing and not replace_existing and any(existing.get(key) != value for key, value in rule.items()):
+                raise ValueError(f"Category {name!r} already has a different rule. Review and edit its existing row.")
+            note = requirement if replace_existing else (existing or {}).get("requirement", requirement)
+            categories[name] = {**(existing or {}), **rule, "requirement": note}
+            if replace_existing:
+                legacy_rules.pop(name, None)
+        elif kind == "combination":
+            if set(rule) - {"categories", "classification", "requires_linkage"}:
+                raise ValueError("A combination draft supports categories, classification and requires_linkage.")
+            if replace_existing:
+                names = rule.get("categories")
+                if not isinstance(names, (list, tuple)) or not all(isinstance(name, str) for name in names):
+                    raise ValueError("Enter category codes for the combination to replace.")
+                remaining = [existing for existing in combinations if not (
+                    set(existing["categories"]) == set(names)
+                    and existing.get("requires_linkage", False) == rule.get("requires_linkage", False)
+                )]
+                if len(remaining) == len(combinations):
+                    raise ValueError("No existing rule has that combination and linkage condition.")
+                combinations = remaining
+            combinations.append({**rule, "requirement": requirement})
+        else:
+            raise ValueError("Use category or combination as the rule_type.")
+        return replace(self, sensitivity_rules=legacy_rules, sensitivity_assessment={
+            **policy, "categories": categories, "combinations": combinations, "include_default_categories": False,
+        })
+
+
 @dataclass(frozen=True)
 class DataAgreementConfig:
     """Editable ``01_governance`` table names and widget definitions.
@@ -1417,3 +1512,136 @@ def _get_fabric_runtime_metadata(*, notebook_name: str | None, local_fallback_na
         "runtime_available": context is not None,
         "runtime_status": runtime_status,
     }
+
+
+GOVERNANCE_SETTINGS_TABLE = "GOVERNANCE_WIDGET_SETTINGS"
+
+
+def _governance_settings_path(context):
+    """Route optional widget settings to the shared Metadata Lakehouse."""
+    from fabricops_kit.io.shared import resolve_configured_lakehouse_table
+
+    config = context.get("config")
+    route = str(context.get("metadata_workspace_id") or context.get("scope_workspace_id") or "")
+    stores = _normalize_path_config(config, require_paths=False).paths.get(route, {})
+    if "Metadata" not in stores:
+        return None
+    schema = "misc" if stores["Metadata"].schema_enabled else None
+    return resolve_configured_lakehouse_table(
+        "Metadata", GOVERNANCE_SETTINGS_TABLE, schema, context={**context, "scope_workspace_id": route},
+    )[3]
+
+
+def _current_governance_settings(key, *, spark, path):
+    """Fetch the latest published revision and reject ambiguous heads."""
+    from pyspark.sql import functions as F
+
+    try:
+        rows = (spark.read.format("delta").load(path).where(F.col("settings_key") == key)
+                .orderBy(F.desc("revision")).limit(2).collect())
+    except Exception as exc:
+        condition = getattr(exc, "getCondition", None) or getattr(exc, "getErrorClass", None)
+        if callable(condition) and condition() in {"PATH_NOT_FOUND", "TABLE_OR_VIEW_NOT_FOUND", "DELTA_PATH_DOES_NOT_EXIST", "DELTA_TABLE_NOT_FOUND"}:
+            return None
+        raise
+    if not rows:
+        return None
+    if len(rows) == 2 and rows[0]["revision"] == rows[1]["revision"]:
+        raise ValueError("Governance settings have duplicate published revisions.")
+    result = rows[0].asDict()
+    settings = result.pop("settings_json")
+    decoded = json.loads(settings) if settings is not None else None
+    if decoded is not None and not isinstance(decoded, dict):
+        raise ValueError("Published governance settings must be a JSON object.")
+    return {**result, "settings": decoded}
+
+
+def read_governance_settings(key, *, context, spark=None):
+    """Return a widget's published settings or None before its first publication."""
+    from fabricops_kit.io.shared import get_spark_session
+
+    path = _governance_settings_path(context or {})
+    return _current_governance_settings(
+        key, spark=get_spark_session(spark, context=context), path=path,
+    ) if path is not None else None
+
+
+def publish_governance_settings(key, settings, *, expected_revision, context, spark):
+    """Append one auditable publication using a conditional Delta insert."""
+    from delta.tables import DeltaTable
+    from pyspark.sql import types as T
+    from fabricops_kit.config.audit import build_runtime_audit_fields
+    from fabricops_kit.io.shared import retry_delta_metadata, write_delta_path
+
+    path = _governance_settings_path(context)
+    if path is None:
+        raise ValueError("Configure the Governance Metadata Lakehouse before publishing settings.")
+    if settings is not None and not isinstance(settings, dict):
+        raise ValueError("Governance settings must be a JSON object.")
+    serialized = json.dumps(settings, ensure_ascii=False, allow_nan=False) if settings is not None else None
+    audit = build_runtime_audit_fields(config=context["config"], active_workspace_id=str(
+        context.get("metadata_workspace_id") or context["scope_workspace_id"]), runtime_context=context)
+    publication = str(uuid4())
+    schema = T.StructType([
+        T.StructField("settings_key", T.StringType(), False),
+        T.StructField("revision", T.LongType(), False),
+        T.StructField("publication_id", T.StringType(), False),
+        T.StructField("settings_json", T.StringType()),
+        T.StructField("published_by", T.StringType(), False),
+        T.StructField("published_at", T.TimestampType(), False),
+    ])
+    data = spark.createDataFrame([(
+        key, expected_revision + 1, publication, serialized, audit["_committed_by"], audit["_committed_at"],
+    )], schema)
+
+    def publish():
+        current = _current_governance_settings(key, spark=spark, path=path)
+        if current and current["publication_id"] == publication:
+            return current
+        if (current["revision"] if current else 0) != expected_revision:
+            raise ValueError("Settings changed after this editor opened. Reopen and review the latest version.")
+        if current is None:
+            # Initialize by physical path, as other FabricOps metadata does.
+            # The SQL table builder invokes Fabric's session catalog even when
+            # supplied a location in a separately configured Metadata Lakehouse.
+            write_delta_path(spark.createDataFrame([], schema), path, mode="ignore",
+                             options={"delta.isolationLevel": "Serializable"})
+        table = DeltaTable.forPath(spark, path)
+        if table.detail().select("properties").first()["properties"].get("delta.isolationLevel") != "Serializable":
+            raise ValueError("Governance settings require Serializable Delta isolation.")
+        (table.alias("target").merge(data.alias("source"),
+            "target.settings_key = source.settings_key AND target.revision = source.revision")
+            .whenNotMatchedInsertAll().execute())
+        saved = _current_governance_settings(key, spark=spark, path=path)
+        if not saved or saved["publication_id"] != publication:
+            raise ValueError("Settings changed during publication. Reopen and review the latest version.")
+        return saved
+
+    return retry_delta_metadata(publish)
+
+
+def sensitivity_policy_settings(governance):
+    """Export the effective classification levels and policy as portable settings."""
+    defaults = governance if isinstance(governance, GovernanceConfig) else GovernanceConfig()
+    return {
+        "classification_levels": getattr(governance, "classification_levels", defaults.classification_levels),
+        "sensitivity_assessment": {**getattr(governance, "sensitivity_assessment", defaults.sensitivity_assessment),
+                                   "include_default_categories": False},
+    }
+
+
+def resolve_sensitivity_policy(config, *, context=None, override=None, spark=None):
+    """Resolve one policy and its publication details for sensitivity assessment."""
+    configured = config.get("governance_config") if isinstance(config, Mapping) else getattr(config, "governance_config", None)
+    legacy = configured if configured is not None else GovernanceConfig()
+    if override is not None:
+        return override, {"source": "override"}
+    published = read_governance_settings("sensitivity", context=context, spark=spark)
+    if published:
+        values = published["settings"] or sensitivity_policy_settings(GovernanceConfig())
+        if set(values) != {"classification_levels", "sensitivity_assessment"}:
+            raise ValueError("Published sensitivity settings are incomplete.")
+        policy = replace(legacy, sensitivity_rules={}, **values)
+        return policy, {**published, "source": "published" if published["settings"] is not None else "default"}
+    source = "notebook" if sensitivity_policy_settings(legacy) != sensitivity_policy_settings(GovernanceConfig()) else "default"
+    return legacy, {"source": source}

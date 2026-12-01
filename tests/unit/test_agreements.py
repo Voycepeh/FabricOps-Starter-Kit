@@ -268,6 +268,10 @@ class _FakeWidget:
         """Record container titles."""
         self.titles[index] = title
 
+    def add_class(self, name):
+        """Match native widget CSS hooks used by the shared settings disclosure."""
+        return self
+
     def observe(self, callback, names=None):
         """Record observer callbacks."""
         self.callbacks.append(callback)
@@ -296,11 +300,13 @@ class _FakeWidgets:
     Combobox = _FakeWidget
     HTML = _FakeWidget
     Button = _FakeWidget
+    ToggleButton = _FakeWidget
     Output = _FakeWidget
     VBox = _FakeWidget
     HBox = _FakeWidget
     GridBox = _FakeWidget
     Tab = _FakeWidget
+    Accordion = _FakeWidget
     Textarea = _FakeWidget
     DatePicker = _FakeWidget
     Checkbox = _FakeWidget
@@ -389,7 +395,8 @@ def test_public_agreement_and_steward_widgets_render_independent_workflows(monke
     assert agreement_controls["provider_steward_selector"].options
     assert agreement_controls["recipient_steward_selector"].options
     assert "recipient" not in agreement_controls["fields"]
-    form_flow = agreement_controls["container"].children[1]
+    # The collapsed settings status sits above the primary agreement flow.
+    form_flow = agreement_controls["container"].children[2]
     assert len(form_flow.children) == 6
     agreement_header = agreement_controls["container"].children[0]
     assert "Data Agreement Creation Widget" in agreement_header.value

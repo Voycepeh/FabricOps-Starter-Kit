@@ -91,7 +91,7 @@ def test_pipeline_loading_precedes_initialization_and_collect(monkeypatch, outpu
         return {"config": config, "scope_workspace_id": "dev"}
 
     def collect():
-        assert "Loading optional frozen" in outputs[-1][1].data
+        assert "Loading optional saved" in outputs[-1][1].data
         calls.append("collect")
         return []
 

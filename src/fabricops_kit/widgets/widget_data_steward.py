@@ -12,6 +12,7 @@ from fabricops_kit.config.audit import build_runtime_audit_fields
 from fabricops_kit.config.shared import DEFAULT_STEWARD_ROLE_OPTIONS, resolve_fabric_context
 from fabricops_kit.widgets.shared import (
     WidgetStartup,
+    agreement_widget_settings,
     DATA_STEWARD_TABLE,
     DATA_STEWARD_VISIBLE_FIELDS,
     WIDGET_CONFIG_DEFAULTS,
@@ -38,6 +39,9 @@ from fabricops_kit.widgets.shared import (
 
 def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Render current data steward create/update maintenance.
+
+    The top-right gear/status control opens the settings editor. Defaults apply
+    until explicitly customized; saved settings show their publisher and time.
 
     Spark is resolved automatically from the existing execution session.
     No session is created; Spark-dependent work raises
@@ -75,6 +79,7 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
     widgets = require_ipywidgets()
 
     kind = "data_steward_widget"
+    config, settings_editor = agreement_widget_settings(widgets, config=config, context=_context, spark=spark, kind=kind)
     widget_config = {**WIDGET_CONFIG_DEFAULTS[kind], **dict(config_value(config, kind, {}) or {})}
     fields = get_widget_visible_fields(config, kind)
     after_save_callbacks: list[Any] = []
@@ -185,10 +190,12 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
     def _save(_: Any) -> None:
         save.disabled = True
         try:
-            values = {
+            existing = row_lookup.get(selected.value, {})
+            values = {key: existing[key] for key in get_widget_visible_fields(None, kind) if key in existing}
+            values.update({
                 key: widget.value.strip() if isinstance(widget.value, str) else widget.value
                 for key, widget in form.items()
-            }
+            })
             missing = _missing_required(values)
             if missing:
                 _set_status("Data steward was not saved. Complete the required fields.", error=True)
@@ -196,7 +203,9 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
                 for label in missing:
                     print(f"• {label}")
                 return
-            extras = collect_custom_fields(widget_config, custom)
+            extras = {key: value for key, value in deserialize_custom_fields(existing.get("custom_fields_json")).items()
+                      if key not in custom}
+            extras.update(collect_custom_fields(widget_config, custom))
             if selected.value:
                 values["steward_id"] = selected.value
                 values["_existing_steward_role"] = row_lookup.get(selected.value, {}).get("steward_role", "")
@@ -263,7 +272,7 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
         widgets,
         title="Data Steward", tone="governance",
         description="Create or update data stewards",
-        children=[selection_section, details_section, *supporting_sections, actions],
+        children=[settings_editor, selection_section, details_section, *supporting_sections, actions],
     )
     startup.display(container)
     return {"container": container, "existing_record": selected, "existing_record_search": selected_selector["search"], "existing_record_context": selected_selector["context"], "existing_records_by_id": row_lookup, "identity_context": None, "fields": form, "custom_fields": custom, "refresh_stewards_button": None, "refresh_existing_options": _refresh_existing_options, "refresh_steward_options": None, "after_save_callbacks": after_save_callbacks, "save_button": save, "discard_button": discard, "status": status}

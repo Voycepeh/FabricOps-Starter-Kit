@@ -134,7 +134,7 @@ Switching columns reuses cached profile reads and suggestions.
 Long operations show an animated progress indicator and record elapsed seconds in
 ``_operation_timings``. Spark stays on the notebook thread. Text authoring updates
 on blur or Enter, while searches remain live. Full Review content is built on demand.
-Save and Freeze validate pending editor input through both buttons and returned actions.
+Save validates pending editor input. Freeze is part of Governance activation.
 Optional AI request failures do not block valid manually authored contracts.
 Manual Completeness, Uniqueness, Value Set, Range, and Pattern authoring can
 stage the same configuration as one independent rule per selected column.
@@ -195,7 +195,7 @@ No related guides documented.
 
 `fabricops_kit/widgets/widget_data_contract.py:1011`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L1011-L7551">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L1011-L7479">View on GitHub</a>
 </div>
 
 

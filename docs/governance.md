@@ -109,8 +109,8 @@ or **Re-run** to request one suggestion explicitly; each requested inference con
 Fabric AI capacity. Successful suggestions remain available during navigation until
 reviewed and accepted.
 Description, Grain and Row Key, Sensitive Data, Data Quality and all deterministic lifecycle
-and Guardrail controls remain available. `GOVERNANCE_CONFIG.ai_enrichment.enabled=False`
-disables AI actions. AI Settings and usage reporting remain accessible from the sidebar. See the
+and Guardrail controls remain available. Use **Settings** in the Data Contract widget to enable or
+disable AI authoring. Published preferences are applied when the widget opens. See the
 [configuration exercise](guided-demo/03-author-and-freeze-data-contract.md#choose-the-ai-settings-or-author-manually).
 
 ??? info "Built-in models, reasoning, billing and usage monitoring"

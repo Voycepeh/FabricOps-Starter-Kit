@@ -19,7 +19,6 @@ from .config import (
     setup_notebook,
 )
 from .data_agent import create_data_agent
-from .data_contract import assess_data_sensitivity
 
 from .io import (
     read_lakehouse_csv,
@@ -59,8 +58,6 @@ CONFIG_EXPORTS = (
     "orchestrate_demo_reset",
 )
 
-DATA_CONTRACT_EXPORTS = ("assess_data_sensitivity",)
-
 DATA_AGENT_EXPORTS = (
     "create_data_agent",
 )
@@ -89,6 +86,7 @@ PIPELINE_EXPORTS = (
 
 WIDGET_EXPORTS = (
     "widget_data_contract",
+    "widget_sensitivity_settings",
     "widget_activate_pipeline",
     "widget_activate_data_contract",
     "widget_data_steward",
@@ -126,4 +124,4 @@ def _load_package_version() -> str:
 
 __version__ = _load_package_version()
 
-__all__ = [*ACCESS_EXPORTS, *CONFIG_EXPORTS, *DATA_CONTRACT_EXPORTS, *DATA_AGENT_EXPORTS, *IO_EXPORTS, *PIPELINE_EXPORTS, *WIDGET_EXPORTS]
+__all__ = [*ACCESS_EXPORTS, *CONFIG_EXPORTS, *DATA_AGENT_EXPORTS, *IO_EXPORTS, *PIPELINE_EXPORTS, *WIDGET_EXPORTS]

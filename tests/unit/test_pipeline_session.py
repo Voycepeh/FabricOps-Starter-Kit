@@ -195,17 +195,23 @@ def test_contexts_isolate_same_pipeline_name(runtime):
 
 
 
-def test_contract_selection_freezes_at_first_operation(runtime, monkeypatch):
+@pytest.mark.parametrize("status", ["draft", "frozen"])
+def test_contract_selection_locks_at_first_operation(runtime, monkeypatch, status):
+    """Run the saved draft with the same payload activation will freeze."""
     session = setup_pipeline(pipeline_mode='Dry Run')
-    row = {'table_id': 'orders', 'contract_id': 'frozen', 'contract_version': 2}
-    session.frozen_rows = [row]
-    session.select_contract('orders', 'frozen', 2)
-    payload = {'contract': {'contract_id': 'frozen', 'contract_version': 2, 'status': 'frozen'},
+    payload = {'contract': {'contract_id': 'contract', 'contract_version': 2, 'status': status},
                'table': {'table_id': 'orders', 'columns': []}, 'guardrails': [], 'enrichment': {'table': [], 'columns': []}}
-    monkeypatch.setattr(shared, 'resolve_data_contract_version', lambda *args, **kwargs: {
-        **row, 'contract_payload_json': json.dumps(payload), 'contract_payload': payload})
+    row = {'table_id': 'orders', 'contract_id': 'contract', 'contract_version': 2,
+           'status': status, 'contract_payload_json': json.dumps(payload)}
+    session.contract_rows = [row]
+    session.select_contract('orders', 'contract', 2)
+    snapshot = shared.dry_run_contract_snapshot(row)
+    resolver = Mock(return_value=snapshot)
+    monkeypatch.setattr(shared, 'resolve_data_contract_version', resolver)
     orchestrate_read(store='Bronze', schema='demo', table_name='orders')
-    assert json.loads(session.plan.contracts_json)['orders']['contract_version'] == 2
+    assert resolver.call_args.kwargs["allow_draft"] is True
+    assert json.loads(session.plan.contracts_json)['orders'] == snapshot
+    assert row["status"] == status
     with pytest.raises(RuntimeError, match='locked'):
         session.select_contract('orders', no_contract=True)
 
@@ -283,7 +289,7 @@ def test_changed_frozen_payload_is_rejected_before_read(runtime, monkeypatch):
     monkeypatch.setattr(shared, 'resolve_data_contract_version', Mock(return_value=row))
     session.select_contract('orders', 'frozen', 1)
     monkeypatch.setattr(shared, 'resolve_data_contract_version', Mock(return_value={**row,'contract_payload_json':'changed'}))
-    with pytest.raises(RuntimeError, match='Frozen contract changed'):
+    with pytest.raises(RuntimeError, match='Data Contract changed'):
         orchestrate_read(store='Bronze', schema='demo', table_name='orders')
     assert session.closed and session.plan.run_result['status'] == 'failed'
 

@@ -20,7 +20,7 @@ def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(r
         monkeypatch.setattr(owner, 'schedule_table_profiling', shared.schedule_table_profiling)
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {})
     monkeypatch.setattr(shared, 'resolve_catalogue_table_identity', lambda config, env, table_id, **kw: {
-        'table_id': table_id, 'store_kind': 'lakehouse', 'store': 'Bronze' if table_id == 'source' else 'Silver',
+        'table_id': table_id, 'asset_workspace_id': 'dev', 'store_kind': 'lakehouse', 'store': 'Bronze' if table_id == 'source' else 'Silver',
         'schema': 'demo', 'table_name': table_id})
     monkeypatch.setattr(runtime.write, 'pipeline_guardrail_types', lambda *a: {'sensitive_data'})
     monkeypatch.setattr(runtime.write, 'check_sensitive_data', lambda *a, **kw: {

@@ -1,10 +1,55 @@
 """Native Contract Activation review pins exact physical binding and frozen payload."""
 import importlib
 import hashlib
+import json
 from unittest.mock import Mock
+
+import pytest
 
 from tests.unit.test_activated_pipeline import operation
 from fabricops_kit.config.metadata_schemas import operation_physical_binding
+
+
+@pytest.mark.parametrize("edited_after_review", [False, True])
+def test_activate_freezes_only_the_reviewed_saved_draft(monkeypatch, edited_after_review):
+    """Review is read-only and confirmation binds the same revision to activation."""
+    from IPython import display as ip
+    from fabricops_kit.data_contract import shared as contracts
+    from tests.unit.test_data_contract_resolution import contract_row
+
+    module = importlib.import_module("fabricops_kit.widgets.widget_activate_data_contract")
+    pipeline = importlib.import_module("fabricops_kit.pipeline.shared")
+    monkeypatch.setattr(ip, "display", lambda *a, **kw: None)
+    monkeypatch.setattr(module, "resolve_fabric_context", lambda **kw: ({}, "DEV", {}))
+    monkeypatch.setattr(module, "get_spark_session", lambda **kw: object())
+    monkeypatch.setattr(module, "read_activation_history", lambda **kw: [])
+    draft = contract_row(table_id="orders", contract_id="contract", status="draft")
+    monkeypatch.setattr(module, "metadata_records", lambda table, **kw: [draft] if table == "METADATA_DATA_CONTRACT" else [])
+    binding = operation_physical_binding(operation())
+    monkeypatch.setattr(pipeline, "resolve_catalogue_table_identity", lambda *a, **kw: {"table_id": "orders"})
+    monkeypatch.setattr(pipeline, "pipeline_physical_bindings", lambda *a, **kw: {"orders": binding})
+    freeze = Mock()
+    activate = Mock(return_value={"status": "active"})
+    monkeypatch.setattr(contracts, "freeze_contract", freeze)
+    monkeypatch.setattr(module, "set_table_contract_activation", activate)
+
+    ui = module.widget_activate_data_contract("orders", "contract", 1)
+    reviewed = ui["actions"]["review"]()
+    assert ui["controls"]["activate"].description == "Freeze and activate"
+    freeze.assert_not_called()
+    ui["controls"]["confirm"].value = True
+    if edited_after_review:
+        payload = json.loads(draft["contract_payload_json"])
+        payload["table"]["table_name"] = "edited"
+        draft["contract_payload_json"] = json.dumps(payload)
+        with pytest.raises(ValueError, match="changed after review"):
+            ui["actions"]["activate"]()
+        freeze.assert_not_called()
+        activate.assert_not_called()
+    else:
+        assert ui["actions"]["activate"]()["status"] == "active"
+        assert freeze.call_args.kwargs["draft"] == draft
+        assert activate.call_args.kwargs["expected_payload_sha256"] == reviewed["payload_sha256"]
 
 
 def test_reviewed_contract_binding_and_payload_are_passed_to_atomic_action(monkeypatch):

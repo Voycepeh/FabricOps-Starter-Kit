@@ -335,6 +335,9 @@ def widget_runtime(monkeypatch):
         ),
     )
     monkeypatch.setattr(module, "resolve_fabric_context", lambda **_kwargs: (config, "dev", {}))
+    from fabricops_kit.config import shared as config_shared
+    monkeypatch.setattr(config_shared, "read_governance_settings", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(module, "read_governance_settings", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(module, "get_spark_session", lambda _session=None, *_args, **_kwargs: object())
     monkeypatch.setattr(module.shared, "require_ipywidgets", lambda: ipywidgets)
     def list_contract_governance_state(**kwargs):
@@ -583,6 +586,17 @@ def test_unregistered_workspace_uses_central_metadata_without_taking_ownership(
     assert state["current"]["workspace_id"] == "engineering-prod"
 
 
+def test_contract_settings_omit_model_parameters_already_supplied_to_the_callable(widget_runtime):
+    """Keep published preferences focused on AI enablement and drafting prompts."""
+    controls = widget_runtime["start"]()["_controls"]
+    panel = controls["page"].children[1]
+    fields = panel.children[1].children[1].children
+    labels = [field.description.split(" *", 1)[0] for field in fields]
+    assert "Enable AI-assisted contract drafting" in labels
+    assert not {"Model deployment name", "Reasoning effort", "Verbosity"}.intersection(labels)
+    assert "Table description prompt" in labels
+
+
 def test_data_contract_table_selector_fills_responsive_grid_cell(widget_runtime):
     """Rows allocate workspace/store equally and dataset/version at 70/30."""
     controls = widget_runtime["start"]()["_controls"]
@@ -651,7 +665,8 @@ def test_editor_keeps_one_columns_heading_and_navigation_for_frozen_contracts(wi
     widget_runtime["contract"]["status"] = status
     state = widget_runtime["open"]()
     controls = state["_controls"]
-    assert controls["table_exit_row"].layout.display == ""
+    assert controls["table_exit_row"].layout.display == ("none" if status == "draft" else "")
+    assert "freeze" not in controls
     controls["top_nav"].value = "Columns"
     assert controls["right_pane"].children[1] is controls["column_search"]
     assert "Select a column to review its details and rules." not in _sidebar_text(controls["right_pane"])
@@ -1080,8 +1095,7 @@ def test_schedule_does_not_affect_authoring_save_or_freeze(widget_runtime, monke
     state["select"]("orders", 1)
     controls = state["_controls"]
     controls["top_nav"].value = "Review"
-    controls["freeze"].click()
-    controls["freeze_confirm"].click()
+    state["freeze"]()
     assert widget_runtime["calls"]["freeze"] == 1, state["message"]
     assert widget_runtime["catalogue"][0]["scheduled_refresh_json"] == schedule
 
@@ -1180,26 +1194,6 @@ def test_final_save_returns_to_selector_after_persisting_canonical_draft(widget_
     assert state["_controls"]["selector_panel"].layout.display != "none"
     assert state["_controls"]["editor_shell"].layout.display == "none"
     assert "draft saved" in state["message"]
-
-
-def test_freeze_dirty_draft_prompts_save_and_freeze(widget_runtime):
-    """Freeze stays clickable with edits and saves the draft only after confirmation."""
-    state = widget_runtime["open"]()
-    controls = state["_controls"]
-
-    controls["table_description"].value = "Ready to freeze"
-    assert state["dirty"] is True
-    assert controls["freeze"].disabled is False
-
-    controls["freeze"].click()
-    assert controls["freeze_confirm"].description == "Save & Freeze v1"
-
-    controls["freeze_confirm"].click()
-
-    assert len(widget_runtime["calls"]["draft"]) == 1
-    assert widget_runtime["calls"]["freeze"] == 1
-    assert widget_runtime["contract"]["status"] == "frozen"
-    assert "FROZEN" in state["message"]
 
 
 def test_live_edits_stage_without_writes_until_final_save(widget_runtime):
@@ -1535,7 +1529,7 @@ def test_persistent_sidebar_owns_lifecycle_actions_in_every_section(widget_runti
     for section in module._TABS:
         controls["top_nav"].value = section
         assert contains(controls["editor_shell"].children[0], controls["top_nav"])
-        for key in ("save_data_contract", "discard_data_contract", "freeze", "change_table", "status", "operation_progress"):
+        for key in ("save_data_contract", "discard_data_contract", "change_table", "status", "operation_progress"):
             assert contains(controls["left_pane"], controls[key])
             assert not contains(controls["right_pane"], controls[key])
     assert controls["sidebar_actions"] not in controls["editor_shell"].children
@@ -2001,7 +1995,7 @@ def test_assessment_preserves_existing_unsaved_column_draft(widget_runtime, monk
                                          "parameters": {"scope": "column", "treatment": "remove"}}],
         }
 
-    monkeypatch.setattr(module, "assess_data_sensitivity", assess)
+    monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
     controls["run_assessment"].click()
     reference, request = calls[0]
     assert reference["assessment_reference"]["column_id"] == "col-0"
@@ -2031,7 +2025,7 @@ def test_assessment_preserves_existing_unsaved_column_draft(widget_runtime, monk
 
 def test_widget_stages_shared_engine_column_and_combination_classification(widget_runtime, monkeypatch):
     """Carry a Confidential dataset decision into the draft even when both column decisions are Restricted."""
-    actual_assess = module.assess_data_sensitivity
+    actual_assess = module.assess_sensitivity_profile
     policy = module.GovernanceConfig()
     widget_runtime["config"].governance_config = policy
     widget_runtime["enrichment"][:] = [
@@ -2049,7 +2043,7 @@ def test_widget_stages_shared_engine_column_and_combination_classification(widge
         }
         return actual_assess(profile, **kwargs)
 
-    monkeypatch.setattr(module, "assess_data_sensitivity", assess)
+    monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
     controls["sensitivity_category"].value = "institutional_identifier"
     controls["run_assessment"].click()
     controls["apply_assessed_classification"].click()
@@ -2147,7 +2141,7 @@ def test_immutable_contract_does_not_run_authoring_ai(widget_runtime, monkeypatc
         module, "suggest_enrichment", lambda *_args, **_kwargs: pytest.fail("AI must not run")
     )
     monkeypatch.setattr(
-        module, "assess_data_sensitivity", lambda *_args, **_kwargs: pytest.fail("Assessment must not run")
+        module, "assess_sensitivity_profile", lambda *_args, **_kwargs: pytest.fail("Assessment must not run")
     )
     state = widget_runtime["open"]()
     controls = state["_controls"]
@@ -2949,9 +2943,8 @@ def test_freeze_refreshes_manifest_and_keeps_activation_out_of_authoring(widget_
     """Freeze reloads lifecycle state while immutable authoring stays review-only."""
     state = widget_runtime["open"]()
     before = module.DATA_CONTRACT_MANIFEST
-    state["_controls"]["freeze"].click()
     assert widget_runtime["calls"]["freeze"] == 0
-    state["_controls"]["freeze_confirm"].click()
+    state["freeze"]()
     assert widget_runtime["calls"]["freeze"] == 1
     assert state["current"]["contract"]["status"] == "frozen"
     assert state["contracts"][0]["status"] == "frozen"
@@ -3948,11 +3941,11 @@ def test_ai_widget_overrides_and_effective_information(widget_runtime, overrides
     })
     state = module.widget_data_contract(table_id="orders", contract_version=1, **overrides)
     assert tuple(state["ai_settings"].values()) == expected
-    for control in ("selector_ai_information", "editor_ai_information"):
-        text = state["_controls"][control].value
-        for value in expected:
-            assert value in text
-        assert "Fabric capacity consumption" in text and "manual authoring remains available" in text
+    text = state["_controls"]["authoring_information"].value
+    for value in expected:
+        assert value in text
+    assert "Fabric capacity" in text and "Manual authoring remains available" in text
+    assert "<details>" not in text and "widget_data_contract(" not in text
     assert state["ai_usage"] == []
 
 
@@ -3961,12 +3954,12 @@ def test_ai_information_is_contained_in_its_own_editor_tab(widget_runtime):
     state = widget_runtime["open"]()
     controls = state["_controls"]
 
-    assert controls["editor_ai_information"] not in controls["editor_shell"].children
+    assert controls["authoring_information"] in controls["authoring_preferences"].children[1].children
     assert controls["ai_usage"] not in controls["editor_shell"].children
 
     controls["top_nav"].value = "Logs"
 
-    assert controls["editor_ai_information"] in controls["right_pane"].children
+    assert controls["authoring_information"] not in controls["right_pane"].children
     assert controls["ai_usage"] in controls["right_pane"].children
     assert controls["top_nav"] in controls["contract_nav_row"].children
 
@@ -4151,6 +4144,9 @@ def test_spark_datetime_uses_process_zone_before_audit_zone(widget_runtime, monk
     import time
     from datetime import datetime
 
+    if not hasattr(time, "tzset"):
+        pytest.skip("Process timezone switching requires POSIX time.tzset().")
+
     monkeypatch.setenv("TZ", "America/New_York")
     time.tzset()
     try:
@@ -4252,7 +4248,7 @@ def test_reopening_releases_old_editor_models(widget_runtime):
         counts.append(len(widget_runtime["models"]))
     assert max(counts) - min(counts) <= 6
     assert not controls["change_table"].closed
-    assert not controls["editor_ai_information"].closed
+    assert not controls["authoring_information"].closed
 
 
 def test_discard_and_clear_does_not_reload_or_generate_ai(widget_runtime, monkeypatch):
@@ -4408,8 +4404,7 @@ def test_optional_ai_failure_does_not_block_valid_manual_work(widget_runtime, mo
         assert any(row.get("value") == "Valid manually authored description"
                    for row in saved["enrichment"]["table"])
     else:
-        controls["freeze"].click()
-        controls["freeze_confirm"].click()
+        state["freeze"]()
         assert widget_runtime["calls"]["freeze"] == 1, state["message"]
 
 
@@ -4741,7 +4736,7 @@ def test_context_only_leads_table_and_review_and_timings_live_in_logs(widget_run
     if tab == "Logs":
         assert "Performance timings" in controls["timing_panel"].value
         assert controls["ai_usage"] in children
-        assert controls["editor_ai_information"] in children
+        assert controls["authoring_information"] not in children
 
 
 @pytest.mark.parametrize("real_widgets", [False, True])

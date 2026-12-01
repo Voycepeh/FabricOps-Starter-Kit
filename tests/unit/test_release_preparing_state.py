@@ -7,7 +7,8 @@ import scripts.release_inventory as ri
 
 def test_live_release_keeps_frozen_pages_and_release_history():
     """Check released snapshots without re-rendering them from current public APIs."""
-    version = ri.read_package_version()
+    version = next(manifest["release_version"] for manifest in reversed(ri.load_release_manifests())
+                   if manifest.get("release_status") == "live")
     manifest = ri._load_manifest(ri.manifest_path(version))
     assert manifest is not None
     assert manifest["release_status"] == "live"

@@ -5800,7 +5800,8 @@ def main() -> None:
             "description": "Initialize metadata tables, then use the Governance widgets and assessment callable. Each function retains its own lifecycle status.",
             "functions": (
                 "setup_metadata_tables", "widget_data_steward", "widget_data_agreement",
-                "widget_data_contract", "assess_data_sensitivity", "widget_activate_data_contract", "widget_activate_pipeline",
+                "widget_data_contract", "widget_sensitivity_settings",
+                "widget_activate_data_contract", "widget_activate_pipeline",
             ),
             "open": False,
         },

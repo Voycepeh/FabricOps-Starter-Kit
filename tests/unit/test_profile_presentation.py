@@ -82,7 +82,7 @@ def test_standalone_automatically_presents_once_at_verbose_false(spark_session, 
     assert result['frequency_profile'] is None
     calculate.assert_called_once_with(source)
     output = capsys.readouterr().out
-    assert output.count('Statistical profile') == 1
+    assert output.count('Statistical profile ' + chr(183)) == 1
     assert 'Supplied DataFrame' in output
     assert 'Dry Run' not in output
     assert result['profile'].first().ROW_COUNT == 2
@@ -96,7 +96,7 @@ def test_public_orchestration_summary_precedes_current_profile(runtime, compact_
         monkeypatch.setattr(owner, 'schedule_table_profiling', shared.schedule_table_profiling)
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {})
     monkeypatch.setattr(shared, 'resolve_catalogue_table_identity', lambda *a, **kw: {
-        'table_id': 'orders', 'store_kind': 'lakehouse', 'store': 'Bronze', 'schema': 'demo', 'table_name': 'orders'})
+        'table_id': 'orders', 'asset_workspace_id': 'dev', 'store_kind': 'lakehouse', 'store': 'Bronze', 'schema': 'demo', 'table_name': 'orders'})
     monkeypatch.setattr(shared, 'get_spark_session', lambda *a, **kw: compact_profile.sparkSession)
     monkeypatch.setattr(shared, 'read_lakehouse_table', lambda *a, **kw: runtime.frame)
     calculate = Mock(return_value=compact_profile)
@@ -180,7 +180,7 @@ def test_display_failure_preserves_committed_write_and_profiling_failures(runtim
     monkeypatch.setattr(runtime.write, 'schedule_table_profiling', shared.schedule_table_profiling)
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {})
     monkeypatch.setattr(shared, 'resolve_catalogue_table_identity', lambda *a, **kw: {
-        'table_id': 'orders', 'store_kind': 'lakehouse', 'store': 'Bronze', 'schema': 'demo', 'table_name': 'orders'})
+        'table_id': 'orders', 'asset_workspace_id': 'dev', 'store_kind': 'lakehouse', 'store': 'Bronze', 'schema': 'demo', 'table_name': 'orders'})
     monkeypatch.setattr(shared, 'read_lakehouse_table', lambda *a, **kw: runtime.frame)
     monkeypatch.setattr(shared, 'build_profile_dataframe', Mock(return_value=compact_profile))
     monkeypatch.setattr(compact_profile, 'select', Mock(side_effect=RuntimeError('presentation unavailable')))
@@ -283,7 +283,7 @@ def test_skipped_table_profile_reuses_snapshot_in_all_execution_modes(runtime, m
     previous = {'standard': {'last_success': datetime.now(UTC).isoformat(),
                              'profile_snapshot_id': 'previous-snapshot', 'profile_scope': 'full_table'}}
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: previous)
-    show_previous = Mock()
+    show_previous = Mock(return_value=None)
     monkeypatch.setattr(shared, '_show_previous_table_profile', show_previous)
     calculate = Mock(side_effect=AssertionError('no profile calculation expected'))
     monkeypatch.setattr(shared, 'execute_table_profile', calculate)

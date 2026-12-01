@@ -199,7 +199,8 @@ def test_01_governance_supports_the_complete_governance_lifecycle():
     assert "Data Steward" in source
     assert "Data Agreement" in source
     assert "**Table**, **Columns**, and **Review**" in source
-    assert "Freezing creates an immutable candidate for Engineering validation" in source
+    assert "Engineering can validate the saved revision in Dry Run" in source
+    assert "**Freeze and activate**" in source
     assert "Governance authoring and Engineering validation intentionally loop" in source
     assert "Accepted packages and decisions persist in `METADATA_PIPELINE_ACTIVATION`" in source
     assert "METADATA_PIPELINE_REGISTRY" in source
@@ -225,7 +226,7 @@ def test_01_governance_supports_the_complete_governance_lifecycle():
     assert "setup_pipeline" not in source
     assert "METADATA_SCHEMA" not in source
 
-def test_guided_demo_uses_the_frozen_contract_first_lifecycle():
+def test_guided_demo_validates_saved_contracts_before_activation():
     """Guided Demo Steps 3–6 preserve lifecycle order and responsibility boundaries."""
     step_3 = (ROOT / "docs/guided-demo/03-author-and-freeze-data-contract.md").read_text(encoding="utf-8")
     step_4 = (ROOT / "docs/guided-demo/04-validate-frozen-data-contract.md").read_text(encoding="utf-8")
@@ -241,12 +242,12 @@ def test_guided_demo_uses_the_frozen_contract_first_lifecycle():
         "overview": overview.casefold(),
     }
 
-    assert "# step 3. author and freeze the data contract" in normalized["step_3"]
+    assert "# step 3. author the data contract" in normalized["step_3"]
     assert "widget_data_contract" in step_3
-    assert "freezing does not activate" in normalized["step_3"]
-    assert "immutable data contract" in normalized["step_3"]
+    assert "save every participating contract" in normalized["step_3"]
 
-    assert "# step 4. validate the frozen data contracts in dry run" in normalized["step_4"]
+    assert "# step 4. validate the saved data contracts in dry run" in normalized["step_4"]
+    assert "a saved draft or a frozen version" in normalized["step_4"]
     assert "dry run" in normalized["step_4"]
     assert "does not register a new pipeline" in normalized["step_4"]
     assert "finalize_pipeline(pipeline)" in normalized["step_4"]
@@ -254,6 +255,7 @@ def test_guided_demo_uses_the_frozen_contract_first_lifecycle():
     assert "incomplete" in normalized["step_4"]
 
     assert "# step 5. activate contracts and deploy the notebook" in normalized["step_5"]
+    assert "freeze and activate" in normalized["step_5"]
     assert "exact effective agreement" in normalized["step_5"]
     assert "physical table workspace" in normalized["step_5"]
     assert "separate governed notebook" in normalized["step_5"]
@@ -268,8 +270,8 @@ def test_guided_demo_uses_the_frozen_contract_first_lifecycle():
     assert "read → transform → write" in normalized["step_6"]
 
     lifecycle_steps = (
-        "author and freeze the data contract",
-        "validate the frozen data contracts in dry run",
+        "author the data contract",
+        "validate the saved data contracts in dry run",
         "activate data contracts and deploy",
         "run the governed pipeline and grant access",
     )

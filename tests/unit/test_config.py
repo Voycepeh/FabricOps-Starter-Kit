@@ -295,24 +295,25 @@ def test_data_agreement_widgets_reject_blank_custom_field_keys():
         DataAgreementConfig(data_steward_widget={"custom_fields": [{"key": " "}]})
 
 
-def test_env_config_template_exposes_only_active_ai_enrichment_prompts():
-    """Expose the focused AI Enrichment controls without obsolete prompt frameworks."""
+def test_env_config_leaves_ai_enrichment_prompts_to_governance_widgets():
+    """Use widget-owned settings while keeping active prompts in the shared defaults."""
     notebook = json.loads(Path("templates/notebooks/00_env_config.ipynb").read_text(encoding="utf-8"))
     source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
 
     assert "AIPromptConfig" not in source
     assert "ai_prompt_config" not in source
-    assert '"table_description_prompt"' in source
-    assert '"column_description_prompt"' in source
+    for name in ("table_description_prompt", "column_description_prompt", "grain_prompt", "business_rule_prompt", "sensitive_data_prompt"):
+        assert f'"{name}"' not in source
+        assert GovernanceConfig().ai_enrichment[name].strip()
     assert '"description_prompt"' not in source
     assert '"classification_prompt"' not in source
     assert '"sensitive_data_prompt"' not in source
     assert GovernanceConfig().ai_enrichment["sensitive_data_prompt"].strip()
-    assert '"grain_prompt"' in source
     assert '"pattern_prompt"' not in source
-    assert '"business_rule_prompt"' in source
     assert '"dq_prompt"' not in source
-    assert '"enabled": True' in source
+    governance = json.loads(Path("templates/notebooks/01_governance.ipynb").read_text(encoding="utf-8"))
+    governance_source = "\n".join("".join(cell.get("source", [])) for cell in governance["cells"])
+    assert "widget_data_contract()" in governance_source
     assert "DQ_RULE_SUGGESTION_PROMPT_TEMPLATE =" not in source
     assert "GOVERNANCE_CANDIDATE_PROMPT_TEMPLATE" not in source
     assert "GOVERNANCE_REVIEW_PROMPT_TEMPLATE" not in source
@@ -1238,7 +1239,15 @@ def test_canonical_metadata_schemas_include_audit_and_runtime_python_types():
         if hasattr(data_type, "elementType"):
             return [sample_value(data_type.elementType, native=native)]
         if hasattr(data_type, "fields"):
-            return {field.name: "TABLE" if field.name == "asset_type" else sample_value(field.dataType, native=native) for field in data_type.fields}
+            result = {field.name: "TABLE" if field.name == "asset_type" else sample_value(field.dataType, native=native) for field in data_type.fields}
+            if {"result_json", "result_sha256", "eligible_for_reuse"} <= result.keys():
+                import hashlib
+
+                payload = json.dumps({"classification": None, "minimum_handling_classification": None,
+                                      "human_review_required": True, "columns": [], "scope": {}})
+                result.update(version=1, status="unavailable", eligible_for_reuse=False,
+                              result_json=payload, result_sha256=hashlib.sha256(payload.encode()).hexdigest())
+            return result
         if native and type(data_type).__name__ in {"BooleanType", "LongType", "DoubleType"}:
             return {"BooleanType": True, "LongType": 7, "DoubleType": 7.5}[type(data_type).__name__]
         return {"TimestampType": "2026-06-29T12:34:56+08:00", "DateType": "2026-06-29",

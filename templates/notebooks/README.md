@@ -77,6 +77,18 @@ See the [Microsoft Fabric Spark Warehouse connector documentation](https://learn
 
 ## Governance configuration
 
+Open **Sensitivity Settings** in 01 Governance to inspect, test, and publish the shared policy. Open **Settings** in the Data Steward, Data Agreement, or Data Contract widget to change its preferences. Until a settings version is published, FabricOps uses an existing explicit notebook configuration if present, then the package defaults.
+
+### Test the cumulative Fabric development branch
+
+```bash
+git fetch origin
+git switch --track origin/codex/governance-fabric-dev
+uv build --wheel --out-dir dist
+```
+
+Install the wheel from this checkout in the test Fabric Environment and start a fresh notebook session. Run **00 Environment Config** to set up routing, run **02A** once to populate the demo profiles, then open **01 Governance**. Try Sensitivity Settings and a Data Contract assessment before following Guided Demo steps 03–06. Use a test Governance Lakehouse for publishing and resetting settings versions.
+
 **Run simply → Govern deliberately → Enforce consistently.**
 
 `00_env_config` uses `ENGINEERING_WORKSPACES` and compiles `WORKSPACE_PATHS`, keyed by stable workspace ID. Store names such as Bronze, Silver and Gold are configurable aliases. Business stores belong to their Engineering workspace; Metadata always points to the same central Governance Lakehouse.
@@ -204,6 +216,10 @@ A positive `profiling_max_rows` applies a Spark `limit` before aggregates, Grain
 `METADATA_DATA_PROFILED` and `METADATA_DATA_PROFILED_FREQUENCY` add nullable `profile_scope` and `profiling_max_rows` columns through normal additive metadata setup. New snapshots use `full_table`, `bounded_selection` or `supplied_dataframe`; historical null scope remains unchanged. Pipeline activity JSON and Catalogue `profile_key_candidates_json` also retain scope. Full snapshots remain stored separately; bounded snapshots never become indistinguishable full-table statistics. Data Contract Authoring labels sampled profiles and Grain candidates. Read/Write full-table totals remain unavailable when only bounded counts exist. Sampled results never drive Guardrails, Source Observation, checkpoints or publication decisions. No new metadata tables are introduced.
 
 Contracts can be authored, frozen, activated and enforced without profiles. The authoring UI shows **Not yet profiled** until measurements exist. `profile_table()` remains a standalone explicit call, with Grain discovery and Frequency disabled by default and their existing opt-in limits retained.
+
+Standard Read and Write profiles automatically show an advisory dataset classification and its reasons, then column classifications alongside the statistics. Suggested classification, approved classification and minimum handling remain separate: an unresolved column can still require Confidential handling. The optional Transform inspection examples use `profile_table(dataframe=..., assess_sensitivity=True)` and stay commented out until needed.
+
+Persistent executions retain advisory results in `METADATA_PIPELINE_RUN.profiling[].sensitivity_assessment`, including the policy fingerprint, exact approved Contract reference, physical asset, profile scope, original assessment time and source Run. Dry Run keeps these results in-session. Assessment reuses the calculated aggregates without another source scan, value scan or AI call. Reuse of a conclusive result requires the same applicable approved Contract and policy, plus an exact retained snapshot or pinned Delta table ID and version; otherwise FabricOps reassesses. Historical snapshots are labelled explicitly. These advisory results never update approved Data Contract Enrichment.
 
 Read-triggered profiling selects from the physical table, including when the Read uses a query, filter or incremental scope. With no profiling row limit, due work may scan the complete persisted table independently of the SQL query limit; execution reports that scope and potential cost. Write-triggered profiling follows successful publication. Failed, blocked and empty nonpublishing Writes do not consume intervals. Dry Run computes eligible diagnostics without claims or metadata writes; it cannot consume a schedule or profile an unpublished target as published data.
 

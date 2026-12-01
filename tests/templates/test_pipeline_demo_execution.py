@@ -16,7 +16,7 @@ def test_full_refresh_demo_exercises_seeded_sensitivity_on_both_outputs(spark_se
     """Reuse the actual 02A transform and shipped fixtures for the two sensitivity scenarios."""
     from pyspark.sql import functions as F
 
-    from fabricops_kit import assess_data_sensitivity
+    from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 
     directory = ROOT / "templates/DemoData"
     notebook = nbformat.read(directory / "02A_full_refresh_demo.ipynb", as_version=4)
@@ -32,7 +32,7 @@ def test_full_refresh_demo_exercises_seeded_sensitivity_on_both_outputs(spark_se
     email = detail.select("customer_personal_email").first()[0]
     assert email.endswith("@example.test")
     assert "customer_personal_email" not in summary.columns
-    contact = assess_data_sensitivity(
+    contact = assess_sensitivity_profile(
         {"COLUMN_NAME": "customer_personal_email", "DATA_TYPE": "string", "MIN_VALUE": email},
         column_definitions={"customer_personal_email": {"category": "personal_contact"}},
     )
@@ -43,8 +43,8 @@ def test_full_refresh_demo_exercises_seeded_sensitivity_on_both_outputs(spark_se
     ]}
     definitions = {"customer_id": {"category": "institutional_identifier"},
                    "historical_net_amount": {"category": "internal_financial_record"}}
-    unverified = assess_data_sensitivity(profile, column_definitions=definitions)
-    linked = assess_data_sensitivity(profile, column_definitions=definitions, sensitive_linkage=True)
+    unverified = assess_sensitivity_profile(profile, column_definitions=definitions)
+    linked = assess_sensitivity_profile(profile, column_definitions=definitions, sensitive_linkage=True)
     assert unverified["classification"] == "Restricted"
     assert linked["classification"] == "Confidential"
     assert {column["classification"] for column in linked["columns"] if column["column_name"] in definitions} == {"Restricted"}

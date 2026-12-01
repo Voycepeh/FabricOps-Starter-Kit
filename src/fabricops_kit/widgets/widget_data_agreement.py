@@ -14,6 +14,7 @@ from fabricops_kit.config.audit import build_runtime_audit_fields
 from fabricops_kit.config.shared import resolve_fabric_context
 from fabricops_kit.widgets.shared import (
     WidgetStartup,
+    agreement_widget_settings,
     DATA_AGREEMENT_TABLE,
     DATA_AGREEMENT_VISIBLE_FIELDS,
     FIELD_LABELS,
@@ -46,6 +47,9 @@ from fabricops_kit.widgets.shared import (
 
 def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Render a wide, single-flow data-agreement editor.
+
+    The top-right gear/status control opens the settings editor. Defaults apply
+    until explicitly customized; saved settings show their publisher and time.
 
     Spark is resolved automatically from the existing execution session.
     No session is created; Spark-dependent work raises
@@ -86,6 +90,7 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
     widgets = require_ipywidgets()
 
     kind = "data_agreement_widget"
+    config, settings_editor = agreement_widget_settings(widgets, config=config, context=_context, spark=spark, kind=kind)
     widget_config = {**WIDGET_CONFIG_DEFAULTS[kind], **dict(config_value(config, kind, {}) or {})}
     steward_fields = ("provider_steward_id", "recipient_steward_id")
     fields = [
@@ -318,6 +323,7 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         save.disabled = True
         status.value = ""
         try:
+            existing = row_lookup.get(selected.value, {})
             values = {
                 key: to_iso_date(widget.value) if key in {"start_date", "expiry_date"} else widget.value
                 for key, widget in form.items()
@@ -330,13 +336,16 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
             ]
             draft.clear()
             draft.update(values)
+            extras = {key: value for key, value in deserialize_custom_fields(existing.get("custom_fields_json")).items()
+                      if key not in custom}
+            extras.update(collect_custom_fields(widget_config, custom))
             row = _create_or_update_data_agreement(
                 spark=spark,
                 config=config,
                 active_workspace_id=active_workspace_id,
                 values=draft,
                 selected_agreement=row_lookup.get(selected.value) if selected.value else None,
-                custom_fields=collect_custom_fields(widget_config, custom),
+                custom_fields=extras,
                 active_steward_ids=active_steward_ids,
             )
         except Exception as exc:
@@ -469,7 +478,7 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
             "and the governing conditions. Specific datasets and technical delivery terms are "
             "defined later through Data Contracts."
         ),
-        children=[form_flow, actions],
+        children=[settings_editor, form_flow, actions],
     )
     startup.display(container)
     return {

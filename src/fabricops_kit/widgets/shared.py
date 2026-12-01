@@ -156,6 +156,15 @@ _FORM_STYLE = """<style>
 .fabricops-form :is(input,select,textarea,button,summary):focus-visible { outline:2px solid var(--form-accent); outline-offset:2px; }
 .fabricops-form .widget-toggle-buttons > div { display:flex; flex-wrap:wrap; gap:4px; }
 .fabricops-form .widget-toggle-buttons .mod-active { background:var(--form-tint); color:var(--form-accent); }
+.fabricops-settings-body pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.fabricops-form .fabricops-settings-toggle {
+    border:1px solid var(--form-border); border-radius:18px;
+    background:#fff; color:var(--form-text);
+}
+.fabricops-form .fabricops-settings-toggle.mod-active { background:var(--form-tint); }
+@container (max-width:680px) {
+    .fabricops-form .fabricops-settings-fields { grid-template-columns:minmax(0,1fr) !important; }
+}
 .fabricops-form .fabricops-actions { gap:10px; flex-wrap:wrap; }
 .fabricops-form summary { cursor:pointer; padding:7px 0; font-weight:600; color:var(--form-accent); }
 .fabricops-form details { min-width:0; max-width:100%; }
@@ -866,7 +875,7 @@ def deserialize_custom_fields(custom_fields_json: Any) -> dict[str, Any]:
 
 def config_value(config: Any, name: str, default: Any) -> Any:
     """Return a data-agreement widget configuration value."""
-    agreement_config = getattr(config, "data_agreement_config", config)
+    agreement_config = config.get("data_agreement_config", config) if isinstance(config, dict) else getattr(config, "data_agreement_config", config)
     if isinstance(agreement_config, dict):
         return agreement_config.get(name, default)
     return getattr(agreement_config, name, default)
@@ -1338,3 +1347,183 @@ def sensitive_data_record_from_selection(
         guardrail_version=guardrail_version,
         is_active=is_active,
     )
+
+
+def governance_settings_panel(widgets, *, publication, children):
+    """Keep settings behind a keyboard-accessible status control with publication provenance."""
+    from html import escape
+
+    toggle = widgets.ToggleButton(icon="cog", layout=widgets.Layout(width="auto", max_width="100%"))
+    toggle.add_class("fabricops-settings-toggle")
+    provenance = widgets.HTML(layout=widgets.Layout(width="100%"))
+    body = widgets.VBox(list(children), layout=widgets.Layout(display="none", width="100%", min_width="0"))
+    body.add_class("fabricops-settings-body")
+
+    def update(details):
+        source = details.get("source", "default")
+        toggle.description = {"default": "Using defaults", "notebook": "Using notebook settings"}.get(source, "Using custom settings")
+        toggle.tooltip = "Open or close settings"
+        author, timestamp = details.get("published_by"), details.get("published_at")
+        text = ""
+        if author or timestamp:
+            verb = "Reset by" if source == "default" else "Published by"
+            text = f"{verb} {author or 'unknown'}" + (f" · {timestamp}" if timestamp else "")
+        provenance.value = f'<div style="text-align:right;overflow-wrap:anywhere;color:#52627A;font-size:12px">{escape(text)}</div>'
+        provenance.layout.display = "" if text else "none"
+
+    def disclose(change):
+        body.layout.display = "" if change["new"] else "none"
+
+    toggle.observe(disclose, names="value")
+    update(publication)
+    header = widgets.VBox([toggle, provenance], layout=widgets.Layout(width="100%", align_items="flex-end"))
+    panel = widgets.VBox([header, body], layout=widgets.Layout(width="100%", min_width="0"))
+    return panel, update
+
+
+def governance_settings_editor(widgets, *, key, context, spark, defaults, current, publication, validate, information=None):
+    """Offer a version-aware settings editor without changing the open authoring form."""
+    from html import escape
+    from fabricops_kit.config.shared import publish_governance_settings
+
+    entries, markers = {}, {}
+    saved_values, field_publication = dict(current), dict(publication)
+    for name, value in current.items():
+        label = name.replace("_", " ").capitalize()
+        if isinstance(value, list) and (name.endswith("_options") or name == "visible_columns"):
+            control = widgets.Textarea(value="\n".join(value), description=label, rows=4)
+            entries[name] = (control, lambda text: [line.strip() for line in text.splitlines() if line.strip()])
+        elif isinstance(value, bool):
+            entries[name] = (widgets.Checkbox(value=value, description=label, indent=False), bool)
+        elif isinstance(value, str):
+            if name.endswith("_prompt"):
+                entries[name] = (widgets.Textarea(value=value, description=label, rows=6), str)
+            else:
+                entries[name] = (widgets.Text(value=value, description=label), str)
+        elif value is None or isinstance(value, (int, float)):
+            entries[name] = (widgets.Text(value=json.dumps(value), description=label), json.loads)
+        else:
+            control = widgets.Textarea(value=json.dumps(value, indent=2), description=label, rows=5)
+            entries[name] = (control, json.loads)
+        control = entries[name][0]
+        control.layout = widgets.Layout(width="100%", min_width="0")
+        control.style = {"description_width": "initial"}
+        if name == "enabled":
+            control.description = "Enable AI-assisted contract drafting"
+            control.tooltip = "Allow optional drafting requests to the configured Fabric AI endpoint."
+        base_label = control.description
+
+        def mark_change(_change=None, *, name=name, control=control, base_label=base_label):
+            try:
+                value = entries[name][1](control.value)
+                changed = value != defaults.get(name)
+                unsaved = value != saved_values.get(name)
+            except (TypeError, ValueError):
+                changed, unsaved = True, True
+            annotation = ""
+            if changed:
+                author, timestamp = field_publication.get("published_by"), field_publication.get("published_at")
+                annotation = " * · Unsaved change" if unsaved else (
+                    f" * · Saved by {author} · {timestamp}" if author else " * · Notebook setting")
+            control.description = base_label + annotation
+
+        control.observe(mark_change, names="value")
+        markers[name] = mark_change
+        mark_change()
+    publish = widgets.Button(description="Publish settings", button_style="primary")
+    reset = widgets.Button(description="Reset to defaults")
+    confirm_reset = widgets.Checkbox(description="Confirm restoring FabricOps defaults", indent=False,
+                                     layout=widgets.Layout(width="100%", height="auto"))
+    status = widgets.HTML()
+    revision = publication.get("revision", 0)
+
+    def save(use_defaults):
+        nonlocal revision, saved_values, field_publication
+        try:
+            if use_defaults and not confirm_reset.value:
+                raise ValueError("Confirm the reset before publishing defaults.")
+            settings = None if use_defaults else validate({name: parse(control.value) for name, (control, parse) in entries.items()})
+            saved = publish_governance_settings(key, settings, expected_revision=revision, context=context, spark=spark)
+            revision = saved["revision"]
+            source = "default" if use_defaults else "published"
+            effective = defaults if use_defaults else settings
+            saved_values, field_publication = dict(effective), dict(saved)
+            update_publication({**saved, "source": source})
+            if use_defaults:
+                for name, (control, _) in entries.items():
+                    value = effective[name]
+                    control.value = (value if isinstance(value, (str, bool)) else "\n".join(value)
+                        if isinstance(value, list) and (name.endswith("_options") or name == "visible_columns")
+                        else json.dumps(value, indent=2))
+            for mark in markers.values():
+                mark()
+            status.value = "<p role='status'>Settings saved. Reopen this widget to use them in the authoring form.</p>"
+            publish.disabled = reset.disabled = True
+        except Exception as exc:
+            status.value = f"<p role='alert'>{escape(str(exc))}</p>"
+
+    publish.on_click(lambda _: save(False))
+    reset.on_click(lambda _: save(True))
+    fields = form_grid(widgets, [control for control, _ in entries.values()])
+    fields.layout.grid_template_columns = "repeat(2,minmax(0,1fr))"
+    fields.add_class("fabricops-settings-fields")
+    editor, update_publication = governance_settings_panel(widgets, publication=publication,
+        children=[*([information] if information is not None else []),
+                  fields, confirm_reset, action_row(widgets, [publish, reset]), status])
+    return editor
+
+
+def agreement_widget_settings(widgets, *, config, context, spark, kind):
+    """Resolve and expose the owning steward or agreement widget settings."""
+    from copy import copy
+    from dataclasses import replace
+    from fabricops_kit.config.shared import DataAgreementConfig, DEFAULT_STEWARD_ROLE_OPTIONS, read_governance_settings
+
+    defaults = dict(WIDGET_CONFIG_DEFAULTS[kind])
+    if kind == "data_steward_widget":
+        defaults["steward_role_options"] = list(DEFAULT_STEWARD_ROLE_OPTIONS)
+    legacy = {**defaults, **{key: value for key, value in dict(config_value(config, kind, {}) or {}).items()
+                             if key in defaults}}
+    if kind == "data_steward_widget":
+        legacy["steward_role_options"] = list(config_value(config, "steward_role_options", defaults["steward_role_options"]))
+
+    def validate(values):
+        if set(values) != set(defaults):
+            raise ValueError("Published settings do not match this widget.")
+        normalized = {}
+        for name, value in values.items():
+            if name == "custom_fields":
+                if not isinstance(value, list) or any(not isinstance(field, dict) for field in value):
+                    raise ValueError("Custom fields must be a list of field definitions.")
+            elif not isinstance(value, list) or not value or any(not isinstance(item, str) or not item.strip() for item in value):
+                raise ValueError(f"{name.replace('_', ' ').capitalize()} requires at least one non-empty value.")
+            normalized[name] = value
+        options = normalized.get("steward_role_options", DEFAULT_STEWARD_ROLE_OPTIONS)
+        widget_values = {key: value for key, value in normalized.items() if key != "steward_role_options"}
+        normalized.update(getattr(DataAgreementConfig(**{kind: widget_values, "steward_role_options": options}), kind))
+        if len({field["key"] for field in normalized["custom_fields"]}) != len(normalized["custom_fields"]):
+            raise ValueError("Custom field keys must be unique.")
+        return normalized
+
+    row = read_governance_settings(kind, context=context, spark=spark)
+    if row:
+        current = validate(row["settings"]) if row["settings"] is not None else defaults
+        publication = {**row, "source": "published" if row["settings"] is not None else "default"}
+        widget_values = {key: value for key, value in current.items() if key != "steward_role_options"}
+        existing = config.get("data_agreement_config") if isinstance(config, dict) else getattr(config, "data_agreement_config", None)
+        if isinstance(existing, dict):
+            existing = DataAgreementConfig(**existing)
+        settings = replace(existing or DataAgreementConfig(), **{kind: widget_values, **(
+            {"steward_role_options": current["steward_role_options"]} if kind == "data_steward_widget" else {}
+        )})
+        if isinstance(config, dict):
+            config = {**config, "data_agreement_config": settings}
+        else:
+            config = copy(config)
+            object.__setattr__(config, "data_agreement_config", settings)
+    else:
+        current = legacy
+        publication = {"source": "default" if legacy == defaults else "notebook"}
+    editor = governance_settings_editor(widgets, key=kind, context=context, spark=spark, defaults=defaults,
+                                        current=current, publication=publication, validate=validate)
+    return config, editor

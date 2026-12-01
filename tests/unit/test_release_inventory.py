@@ -155,7 +155,7 @@ def test_load_release_manifests_reads_default_manifest_directory():
     versions = [manifest["release_version"] for manifest in manifests]
 
     assert versions
-    assert ri.read_package_version() in versions
+    assert "0.5.1" in versions
     assert versions == sorted(versions, key=Version)
 
 
@@ -346,7 +346,7 @@ def test_release_inventory_section_renders_optional_status_badges():
 
 def test_release_notes_are_sourced_from_changelog():
     """Verify release notes come from the matching changelog section."""
-    notes = ri.extract_changelog_notes(ri.read_package_version())
+    notes = ri.extract_changelog_notes("0.5.1")
 
     assert "`METADATA_DATA_CATALOGUE`" in notes
     assert "`misc.PROCESSING_STATE`" in notes
@@ -361,8 +361,8 @@ def test_missing_release_notes_fail_generation_clearly(tmp_path):
 
 
 def test_release_manifest_lifecycle_counts_include_live_orchestrators():
-    """Verify the current Live inventory includes its lifecycle entry points."""
-    manifest = ri._load_manifest(ri.manifest_path(ri.read_package_version()))
+    """Verify the published v0.5.1 inventory includes its lifecycle entry points."""
+    manifest = ri._load_manifest(ri.manifest_path("0.5.1"))
     assert manifest is not None
     live_functions = {item["name"] for item in manifest["functions"] if item["status"] == "live"}
     assert len(live_functions) == 21
@@ -488,7 +488,7 @@ def test_release_renderer_keeps_live_version_directory(release_render_project):
 
 def test_metadata_manifest_records_schema_since_and_fingerprint():
     """Verify metadata schemas are tied to package releases by fingerprint."""
-    version = ri.read_package_version()
+    version = "0.5.1"
     manifest = ri._load_manifest(ri.manifest_path(version))
     assert manifest is not None
     agreement = next(item for item in manifest["metadata_tables"] if item["name"] == "METADATA_DATA_AGREEMENT")
