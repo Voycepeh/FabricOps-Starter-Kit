@@ -306,3 +306,13 @@ def test_docs_explanation_follows_assessment_and_teaching_cases_are_collapsible(
     assert '<details class="sensitivity-calculator__examples">' in page
     assert page.index("Classification reference") > page.index('sensitivity-calculator__how')
     assert "data-assessment-example=\"S02\"" in page
+
+def test_all_teaching_examples_have_readable_stories():
+    import re
+    page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
+    js = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
+    stories = re.findall(r'<li data-assessment-example="([^"]+)"><strong>.*?</strong><p>(.*?)</p></li>', page)
+    assert len(stories) == 58
+    assert all(len(text) > 75 for _, text in stories)
+    assert "exampleStories[example.id]" in js
+    assert "Explore 58 real-world classification stories" in page
