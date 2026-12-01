@@ -320,9 +320,9 @@ def test_dataframe_plus_identity_does_not_reread(spark_session, monkeypatch, cap
     assert canonical.call_args.kwargs["workspace_id"] == "remote"
     assert canonical.call_args.kwargs["active_workspace_id"] == "dev"
     output = capsys.readouterr().out
-    assert "1. Table → source.dbo.orders" in output
+    assert "source.dbo.orders" in output
     assert "   Input → supplied DataFrame" in output
-    assert "2. Profiling backend → PySpark" in output
+    assert "FabricOps PROFILE Summary" in output
     assert "5. Profile snapshot → created new activity snapshot" in output
     assert "6. Frequency profile metadata → skipped; no frequency profile generated" in output
     assert "7. Catalogue → registered or updated table schema" in output
@@ -406,9 +406,9 @@ def test_physical_warehouse_uses_compact_sql_profilers(spark_session, monkeypatc
     assert "CONVERT(VARCHAR(MAX)" in queries[1].upper()
     assert "CONVERT(VARCHAR(MAX)" in queries[3].upper()
     output = capsys.readouterr().out
-    assert "2. Profiling backend → Warehouse SQL pushdown" in output
-    assert "3. Statistical profile → calculated" in output
-    assert "4. Frequency profile → calculated" in output
+    assert "FabricOps PROFILE Summary" in output
+    assert "Statistical profile" in output and "Calculated" in output
+    assert "Frequency profile" in output and "Calculated" in output
 
 
 

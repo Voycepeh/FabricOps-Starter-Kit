@@ -106,6 +106,8 @@ class _DeltaTransport:
 def lifecycle(monkeypatch, spark_session, tmp_path):
     """Share one configured local metadata store across every real workflow phase."""
     from importlib import metadata
+    from fabricops_kit.config import shared as config_shared
+    monkeypatch.setattr(config_shared, "read_governance_settings", lambda *a, **kw: None)
     installed_version = metadata.version
     monkeypatch.setattr(metadata, "version", lambda name: "test-delta-runtime" if name == "delta-spark" else installed_version(name))
     modules = [importlib.import_module(name) for name in (
@@ -114,6 +116,7 @@ def lifecycle(monkeypatch, spark_session, tmp_path):
         "fabricops_kit.pipeline.orchestrate_read", "fabricops_kit.pipeline.orchestrate_write",
         "fabricops_kit.pipeline.pipeline_read", "fabricops_kit.pipeline.pipeline_write",
     )]
+    monkeypatch.setattr(modules[0], "read_governance_settings", lambda *a, **kw: None)
     config = framework_config()
     config.path_config.paths["prod"] = dict(config.path_config.paths["dev"])
     now = datetime.now()

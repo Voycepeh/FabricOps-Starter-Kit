@@ -9554,11 +9554,14 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
                         profiled_df=profiled_df, config=config, active_workspace_id=active_workspace_id, spark_session=spark_session
                     )
                 except Exception as cleanup_error:
-                    emit(
+                    warning = (
                         "Warning: incomplete profiling snapshot cleanup failed; "
                         "Catalogue completion state remains authoritative. "
                         f"Cleanup error: {cleanup_error}"
                     )
+                    emit(warning)
+                    if verbose:
+                        print(warning)
             raise
         catalogue_action = "updated" if same_activity_retry else "registered or updated"
         emit(
