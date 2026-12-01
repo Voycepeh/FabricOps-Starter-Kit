@@ -1,7 +1,6 @@
 (() => {
   const workerURL = new URL("sensitivity-calculator-worker.js", document.currentScript.src);
   const datasetsURL = new URL("../assets/sensitivity-datasets.json", workerURL);
-  const policyURL = new URL("../assets/sensitivity-policy.json", workerURL);
   const datasets = new WeakSet();
 
   function element(tag, text) {
@@ -19,49 +18,19 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const exampleStories = {
-  "C15": "A campus map looks like ordinary visitor information, but nobody has confirmed whether this version can be shared. Check release approval before treating it as public.",
-  "C01": "A column called amount contains three numbers without any business explanation. It might represent a public total, an internal budget or someone's pay; more context is needed.",
-  "C03": "The column is called amount, but its business description says it records individual monthly salaries. This meaning changes the risk even though the values look like ordinary numbers.",
-  "C06": "An email column belongs to an institutional business directory. Work contact information may have a different disclosure impact from personal email even when both look identical.",
-  "T04": "An HR table links staff numbers to salary bands. The same salary band that looks aggregated in isolation may reveal someone's pay when linked to a resolvable identifier.",
-  "T09": "A contact field exists in an aggregate report, while salary bands describe unrelated large groups. Their presence together is not proof that any named person can be linked to a salary.",
-  "T10": "A dataset groups people by age band and department, but group sizes are unavailable. Some combinations could be identifying; review group sizes and linkage instead of guessing.",
-  "S01": "A combination of demographic attributes produces very small groups. A person may be easier to infer within those groups, especially if other information is available.",
-  "T14": "A transformed output removes employee-level fields and retains only an operating budget. Reassess what actually remains instead of automatically inheriting every risk from the source.",
-  "T15": "A dataset is tagged for public release, yet one field appears to contain personal email addresses. The conflict calls for checking the claimed approval and actual business use."
-};
-  const featuredExamples = new Set(["C15","C01","C03","C06","T04","T09","T10","S01","T14","T15"]);
-
-  function renderPolicyGuide(container, guide, levels, groups) {
-    const table = container.querySelector("table");
-    const body = table.tBodies[0];
-    body.replaceChildren();
-    for (const [decision, guidance] of guide) {
-      if (!levels.includes(decision)) continue;
-      const row = body.insertRow();
-      const heading = element("th", decision);
-      heading.scope = "row";
-      row.append(heading);
-      row.insertCell().textContent = guidance;
-    }
-    const details = container.querySelector("[data-policy-details]");
-    details.replaceChildren();
-    for (const originalGroup of groups) {
-      const group = { ...originalGroup, examples: originalGroup.examples.filter(example => featuredExamples.has(example.id)) };
-      if (!group.examples.length) continue;
-      const section = element("details");
-      section.append(element("summary", `${group.title} (${group.examples.length} stories)`));
-      const list = element("ul");
-      list.className = "sensitivity-calculator__story-list";
-      for (const example of group.examples) {
-        const item = element("li");
-        item.dataset.assessmentExample = example.id;
-        item.append(element("strong", example.title), element("p", exampleStories[example.id] || example.lesson));
-        list.append(item);
-      }
-      section.append(list);
-      details.append(section);
+  function renderDatasetStories(container, datasets, selectDataset) {
+    container.replaceChildren();
+    for (const dataset of datasets) {
+      const card = element("article");
+      card.className = "sensitivity-calculator__story";
+      const title = element("h3", dataset.title);
+      const description = element("p", dataset.story);
+      const button = element("button", "Try this dataset");
+      button.type = "button";
+      button.className = "md-button";
+      button.addEventListener("click", () => selectDataset(dataset));
+      card.append(title, description, button);
+      container.append(card);
     }
   }
 
@@ -132,7 +101,7 @@
     const profileName = root.querySelector("[data-profile-name]");
     const sampleData = root.querySelector("[data-sample-data]");
     const sampleRows = sampleData.querySelector("[data-sample-rows]");
-    const policyGuide = root.querySelector("[data-policy-guide]");
+    const datasetStories = root.querySelector("[data-dataset-stories]");
     const summary = root.querySelector("[data-handling-summary]");
     const results = root.querySelector("[data-results]");
     const status = root.querySelector("[role=status]");
@@ -271,11 +240,6 @@
       inputs.scrollIntoView({ block: "start" });
     }
 
-    function showDefaultPolicy(policy) {
-      defaultPolicy = policy;
-      renderPolicyGuide(policyGuide, policy.policyGuide, policy.classificationLevels, policy.exampleGroups);
-    }
-
     async function loadProfile({ upload, dataset }) {
       const loaded = await perform(upload ? "Profiling the CSV and starting the calculator…" : "Loading dataset…", async () => {
         if (upload?.size > 2 * 1024 * 1024) throw new Error("Choose a CSV file up to 2 MB.");
@@ -288,7 +252,7 @@
         lastAssessment = null;
         copyButton.disabled = true;
         copyStatus.textContent = "Raw CSV rows and values are excluded. Check what you share externally.";
-        if (!defaultPolicy) showDefaultPolicy(data.defaultPolicy);
+        if (!defaultPolicy) defaultPolicy = data.defaultPolicy;
         definitions = dataset?.definitions ?? {};
         sensitiveLinkage = dataset?.sensitiveLinkage ?? null;
         inputs.hidden = false;
@@ -306,12 +270,6 @@
       if (loaded) showAssessment();
     }
 
-    fetch(policyURL).then(async (response) => {
-      if (response.ok && !defaultPolicy) showDefaultPolicy(await response.json());
-    }).catch(() => {
-      // The worker provides the same guide when a dataset is loaded.
-    });
-
     fetch(datasetsURL).then(async (response) => {
       if (!response.ok) throw new Error("Dataset library is unavailable.");
       const choices = [];
@@ -321,6 +279,10 @@
       }
       picker.replaceChildren(new Option("Choose a dataset", ""), ...choices);
       picker.disabled = false;
+      renderDatasetStories(datasetStories, [...sampleDatasets.values()], (dataset) => {
+        picker.value = dataset.id;
+        loadProfile({ dataset });
+      });
     }).catch(() => {
       picker.replaceChildren(new Option("Datasets unavailable", ""));
     });
