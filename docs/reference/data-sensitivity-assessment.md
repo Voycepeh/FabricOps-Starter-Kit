@@ -9,14 +9,13 @@ FabricOps has **three classifications**. Try its rules on your own CSV or one of
     <tbody></tbody>
   </table>
   <section aria-labelledby="sensitivity-how-it-works">
-    <h2 id="sensitivity-how-it-works">How it works in FabricOps</h2>
+    <h2 id="sensitivity-how-it-works">How FabricOps classifies data</h2>
     <ol>
-      <li><strong>Automatic rules:</strong> <code>profile_table(assess_sensitivity=True)</code>, <code>orchestrate_read()</code> and <code>orchestrate_write()</code> assess available metadata and profiling evidence using published Governance rules, or FabricOps defaults. They look for sensitive categories, value patterns, lineage and risky column combinations.</li>
-      <li><strong>Optional Fabric AI:</strong> When explicitly requested and approved, AI reviews selected profile evidence, categories, rule findings and permitted descriptions under the configured prompt. It may suggest missed sensitivity, but does not receive raw records or replace deterministic checks. Orchestrated Read/Write do not invoke AI automatically today.</li>
-      <li><strong>Prioritised human review:</strong> FabricOps shows one suggested classification and its reasons. Clear evidence can be confirmed quickly; incomplete, conflicting or uncertain evidence gets a <strong>Human review required</strong> flag and more scrutiny.</li>
-      <li><strong>Data Steward approval:</strong> Suggestions never approve or override a Data Contract. The Data Steward remains responsible for the governed classification.</li>
+      <li><strong>Rules first.</strong> <code>profile_table(assess_sensitivity=True)</code> and <code>orchestrate_read()/write()</code> evaluate available metadata and profile evidence against published Governance rules, or FabricOps defaults.</li>
+      <li><strong>Optional AI review.</strong> When explicitly opted in and approved, Fabric AI examines bounded profile evidence, categories and rule findings to flag potential gaps. It does not receive raw rows. Orchestrated Read/Write do not run AI automatically today.</li>
+      <li><strong>Human approval.</strong> FabricOps suggests a classification and shows why. Clear results can be reviewed quickly; incomplete or conflicting evidence is flagged for closer review. The Data Steward approves the Data Contract.</li>
     </ol>
-    <p><small>Review priority is based on evidence and review flags, not a numerical confidence score.</small></p>
+    <p><small>Review flags indicate uncertainty; they are not numerical confidence scores or automatic approvals.</small></p>
   </section>
   <h2>Try an assessment</h2>
   <p>Upload your CSV or choose a seeded demo. The result and data preview appear below.</p>
