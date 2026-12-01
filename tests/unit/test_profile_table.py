@@ -1193,3 +1193,25 @@ def test_assessment_displays_one_suggested_classification():
                "rows": [("amount", "long")]}
     presentation.annotate_profile_sensitivity([preview], evidence)
     assert preview["rows"][0][1] == "Restricted"
+
+
+def test_ai_value_preview_does_not_enable_full_detector_scan(monkeypatch):
+    """Only the explicit first-row preview receives the supplied DataFrame."""
+    profiler = importlib.import_module("fabricops_kit.pipeline.profile_table")
+    engine = importlib.import_module("fabricops_kit.data_contract.shared")
+    frame = Mock()
+    monkeypatch.setattr(profiler, "execute_table_profile", Mock(return_value={
+        "profile": [{"COLUMN_NAME": "sal_z", "DATA_TYPE": "string"}],
+        "profile_scope": "supplied_dataframe",
+    }))
+    assess = Mock(return_value={"columns": [], "suggested_classification": "Restricted"})
+    monkeypatch.setattr(engine, "assess_sensitivity_profile", assess)
+    monkeypatch.setattr(profiler, "display_sensitivity_assessment", Mock())
+    monkeypatch.setattr(profiler, "display_profile_presentations", Mock())
+    profile_table(
+        dataframe=frame, assess_sensitivity=True,
+        sensitivity_options={"use_ai": True, "ai_sample_values": True},
+    )
+    assert assess.call_args.kwargs["dataframe"] is None
+    assert assess.call_args.kwargs["sample_dataframe"] is frame
+    assert assess.call_args.kwargs["ai_sample_values"] is True
