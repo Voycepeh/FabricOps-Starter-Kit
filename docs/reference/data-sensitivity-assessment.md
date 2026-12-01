@@ -1,12 +1,19 @@
 # Data Sensitivity and Classification
 
-FabricOps starts with **Unclassified, Restricted and Confidential**. Governance can add more levels. Choose a dataset or upload a CSV to see its rows, column classifications, overall classification and reasons. Results remain advisory until Data Steward approval.
+Classify data by **meaning and disclosure risk**, not just column names.
+
+| Level | Meaning |
+| --- | --- |
+| **Unclassified** | Approved for public release. |
+| **Restricted** | Internal information or information still under review. |
+| **Confidential** | Sensitive personal, financial, operational or proprietary information. |
+
+Governance can add more classification levels.
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
   <section class="sensitivity-calculator__try" aria-labelledby="sensitivity-try-title">
   <h2 id="sensitivity-try-title">Try an assessment</h2>
-  <p>Upload your CSV or choose a synthetic dataset. See what the data looks like, how each column is classified, and why the dataset needs that level of handling.</p>
-  <p><small>Uses the same profile columns, classification annotations and assessment renderer as <code>profile_table(assess_sensitivity=True)</code>. This browser runs without AI, so unfamiliar business meaning remains Needs review. CSV statistics and types are calculated locally; Fabric uses its input DataFrame schema. No Fabric job or Metadata write is performed. Sensitivity uses standard profile evidence, with no extra value scan or frequency profile.</small></p>
+  <p>Choose an example or upload a CSV to see the assessment and copy a prompt for AI review.</p>
   <form>
     <div class="sensitivity-calculator__source-options">
       <div class="sensitivity-calculator__source">
@@ -43,22 +50,23 @@ FabricOps starts with **Unclassified, Restricted and Confidential**. Governance 
         <div data-handling-summary hidden></div>
         <div data-results hidden></div>
       </div>
-      <p>Review and approve classification in the <a href="../../guided-demo/03-author-and-freeze-data-contract/">Data Contract widget in 01 Governance</a>. This calculator provides an advisory demonstration.</p>
+      <aside class="sensitivity-calculator__ai" data-ai-prompt>
+        <div><strong>Assess with AI</strong><p>Copy the FabricOps assessment skill with this dataset's metadata and findings. Paste it into ChatGPT, Copilot or another approved assistant.</p></div>
+        <button type="button" class="md-button md-button--primary" data-copy-ai-prompt disabled>Copy AI assessment prompt</button>
+        <small data-ai-copy-status role="status" aria-live="polite">Raw CSV rows and values are excluded. Check what you share externally.</small>
+      </aside>
+      <p class="sensitivity-calculator__approval">Data Stewards approve classifications in the <a href="../../guided-demo/03-author-and-freeze-data-contract/">Data Contract</a>.</p>
     </section>
   </form>
   </section>
   <section class="sensitivity-calculator__how" aria-labelledby="sensitivity-how-it-works">
-    <h2 id="sensitivity-how-it-works">How the assessment works</h2>
-    <ol>
-      <li><strong>Rules detect.</strong> FabricOps checks available column names and profiling evidence against explicit Governance requirements. Name and value patterns provide clues; they do not establish business meaning.</li>
-      <li><strong>AI can assist.</strong> Reviewers may optionally use an approved AI service to identify possible gaps in the Data Contract widget; routine Read/Write never calls AI.</li>
-      <li><strong>Data Stewards approve.</strong> Findings explain what was detected and what needs review. The Data Contract holds the approved classification.</li>
-    </ol>
-    <p><small>Findings are provisional, not confidence scores or automatic approvals.</small></p>
+    <h2 id="sensitivity-how-it-works">How it works</h2>
+    <p><strong>Rules identify signals.</strong> AI can interpret business context. <strong>Data Stewards approve</strong> classification in the Data Contract.</p>
   </section>
-  <h2 id="sensitivity-policy-guide">Assessment principles and teaching examples</h2>
-  <p><strong>Meaning and context determine sensitivity.</strong> A column name, value format or category pair cannot reliably establish classification. AI assesses the available context; the Data Steward reviews and approves the Data Contract.</p>
-  <p>The 58 cases below illustrate questions to investigate. They are not automatic rules or a classification answer key. The AI assessment skill groups them by principle and applies the same reasoning to unfamiliar datasets.</p>
+  <details class="sensitivity-calculator__examples">
+  <summary>Explore classification principles and 58 examples</summary>
+  <h2 id="sensitivity-policy-guide">Classification reference</h2>
+  <p>These cases illustrate common questions; they are not automatic rules or a classification answer key.</p>
   <div data-policy-guide>
   <div class="sensitivity-calculator__policy-scroll" role="region" aria-label="Configured classification meanings" tabindex="0">
   <table class="sensitivity-calculator__table" aria-labelledby="sensitivity-policy-guide">
@@ -140,88 +148,29 @@ FabricOps starts with **Unclassified, Restricted and Confidential**. Governance 
 <li data-assessment-example="C02"><strong>Salary described without a category code</strong>. A meaningful description can support an AI assessment even without a category code. Confirm that the amounts represent individual employee pay; exact matching the word payroll is unnecessary.</li>
 </ul></details>
   </div></div>
+  </details>
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
 
-**Reading the result:** **Needs review** means the classification has not been determined. The temporary handling level (for example, **Restricted**) is a precaution, not a confirmed classification. Describe what the flagged columns contain. For classified data, the suggested classification is the protective level to use. Review flags explain unresolved or conflicting evidence. The Data Steward approves classification in the Data Contract.
+**Needs review** means the classification is unresolved. The handling level shown is precautionary, not an approval.
 
 <details class="sensitivity-calculator__methodology" markdown="1">
-<summary>How the rules work in FabricOps</summary>
+<summary>Advanced: FabricOps implementation and policy configuration</summary>
 
+FabricOps Read/Write reuses standard profile evidence, without another source scan or AI call. Persistent runs store advisory results in `METADATA_PIPELINE_RUN.profiling[].sensitivity_assessment`.
 
-Upload a CSV or choose a dataset to see the deterministic suggestion, supporting evidence and review flags. Uploaded column names do not confirm business categories; the synthetic datasets supply their stated business context. In FabricOps, use **01 Governance → Data Contract** to review and stage classification, or **Sensitivity Settings** to change and test the shared rules.
-
-### How FabricOps classifies data
-
-| Evidence | What the rule actually does |
-| --- | --- |
-| **Approved Data Contract** | Uses its applicable approved classification, subject to identity and treatment checks. Conflicts are flagged rather than silently ignored. |
-| **Business category or verified lineage** | With no applicable approval, applies the policy mapping (for example, `payroll` → **Confidential**, `internal_budget` → **Restricted**, `authorised_public_release` → **Unclassified**). Verified lineage can retain an upstream classification. |
-| **Missing or conflicting evidence** | Leaves the classification unresolved where it cannot be justified. Requires at least **Restricted** handling by default; suspected sensitive evidence may require **Confidential** handling pending review. |
-
-**Unclassified is not the default for data with no detected PII.** A category indicating authorised public release or an applicable approved classification is needed.
-
-#### What gets inspected?
-
-| Check | Calculator (uploaded CSV) | Standard Read / Write |
-| --- | --- | --- |
-| **Column names** | Offers token/abbreviation-based *hints* (not automatically selected categories). | Does not classify by column name alone. |
-| **Business meaning** | Uses business categories supplied with the selected dataset; uploaded CSVs have no confirmed category. | Uses supplied categories, applicable Contracts and verified lineage. |
-| **Sampled values and PII patterns** | Uses the standard profile's minimum/maximum values; does not add a full-value detector scan. | Reuses existing profile statistics and available value evidence, such as minima/maxima; **does not** automatically rescan all values. |
-| **Indirect identification** | Checks configured category combinations and declared linkage. | Checks category combinations and linkage; with an explicitly supplied matching Spark DataFrame, it can also check small quasi-identifier groups. |
-
-**Direct vs indirect PII:** A recognised email or identifier pattern is a *signal*, not proof of personal use. Contract `pii_type` can record **direct** or **indirect** PII, but the deterministic engine does not comprehensively infer that distinction from arbitrary data. For example, age band plus department can indirectly identify a person in a small group, even when neither column is a direct identifier. NRIC/FIN checksum validation is available; whether it runs depends on the active detector policy.
-
-**Dataset assessment:** Approved Contract classifications, verified inheritance and explicit Governance requirements remain deterministic. Semantic interpretation and combined disclosure risk require contextual assessment; the AI skill supports reviewer-triggered assessment. Missing or conflicting information stays flagged for review. Without AI or authoritative evidence, FabricOps leaves classification unresolved and reports precautionary handling separately.
-
-### Assessment in Fabric { #how-fabricops-assesses-a-column }
-
-`orchestrate_read()` and `orchestrate_write()` show advisory classifications from their existing standard profiling evidence, **without an additional source scan or AI call**. Persistent runs retain them in `METADATA_PIPELINE_RUN.profiling[].sensitivity_assessment`; Dry Runs keep them in-session.
-
-#### Assess a table or file from a notebook
+### Notebook assessment
 
 ```python
 from fabricops_kit import profile_table
-
-result = profile_table(
-    store="Bronze", schema="demo", table_name="orders",
-    assess_sensitivity=True,
-)
+result = profile_table(store="Bronze", schema="demo", table_name="orders", assess_sensitivity=True)
 assessment = result["sensitivity_assessment"]
 ```
 
-For files, replace `schema` and `table_name` with `relative_path` and `file_format`. Supply business categories through `sensitivity_options={"column_definitions": ...}`. Opt into a full supplied-DataFrame value check with `scan_values=True`. Optional AI is explicitly opt-in and uses an approved endpoint. It receives bounded evidence and only descriptions allowed by Governance, not raw rows.
+### Governance configuration
 
-#### Change the shared policy in Fabric
+In **01 Governance → Sensitivity Settings**, add, test and publish rules and extra classification levels. Published requirements and approved Data Contracts remain authoritative. Teaching examples are not executable rules.
 
-In **01 Governance → Sensitivity Settings**, use **Add rule** to enter a name, matcher, terms, suggested level and short explanation. For example: “Salary information”, **Column names**, **Contains a whole word**, `salary, payroll`, **Confidential**. For **Value patterns** and **Information combined across columns**, choose readable checkboxes instead of entering internal codes. Each saved rule explains “If …, suggest …” and why protection is needed. Add the rule to the draft, **Test policy** against an existing Metadata profile, then **Publish tested policy**. Editing a rule invalidates its test; publication checks the revision to reject a stale editor. The version and added/edited/deleted counts identify the draft being reviewed.
-
-Name matchers support exact names, whole tokens, prefixes and suffixes, normalized for case, underscores and camel case. Fixed value detectors inspect existing profile evidence; they do not add an ordinary source scan. Matching rules produce provisional suggestions with explanations. Overlapping suggestions use the most protective level and flag conflicts; they never silently change approved Contract classifications. Business categories describe meaning; they receive no built-in classification. Only explicitly configured Governance category mappings or combinations impose policy protection. Previously published requirements remain active until a Data Steward reviews and revises them; changing package examples does not rewrite published policy or historical assessments. The packaged examples are never evaluated as rules.
-
-**Describe with AI** is optional. **Copy prompt** displays a prompt containing the supported JSON schema, configured labels, generic example terms and your requirement; copy it to your approved assistant. Paste its output under **Import rule**, validate it, explicitly add it, test and publish. Fabric AI requires published endpoint approval and enabled AI authoring, and runs only when requested. All three authoring paths share the same bounded validator; arbitrary regex, SQL and Python are unsupported. No source rows are included in the drafting prompt.
-
-Open **Advanced** using the settings gear for **Classification levels**, ranked from least to most protective. Add a label and description; move levels only after reviewing their protective order. A rename or retirement maps policy references to an explicit protective replacement. Labels referenced by retained Data Contracts cannot be removed: migrate those Contract versions first. Adding a fourth or later level flows into rules, Data Contract dropdowns, handling and published settings. Customized labels describe your policy, not a universal compliance guarantee. Explicit organization-authored categories and combinations remain editable and auditable here; they are separate from the normal short rule form.
-
-Dataset disclosure risk reports identifiability, possible sensitive inference, group-size evidence and unknowns separately from the highest included classification. A small group is a possible risk signal. Meeting a configured group-size review threshold never proves anonymity; unavailable group evidence remains unverified. Explicitly configured category-combination requirements remain enforceable; their co-occurrence is not proof of disclosure. Built-in teaching cases do not impose those requirements.
-
-Published rules and levels reuse the existing versioned Governance settings in the Metadata Lakehouse; no new policy table is introduced. Governance reads only Metadata profiles, Contracts and matching `METADATA_DATA_SAMPLE` snapshots, never Engineering sources. Ordinary Read/Write incurs no new mandatory Spark action or AI call for rule evaluation. Name matching is bounded by the schema and at most 256 rules; imported rule payloads are limited to 16 KiB.
-
-This browser calculator uses the package defaults and never calls AI. It does not load your organization's published requirements or claim to reproduce AI semantic assessment.
-
-### Review treatment before release { #assess-treat-and-review }
-
-In **Columns → Data Sensitivity Assessment** in the Data Contract widget, confirm the business category, value evidence, PII/linkage context and any unresolved findings. Select **Stage assessed classification** for Data Steward review. An automated suggestion never becomes approved merely because it was detected.
-
-If lowering protection is appropriate, apply a [sensitive data treatment](sensitive-data-treatments.md), reassess the **actual transformed output**, and obtain Governance approval before wider release. See [Author and freeze a Data Contract](../guided-demo/03-author-and-freeze-data-contract.md).
+[Review sensitive-data treatments](sensitive-data-treatments.md) or [author a Data Contract](../guided-demo/03-author-and-freeze-data-contract.md).
 
 </details>
-
-### What exact matching can and cannot establish
-
-Exact matching is appropriate for enforcing an explicit Governance requirement, applying an approved Contract classification or retaining verified inherited protection. A detector can also establish that an observed value matches a supported format. None of these proves the business meaning of an unfamiliar column or the absence of sensitive information.
-
-The same `amount` column can represent public published totals, an internal budget or individual employee pay. Renaming that column does not change its meaning. A name-only classifier cannot distinguish those situations reliably; no universal accuracy claim is justified. The browser deliberately returns **Needs review** when it lacks authority to determine classification.
-
-The packaged [assessment skill](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/data_contract/skills/sensitivity_assessment/SKILL.md) supplies the reasoning process and grouped examples to explicit AI assessment. It uses permitted Metadata evidence, explains its conclusions and records its version and content hash. AI requests include at most 80 columns and 200,000 prompt characters; responses are limited to 64,000 characters and require an explanation for every supplied column and the dataset. Unavailable, incomplete or invalid AI output stays flagged for review. Output is validated before any provisional finding is accepted, never approves Contracts, and cannot lower approved or explicit policy protection. Ordinary Read/Write still makes no AI calls.
-
-AI quality must be measured on a separately reviewed, labelled dataset covering unfamiliar names, ambiguous meanings and combinations. Unit tests and illustrative examples do not establish model accuracy. A live model evaluation requires the approved Fabric endpoint and permitted Metadata inputs.
