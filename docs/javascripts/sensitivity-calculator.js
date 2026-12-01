@@ -154,7 +154,7 @@
     else if (review) context.append(element("small", "Human review required to resolve incomplete evidence."));
   }
 
-  function renderResults(result, summary, container) {
+  function renderResults(result, summary, container, reviewedColumns = []) {
     const title = result.scope.column_only ? "Suggested column classification" : "Suggested dataset classification";
     const recommendation = element("div");
     recommendation.append(element("h4", title));
@@ -188,7 +188,11 @@
         heading.scope = "row";
         row.append(heading);
         renderHandling(column, row.insertCell());
-        row.insertCell().textContent = columnEvidence(column);
+        const detail = row.insertCell();
+        const hint = reviewedColumns.find((item) => item.name === column.column_name && item.autoSuggested);
+        detail.textContent = hint
+          ? `Provisional column-name hint: ${label(hint.category.value)} · ${columnEvidence(column)}`
+          : columnEvidence(column);
       }
       const tableRegion = element("div");
       tableRegion.className = "sensitivity-calculator__results-table";
@@ -418,7 +422,7 @@
         action: "assess", profile, definitions, target: target.value || null,
         sensitiveLinkage: linkage.value ? linkage.value === "yes" : null,
       });
-      renderResults(result, summary, results);
+      renderResults(result, summary, results, columns);
       for (const column of columns) {
         const finding = result.columns?.find((item) => item.column_name === column.name);
         if (!finding) continue;
