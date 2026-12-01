@@ -61,34 +61,7 @@ FabricOps starts with **three ordered classification levels**, which Governance 
         </section>
         <div data-results hidden></div>
       </div>
-      <button type="button" class="md-button sensitivity-calculator__refine" aria-expanded="false" aria-controls="sensitivity-editor" data-refine>Review classification</button>
-      <section class="sensitivity-calculator__editor" id="sensitivity-editor" aria-labelledby="sensitivity-editor-title" data-editor hidden>
-        <h4 id="sensitivity-editor-title" tabindex="-1">Refine assessment</h4>
-        <p>Review the suggested classifications and their reasons. Column-name categories are provisional hints, not approved classifications. Open Advanced on a column to change its business category or description.</p>
-        <label for="sensitivity-dictionary-file">Upload a data dictionary (optional)
-          <input id="sensitivity-dictionary-file" type="file" accept=".csv,.json" aria-describedby="sensitivity-dictionary-help" data-dictionary-file>
-        </label>
-        <small id="sensitivity-dictionary-help">Use CSV with <code>column_name</code> and <code>description</code> headers, or JSON mapping column names to descriptions.</small>
-        <div data-column-fields></div>
-        <button type="button" class="md-button" data-export-dictionary disabled>Download reviewed definitions</button>
-        <small>Check the descriptions and categories before saving. Reuse the dictionary when the columns still have the same business meaning.</small>
-        <label for="sensitivity-linkage">Can sensitive information in this dataset identify people or a sensitive group?
-          <select id="sensitivity-linkage" data-linkage>
-            <option value="">Unknown</option>
-            <option value="yes">Yes, linkage is confirmed</option>
-            <option value="no">No, the information cannot be linked</option>
-          </select>
-        </label>
-        <details>
-          <summary>Explore treatment suggestions</summary>
-          <label for="sensitivity-target">Target classification
-            <select id="sensitivity-target" data-target></select>
-          </label>
-        </details>
-        <div class="sensitivity-calculator__actions">
-          <button type="submit" class="md-button md-button--primary">Run assessment</button>
-        </div>
-      </section>
+      <p>Review and approve classification in the <a href="../../guided-demo/03-author-and-freeze-data-contract/">Data Contract widget in 01 Governance</a>. This calculator provides an advisory demonstration.</p>
     </section>
   </form>
   </section>
@@ -101,7 +74,7 @@ FabricOps starts with **three ordered classification levels**, which Governance 
 <summary>How the rules work in FabricOps</summary>
 
 
-Under **Review classification**, review suggested classifications and their evidence. Recognised column names display provisional hints without selecting a business category. The shared deterministic rulebook supplies conservative handling suggestions. Use **Advanced: change business category** or a data dictionary only to supply reviewed business meaning. The **Download review brief** button shares unresolved findings without column names or values.
+Upload a CSV or choose an example to see the deterministic suggestion, supporting evidence and review flags. Uploaded column names do not confirm business categories; guided examples supply their stated business context. In FabricOps, use **01 Governance → Data Contract** to review and stage classification, or **Sensitivity Settings** to change and test the shared rules. The **Download review brief** button shares unresolved findings without column names or values.
 
 ### How FabricOps classifies data
 
@@ -118,7 +91,7 @@ Under **Review classification**, review suggested classifications and their evid
 | Check | Calculator (uploaded CSV) | Standard Read / Write |
 | --- | --- | --- |
 | **Column names** | Offers token/abbreviation-based *hints* (not automatically selected categories). | Does not classify by column name alone. |
-| **Business meaning** | Uses the category you select or supply in a dictionary. | Uses supplied categories, applicable Contracts and verified lineage. |
+| **Business meaning** | Uses business categories supplied by the guided example; uploaded CSVs have no confirmed category. | Uses supplied categories, applicable Contracts and verified lineage. |
 | **Sampled values and PII patterns** | Checks **all uploaded CSV rows**, looking for email, phone, payment-card and any other detectors enabled by the active default policy. | Reuses existing profile statistics and available value evidence, such as minima/maxima; **does not** automatically rescan all values. |
 | **Indirect identification** | Checks configured category combinations and declared linkage. | Checks category combinations and linkage; with an explicitly supplied matching Spark DataFrame, it can also check small quasi-identifier groups. |
 

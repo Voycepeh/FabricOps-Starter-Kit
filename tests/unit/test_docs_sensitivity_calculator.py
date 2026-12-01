@@ -120,30 +120,6 @@ def test_dataset_rejects_malformed_csv(text, match):
         _message(action="dataset", text=text)
 
 
-@pytest.mark.parametrize(("text", "csv_input"), [
-    ('{"email": {"description": "Official address", "category": "business_contact"}}', False),
-    ("column_name,description,category\nemail,Official address,business_contact", True),
-])
-def test_dictionary_applies_explicit_definitions_to_the_dataset(text, csv_input):
-    """Use user-supplied context to distinguish work contact and possible PII."""
-    loaded = _message(action="dataset", text="email\nperson@example.org\n")
-    definitions = _message(action="dictionary", text=text, csv=csv_input, columns=["email"])["definitions"]
-    result = _message(action="assess", profile=loaded["profile"], definitions=definitions)
-    assert result["classification"] == "Restricted"
-    assert result["columns"][0]["is_personal_data"] is False
-
-
-def test_dictionary_requires_matching_columns_and_categories():
-    """Reject stale dictionary names and unsupported policy categories."""
-    request = {"action": "dictionary", "csv": False, "columns": ["email"]}
-    with pytest.raises(ValueError, match="does not match"):
-        _message(**request, text='{"contact": "Official address"}')
-    with pytest.raises(ValueError, match="configured business category"):
-        _message(**request, text='{"email": {"description": "Business email", "category": "unknown"}}')
-    with pytest.raises(ValueError, match="Duplicate JSON"):
-        _message(**request, text='{"email": "Official address", "email": "Personal address"}')
-
-
 def test_policy_guide_and_choices_are_seeded():
     """Use the FabricOps defaults for both the display and available definitions."""
     loaded = _message(action="dataset", text="amount\n140\n")
@@ -236,20 +212,14 @@ def test_guided_examples_are_distinct_lessons_not_the_full_regression_library():
     assert len(SCENARIOS) == 58
 
 
-def test_calculator_category_ui_keeps_rules_and_review_separate():
-    """The browser makes provisional header hints visible without changing the engine."""
+def test_calculator_points_to_contract_review_without_a_refinement_workflow():
+    """Keep the calculator advisory and put classification approval in Governance."""
     page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
     script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
-    styles = (ASSETS.parent / "stylesheets" / "sensitivity-calculator.css").read_text()
-    assert "Review classification" in page
-    assert "Advanced: change business category" in script
-    assert 'const selected = column.initial || ""' in script
-    assert "column.initial || suggested" not in script
-    assert "column.autoSuggested = !column.initial && Boolean(suggested)" in script
-    assert "column.autoSuggested = false" in script
-    assert "finding.suggested_classification || handling" in script
-    assert "finding.minimum_handling_classification" in script
-    assert ".sensitivity-calculator__category-advanced" in styles
+    assert "Data Contract widget in 01 Governance" in page
+    assert "data-handling-summary" in page and "data-results" in page
+    for removed in ("data-refine", "data-editor", "data-dictionary-file", "data-export-dictionary"):
+        assert removed not in page and removed not in script
 
 
 def test_policy_guide_examples_follow_configured_levels(monkeypatch):

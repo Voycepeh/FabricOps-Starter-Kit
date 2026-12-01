@@ -152,46 +152,6 @@ def _dataset_profile(text, *, example_rows=None):
             "profile_scope": "full_table"}, definitions
 
 
-def _dictionary(text, is_csv, names, categories):
-    if is_csv:
-        records = _csv_records(text)
-        headings = [heading.strip().lower() for heading in next(records, [])]
-        required = {"column_name", "description"}
-        if len(headings) != len(set(headings)) or not required <= set(headings) or set(headings) - (required | {"category"}):
-            raise ValueError("Dictionary CSV needs column_name and description headers. Category is optional.")
-        entries = {}
-        for row in records:
-            if len(row) != len(headings):
-                raise ValueError("Every dictionary row must match its headers.")
-            entry = dict(zip(headings, row))
-            name = entry.pop("column_name").strip()
-            if name in entries:
-                raise ValueError("The dictionary contains duplicate column names.")
-            if not entry.get("category"):
-                entry.pop("category", None)
-            entries[name] = entry
-    else:
-        entries = json.loads(text.removeprefix("\ufeff"), object_pairs_hook=_unique_policy_json_keys)
-        if not isinstance(entries, dict):
-            raise ValueError("Dictionary JSON must map column names to descriptions or objects.")
-
-    result = {}
-    allowed = set(names)
-    for name, entry in entries.items():
-        if name not in allowed:
-            raise ValueError(f"Dictionary column {name!r} does not match a dataset column.")
-        if isinstance(entry, str):
-            entry = {"description": entry}
-        if (not isinstance(entry, dict) or set(entry) - {"description", "category"}
-                or not isinstance(entry.get("description"), str)
-                or ("category" in entry and (not isinstance(entry["category"], str) or entry["category"] not in categories))):
-            raise ValueError("Dictionary entries need a description and may use a configured business category.")
-        result[name] = entry
-    if not result:
-        raise ValueError("The dictionary has no column descriptions.")
-    return result
-
-
 def default_policy_payload():
     """Build the display labels and guide from the FabricOps defaults."""
     return {
@@ -213,10 +173,6 @@ def handle_message(request_json):
     """Return only the browser's JSON-serializable result."""
     request = json.loads(request_json)
     action = request["action"]
-    if action == "dictionary":
-        return json.dumps({"definitions": _dictionary(
-            request["text"], request["csv"], request["columns"], DEFAULT.sensitivity_assessment["categories"],
-        )})
     if action in {"dataset", "sample"}:
         example_rows = []  # Preview the first 10 rows for uploads and demos alike.
         profile, definitions = _dataset_profile(request["text"], example_rows=example_rows)
