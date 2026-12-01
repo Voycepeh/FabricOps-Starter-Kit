@@ -330,6 +330,116 @@
   white-space: nowrap;
 }
 
+/* Keep the interactive assessment readable and visually consistent. */
+.sensitivity-calculator__assessment {
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.sensitivity-calculator .sensitivity-calculator__assessment-header h3 {
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.sensitivity-calculator [data-handling-summary] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.sensitivity-calculator [data-handling-summary] h4 {
+  max-inline-size: none;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.sensitivity-calculator [data-handling-summary] .sensitivity-calculator__verdict strong {
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+.sensitivity-calculator .sensitivity-calculator__review {
+  padding: 0.12rem 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.sensitivity-calculator__summary-context {
+  display: grid;
+  gap: 0.3rem;
+  min-inline-size: 0;
+}
+
+.sensitivity-calculator__summary-context > small {
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.sensitivity-calculator .sensitivity-calculator__policy-note {
+  margin: 0;
+  font-size: 0.7rem;
+}
+
+.sensitivity-calculator__workspace h4 {
+  margin-block: 0.25rem 0.55rem;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.sensitivity-calculator .sensitivity-calculator__preview-note {
+  margin-block: 0 0.65rem;
+  font-size: 0.75rem;
+}
+
+.sensitivity-calculator__workspace .sensitivity-calculator__table {
+  width: 100%;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.sensitivity-calculator__workspace .sensitivity-calculator__table :is(th, td) {
+  padding: 0.55rem 0.5rem;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.sensitivity-calculator__workspace .sensitivity-calculator__table thead th {
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.sensitivity-calculator__workspace .sensitivity-calculator__results-table tbody th {
+  min-inline-size: 9rem;
+}
+
+.sensitivity-calculator__workspace .sensitivity-calculator__sample-table td {
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+.sensitivity-calculator__workspace .sensitivity-calculator__verdict strong {
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.sensitivity-calculator__workspace .sensitivity-calculator__verdict {
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+
+.sensitivity-calculator__workspace .sensitivity-calculator__findings {
+  font-size: 0.78rem;
+}
+
+@media screen and (min-width: 50rem) {
+  .sensitivity-calculator [data-handling-summary] {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr);
+  }
+}
+
 .sensitivity-calculator__refine {
   margin-block-start: 0.65rem;
   border-color: var(--md-default-fg-color--light) !important;
