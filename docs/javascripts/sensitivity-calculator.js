@@ -460,17 +460,35 @@
 
     fetch(scenariosURL).then(async (response) => {
       if (!response.ok) throw new Error("Scenario library is unavailable.");
-      const groups = { C: "Single columns", T: "Datasets", S: "Spark group-size checks" };
-      const options = Object.fromEntries(Object.entries(groups).map(([prefix, title]) => {
+      const examples = {
+        "Three classifications": [
+          ["C14", "Unclassified: approved public map"],
+          ["C04", "Restricted: internal budget"],
+          ["C03", "Confidential: payroll"],
+        ],
+        "Detect sensitive values": [
+          ["C07", "Email pattern, business use unknown"],
+          ["C24", "Payment-card pattern"],
+        ],
+        "Combined and indirect identification": [
+          ["T04", "Staff number linked to salary band"],
+          ["T10", "Age band + department: group sizes unavailable"],
+        ],
+        "Conflicts needing review": [
+          ["T15", "Public release tag contradicts email pattern"],
+        ],
+      };
+      for (const scenario of await response.json()) scenarios.set(scenario.id, scenario);
+      const choices = Object.entries(examples).map(([heading, entries]) => {
         const group = element("optgroup");
-        group.label = title;
-        return [prefix, group];
-      }));
-      for (const scenario of await response.json()) {
-        scenarios.set(scenario.id, scenario);
-        options[scenario.id[0]].append(new Option(scenario.title, scenario.id));
-      }
-      picker.replaceChildren(new Option("Choose a scenario", ""), ...Object.values(options));
+        group.label = heading;
+        for (const [id, title] of entries) {
+          if (!scenarios.has(id)) throw new Error(`Missing sensitivity demo: ${id}`);
+          group.append(new Option(title, id));
+        }
+        return group;
+      });
+      picker.replaceChildren(new Option("Choose a learning example", ""), ...choices);
       picker.disabled = false;
     }).catch(() => {
       picker.replaceChildren(new Option("Scenarios unavailable", ""));
