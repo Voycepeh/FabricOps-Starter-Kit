@@ -84,5 +84,11 @@
 <text x="1355" y="759" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_LINEAGE</text>
 <title>Open metadata documentation: DATA_LINEAGE</title>
 </a>
+<a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_sample/" target="_blank">
+<rect x="1595" y="735" width="300" height="175" rx="4" fill="white" stroke="#2563EB" stroke-width="1.65"/>
+<path d="M1599 735H1891Q1895 735 1895 739V772H1595V739Q1595 735 1599 735Z" fill="#2563EB"/>
+<text x="1745" y="759" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_SAMPLE</text>
+<title>Open metadata documentation: DATA_SAMPLE</title>
+</a>
 <text x="35" y="1032" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">PK: primary key · FK: foreign key · Ref: Catalogue reference · Brackets group fields · Dotted: asset reference · Dashed: operation participation · Key references are application-level · Delta tables commit independently</text>
 </svg>

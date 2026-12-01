@@ -226,7 +226,7 @@ ASSET_WORKSPACE_DESCRIPTIONS = {
     "METADATA_DATA_CATALOGUE": PHYSICAL_ASSET_WORKSPACE_ID,
     "METADATA_DATA_CONTRACT": PHYSICAL_ASSET_WORKSPACE_ID + " Part of the required Catalogue reference for this Contract version.",
     **dict.fromkeys(
-        ("METADATA_DATA_PROFILED", "METADATA_DATA_PROFILED_FREQUENCY", "METADATA_DATA_ACCESS"),
+        ("METADATA_DATA_PROFILED", "METADATA_DATA_PROFILED_FREQUENCY", "METADATA_DATA_SAMPLE", "METADATA_DATA_ACCESS"),
         PHYSICAL_ASSET_WORKSPACE_ID + " For new rows, this is part of the Catalogue reference.",
     ),
     "METADATA_DATA_CONTRACT_ACTIVATION": PHYSICAL_ASSET_WORKSPACE_ID + " The activation applies the selected frozen Contract to the asset in this workspace.",
@@ -234,6 +234,21 @@ ASSET_WORKSPACE_DESCRIPTIONS = {
 }
 
 PIPELINE_EXECUTION_WORKSPACE_ID = "ID of the destination workspace whose store configuration is reviewed for pipeline execution."
+
+DATA_SAMPLE_FIELD_DESCRIPTIONS = {
+    "sample_id": "Deterministic identity of the physical asset and profile snapshot; metadata retries replace this record.",
+    "profile_snapshot_id": "Exact successfully published Standard profile snapshot. Values from earlier profile attempts are invalid.",
+    "run_id": "Run associated with the parent profile, or null for standalone observations without a pipeline Run.",
+    "captured_at": "UTC capture/publication timestamp; must not predate a replacement parent profile.",
+    "sampling_method": "Versioned bounded32_local_diversity8_v1 algorithm: one bounded candidate action and local novelty selection.",
+    "candidate_count": "Number of bounded candidates returned, from zero through 32; never a population estimate.",
+    "sample_count": "Number of intact retained rows, from zero through eight. Omitted or failed captures retain no rows.",
+    "rows_json": "At most 128 KiB of complete JSON rows with nulls and names preserved. May contain raw sensitive values; separately restrict reviewer access. Numeric JSON text is retained without reserialization precision loss.",
+    "columns_json": "At most 16 KiB of ordered original column names and canonical data types for matching the parent profile. Decimal/floating previews may decode as exact numeric text.",
+    "capture_status": "captured, omitted or failed. Only captured records passing asset, snapshot, Run, schema and payload checks can be previewed.",
+    "reason": "Bounded omission/failure code without source values, exception text or physical paths.",
+    "snapshot_provenance_json": "Source/profile subject and available pinned Delta version/table identity. File overwrite samples describe the published immutable Write checkpoint.",
+}
 
 CATALOGUE_FIELD_DESCRIPTIONS = {
     "asset_type": "Part of the current asset key. TABLE identifies a table and FILE identifies a file selector.",
@@ -312,6 +327,7 @@ METADATA_RELATED_FUNCTIONS = {
     "METADATA_DATA_AGREEMENT": ["widget_data_agreement"],
     "METADATA_DATA_CONTRACT": ["widget_data_contract"],
     "METADATA_DATA_CATALOGUE": ["profile_table", "widget_data_contract"],
+    "METADATA_DATA_SAMPLE": ["profile_table", "widget_data_contract"],
     "METADATA_DATA_PROFILED": ["profile_table"],
     "METADATA_DATA_STEWARD": ["widget_data_steward"],
     "METADATA_GUARDRAIL_RESULTS": [
@@ -4385,6 +4401,8 @@ def _metadata_managed_by(
 
 def _metadata_field_description(table_name: str, column_name: str) -> str:
     """Return generated metadata column guidance."""
+    if table_name == "METADATA_DATA_SAMPLE" and column_name in DATA_SAMPLE_FIELD_DESCRIPTIONS:
+        return DATA_SAMPLE_FIELD_DESCRIPTIONS[column_name]
     if column_name in AUDIT_FIELD_DESCRIPTIONS:
         return AUDIT_FIELD_DESCRIPTIONS[column_name]
     if column_name == "asset_workspace_id" and table_name in ASSET_WORKSPACE_DESCRIPTIONS:

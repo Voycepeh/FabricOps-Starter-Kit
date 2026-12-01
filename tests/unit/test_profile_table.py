@@ -187,7 +187,7 @@ def test_profile_table_public_signature_and_removed_symbols():
         "table_name: 'str | None' = None, table_id: 'str | None' = None, relative_path: 'str | None' = None, "
         "file_format: 'str | None' = None, read_options: 'dict[str, Any] | None' = None, "
         "grain_discovery_enabled: 'bool' = False, grain_discovery_max_columns: 'int' = 3, grain_discovery_max_candidates: 'int' = 8, frequency_columns=None, "
-        "frequency_enabled: 'bool' = False, frequency_top_n: 'int | None' = 5, frequency_max_distinct_percent: 'float | None' = 80.0, "
+        "data_sample_enabled: 'bool' = False, frequency_enabled: 'bool' = False, frequency_top_n: 'int | None' = 5, frequency_max_distinct_percent: 'float | None' = 80.0, "
         "assess_sensitivity: 'bool' = False, sensitivity_options: 'dict[str, Any] | None' = None, context=None, verbose: 'bool' = True)"
     )
     for name in ("profile_dataframe", "profile_frequency_distribution", "profile_and_register_table"):
@@ -1196,7 +1196,7 @@ def test_assessment_displays_one_suggested_classification():
 
 
 def test_ai_value_preview_does_not_enable_full_detector_scan(monkeypatch):
-    """Only the explicit first-row preview receives the supplied DataFrame."""
+    """AI consumes Metadata samples without receiving the supplied source DataFrame."""
     profiler = importlib.import_module("fabricops_kit.pipeline.profile_table")
     engine = importlib.import_module("fabricops_kit.data_contract.shared")
     frame = Mock()
@@ -1213,5 +1213,5 @@ def test_ai_value_preview_does_not_enable_full_detector_scan(monkeypatch):
         sensitivity_options={"use_ai": True, "ai_sample_values": True},
     )
     assert assess.call_args.kwargs["dataframe"] is None
-    assert assess.call_args.kwargs["sample_dataframe"] is frame
+    assert "sample_dataframe" not in assess.call_args.kwargs
     assert assess.call_args.kwargs["ai_sample_values"] is True

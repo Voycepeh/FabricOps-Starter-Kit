@@ -49,6 +49,7 @@ def profile_table(
     grain_discovery_max_columns: int=3,
     grain_discovery_max_candidates: int=8,
     frequency_columns=None,
+    data_sample_enabled: bool=False,
     frequency_enabled: bool=False,
     frequency_top_n: int | None=5,
     frequency_max_distinct_percent: float | None=80.0,
@@ -83,12 +84,13 @@ Required describes the Python signature. An optional parameter may still be need
 | `grain_discovery_max_columns` | `int` | No | `3` | Maximum columns in a candidate key. 1 checks single columns only; 2 also checks pairs. Must be a positive integer. Wider searches can be costly. |
 | `grain_discovery_max_candidates` | `int` | No | `8` | Maximum candidate keys to retain at the smallest valid key width. Must be a positive integer. Discovery stops after enough keys are found; this limit does not cap work when no valid key exists. |
 | `frequency_columns` | `sequence of str` | No | `None` | Columns to frequency profile. ``None`` automatically selects eligible scalar columns; an empty sequence skips frequency profiling. |
+| `data_sample_enabled` | `bool` | No | `False` | Publish a bounded eight-row Metadata sample with a successful Standard profile when snapshot identity is safe. Disabled pending workload verification. Unsupported paths record an omission; no sample-size setting is exposed. Raw sensitive values may be retained in METADATA_DATA_SAMPLE. Configure scoped sample-table access before opting in. Capture failures are isolated. |
 | `frequency_enabled` | `bool` | No | `False` | Whether to calculate frequency distributions for this call. False skips all frequency columns. The caller controls when to enable frequency profiling. |
 | `frequency_top_n` | `int \| None` | No | `5` | Ranked values to retain per frequency column. ``None`` retains all. |
 | `frequency_max_distinct_percent` | `float \| None` | No | `80.0` | Maximum distinct-per-non-null percentage for automatically selected columns. ``None`` disables the cardinality filter. |
 | `assess_sensitivity` | `bool` | No | `False` | Include advisory column and dataset classifications, PII findings, minimum handling and any review flags. Uses the profile from this call. |
-| `sensitivity_options` | `dict[str, Any] \| None` | No | `None` | Optional assessment settings. Supported keys are ``description``, ``column_definitions``, ``target_classification``, ``sensitive_linkage``, ``show_policy``, ``use_ai``, ``scan_values``, and ``ai_sample_values``. Column definitions map names to descriptions or objects with a description and category. ``scan_values=True`` uses a supplied DataFrame for extra local checks. ``use_ai=True`` requires an approved and configured endpoint. ``ai_sample_values=True`` additionally requires a supplied DataFrame and explicit Governance permission for sample values. It sends at most eight first-row examples per unresolved column, without random sorting or a separate full-table detector scan. Never enabled by default. |
-| `context` | `dict` | No | `None` | Explicit pipeline context; Testing returns profiles without persistence. |
+| `sensitivity_options` | `dict[str, Any] \| None` | No | `None` | Optional assessment settings. Supported keys are ``description``, ``column_definitions``, ``target_classification``, ``sensitive_linkage``, ``show_policy``, ``use_ai``, ``scan_values``, and ``ai_sample_values``. Column definitions map names to descriptions or objects with a description and category. ``scan_values=True`` uses a supplied DataFrame for extra local checks. ``use_ai=True`` requires an approved and configured endpoint. ``ai_sample_values=True`` requires explicit Governance permission for the AI endpoint and value use. It reads the exact matching Metadata sample; it never collects source rows for AI. Never enabled by default. |
+| `context` | `dict` | No | `None` | Explicit pipeline context; Dry Run returns profiles without persistence. |
 | `verbose` | `bool` | No | `True` | Expand the PROFILE execution summary when True. Statistical results display automatically even when False. With sensitivity assessment enabled, show the dataset classification and its reasons first, then add classifications, minimum handling and assessment reasons to the statistical table. |
 
 </div>
@@ -166,6 +168,8 @@ used to calculate the profile. ``delta_table_id`` additionally identifies
 the Delta table when available, distinguishing a recreated table from its
 predecessor even when version numbers match.
     ``sensitivity_assessment`` is present when requested.
+    With sample publication enabled, ``data_sample`` contains only its Metadata
+    reference, status and omission/failure reason; raw rows are stored separately.
 
 ### Return interpretation
 
@@ -239,7 +243,7 @@ policy and applicable Data Contract evidence. The assessment is advisory.
 
 `fabricops_kit/pipeline/profile_table.py:13`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L13-L299">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L13-L307">View on GitHub</a>
 </div>
 
 
@@ -281,7 +285,7 @@ distinct snapshot identity.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 191 |
+| Live-critical dependencies | 203 |
 
 ### Release history
 
@@ -360,6 +364,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.config.shared.get_current_audit_timestamp</code></li>
 <li><code>fabricops_kit.config.shared.get_default_fabric_context</code></li>
 <li><code>fabricops_kit.config.shared.get_store</code></li>
+<li><code>fabricops_kit.config.shared.metadata_timestamp_sort_key</code></li>
 <li><code>fabricops_kit.config.shared.normalize_audit_datetime</code></li>
 <li><code>fabricops_kit.config.shared.read_governance_settings</code></li>
 <li><code>fabricops_kit.config.shared.resolve_asset_workspace_name</code></li>
@@ -370,7 +375,11 @@ distinct snapshot identity.
 <li><code>fabricops_kit.config.shared.sensitivity_policy_settings</code></li>
 <li><code>fabricops_kit.config.shared.stable_metadata_id</code></li>
 <li><code>fabricops_kit.config.shared.validate_ai_enrichment</code></li>
-<li><code>fabricops_kit.data_contract.shared._ai_sample_evidence</code></li>
+<li><code>fabricops_kit.data_contract.scheduled_refresh._fabric_schedules_json</code></li>
+<li><code>fabricops_kit.data_contract.scheduled_refresh._time_value</code></li>
+<li><code>fabricops_kit.data_contract.scheduled_refresh.canonical_scheduled_refresh</code></li>
+<li><code>fabricops_kit.data_contract.scheduled_refresh.discover_scheduled_refresh</code></li>
+<li><code>fabricops_kit.data_contract.scheduled_refresh.normalize_scheduled_refresh</code></li>
 <li><code>fabricops_kit.data_contract.shared._ai_usage_schema</code></li>
 <li><code>fabricops_kit.data_contract.shared._assessment_asset_filter</code></li>
 <li><code>fabricops_kit.data_contract.shared._assessment_contract_payload</code></li>
@@ -391,6 +400,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.data_contract.shared.highest_sensitivity_classification</code></li>
 <li><code>fabricops_kit.data_contract.shared.invoke_assessment_ai</code></li>
 <li><code>fabricops_kit.data_contract.shared.invoke_fabric_ai</code></li>
+<li><code>fabricops_kit.data_contract.shared.load_profile_sample</code></li>
 <li><code>fabricops_kit.data_contract.shared.normalize_guardrail_action</code></li>
 <li><code>fabricops_kit.data_contract.shared.parse_ai_json</code></li>
 <li><code>fabricops_kit.data_contract.shared.row_dicts</code></li>
@@ -465,6 +475,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared.build_pipeline_audit_fields</code></li>
 <li><code>fabricops_kit.pipeline.shared.build_profile_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared.canonical_pipeline_json</code></li>
+<li><code>fabricops_kit.pipeline.shared.capture_data_sample</code></li>
 <li><code>fabricops_kit.pipeline.shared.capture_profile_presentation</code></li>
 <li><code>fabricops_kit.pipeline.shared.display_profile_presentations</code></li>
 <li><code>fabricops_kit.pipeline.shared.display_sensitivity_assessment</code></li>
@@ -473,14 +484,18 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared.file_participant_source</code></li>
 <li><code>fabricops_kit.pipeline.shared.merge_catalogue_asset</code></li>
 <li><code>fabricops_kit.pipeline.shared.participant_id</code></li>
+<li><code>fabricops_kit.pipeline.shared.persist_file_catalogue</code></li>
 <li><code>fabricops_kit.pipeline.shared.persistence_permitted</code></li>
 <li><code>fabricops_kit.pipeline.shared.pipeline_physical_bindings</code></li>
 <li><code>fabricops_kit.pipeline.shared.pipeline_record_content</code></li>
+<li><code>fabricops_kit.pipeline.shared.publish_profile_sample</code></li>
 <li><code>fabricops_kit.pipeline.shared.read_file_participant</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_catalogue_table_identity</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_file_participant</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_physical_table_identity</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_profiled_columns</code></li>
+<li><code>fabricops_kit.pipeline.shared.select_sample_rows</code></li>
+<li><code>fabricops_kit.pipeline.shared.source_observation_run_id</code></li>
 <li><code>fabricops_kit.pipeline.shared.table_catalogue_observation</code></li>
 <li><code>fabricops_kit.pipeline.shared.validate_freshness_parameters</code></li>
 <li><code>fabricops_kit.pipeline.shared.validate_grain_parameters</code></li>
@@ -490,6 +505,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared.validate_source_drift_configuration</code></li>
 <li><code>fabricops_kit.pipeline.shared.validated_pipeline_processing</code></li>
 <li><code>fabricops_kit.pipeline.shared.validated_processing</code></li>
+<li><code>fabricops_kit.pipeline.shared.writer_scheduled_refresh</code></li>
 </ul>
 
 

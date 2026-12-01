@@ -458,11 +458,9 @@ def test_column_profile_context_uses_canonical_frequency_fields(monkeypatch):
 
     assert context["kind"] == "profile"
     assert context["profile"]["median_value"] == 109.95
-    assert context["values"] == [
-        {"value": "109.95", "count": 50, "percent": 41.667},
-        {"value": "106.75", "count": 40, "percent": 33.333},
-        {"value": "113.15", "count": 30, "percent": 25.0},
-    ]
+    assert context["values"] == []  # Frequency values are not the shared dataset sample.
+    assert context["sample"]["capture_status"] == "unavailable"
+
 
 def test_table_runtime_context_uses_exact_physical_profile_and_participation(monkeypatch):
     """Use Run evidence for remote historical activity and exclude other physical assets."""
@@ -562,12 +560,12 @@ def test_table_runtime_context_uses_exact_physical_profile_and_participation(mon
             "row_count": 120, "null_count": 0, "null_percent": 0.0,
             "distinct_count": 8, "distinct_percent": 6.667,
             "min_value": "29.9", "max_value": "438.6",
-            "example_values": ["109.95"],
+            "example_values": [],
         },
         "customer_id": {
             "row_count": 120, "null_count": 0, "null_percent": 0.0,
             "distinct_count": 120, "distinct_percent": 100.0,
-            "example_values": ["C001"],
+            "example_values": [],
         },
     }
     assert context["writer_count"] == 1
@@ -654,10 +652,13 @@ def test_runtime_context_bulk_profiles_match_column_reads(monkeypatch):
     kwargs = dict(config=object(), active_workspace_id="dev", spark_session=object(), table_id="orders")
     bulk = service.get_asset_runtime_context(**kwargs)["profile_contexts"]
     assert len(reads) == 4
+    assert "METADATA_DATA_PROFILED_FREQUENCY" not in reads
     assert len(bulk) == 60
     for column_id, context in bulk.items():
-        assert context == service.get_column_profile_context(column_id=column_id, **kwargs)
-        assert [row["value"] for row in context["values"]] == ["v-1", "v-2", "v-3"]
+        single = service.get_column_profile_context(column_id=column_id, **kwargs)
+        assert context["profile"] == single["profile"]
+        assert context["values"] == single["values"] == []
+        assert context["sample"]["capture_status"] == single["sample"]["capture_status"] == "unavailable"
 
 
 def test_historical_source_drift_is_retained_but_not_inherited_or_authorable(monkeypatch):

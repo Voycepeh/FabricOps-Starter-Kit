@@ -25,6 +25,7 @@ def test_canonical_tables_have_one_authoritative_writer_class():
         "METADATA_DATA_CONTRACT": "governance",
         "METADATA_DATA_CONTRACT_ACTIVATION": "governance",
         "METADATA_DATA_CATALOGUE": "engineering",
+        "METADATA_DATA_SAMPLE": "engineering",
         "METADATA_DATA_PROFILED": "engineering",
         "METADATA_DATA_PROFILED_FREQUENCY": "engineering",
         "METADATA_DATA_ACCESS": "engineering",
@@ -442,6 +443,8 @@ def test_migration_declarations_start_at_frozen_050():
     from fabricops_kit.config.metadata_schemas import RETIRED_METADATA_COLUMNS, PHYSICAL_WORKSPACE_COLUMNS, LEGACY_WORKSPACE_TABLES
 
     for table, columns in RETIRED_METADATA_COLUMNS.items():
+        if not columns:  # New tables have no release-to-release retirement declarations.
+            continue
         assert set(columns) <= set(metadata_schema_050(table).fieldNames())
     for table, aliases in PHYSICAL_WORKSPACE_COLUMNS.items():
         assert set(aliases) <= set(metadata_schema_050(table).fieldNames())

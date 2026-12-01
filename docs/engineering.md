@@ -521,3 +521,17 @@ The Data Contract editor reads persisted file profiles and frequency values by
 the shared Table/Column IDs. It reads file participation from Run operations.
 File profiling eligibility remains per execution because selectors can change
 contents without changing identity. Bounded profiles never claim full coverage.
+
+## Bounded dataset samples
+
+`setup_pipeline(data_sample_enabled=True)` opts into sample publication only when Standard profiling is due. `profile_table(data_sample_enabled=True, ...)` uses the same capture and publication path for standalone profiling. The default is **False** until the full workload and Metadata permissions have been verified; there is no sample-size setting.
+
+Engineering collects at most 32 candidate rows in one bounded action and selects up to eight diverse intact rows in local memory. Nulls, names and cross-column relationships are retained. No distributed diversity search, frequency calculation, random sorting or source count is added. The separate `METADATA_DATA_SAMPLE` record references the physical asset, Standard profile snapshot and Run. `METADATA_PIPELINE_RUN` contains only the sample reference and capture status.
+
+Versioned Lakehouse table profiles reuse the exact pinned Delta input, including profiles of committed Write output. Overwrite/new file Writes can reuse the existing materialized Write checkpoint. Append file Writes, unversioned file selections and Warehouse paths omit raw sampling and record why. Standalone file profiling with publication enabled publishes its profile and an explicit sample omission; it does not pretend an unversioned read is a stable snapshot. DataFrame-only profiling has no governed identity and remains transient.
+
+Capture and sample-write failures do not fail Read/Write and never replay a business write. Oversize rows, unsupported schemas and samples that cannot fit the payload limit are omitted entirely. Limits are 256 columns, 16 KiB per candidate row/schema and 128 KiB for the retained sample. These are implementation bounds, not tuning controls. A bounded row operation may still read more physical data on some connectors, so those paths require performance verification before support is enabled.
+
+Raw sensitive values can be retained. Before opting in, provision table-level access to `METADATA_DATA_SAMPLE` in the configured Engineering Metadata schema: scoped Engineering publication and authorized Governance reviewer reads only. Broad Metadata readers must not automatically receive access to raw samples. Confirm the effective Fabric/OneLake permissions; setup creates the schema and table but does not grant reviewer access. Revoke access and disable publication if the boundary cannot be enforced.
+
+See [the sample benchmark results and remaining verification gates](maintainer/data-sample-performance.md).

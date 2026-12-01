@@ -780,8 +780,8 @@ def test_profile_context_renders_compact_datatype_aware_evidence():
         },
         "values": [],
     })
-    assert "highly unique" in high_cardinality
-    assert "value frequency profiling was skipped" in high_cardinality
+    assert "Shared sample unavailable" in high_cardinality
+    assert "value frequency profiling was skipped" not in high_cardinality
     assert "Not yet profiled" in module._profile_html({"kind": "unavailable"})
 
 
@@ -2364,7 +2364,7 @@ def test_review_sections_render_column_contract_table_with_profile_and_governanc
             "col-1": {"min_value": "CUS-001", "max_value": "CUS-120"},
         },
     )["Review"]
-    assert "CUS-001<br>CUS-120" in fallback
+    assert "CUS-001<br>CUS-120" not in fallback  # Aggregate extrema are not sample rows.
 
 
 def test_manually_authored_dq_rule_appears_in_current_rules(widget_runtime):

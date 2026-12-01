@@ -25,6 +25,7 @@ function renderMetadataSvg(layout, models) {
     ["DATA_CONTRACT","GUARDRAIL_RESULTS","1-N","physical","M335 194H395V352Q395 360 403 360H1347Q1355 360 1355 368V423",[335,194],[1355,423],"Contract versions to their Guardrail results"],
     ["DATA_CATALOGUE","PIPELINE_RUN","N-N","nested","M725 515H815",[725,515],[815,515],"Run asset participation via operations: asset_workspace_id + table_id + asset_type; participation does not prove transformation dependencies"],
     ["PIPELINE_RUN","DATA_LINEAGE","1-N","physical","M1080 598V687Q1080 695 1088 695H1247Q1255 695 1255 703V735",[1080,598],[1255,735],"Finalized Run to scalar output/source dependency facts; detailed graph retained in Run"],
+    ["DATA_CATALOGUE","DATA_SAMPLE","1-N","physical","M715 598V630Q715 638 723 638H1068Q1080 656 1092 638H1737Q1745 638 1745 646V735",[715,598],[1745,735],"Catalogue asset to bounded profile sample; exact profile snapshot and Run identity required"],
   ];
   const esc = value => String(value).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const source = layout.indexOf("<a ");
@@ -108,7 +109,7 @@ function renderMetadataSvg(layout, models) {
     return block;
   });
   const named=Object.keys(models);
-  if(named.length!==13||found.size!==named.length)throw Error("Canonical model / visual layout changed. Review placements for "+named.filter(n=>!found.has(n)).join(", "));
+  if(named.length!==14||found.size!==named.length)throw Error("Canonical model / visual layout changed. Review placements for "+named.filter(n=>!found.has(n)).join(", "));
   for(const row of routes){if(!found.has(row[0])||!found.has(row[1]))throw Error("Unknown relationship table");if(row[0]===row[1])throw Error("Self-referential 1-N connector would be misleading: "+row[0]);}
   // Every direct scalar key reference in this overview needs one connector.
   // Optional promotion provenance and nested references remain in the full schema.
@@ -169,6 +170,8 @@ function renderMetadataSvg(layout, models) {
       end=horiz?[end[0]+side*25,end[1]]:[end[0],end[1]+side*25];
     }
     const [one,many]=card ? card.split("-") : ["", ""];
+    const crossingBridge = to === "DATA_SAMPLE"
+      ? '<path d="M1068 638Q1080 656 1092 638" fill="none" stroke="#EFF6FF" stroke-width="8"/>' : "";
     const relationshipLabel = from === "DATA_CATALOGUE" && to === "PIPELINE_RUN"
       ? '<text x="770" y="482" text-anchor="middle" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">via</text><text x="770" y="497" text-anchor="middle" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">operations</text>'
       : from === "DATA_CATALOGUE" && to === "DATA_CONTRACT"
@@ -176,7 +179,7 @@ function renderMetadataSvg(layout, models) {
       : from === "DATA_CATALOGUE" && to === "DATA_LINEAGE"
       ? '<text x="793" y="949" font-size="13" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">Source / target</text>'
       : "";
-    return `<g class="metadata-er-relationship" data-from="${from}" data-to="${to}" data-cardinality="${card}" data-kind="${kind}">\n<title>${esc(label + referenceLabel)} (${card ? esc(card) + "; " : ""}${kind === "nested" ? "nested asset participation; join by identity" : kind === "logical" ? "logical identity reference" : kind === "reference" ? "asset reference; join by physical identity" : kind === "optional" ? "optional physical asset reference" : "keyed reference; application-enforced"})</title>\n<path d="${d}" fill="none" stroke="${color}" stroke-width="${kind==="logical"?"1.9":"2.2"}" stroke-linecap="round" stroke-linejoin="round" ${kind === "reference" ? 'stroke-dasharray="1 6"' : ["logical", "nested", "optional"].includes(kind)?'stroke-dasharray="5 4"':""}/>\n${badge(start[0],start[1],one,color)}${badge(end[0],end[1],many,color)}${relationshipLabel}\n</g>`;
+    return `<g class="metadata-er-relationship" data-from="${from}" data-to="${to}" data-cardinality="${card}" data-kind="${kind}">\n<title>${esc(label + referenceLabel)} (${card ? esc(card) + "; " : ""}${kind === "nested" ? "nested asset participation; join by identity" : kind === "logical" ? "logical identity reference" : kind === "reference" ? "asset reference; join by physical identity" : kind === "optional" ? "optional physical asset reference" : "keyed reference; application-enforced"})</title>\n${crossingBridge}<path d="${d}" fill="none" stroke="${color}" stroke-width="${kind==="logical"?"1.9":"2.2"}" stroke-linecap="round" stroke-linejoin="round" ${kind === "reference" ? 'stroke-dasharray="1 6"' : ["logical", "nested", "optional"].includes(kind)?'stroke-dasharray="5 4"':""}/>\n${badge(start[0],start[1],one,color)}${badge(end[0],end[1],many,color)}${relationshipLabel}\n</g>`;
   }).join("\n");
   return prefix+`<g id="metadata-er-relationships" aria-label="Metadata table relationships">\n${rendered}\n</g>\n`+body;
 }

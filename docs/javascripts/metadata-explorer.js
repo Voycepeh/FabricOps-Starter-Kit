@@ -13,6 +13,7 @@
     ["PIPELINE_RUN", "engineering", ["run_id"], ["promotion_id", "operations[].contract_id/version"], "metadata_pipeline_run/"],
     ["GUARDRAIL_RESULTS", "engineering", ["guardrail_result_id"], ["run_id", "contract_id", "contract_version"], "metadata_guardrail_results/"],
     ["DATA_CATALOGUE", "engineering", ["asset_workspace_id", "table_id", "asset_type"], [], "metadata_data_catalogue/"],
+    ["DATA_SAMPLE", "engineering", ["sample_id"], [], "metadata_data_sample/"],
     ["DATA_PROFILED", "engineering", ["profile_id"], [], "metadata_data_profiled/"],
     ["DATA_PROFILED_FREQUENCY", "engineering", ["frequency_id"], ["profile_id"], "metadata_data_profiled_frequency/"],
     ["DATA_LINEAGE", "engineering", ["lineage_id"], ["run_id"], "metadata_data_lineage/"],

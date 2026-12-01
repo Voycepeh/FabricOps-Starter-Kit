@@ -84,7 +84,7 @@ def metadata(monkeypatch):
 def test_independent_defaults_and_validation():
     configuration = shared.validate_pipeline_profiling()
     assert configuration == {"profiling_enabled": True, "profiling_interval_days": 1,
-        "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False}
+        "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False, "data_sample_enabled": False}
     for name in ('profiling_interval_days', 'profiling_max_rows'):
         for value in (0, -1, True, 1.2, '1'):
             with pytest.raises(ValueError, match='positive integer'):

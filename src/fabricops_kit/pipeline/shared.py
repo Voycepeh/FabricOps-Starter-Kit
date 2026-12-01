@@ -5815,6 +5815,12 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
             if presentation:
                 presentation["title"] += " · File selection"
                 presentations.append(presentation)
+        sample = None
+        if "standard" in due and settings["data_sample_enabled"] and plan.permits_persistence:
+            safe_write = operation == "write" and context.get("_sample_file_write_mode") in {"overwrite", "error", "errorifexists"}
+            sample = (capture_data_sample(selected) if safe_write else
+                      {"capture_status": "omitted", "reason": "unversioned_file_selection",
+                       "candidate_count": 0, "sample_count": 0, "rows_json": None, "columns_json": None})
         # Materialize only bounded per-column aggregates, never business rows.
         # File overwrite may replace a lazy source before operation completion.
         if plan.permits_persistence:
@@ -5824,7 +5830,7 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                                   if frequency is not None else None)
             plan.evidence.setdefault("pending_file_profiles", {})[(source_id, operation)] = {
                 "profile": captured, "frequency": captured_frequency, "activities": sorted(due),
-                "grain_candidates": candidates, "scope": scope, "executed_at": executed_at,
+                "grain_candidates": candidates, "scope": scope, "executed_at": executed_at, "data_sample": sample,
             }
         result = {"status": "completed", "table_id": source_id,
                 "profile": captured if plan.permits_persistence else profile, "row_count": row_count,
@@ -5897,6 +5903,11 @@ def _persist_file_profile(identity, *, operation, context):
             merge_catalogue_asset({"asset_type": "FILE", "asset_workspace_id": identity["asset_workspace_id"],
                 "table_id": identity["table_id"], "first_profiled_at": audit["_committed_at"],
                 "last_profiled_at": audit["_committed_at"], **audit}, context=context, spark_session=spark)
+        if pending.get("data_sample") is not None:
+            pending["result"]["data_sample"] = publish_profile_sample(
+                None, identity=identity, profile_snapshot_id=snapshot, context=runtime,
+                provenance={"profile_subject": "published_write_batch" if operation == "write" else "file_selection"},
+                captured=pending["data_sample"])
         pending["profile_snapshot_id"] = snapshot
         pending["result"].update(results_persisted=True, profile_snapshot_id=snapshot)
         history = plan.evidence.setdefault("file_profiles", {}).setdefault(identity["table_id"], {}).setdefault(operation, {})
@@ -5906,6 +5917,8 @@ def _persist_file_profile(identity, *, operation, context):
                 executed_at=pending["executed_at"], status="passed", results_persisted=True,
                 profile_snapshot_id=snapshot if activity != "grain" and not empty else None,
                 completed_at=completed_at, empty_result=empty,
+                **({"data_sample": pending["result"]["data_sample"]}
+                   if activity == "standard" and pending["result"].get("data_sample") else {}),
                 **({"sensitivity_assessment": pending["result"]["sensitivity_assessment_provenance"]}
                    if activity == "standard" and pending["result"].get("sensitivity_assessment_provenance") else {}),
                 row_count=pending["result"]["row_count"], **pending["scope"])
@@ -7524,12 +7537,12 @@ PROFILING_ACTIVITIES = ("standard", "grain", "frequency")
 def validate_pipeline_profiling(configuration=None):
     """Validate Engineering-owned profiling settings without bool-as-int coercion."""
     result = {"profiling_enabled": True, "profiling_interval_days": 1,
-              "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False}
+              "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False, "data_sample_enabled": False}
     if configuration is not None:
         if not isinstance(configuration, dict) or set(configuration) - set(result):
             raise ValueError("Invalid pipeline profiling configuration.")
         result.update(configuration)
-    for name in ("profiling_enabled", "grain_discovery_enabled", "frequency_enabled"):
+    for name in ("profiling_enabled", "grain_discovery_enabled", "frequency_enabled", "data_sample_enabled"):
         if not isinstance(result[name], bool):
             raise ValueError(f"{name} must be a boolean.")
     for name in ("profiling_interval_days", "profiling_max_rows"):
@@ -8297,6 +8310,8 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
                                   "row_count": outcome.get("row_count"), **profile_scope, "results_persisted": True,
                                   "empty_result": outcome.get("empty_result", False),
                                   "completed_at": completed_at}
+            if activity == "standard" and outcome.get("data_sample") is not None:
+                outcomes[activity]["data_sample"] = outcome["data_sample"]
             if activity == "standard" and outcome.get("delta_version") is not None:
                 outcomes[activity]["delta_version"] = outcome["delta_version"]
             if activity == "standard" and outcome.get("sensitivity_assessment_provenance") is not None:
@@ -9213,6 +9228,7 @@ def execute_table_profile(
     activities=None,
     presentations=None,
     include_presentation: bool = True,
+    data_sample_enabled: bool = False,
 ):
     """Profile a Spark DataFrame, a physical table, or a Lakehouse file selection."""
     for name, value in (
@@ -9244,6 +9260,8 @@ def execute_table_profile(
     ):
         raise ValueError("frequency_max_distinct_percent must be finite and between 0.0 and 100.0 when supplied.")
 
+    if type(data_sample_enabled) is not bool:
+        raise ValueError("data_sample_enabled must be a boolean.")
     emit = print if verbose else lambda *args, **kwargs: None
     selected_activities = set(activities) if activities is not None else {"standard", *({"grain"} if grain_discovery_enabled else set()), *({"frequency"} if frequency_enabled else set())}
     if not selected_activities or selected_activities - {"standard", "grain", "frequency"}:
@@ -9391,7 +9409,30 @@ def execute_table_profile(
         emit(f"4. Frequency profile → {frequency_label}")
 
 
-        if identity is None or not persistence_permitted(context):
+        if file_identity is not None and data_sample_enabled and persistence_permitted(context):
+            # Standalone file observation publication is opt-in. Unversioned file
+            # values remain omitted; Governance still receives the typed profile
+            # and the explicit reason instead of needing source permissions.
+            try:
+                file_snapshot = str(uuid4())
+                file_runtime = {**context, "_spark_session": spark_session, "_profile_scope": scope}
+                persist_file_catalogue(file_identity, context=file_runtime,
+                    columns=[{"column_name": field.name, "data_type": field.dataType.simpleString()}
+                             for field in dataframe.schema.fields])
+                file_profile = _canonical_profiled_dataframe(statistical_profile, config=context["config"],
+                    active_workspace_id=context["scope_workspace_id"], runtime_context=file_runtime,
+                    workspace_id=file_identity["asset_workspace_id"], table_id=file_identity["table_id"],
+                    asset_type="FILE", profile_snapshot_id=file_snapshot)
+                _require_catalogue_assets(file_profile, context=file_runtime, table_name=PROFILED_TABLE)
+                _replace_snapshot_rows(dataframe=file_profile, table_name=PROFILED_TABLE, row_id="profile_id",
+                    config=context["config"], active_workspace_id=context["scope_workspace_id"], spark_session=spark_session)
+                result = {"profile": file_profile, "frequency_profile": frequency_profile,
+                          "profile_snapshot_id": file_snapshot, **profile_metrics}
+            except Exception as exc:
+                result = {"profile": statistical_profile, "frequency_profile": frequency_profile, **profile_metrics,
+                          "data_sample": {"sample_id": None, "capture_status": "failed",
+                                          "reason": "file_profile_metadata_" + type(exc).__name__}}
+        elif identity is None or not persistence_permitted(context):
             if file_identity is not None:
                 emit("5. Metadata persistence → skipped for standalone file selections")
             elif identity is not None:
@@ -9411,6 +9452,23 @@ def execute_table_profile(
             result = _persist_profile_observation(observation,
                 context={**context, "config": config, "scope_workspace_id": active_workspace_id},
                 spark_session=spark_session, emit=emit)
+        sample_enabled = data_sample_enabled or validate_pipeline_profiling(
+            getattr(context.get("execution_plan"), "evidence", {}).get("profiling_configuration")
+        )["data_sample_enabled"]
+        if sample_enabled and "standard" in selected_activities and "data_sample" not in result:
+            sample_identity = ({**identity, "asset_type": "TABLE", "asset_workspace_id":
+                get_store(config, active_workspace_id, identity["store"]).workspace_id.lower()}
+                if identity is not None else file_identity)
+            provenance = {"profile_subject": "physical_table" if delta_version is not None else "supplied_dataframe",
+                          "delta_version": delta_version, "delta_table_id": delta_table_id}
+            reason = ("unregistered_dataframe" if sample_identity is None else
+                      "unversioned_file_selection" if file_identity is not None else
+                      "dry_run" if not persistence_permitted(context) else
+                      "unversioned_source" if delta_version is None else
+                      "delta_identity_unavailable" if not delta_table_id else None)
+            result["data_sample"] = publish_profile_sample(
+                dataframe, identity=sample_identity, profile_snapshot_id=result.get("profile_snapshot_id"),
+                context=context, provenance=provenance, omission_reason=reason)
         if delta_version is not None:
             result["delta_version"] = delta_version
         if delta_table_id is not None:
@@ -9570,7 +9628,8 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
             "existing load strategy and parameters preserved"
         )
         emit("Result → Profile completed and metadata saved.")
-        return {"profile": profiled_df, "frequency_profile": frequency_profile, **profile_metrics}
+        return {"profile": profiled_df, "frequency_profile": frequency_profile,
+                "profile_snapshot_id": profile_snapshot_id, **profile_metrics}
     except BaseException:
         profiled_df.unpersist()
         raise
@@ -9596,3 +9655,105 @@ def _persist_grain_candidates(identity, candidates, *, max_columns, config, acti
     updates = {"profile_key_candidates_json": candidate_value,
         **{name: F.lit(value) for name, value in audit.items()}}
     retry_delta_metadata(lambda: DeltaTable.forPath(spark_session, path).update(condition=condition, set=updates))
+
+
+def capture_data_sample(dataframe):
+    """Detach <=32 candidates in one bounded action and select <=8 intact rows locally.
+
+    JSON preserves names and nulls. Oversize/unsupported rows omit the entire capture;
+    values are never truncated into apparently valid evidence. This is a preview,
+    not population statistics or proof that sensitive values are absent.
+    """
+    import json
+    from pyspark.sql import functions as F
+
+    result = {"capture_status": "omitted", "reason": None, "candidate_count": 0,
+              "sample_count": 0, "rows_json": None, "columns_json": None}
+    try:
+        fields = dataframe.schema.fields
+        names = [field.name for field in fields]
+        if not names or len(names) > 256 or len({name.casefold() for name in names}) != len(names):
+            return {**result, "reason": "unsupported_width_or_column_names"}
+        columns_json = json.dumps([{ "name": field.name, "data_type": field.dataType.simpleString()}
+                                   for field in fields], ensure_ascii=False, separators=(",", ":"))
+        if len(columns_json.encode("utf-8")) > 16384:
+            return {**result, "reason": "schema_payload_limit"}
+        columns = [F.col("`" + name.replace("`", "``") + "`") for name in names]
+        encoded = F.to_json(F.struct(*columns), options={"ignoreNullFields": "false"})
+        # Limit precedes serialization. Bound bytes returned to the driver, including
+        # large values in a single row. No UDF, shuffle, random sort or source count.
+        bounded = dataframe.limit(32).select(encoded.alias("row_json"))
+        candidates = bounded.select(F.when(F.length(F.encode("row_json", "UTF-8")) <= 16384,
+                                            F.col("row_json")).alias("row_json")).collect()
+        result["candidate_count"] = len(candidates)
+        if any(row["row_json"] is None for row in candidates):
+            return {**result, "reason": "row_payload_limit"}
+        rows = [json.loads(row["row_json"], parse_float=str) for row in candidates]
+        if any(set(row) != set(names) for row in rows):
+            return {**result, "reason": "incomplete_row"}
+        selected = select_sample_rows(rows)
+        raw_by_identity = {id(row): raw["row_json"] for row, raw in zip(rows, candidates, strict=True)}
+        payload = "[" + ",".join(raw_by_identity[id(row)] for row in selected) + "]"
+        if len(payload.encode("utf-8")) > 131072:
+            return {**result, "reason": "sample_payload_limit"}
+        return {**result, "capture_status": "captured", "rows_json": payload,
+                "columns_json": columns_json, "sample_count": len(selected)}
+    except Exception as exc:
+        # Exception text may contain sensitive source values or paths.
+        return {**result, "capture_status": "failed", "reason": "capture_" + type(exc).__name__}
+
+
+def select_sample_rows(rows):
+    """Greedily cover novel column/value pairs among bounded local candidates."""
+    import json
+
+    remaining = list(rows[:32])
+    selected, covered = [], set()
+    while remaining and len(selected) < 8:
+        features = [{(name, json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False))
+                     for name, value in row.items()} for row in remaining]
+        index = max(range(len(remaining)), key=lambda i: len(features[i] - covered))
+        if selected and not features[index] - covered:
+            break
+        covered.update(features[index])
+        selected.append(remaining.pop(index))
+    return selected
+
+
+def publish_profile_sample(dataframe, *, identity, profile_snapshot_id, context, provenance,
+                           omission_reason=None, captured=None):
+    """Best-effort sample publication after its exact Standard profile succeeds.
+
+    Reuse canonical Metadata routing, Catalogue parent checks, key enforcement and
+    aborted-transaction retries. Only a reference leaves this boundary. A metadata
+    failure is recorded in the Run outcome and cannot fail the business operation.
+    """
+    import json
+    from fabricops_kit.config.metadata_schemas import metadata_table_schema_registry
+
+    reference = {"sample_id": None, "capture_status": "omitted", "reason": omission_reason}
+    if not identity or not profile_snapshot_id or not persistence_permitted(context):
+        return {**reference, "reason": omission_reason or "profile_snapshot_not_published"}
+    key = "|".join(str(identity[name]) for name in ("asset_workspace_id", "table_id", "asset_type"))
+    reference["sample_id"] = str(uuid5(NAMESPACE_URL, f"fabricops-data-sample|{key}|{profile_snapshot_id}"))
+    captured = (captured if captured is not None else
+                {"capture_status": "omitted", "reason": omission_reason, "candidate_count": 0,
+                 "sample_count": 0, "rows_json": None, "columns_json": None} if omission_reason else
+                capture_data_sample(dataframe))
+    reference.update({name: captured[name] for name in ("capture_status", "reason")})
+    try:
+        config, workspace_id, runtime = resolve_fabric_context(context=context)
+        audit = build_pipeline_audit_fields(config=config, active_workspace_id=workspace_id, runtime_context=runtime)
+        row = {**{name: identity[name] for name in ("asset_workspace_id", "table_id", "asset_type")},
+               **captured, "sample_id": reference["sample_id"], "profile_snapshot_id": profile_snapshot_id,
+               "run_id": context.get("_profile_run_id") or source_observation_run_id(context),
+               "captured_at": datetime.now(UTC), "sampling_method": "bounded32_local_diversity8_v1",
+               "snapshot_provenance_json": json.dumps(provenance, sort_keys=True), **audit}
+        spark = get_spark_session(context=context, dataframe=dataframe)
+        frame = spark.createDataFrame([row], metadata_table_schema_registry()["METADATA_DATA_SAMPLE"])
+        _require_catalogue_assets(frame, context=context, table_name="METADATA_DATA_SAMPLE")
+        _replace_snapshot_rows(dataframe=frame, table_name="METADATA_DATA_SAMPLE", row_id="sample_id",
+            config=config, active_workspace_id=workspace_id, spark_session=spark)
+    except Exception as exc:
+        return {**reference, "capture_status": "failed", "reason": "metadata_" + type(exc).__name__}
+    return reference

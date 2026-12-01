@@ -835,5 +835,17 @@
     "long_definition": "METADATA_PIPELINE_ACTIVATION records immutable imports and append-only conditional decisions, reviewer identity, policy review evidence, revisions, expiration and recovery intent. Approval and Engineering deployment are distinct records and identities.",
     "preferred_usage": "Use Pipeline Approval for authoritative Governance decisions; distinguish deployment state.",
     "avoid_usage": "Registry status as Governance approval"
+  },
+  {
+    "id": "data-sample",
+    "term": "data sample",
+    "aliases": [
+      "dataset sample"
+    ],
+    "category": "FabricOps concepts",
+    "short_definition": "A bounded set of up to eight intact rows published into METADATA_DATA_SAMPLE for one Standard profile snapshot.",
+    "long_definition": "Engineering can capture at most 32 candidates only when Standard profiling runs, then select up to eight diverse complete rows locally. Governance reuses the exact matching Metadata sample for previews, Data Quality authoring and reviewer-triggered AI. Samples may contain sensitive raw values and require scoped Metadata access. They are previews, never population statistics.",
+    "preferred_usage": "Name METADATA_DATA_SAMPLE when explaining sample persistence or access.",
+    "avoid_usage": "representative statistical sample or frequency profile"
   }
 ]

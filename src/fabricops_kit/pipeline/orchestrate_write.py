@@ -455,7 +455,7 @@ def _write_file(dataframe, *, operation, execution_plan, sources, store, relativ
         metrics = {**result["write_metrics"], "input_columns": len(dataframe.columns)}
         operation.capture_metrics(metrics)
         try:
-            profile = run("Profile", lambda: schedule_file_profiling(dataframe, source_id=target_id, context=context,
+            profile = run("Profile", lambda: schedule_file_profiling(dataframe, source_id=target_id, context={**context, "_sample_file_write_mode": write_mode},
                 presentations=presentations, operation="write"))
         except RuntimeError as exc:
             exc.published = result["published"]
