@@ -58,6 +58,7 @@ def test_default_ai_reuses_approved_matching_samples_and_widget_engine(assessmen
     assert state.loader.call_args.kwargs["metadata_workspace_id"] == "governance"
     assert state.calls[0][1]["persist_usage"] is False
     assert state.calls[0][0]["sample_rows"] == [{"c0": "PRIVATE_SAMPLE_SENTINEL", "c1": 42}]
+    assert all("column_name" not in column and "description" not in column for column in state.calls[0][0]["columns"])
     governance = engine.assess_sensitivity_profile(state.profile, context=state.context(), ai_sample_values=True)
     assert result["columns"] == governance["columns"]
     assert result["dataset_findings"] == governance["dataset_findings"]

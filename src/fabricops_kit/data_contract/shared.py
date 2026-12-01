@@ -2282,7 +2282,7 @@ def invoke_assessment_ai(columns, findings, description, scope, governance, runt
         if policy["ai_allow_descriptions"]:
             item["category"] = column["category"]
             item["description"] = str(column["description"] or "")[:240]
-        if sample_rows is not None or policy["ai_allow_descriptions"]:
+        if policy["ai_allow_descriptions"]:
             item["column_name"] = name[:128]
         evidence.append(item)
     context = {"columns": evidence, "scope": scope["kind"], "assess_dataset": dataset_needed,
