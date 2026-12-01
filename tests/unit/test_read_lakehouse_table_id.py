@@ -37,6 +37,7 @@ def test_table_id_reader_resolves_catalogue_and_pipeline_cached_identifiers(monk
 def test_table_id_reader_still_rejects_non_lakehouse_tables(monkeypatch, kind_field):
     """Supporting runtime identity shape must not allow Warehouse Delta reads."""
     reader_module = import_module("fabricops_kit.io.read_lakehouse_table")
+    monkeypatch.setattr(reader_module, "get_spark_session", lambda **_kwargs: object())
     shared = import_module("fabricops_kit.pipeline.shared")
     table_id = "warehouse-table-id"
     context = {

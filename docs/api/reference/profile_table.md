@@ -9,10 +9,6 @@
 
 Profile a Spark DataFrame, governed table, or Lakehouse file selection.
 
-<p class="reference-catalogue-item-meta reference-catalogue-item-badges">
-<span class="reference-chip">02_pipeline</span>
-<span class="reference-chip">02A_full_refresh_demo</span>
-</p>
 
 ## Usage notes
 

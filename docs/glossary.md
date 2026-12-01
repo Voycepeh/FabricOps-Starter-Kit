@@ -182,7 +182,7 @@ Terms are grouped by where their meaning comes from: FabricOps, Microsoft Fabric
 
 <details id="data-sensitivity-assessment">
 <summary><strong>Data Sensitivity Assessment</strong> — Advisory assessment of personal and non-personal data sensitivity.</summary>
-<p>Data Sensitivity Assessment uses profile evidence, applicable Data Contracts and verified column lineage. It reports provisional classification and minimum handling and can recommend treatment for an explicitly requested lower classification.</p>
+<p>Data Sensitivity Assessment uses profile snapshots, applicable Data Contracts and verified column lineage. Read and Write orchestration assesses existing standard profile aggregates automatically and retains advisory results with policy, exact Contract, physical asset and scope provenance in METADATA_PIPELINE_RUN.profiling. Conclusive results may be reused only with matching approved Contract, policy and immutable profile evidence. Suggested classification and minimum handling remain separate from approved Data Contract Enrichment; unresolved classification can still require Confidential handling. Explicit assessment can recommend treatment for a requested lower classification.</p>
 </details>
 
 <details id="processing-state">

@@ -4133,6 +4133,9 @@ def test_spark_datetime_uses_process_zone_before_audit_zone(widget_runtime, monk
     import time
     from datetime import datetime
 
+    if not hasattr(time, "tzset"):
+        pytest.skip("Process timezone switching requires POSIX time.tzset().")
+
     monkeypatch.setenv("TZ", "America/New_York")
     time.tzset()
     try:

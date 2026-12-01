@@ -39,13 +39,15 @@ def test_env_config_leaves_metadata_schema_routing_to_framework() -> None:
     assert "engineering_metadata_schema" in source
 
 
-def test_env_config_optional_dropdowns_use_supported_widget_type() -> None:
-    """Starter custom dropdown fields should render as dropdown controls."""
+def test_env_config_leaves_custom_fields_to_governance_widget_settings() -> None:
+    """Environment routing does not duplicate custom fields now owned by widgets."""
     source = _env_config_source()
 
-    assert source.count('"key": "optional_dropdown"') == 2
-    assert source.count('"type": "dropdown"') == 2
+    assert '"key": "optional_dropdown"' not in source
     assert '"type": "select"' not in source
+    notebook = json.loads(Path("templates/notebooks/01_governance.ipynb").read_text(encoding="utf-8"))
+    governance_source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
+    assert "widget_data_agreement()" in governance_source
 
 
 

@@ -605,7 +605,7 @@ def test_public_callable_description_renders_before_source() -> None:
     """Verify public callable content retains its simplified order."""
     text = (API_REFERENCE_DIR / "profile_table.md").read_text(encoding="utf-8")
     title_index = text.index("# `profile_table`")
-    description_index = text.index("Profile a Spark DataFrame or complete governed table")
+    description_index = text.index("Profile a Spark DataFrame, governed table, or Lakehouse file selection.")
     source_index = text.index('<div class="reference-source-card" markdown="1">')
 
     assert title_index < description_index < source_index
@@ -690,7 +690,7 @@ def test_public_callable_usage_notes_are_function_specific() -> None:
 
     assert "managed Delta tables" in io_text
     assert "Data Contract" in widget_text
-    assert "DataFrame profiling" in pipeline_text
+    assert "in-memory DataFrame or file profiling" in pipeline_text
     assert "create or validate" in setup_text
     assert "Fabric notebooks can only attach" not in io_text
     assert "standard Starter Kit pipeline flow" not in pipeline_text

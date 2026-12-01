@@ -275,7 +275,18 @@ class BatchDouble:
 
 
 def _patch_write(monkeypatch, *, store_type="lakehouse", strategy="append_all", context=None):
+    from types import SimpleNamespace
+
     context = context if context is not None else {}
+    spark = object()
+    original_import = io_shared.import_module
+
+    def import_session_module(name):
+        if name == "pyspark.sql":
+            return SimpleNamespace(SparkSession=SimpleNamespace(getActiveSession=lambda: spark))
+        return original_import(name)
+
+    monkeypatch.setattr(io_shared, "import_module", import_session_module)
     identity = _identity(f"{store_type}:unified:dbo:students", store_type=store_type)
     monkeypatch.setattr(write_module, "resolve_fabric_context", lambda: ("config", "dev", context))
     monkeypatch.setattr(
