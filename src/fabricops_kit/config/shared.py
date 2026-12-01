@@ -527,7 +527,7 @@ def _sensitivity_rule_requirement(text):
 def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
     keys = {"categories", "detectors", "unresolved_handling", "suspected_handling",
             "combinations", "small_group_minimum", "ai_endpoint_approved", "ai_allow_descriptions",
-            "include_default_categories"}
+            "ai_allow_value_samples", "include_default_categories"}
     if not isinstance(settings, Mapping) or set(settings) - keys:
         raise ValueError("Invalid sensitivity_assessment settings.")
     include_defaults = settings.get("include_default_categories", True)
@@ -590,7 +590,7 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
             raise ValueError("A sensitivity category requires a configured classification and optional Boolean indicators.")
         if "requirement" in rule:
             categories[name] = {**rule, "requirement": _sensitivity_rule_requirement(rule["requirement"])}
-    detectors = settings.get("detectors", ["email", "phone", "payment_card"])
+    detectors = settings.get("detectors", ["email", "phone", "payment_card", "nric_fin"])
     if (not isinstance(detectors, (tuple, list)) or not all(isinstance(value, str) for value in detectors)
             or len(set(detectors)) != len(detectors)
             or set(detectors) - {"email", "phone", "payment_card", "nric_fin"}):
@@ -641,14 +641,15 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
     group_minimum = settings.get("small_group_minimum", 5)
     if type(group_minimum) is not int or group_minimum < 2:
         raise ValueError("small_group_minimum must be an integer greater than one.")
-    for key in ("ai_endpoint_approved", "ai_allow_descriptions"):
+    for key in ("ai_endpoint_approved", "ai_allow_descriptions", "ai_allow_value_samples"):
         if type(settings.get(key, False)) is not bool:
             raise ValueError(f"{key} must be a Boolean.")
     return {"categories": deepcopy(categories), "detectors": list(detectors),
             "combinations": list(normalized_combinations.values()),
             "unresolved_handling": unresolved, "suspected_handling": suspected, "small_group_minimum": group_minimum,
             "ai_endpoint_approved": settings.get("ai_endpoint_approved", False),
-            "ai_allow_descriptions": settings.get("ai_allow_descriptions", False)}
+            "ai_allow_descriptions": settings.get("ai_allow_descriptions", False),
+            "ai_allow_value_samples": settings.get("ai_allow_value_samples", False)}
 
 
 def sensitivity_policy_guide(governance):

@@ -2023,6 +2023,31 @@ def test_assessment_preserves_existing_unsaved_column_draft(widget_runtime, monk
     assert widget_runtime["calls"]["draft"] == []
 
 
+def test_widget_displays_and_stages_conservative_suggestion_only_on_review(widget_runtime, monkeypatch):
+    """Keep an approved label visible while a stronger suggestion awaits reviewer action."""
+    state = widget_runtime["open"]()
+    controls = state["_controls"]
+    controls["column_classification"].value = "Restricted"
+    monkeypatch.setattr(module, "assess_sensitivity_profile", lambda *_args, **_kwargs: {
+        "classification": "Restricted", "suggested_classification": "Confidential",
+        "approved_classification": "Restricted", "minimum_handling_classification": "Confidential",
+        "scope": {"kind": "full_table"}, "human_review_required": True,
+        "columns": [{"column_name": "column_0", "classification": "Restricted",
+                     "suggested_classification": "Confidential", "minimum_handling_classification": "Confidential",
+                     "assessment_method": "approved", "human_review_required": True,
+                     "evidence": ["contradictory_pattern_evidence"]}],
+        "limitations": [], "residual_risks": [], "dataset_findings": [], "recommended_treatments": [],
+    })
+    controls["run_assessment"].click()
+    assert "Suggested classification: Confidential" in controls["sensitivity_output"].value
+    assert "Approved Restricted" in controls["sensitivity_output"].value
+    assert controls["column_classification"].value == "Restricted"
+    assert widget_runtime["calls"]["draft"] == []
+    controls["apply_assessed_classification"].click()
+    assert controls["column_classification"].value == "Confidential"
+    assert widget_runtime["calls"]["draft"] == []
+
+
 def test_widget_stages_shared_engine_column_and_combination_classification(widget_runtime, monkeypatch):
     """Carry a Confidential dataset decision into the draft even when both column decisions are Restricted."""
     actual_assess = module.assess_sensitivity_profile

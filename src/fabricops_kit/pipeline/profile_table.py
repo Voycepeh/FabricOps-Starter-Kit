@@ -106,10 +106,14 @@ def profile_table(
     sensitivity_options : dict, optional
         Optional assessment settings. Supported keys are ``description``,
         ``column_definitions``, ``target_classification``, ``sensitive_linkage``,
-        ``show_policy``, ``use_ai``, and ``scan_values``. Column definitions map
-        names to descriptions or objects with a description and category.
-        ``scan_values=True`` uses the supplied ``dataframe`` for extra local checks.
-        ``use_ai=True`` requires an approved and configured endpoint.
+        ``show_policy``, ``use_ai``, ``scan_values``, and ``ai_sample_values``.
+        Column definitions map names to descriptions or objects with a description
+        and category. ``scan_values=True`` uses a supplied DataFrame for extra local
+        checks. ``use_ai=True`` requires an approved and configured endpoint.
+        ``ai_sample_values=True`` additionally requires a supplied DataFrame and
+        explicit Governance permission for sample values. It sends at most eight
+        first-row examples per unresolved column, without random sorting or a
+        separate full-table detector scan. Never enabled by default.
     context : dict, optional
         Explicit pipeline context; Testing returns profiles without persistence.
     verbose : bool, optional
@@ -237,7 +241,8 @@ def profile_table(
     if sensitivity_options is not None and (not assess_sensitivity or not isinstance(sensitivity_options, dict)):
         raise ValueError("sensitivity_options must be a dict and requires assess_sensitivity=True.")
     options = dict(sensitivity_options or {})
-    allowed = {"description", "column_definitions", "target_classification", "sensitive_linkage", "show_policy", "use_ai"}
+    allowed = {"description", "column_definitions", "target_classification", "sensitive_linkage",
+               "show_policy", "use_ai", "ai_sample_values"}
     scan_values = options.pop("scan_values", False)
     if options.keys() - allowed:
         raise ValueError("Unsupported sensitivity_options. See profile_table for the supported settings.")
@@ -245,6 +250,9 @@ def profile_table(
         raise ValueError("show_policy and use_ai must be booleans.")
     if not isinstance(scan_values, bool) or (scan_values and dataframe is None):
         raise ValueError("scan_values must be a boolean and requires a supplied DataFrame when enabled.")
+    if type(options.get("ai_sample_values", False)) is not bool or (
+            options.get("ai_sample_values") and (not options.get("use_ai") or dataframe is None)):
+        raise ValueError("ai_sample_values requires use_ai=True and a supplied DataFrame.")
     summary = ExecutionSummary("PROFILE", verbose=verbose)
     presentations = []
     result = execute_table_profile(
@@ -273,7 +281,9 @@ def profile_table(
 
         evidence = result if "profile_scope" in result else {"profile_scope": "supplied_dataframe", **result}
         result["sensitivity_assessment"] = assess_sensitivity_profile(
-            evidence, dataframe=dataframe if scan_values else None, context=context, **options,
+            evidence, dataframe=dataframe if scan_values else None,
+            sample_dataframe=dataframe if options.get("ai_sample_values") else None,
+            context=context, **options,
         )
     summary.finish([
         ("Input", table_id or ".".join(str(value) for value in (store, schema, table_name) if value)

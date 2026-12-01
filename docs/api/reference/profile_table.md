@@ -87,7 +87,7 @@ Required describes the Python signature. An optional parameter may still be need
 | `frequency_top_n` | `int \| None` | No | `5` | Ranked values to retain per frequency column. ``None`` retains all. |
 | `frequency_max_distinct_percent` | `float \| None` | No | `80.0` | Maximum distinct-per-non-null percentage for automatically selected columns. ``None`` disables the cardinality filter. |
 | `assess_sensitivity` | `bool` | No | `False` | Include advisory column and dataset classifications, PII findings, minimum handling and any review flags. Uses the profile from this call. |
-| `sensitivity_options` | `dict[str, Any] \| None` | No | `None` | Optional assessment settings. Supported keys are ``description``, ``column_definitions``, ``target_classification``, ``sensitive_linkage``, ``show_policy``, ``use_ai``, and ``scan_values``. Column definitions map names to descriptions or objects with a description and category. ``scan_values=True`` uses the supplied ``dataframe`` for extra local checks. ``use_ai=True`` requires an approved and configured endpoint. |
+| `sensitivity_options` | `dict[str, Any] \| None` | No | `None` | Optional assessment settings. Supported keys are ``description``, ``column_definitions``, ``target_classification``, ``sensitive_linkage``, ``show_policy``, ``use_ai``, ``scan_values``, and ``ai_sample_values``. Column definitions map names to descriptions or objects with a description and category. ``scan_values=True`` uses a supplied DataFrame for extra local checks. ``use_ai=True`` requires an approved and configured endpoint. ``ai_sample_values=True`` additionally requires a supplied DataFrame and explicit Governance permission for sample values. It sends at most eight first-row examples per unresolved column, without random sorting or a separate full-table detector scan. Never enabled by default. |
 | `context` | `dict` | No | `None` | Explicit pipeline context; Testing returns profiles without persistence. |
 | `verbose` | `bool` | No | `True` | Expand the PROFILE execution summary when True. Statistical results display automatically even when False. With sensitivity assessment enabled, show the dataset classification and its reasons first, then add classifications, minimum handling and assessment reasons to the statistical table. |
 
@@ -239,7 +239,7 @@ policy and applicable Data Contract evidence. The assessment is advisory.
 
 `fabricops_kit/pipeline/profile_table.py:13`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L13-L289">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L13-L299">View on GitHub</a>
 </div>
 
 
@@ -281,7 +281,7 @@ distinct snapshot identity.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 189 |
+| Live-critical dependencies | 191 |
 
 ### Release history
 
@@ -370,6 +370,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.config.shared.sensitivity_policy_settings</code></li>
 <li><code>fabricops_kit.config.shared.stable_metadata_id</code></li>
 <li><code>fabricops_kit.config.shared.validate_ai_enrichment</code></li>
+<li><code>fabricops_kit.data_contract.shared._ai_sample_evidence</code></li>
 <li><code>fabricops_kit.data_contract.shared._ai_usage_schema</code></li>
 <li><code>fabricops_kit.data_contract.shared._assessment_asset_filter</code></li>
 <li><code>fabricops_kit.data_contract.shared._assessment_contract_payload</code></li>
@@ -394,6 +395,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.data_contract.shared.parse_ai_json</code></li>
 <li><code>fabricops_kit.data_contract.shared.row_dicts</code></li>
 <li><code>fabricops_kit.data_contract.shared.sensitive_data_treatments_for_type</code></li>
+<li><code>fabricops_kit.data_contract.shared.sensitivity_header_hint</code></li>
 <li><code>fabricops_kit.data_contract.shared.sensitivity_policy_fingerprint</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_definitions</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_source</code></li>
