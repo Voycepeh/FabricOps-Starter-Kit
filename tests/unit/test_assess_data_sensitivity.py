@@ -680,4 +680,5 @@ def test_stronger_suggestion_does_not_overwrite_approved_contract(monkeypatch):
 
 
 def test_default_detectors_include_validated_government_identifiers():
+    """Enable checksum-validated NRIC/FIN evidence in default policy."""
     assert "nric_fin" in GovernanceConfig().sensitivity_assessment["detectors"]
