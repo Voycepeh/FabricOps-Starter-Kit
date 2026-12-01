@@ -57,7 +57,7 @@ def test_assessment_presentation_keeps_unknowns_and_escapes_content():
                      "human_review_required": True, "MIN_VALUE": "private@example.test"}],
         "limitations": ["unverified_lineage"],
     }
-    markup = presentation._sensitivity_presentation(assessment)
+    markup = presentation.sensitivity_presentation(assessment)
     assert "Unresolved" in markup
     assert "Suggested dataset classification: Unresolved" in markup
     assert "Confidential" in markup
@@ -66,7 +66,7 @@ def test_assessment_presentation_keeps_unknowns_and_escapes_content():
     assert "unverified lineage" in markup
     assert "&lt;script&gt;" in markup and "<script>" not in markup
     assert "private@example.test" not in markup
-    assert "Suggested dataset classification: Unresolved" in presentation._sensitivity_presentation({})
+    assert "Suggested dataset classification: Unresolved" in presentation.sensitivity_presentation({})
 
 
 def test_dataset_reason_counts_classified_columns_without_confusing_handling():
@@ -1186,7 +1186,7 @@ def test_assessment_displays_one_suggested_classification():
                     {"column_name": "amount", "classification": None,
                      "suggested_classification": "Restricted", "human_review_required": True},
                 ]}
-    html = presentation._sensitivity_presentation(evidence)
+    html = presentation.sensitivity_presentation(evidence)
     assert "Suggested dataset classification: Restricted" in html
     assert "Classification remains unresolved" in html
     preview = {"column_names": ["amount"], "headers": ["Column", "Type"],
