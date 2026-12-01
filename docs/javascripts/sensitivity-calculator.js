@@ -334,9 +334,16 @@
         .map((key) => [key, label(key)])
         .sort((left, right) => left[1].localeCompare(right[1]));
       for (const column of columns) {
-        syncOptions(column.category, categories, "Choose a category", column.category.value || column.initial);
-        column.suggestion.hidden = !column.headerHint ||
-          !defaultPolicy.categoryCodes.includes(column.headerHint);
+        const suggested = column.headerHint && defaultPolicy.categoryCodes.includes(column.headerHint)
+          ? column.headerHint : "";
+        const selected = column.initial || suggested;
+        syncOptions(column.category, categories, "Business meaning unknown", selected);
+        column.autoSuggested = !column.initial && Boolean(suggested);
+        column.suggestion.textContent = column.autoSuggested
+          ? `Suggested category: ${label(suggested)} (column-name hint, verify business meaning).`
+          : column.initial ? `Business category supplied: ${label(column.initial)}.`
+            : "No reliable category hint. Classification may remain unresolved.";
+        column.suggestion.hidden = false;
         column.initial = "";
       }
       syncOptions(target, defaultPolicy.classificationLevels.map((level) => [level, level]),
@@ -363,31 +370,39 @@
         const initial = Object.hasOwn(definitions, name) ? definitions[name] : {};
         description.value = initial.description ?? "";
         const category = element("select");
-        for (const [title, control] of [["Description", description], ["Business category", category]]) {
+        const summary = element("div", "Assessment pending");
+        summary.className = "sensitivity-calculator__column-assessment";
+        row.append(summary);
+        const advanced = element("details");
+        advanced.className = "sensitivity-calculator__category-advanced";
+        advanced.append(element("summary", "Advanced: change business category"));
+        for (const [title, control] of [["Description (optional)", description], ["Business category", category]]) {
           const wrapper = element("label", title);
           wrapper.append(control);
-          row.append(wrapper);
+          advanced.append(wrapper);
         }
+        row.append(advanced);
         const counts = [];
         if (row_count != null) counts.push(`${row_count} rows`);
         if (null_count != null) counts.push(`${null_count} blank`);
         if (distinct_count != null) counts.push(`${distinct_count} distinct`);
         const hint = initial.headerHint;
-        const suggestion = element("small", hint
-          ? `Header suggests ${label(hint)}. Select it if it matches the business use.` : "");
+        const suggestion = element("small");
         suggestion.className = "sensitivity-calculator__column-detail";
-        const column = { name, row, description, category, suggestion, headerHint: hint,
-          suggestedDescription: suggestDescriptions ? description.value.trim() : null, initial: initial.category ?? "" };
+        const column = { name, row, description, category, suggestion, summary, headerHint: hint,
+          suggestedDescription: suggestDescriptions ? description.value.trim() : null, initial: initial.category ?? "",
+          autoSuggested: false };
         category.addEventListener("change", () => {
-          column.headerHint = null;
-          suggestion.hidden = true;
+          column.autoSuggested = false;
+          suggestion.textContent = category.value ? `Category selected: ${label(category.value)}.`
+            : "Business meaning unknown. Classification may remain unresolved.";
         });
         if (counts.length) {
           const stats = element("small", counts.join(" · "));
           stats.className = "sensitivity-calculator__column-detail";
           row.append(stats);
         }
-        row.append(suggestion);
+        row.insertBefore(suggestion, advanced);
         return column;
       });
       fields.replaceChildren(...columns.map(({ row }) => row));
@@ -404,6 +419,19 @@
         sensitiveLinkage: linkage.value ? linkage.value === "yes" : null,
       });
       renderResults(result, summary, results);
+      for (const column of columns) {
+        const finding = result.columns?.find((item) => item.column_name === column.name);
+        if (!finding) continue;
+        const handling = finding.minimum_handling_classification || "Review";
+        const proposed = finding.classification || "Unresolved";
+        const source = finding.assessment_method === "approved" ? "approved Data Contract"
+          : finding.assessment_method === "inherited" ? "verified lineage"
+            : column.autoSuggested && column.category.value ? "column-name category hint"
+              : column.category.value ? "supplied business category"
+                : "available value patterns and profile evidence";
+        const caution = finding.human_review_required ? " · Human review required" : "";
+        column.summary.textContent = `Suggested classification: ${proposed} · Handling: ${handling} · Based on ${source}${caution}.`;
+      }
       status.textContent = `Assessment ready for ${profileName.textContent}.`;
       status.classList.add("sensitivity-calculator__sr-only");
       return true;
@@ -528,8 +556,8 @@
           column.suggestedDescription = null;
           if (definition.category) {
             column.category.value = definition.category;
-            column.headerHint = null;
-            column.suggestion.hidden = true;
+            column.autoSuggested = false;
+            column.suggestion.textContent = `Category supplied by data dictionary: ${label(definition.category)}.`;
           }
         }
         await assess();
