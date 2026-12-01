@@ -159,6 +159,9 @@
     summary.hidden = false;
 
     container.replaceChildren();
+    if (result.scope.column_only && result.columns?.[0]) {
+      context.append(element("small", columnEvidence(result.columns[0])));
+    }
     if (!result.scope.column_only) {
       const table = element("table");
       table.className = "sensitivity-calculator__table";
@@ -254,17 +257,12 @@
     const file = root.querySelector("[data-dataset-file]");
     const dictionary = root.querySelector("[data-dictionary-file]");
     const picker = root.querySelector("[data-scenario]");
-    const loadScenario = root.querySelector("[data-load-scenario]");
     const sparkReference = root.querySelector("[data-spark-reference]");
-    const showcase = root.querySelector("[data-scenario-showcase]");
-    const slides = [...showcase.querySelectorAll("[data-slide]")];
-    const showcaseButtons = showcase.querySelectorAll("[data-showcase-scenario]");
     const inputs = root.querySelector("[data-calculator-inputs]");
     const fields = root.querySelector("[data-column-fields]");
     const exportDictionary = root.querySelector("[data-export-dictionary]");
     const profileName = root.querySelector("[data-profile-name]");
     const sampleData = root.querySelector("[data-sample-data]");
-    const sampleCSV = sampleData.querySelector("code");
     const sampleRows = sampleData.querySelector("[data-sample-rows]");
     const policyGuide = root.querySelector("[data-policy-guide]");
     const target = root.querySelector("[data-target]");
@@ -306,6 +304,7 @@
       const previousFocus = document.activeElement;
       form.inert = true;
       form.setAttribute("aria-busy", "true");
+      status.classList.remove("sensitivity-calculator__sr-only");
       status.textContent = message;
       try {
         return await action();
@@ -395,8 +394,8 @@
         sensitiveLinkage: linkage.value ? linkage.value === "yes" : null,
       });
       renderResults(result, summary, results);
-      const scope = label(result.scope.kind).toLowerCase();
-      status.textContent = `Assessment complete for ${profileName.textContent}. Profile scope is ${scope}.`;
+      status.textContent = `Assessment ready for ${profileName.textContent}.`;
+      status.classList.add("sensitivity-calculator__sr-only");
       return true;
     }
 
@@ -430,17 +429,13 @@
         results.hidden = true;
         profileName.textContent = upload ? upload.name : scenario.title;
         sampleData.hidden = !data.exampleRows;
-        sampleCSV.textContent = scenario?.csv ?? "";
         renderExampleRows(data.exampleRows, data.columns, sampleRows);
         sparkReference.hidden = !scenario?.spark;
         if (scenario?.spark) {
           const { classification, handling } = scenario.spark.expected;
           sparkReference.textContent = `With the default policy and a Spark scan, this scenario assessed as ${classification}, with ${handling} handling. The browser assesses the CSV using the available profile evidence.`;
         }
-        if (upload) {
-          picker.value = "";
-          loadScenario.disabled = true;
-        }
+        if (upload) picker.value = "";
         return assess();
       });
       file.value = "";
@@ -456,30 +451,6 @@
         editor.scrollIntoView({ block: "start" });
       }
     });
-
-    let currentSlide = 0;
-    const showcasePosition = showcase.querySelector("[data-showcase-position]");
-
-    function moveShowcase(offset) {
-      slides[currentSlide].hidden = true;
-      currentSlide = (currentSlide + offset + slides.length) % slides.length;
-      const slide = slides[currentSlide];
-      slide.hidden = false;
-      const title = slide.querySelector("figcaption strong").textContent;
-      showcasePosition.textContent = `${currentSlide + 1} of ${slides.length}`;
-      showcasePosition.setAttribute("aria-label", `${currentSlide + 1} of ${slides.length}. ${title}`);
-    }
-
-    showcase.querySelector("[data-showcase-previous]").addEventListener("click", () => moveShowcase(-1));
-    showcase.querySelector("[data-showcase-next]").addEventListener("click", () => moveShowcase(1));
-    showcase.querySelector("[data-showcase-nav]").hidden = false;
-    for (const button of showcaseButtons) {
-      button.addEventListener("click", () => {
-        picker.value = button.dataset.showcaseScenario;
-        loadScenario.disabled = false;
-        loadProfile({ scenario: scenarios.get(picker.value) });
-      });
-    }
 
     fetch(policyURL).then(async (response) => {
       if (response.ok && !defaultPolicy) showDefaultPolicy(await response.json());
@@ -501,17 +472,13 @@
       }
       picker.replaceChildren(new Option("Choose a scenario", ""), ...Object.values(options));
       picker.disabled = false;
-      for (const button of showcaseButtons) {
-        button.hidden = !scenarios.has(button.dataset.showcaseScenario);
-      }
     }).catch(() => {
       picker.replaceChildren(new Option("Scenarios unavailable", ""));
     });
 
     picker.addEventListener("change", () => {
-      loadScenario.disabled = !scenarios.has(picker.value);
+      if (scenarios.has(picker.value)) loadProfile({ scenario: scenarios.get(picker.value) });
     });
-    loadScenario.addEventListener("click", () => loadProfile({ scenario: scenarios.get(picker.value) }));
     file.addEventListener("change", () => {
       if (file.files[0]) loadProfile({ upload: file.files[0] });
     });
