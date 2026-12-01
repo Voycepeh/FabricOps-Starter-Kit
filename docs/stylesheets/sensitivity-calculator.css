@@ -155,10 +155,13 @@
 }
 
 .sensitivity-calculator [data-policy-guide] {
-  table-layout: auto;
-  min-inline-size: 32rem;
   font-size: 0.8rem;
   line-height: 1.5;
+}
+
+.sensitivity-calculator [data-policy-guide] table {
+  table-layout: auto;
+  min-inline-size: 24rem;
 }
 
 .sensitivity-calculator [data-policy-guide] thead th:first-child {
@@ -299,6 +302,10 @@
 }
 
 .sensitivity-calculator__policy-scroll { max-inline-size: 100%; overflow-x: auto; }
+
+[data-policy-details] { overflow-wrap: anywhere; }
+[data-policy-details] ul { padding-inline-start: 1.25rem; }
+[data-policy-details] li { margin-block: 0.55rem; }
 .sensitivity-calculator__policy-explainer { margin-block: 0.65rem 1.15rem; font-size: 0.82rem; }
 .sensitivity-calculator__how { margin-block: 1.4rem; }
 .sensitivity-calculator__how ol { padding-inline-start: 1.25rem; }

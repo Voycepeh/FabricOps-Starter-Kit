@@ -58,15 +58,15 @@ def test_assessment_presentation_keeps_unknowns_and_escapes_content():
         "limitations": ["unverified_lineage"],
     }
     markup = presentation.sensitivity_presentation(assessment)
-    assert "Unresolved" in markup
-    assert "Suggested dataset classification: Confidential" in markup
+    assert "Dataset classification: <strong>Needs review</strong>" in markup
+    assert "Use at least Confidential until reviewed" in markup
     assert "Confidential" in markup  # The protective suggestion stays visible without a handling field.
-    assert "Review required" in markup
+    assert "Needs review" in markup
     assert "Supplied DataFrame" in markup
     assert "unverified lineage" in markup
     assert "&lt;script&gt;" in markup and "<script>" not in markup
     assert "private@example.test" not in markup
-    assert "Suggested dataset classification: Unresolved" in presentation.sensitivity_presentation({})
+    assert "Dataset classification: <strong>Needs review</strong>" in presentation.sensitivity_presentation({})
 
 
 def test_dataset_reason_counts_classified_columns_without_confusing_handling():
@@ -1187,12 +1187,13 @@ def test_assessment_displays_one_suggested_classification():
                      "suggested_classification": "Restricted", "human_review_required": True},
                 ]}
     html = presentation.sensitivity_presentation(evidence)
-    assert "Suggested dataset classification: Restricted" in html
-    assert "Classification remains unresolved" in html
+    assert "Dataset classification: <strong>Needs review</strong>" in html
+    assert "Use at least Restricted until reviewed" in html
     preview = {"column_names": ["amount"], "headers": ["Column", "Type"],
                "rows": [("amount", "long")]}
     presentation.annotate_profile_sensitivity([preview], evidence)
-    assert preview["rows"][0][1] == "Restricted"
+    assert preview["rows"][0][1] == "Needs review"
+    assert "Use at least Restricted until reviewed" in preview["rows"][0][2]
 
 
 def test_ai_value_preview_does_not_enable_full_detector_scan(monkeypatch):
@@ -1266,4 +1267,21 @@ def test_compact_profile_preserves_a_retained_handling_floor_without_a_suggestio
     preview = {"headers": ["Column", "Type"], "column_names": ["reference"], "rows": [("reference", "string")]}
     presentation.annotate_profile_sensitivity([preview], {"columns": [{"column_name": "reference",
         "classification": None, "minimum_handling_classification": "Confidential", "human_review_required": True}]})
-    assert preview["rows"][0][1] == "Confidential"
+    assert preview["rows"][0][1] == "Needs review"
+    assert "Use at least Confidential until reviewed" in preview["rows"][0][2]
+
+
+def test_unknown_columns_show_readable_status_and_every_escaped_name():
+    """Unknown meaning must not look like seven confirmed Restricted columns."""
+    names = ["College", "Degree Type", "Gender", "Programme", "Residency", "Student ID", "<Year>"]
+    evidence = {"classification": None, "suggested_classification": "Restricted",
+        "human_review_required": True, "scope": {"kind": "full_table"},
+        "columns": [{"column_name": name, "classification": None} for name in names]}
+    html = presentation.sensitivity_presentation(evidence)
+    assert "Dataset classification: <strong>Needs review</strong>" in html
+    assert "<strong>Use at least Restricted until reviewed.</strong>" in html
+    assert "<strong>Columns needing review (7):</strong>" in html
+    assert "<li><strong>&lt;Year&gt;</strong></li>" in html and "<Year>" not in html
+    assert all(f"<li><strong>{name}</strong></li>" in html for name in names[:-1])
+    assert "and 1 more" not in html and "<dl>" not in html
+    assert evidence["suggested_classification"] == "Restricted" and evidence["classification"] is None

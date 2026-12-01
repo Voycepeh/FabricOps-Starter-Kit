@@ -231,6 +231,21 @@ def test_policy_guide_includes_every_default_rule_category_and_combination():
         "Missing or ambiguous evidence", "Possible sensitive findings"}
 
 
+def test_static_default_guide_has_the_same_readable_rules_as_the_live_guide():
+    """A script failure must not leave readers with stale technical definitions."""
+    from html import unescape
+    import re
+    from docs._tools.sensitivity_calculator import default_policy_payload
+    policy = default_policy_payload()
+    page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
+    rules = dict(re.findall(r'data-default-rule="([^"]+)">([^<]+)</li>', page))
+    assert {key: unescape(value) for key, value in rules.items()} == policy["ruleDescriptions"]
+    assert set(re.findall(r'<strong data-default-category="([^"]+)">', page)) == set(policy["categoryCodes"])
+    for jargon in ("Known business categories:", "Retained category combination:", "Value detector:",
+                   "Dataset risk signal:", "Column name contains token:", ": minimum handling."):
+        assert jargon not in page
+
+
 @pytest.mark.parametrize("dataset", DATASETS, ids=lambda dataset: dataset["id"])
 def test_calculator_display_matches_actual_profile_table(dataset, spark_session, monkeypatch):
     """Compare canonical profile_table rows, classifications and summary formatting."""

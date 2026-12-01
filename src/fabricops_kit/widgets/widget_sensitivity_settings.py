@@ -7,7 +7,7 @@ import json
 from fabricops_kit.config.shared import (
     DEFAULT_AI_ENRICHMENT, GovernanceConfig, publish_governance_settings, read_governance_settings,
     resolve_fabric_context, resolve_sensitivity_policy, sensitivity_policy_settings, validate_ai_enrichment,
-    validate_sensitivity_rule,
+    validate_sensitivity_rule, sensitivity_rule_description, SENSITIVITY_VALUE_CHOICES, SENSITIVITY_RISK_CHOICES,
 )
 from fabricops_kit.data_contract.shared import assess_sensitivity_profile, classification_levels_in_use
 from fabricops_kit.io.shared import get_spark_session
@@ -62,18 +62,23 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
     status = widgets.HTML()
     changes = widgets.HTML()
     name = widgets.Text(description="Rule name", placeholder="Salary information")
-    signal = widgets.Dropdown(description="Signal", options=[("Column name", "column_name"),
-        ("Value detector", "value_detector"), ("Dataset risk", "dataset_risk")])
-    matcher = widgets.Dropdown(description="Match", options=[("Exact name", "exact"),
-        ("Contains token", "contains_token"), ("Starts with", "prefix"), ("Ends with", "suffix")])
-    terms = widgets.Text(description="Terms (comma separated)", placeholder="salary, payroll")
-    classification = widgets.Dropdown(description="Suggested level", options=list(active.classification_levels))
-    explanation = widgets.Textarea(description="Why review this?", rows=2)
+    signal = widgets.Dropdown(description="What should this rule check?", options=[("Column names", "column_name"),
+        ("Value patterns", "value_detector"), ("Information combined across columns", "dataset_risk")])
+    matcher = widgets.Dropdown(description="How should the name match?", options=[("Matches the full name", "exact"),
+        ("Contains a whole word", "contains_token"), ("Starts with", "prefix"), ("Ends with", "suffix")])
+    terms = widgets.Text(description="Names or words to look for", placeholder="salary, payroll")
+    condition_choices = {key: widgets.Checkbox(value=False, description=label, indent=False,
+        layout=widgets.Layout(width="100%")) for key, label in {**SENSITIVITY_VALUE_CHOICES, **SENSITIVITY_RISK_CHOICES}.items()}
+    conditions = widgets.VBox(list(condition_choices.values()), layout=widgets.Layout(display="none", width="100%"))
+    match_help = widgets.HTML()
+    classification = widgets.Dropdown(description="Suggest this classification", options=list(active.classification_levels))
+    explanation = widgets.Textarea(description="Explain why this needs protection", rows=2,
+        placeholder="Salary details are private employee information.")
     enabled = widgets.Checkbox(value=True, description="Enable this rule", indent=False)
     add = widgets.Button(description="Add rule", button_style="primary")
     cancel = widgets.Button(description="Cancel")
     editor = shared.form_section(widgets, title="Rule", children=[
-        shared.form_grid(widgets, [name, signal, matcher, terms, classification]), explanation,
+        shared.form_grid(widgets, [name, signal, matcher, terms, classification]), match_help, conditions, explanation,
         enabled, shared.action_row(widgets, [add, cancel])])
     editor.layout.display = "none"
     new = widgets.Button(description="Add rule", button_style="primary")
@@ -134,10 +139,11 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         changes.value = (f"<p>Published version {revision} · Draft: {added} added, {edited} edited, {removed} deleted."
             + (" Classification levels changed (least to most protective): "
                + escape(" → ".join(draft_policy.classification_levels)) + "." if level_changes else "") + "</p>")
-        items = [widgets.HTML("<b>Rule name · Match · Suggested level · Enabled · Actions</b>")]
+        items = [widgets.HTML("<p>Each rule explains when it applies and which classification it suggests.</p>")]
         for rule in current.values():
-            caption = widgets.HTML(f"<b>{escape(rule['name'])}</b><br>{escape(rule['match_type'].replace('_', ' '))}: "
-                f"{escape(', '.join(rule['terms']))} · {escape(rule['suggested_classification'])}")
+            caption = widgets.HTML(f"<b>{escape(rule['name'])}</b><br>"
+                f"{escape(sensitivity_rule_description(rule, draft_policy.sensitivity_assessment['small_group_minimum']))}"
+                f"<br>Why: {escape(rule['explanation'])}")
             toggle = widgets.Checkbox(value=rule["enabled"], description="Enabled", indent=False,
                 layout=widgets.Layout(width="auto"))
             edit, delete = widgets.Button(description="Edit"), widgets.Button(description="Delete")
@@ -178,6 +184,8 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         signal.value = rule["signal_type"] if rule else "column_name"
         matcher.value = rule["match_type"] if rule else "contains_token"
         terms.value = ", ".join(rule["terms"]) if rule else ""
+        for key, choice in condition_choices.items():
+            choice.value = bool(rule and key in rule["terms"])
         explanation.value = rule["explanation"] if rule else ""
         enabled.value = rule["enabled"] if rule else True
         if rule:
@@ -186,11 +194,17 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         rulebook.layout.display = "none"
         editor.layout.display = ""
         import_panel.layout.display = "none"
+        signal_changed()
 
     def add_rule():
         nonlocal draft_policy
+        selected_terms = ([item.strip() for item in terms.value.split(",") if item.strip()] if signal.value == "column_name"
+            else [key for key, choice in condition_choices.items() if choice.value and key in
+                  (SENSITIVITY_VALUE_CHOICES if signal.value == "value_detector" else SENSITIVITY_RISK_CHOICES)])
+        if not selected_terms:
+            raise ValueError("Enter a column name or word." if signal.value == "column_name" else "Choose at least one condition for this rule.")
         candidate = {"name": name.value, "signal_type": signal.value, "match_type": matcher.value,
-            "terms": [item.strip() for item in terms.value.split(",")], "enabled": enabled.value,
+            "terms": selected_terms, "enabled": enabled.value,
             "suggested_classification": classification.value, "explanation": explanation.value}
         if editing:
             candidate["rule_id"] = editing
@@ -200,11 +214,23 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
         refresh()
 
     def signal_changed(_change=None):
-        matcher.options = ({"column_name": [("Exact name", "exact"), ("Contains token", "contains_token"),
-            ("Starts with", "prefix"), ("Ends with", "suffix")], "value_detector": [("Supported detector", "detector")],
-            "dataset_risk": [("Risk signal", "risk_signal")]}[signal.value])
-        terms.placeholder = {"column_name": "salary, payroll", "value_detector": "email, phone, payment_card, nric_fin",
-            "dataset_risk": "identifiable_sensitive, unknown_identifiability, small_groups"}[signal.value]
+        previous_match = matcher.value
+        matcher.options = ({"column_name": [("Matches the full name", "exact"), ("Contains a whole word", "contains_token"),
+            ("Starts with", "prefix"), ("Ends with", "suffix")], "value_detector": [("Matches a value pattern", "detector")],
+            "dataset_risk": [("Matches a combined-data condition", "risk_signal")]}[signal.value])
+        if previous_match in [value for _, value in matcher.options]:
+            matcher.value = previous_match
+        names_selected = signal.value == "column_name"
+        matcher.layout.display = terms.layout.display = "" if names_selected else "none"
+        conditions.layout.display = "none" if names_selected else ""
+        allowed = SENSITIVITY_VALUE_CHOICES if signal.value == "value_detector" else SENSITIVITY_RISK_CHOICES
+        for key, choice in condition_choices.items():
+            choice.layout.display = "" if key in allowed else "none"
+        match_help.value = "<p>" + {
+            "column_name": "Separate names or words with commas. Capital letters do not matter. For example, the whole word salary matches monthly_salary, but not salaryband.",
+            "value_detector": "Choose the patterns to look for in existing profile values. This adds no source scan. A pattern cannot tell whether an email address is personal or used for work.",
+            "dataset_risk": "Choose the conditions that need review when columns are considered together. Any selected condition can match. Missing information is uncertainty, not proof that someone can be identified. Small groups need review; larger groups do not prove anonymity.",
+        }[signal.value] + "</p>"
 
     def validate_import():
         nonlocal validated
@@ -375,7 +401,7 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
     signal.observe(signal_changed, names="value")
     level.observe(selected_level, names="value")
     imported.observe(invalidate_import, names="value")
-    for control in (name, signal, matcher, terms, classification, explanation, enabled, requirement, dataset,
+    for control in (name, signal, matcher, terms, *condition_choices.values(), classification, explanation, enabled, requirement, dataset,
                     linked, mappings, allow_ai, legacy, level_name, level_description, reviewed, migration):
         control.observe(invalidate, names="value")
     def cancel_edit():
@@ -400,6 +426,7 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
     rulebook = shared.form_section(widgets, title="Rulebook", children=[changes, rows,
         shared.action_row(widgets, [new, describe, import_button])])
     refresh()
+    signal_changed()
     root = shared.form_page(widgets, title="Sensitivity Settings", tone="governance",
         description="Rules suggest handling from existing Metadata. The Data Steward approves classification in the Data Contract.",
         children=[advanced, rulebook, editor, import_panel,
@@ -408,6 +435,7 @@ def widget_sensitivity_settings(*, profile_result=None, context=None) -> dict:
     shared.WidgetStartup("Sensitivity Settings", tone="governance").display(root)
     return {"widget": root, "controls": {"dataset": dataset, "test": test, "publish": publish, "reset": reset,
         "requirement": requirement, "name": name, "signal": signal, "matcher": matcher, "terms": terms,
+        "condition_choices": condition_choices,
         "classification": classification, "explanation": explanation, "enabled": enabled, "imported": imported,
         "prompt": prompt, "adopt": adopt, "ai": ai, "mappings": mappings, "confirm_reset": confirm_reset,
         "level": level, "level_name": level_name, "level_description": level_description, "migration": migration,

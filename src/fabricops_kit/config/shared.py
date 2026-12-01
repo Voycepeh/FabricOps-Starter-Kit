@@ -660,32 +660,68 @@ def validate_sensitivity_rulebook(rules, levels):
     return result
 
 
+SENSITIVITY_VALUE_CHOICES = {
+    "email": "Email addresses", "phone": "Phone numbers",
+    "payment_card": "Payment card numbers", "nric_fin": "Singapore NRIC or FIN identifiers",
+}
+SENSITIVITY_RISK_CHOICES = {
+    "identifiable_sensitive": "Sensitive information can be linked to a person",
+    "unknown_identifiability": "It is unclear whether sensitive information can be linked to a person",
+    "small_groups": "Observed groups contain very few people",
+}
+
+
+def sensitivity_rule_description(rule, small_group_minimum=5):
+    """Explain one supported rule without exposing matcher or detector codes."""
+    terms = rule["terms"]
+    match = rule["match_type"]
+    names = ", ".join(f"‘{term}’" for term in terms)
+    if match == "detector":
+        patterns = ", ".join(SENSITIVITY_VALUE_CHOICES[term].lower() for term in terms)
+        condition = f"available profile values look like {patterns}"
+    elif match == "risk_signal":
+        condition = " or ".join(SENSITIVITY_RISK_CHOICES[term].lower() for term in terms)
+    else:
+        condition = {
+            "exact": f"a column name matches any of {names}",
+            "contains_token": f"a column name contains any of these whole words: {names}",
+            "prefix": f"a column name starts with any of {names}",
+            "suffix": f"a column name ends with any of {names}",
+        }[match]
+    description = f"If {condition}, suggest {rule['suggested_classification']}."
+    if match == "detector":
+        description += " A matching pattern alone does not establish what the data is used for."
+    if match == "risk_signal" and "small_groups" in terms:
+        description += f" Review groups with fewer than {small_group_minimum} people; larger groups are not proof of anonymity."
+    return description
+
+
 def default_sensitivity_rulebook(unresolved, suspected):
     """Provide small generic rules with policy-configured protective levels."""
     rules = []
     for key, name, match, terms, level in [
-        ("salary", "Salary and payroll names", "contains_token", ["salary", "payroll", "wage"], suspected),
-        ("personal_id", "Government identifier names", "exact", ["nric", "fin", "national_identifier"], suspected),
-        ("personal_contact", "Personal contact names", "exact", ["personal_email", "personal_phone"], suspected),
-        ("business_contact", "Business contact names", "exact", ["work_email", "business_email", "office_phone"], unresolved),
-        ("health", "Health information names", "contains_token", ["diagnosis", "medical", "health"], suspected),
-        ("budget", "Internal budget names", "exact", ["internal_budget"], unresolved),
+        ("salary", "Salary and payroll column names", "contains_token", ["salary", "payroll", "wage"], suspected),
+        ("personal_id", "Government ID column names", "exact", ["nric", "fin", "national_identifier"], suspected),
+        ("personal_contact", "Personal contact column names", "exact", ["personal_email", "personal_phone"], suspected),
+        ("business_contact", "Work contact column names", "exact", ["work_email", "business_email", "office_phone"], unresolved),
+        ("health", "Health-related column names", "contains_token", ["diagnosis", "medical", "health"], suspected),
+        ("budget", "Internal budget column names", "exact", ["internal_budget"], unresolved),
     ]:
         rules.append({"rule_id": "default_" + key, "name": name, "signal_type": "column_name",
             "match_type": match, "terms": terms, "suggested_classification": level,
-            "explanation": "The column name suggests this handling; confirm its business meaning."})
+            "explanation": "The name may describe information that needs protection. Confirm what the column actually contains."})
     for detector in ("email", "phone", "payment_card", "nric_fin"):
-        rules.append({"rule_id": "default_" + detector, "name": detector.replace("_", " ").title() + " value signal",
+        rules.append({"rule_id": "default_" + detector, "name": SENSITIVITY_VALUE_CHOICES[detector] + " pattern",
             "signal_type": "value_detector", "match_type": "detector", "terms": [detector],
             "suggested_classification": suspected,
-            "explanation": "A value pattern is advisory evidence, not a confirmed business category or approval."})
-    for signal, label in (("identifiable_sensitive", "Identifiable sensitive information"),
-                          ("unknown_identifiability", "Sensitive inference needs review"),
-                          ("small_groups", "Observed small groups need review")):
+            "explanation": "These values may be sensitive. Confirm what they mean and how they are used before approving classification."})
+    for signal, label in (("identifiable_sensitive", "Sensitive information linked to people"),
+                          ("unknown_identifiability", "Uncertain link to people"),
+                          ("small_groups", "Small groups of people")):
         rules.append({"rule_id": "default_" + signal, "name": label,
             "signal_type": "dataset_risk", "match_type": "risk_signal", "terms": [signal],
             "suggested_classification": suspected,
-            "explanation": "Review identifiability and sensitive inference separately; group size is not proof of anonymity."})
+            "explanation": "Review whether combining columns could reveal sensitive information about a person. Group size alone cannot prove anonymity."})
     return rules
 
 
