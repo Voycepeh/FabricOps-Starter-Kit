@@ -273,7 +273,7 @@ def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkey
     profile = {"profile": [{"COLUMN_NAME": "fee", "ROW_COUNT": 10}]} if use_supplied_profile else None
     ui = module.widget_sensitivity_settings(profile_result=profile)
     controls, actions = ui["controls"], ui["actions"]
-    assert ui["widget"].children[1].children[0].children[0].description == "Using defaults"
+    assert ui["controls"]["authoring_view"].children[0].children[0].children[0].description == "Using defaults"
     assert controls["publish"].disabled
     publish.assert_not_called()
     actions["new"]()
@@ -303,4 +303,4 @@ def test_sensitivity_widget_tests_before_publishing_and_invalidates_edits(monkey
     actions["test"]()
     actions["publish"]()
     assert publish.call_args.kwargs["expected_revision"] == 0
-    assert "governance" in ui["widget"].children[1].children[0].children[1].value
+    assert "governance" in controls["authoring_view"].children[0].children[0].children[1].value

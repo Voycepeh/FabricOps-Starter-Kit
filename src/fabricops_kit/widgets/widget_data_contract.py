@@ -24,6 +24,7 @@ from fabricops_kit.pipeline.shared import dq_tolerance_parameter
 from fabricops_kit.widgets import shared
 from fabricops_kit.widgets.enrichment_shared import (
     PII_LABELS,
+    render_ai_usage,
     ai_failure_diagnostic,
     build_ai_business_rule_context,
     build_ai_enrichment_context,
@@ -864,134 +865,6 @@ def _profile_html(context: dict[str, Any]) -> str:
         return "<p>A profile record exists, but no metrics were recorded for this column.</p>"
     return "<p style='margin:0;line-height:1.65;'>" + "<br>".join(lines) + "</p>"
 
-def _ai_usage_html(records: list[dict[str, Any]], *, dataset_label: str = "Table") -> str:
-    """Render measured tokens and an explicitly estimated Fabric AI capacity equivalent."""
-    # Microsoft AI Functions billing rates, checked 7 November 2026, per 1,000 tokens.
-    rates = {"gpt-5-mini": (Decimal("8.40"), Decimal("0.84"), Decimal("67.23")),
-             "gpt-5.1": (Decimal("42.02"), Decimal("4.20"), Decimal("336.13"))}
-    rates["gpt-5-mini-2025-08-07"] = rates["gpt-5-mini"]
-    rates["gpt-5.1-2025-11-13"] = rates["gpt-5.1"]
-    fields = ("input_tokens", "output_tokens", "cached_tokens", "reasoning_tokens")
-    totals = {field: 0 for field in fields}
-    known = {field: 0 for field in fields}
-    missing = {field: False for field in fields}
-    estimated = Decimal(0)
-    estimated_rows = 0
-    estimate_partial = False
-    cache_assumed = False
-    rows = []
-    labels = {"table_enrichment": f"{dataset_label} description", "column_enrichment": "Column description",
-              "grain_key": "Grain and row key", "sensitive_data": "Sensitive Data",
-              "business_rule_ai": "Data Quality suggestions"}
-
-    def count(value: Any) -> int | None:
-        if value is None or isinstance(value, bool):
-            return None
-        try:
-            number = Decimal(str(value))
-            return int(number) if number.is_finite() and number >= 0 and number == number.to_integral_value() else None
-        except (InvalidOperation, ValueError, OverflowError):
-            return None
-
-    def shown(value: int, available: int, partial: bool) -> str:
-        if not available:
-            return "Unavailable"
-        return f"{value:,}" + (" (partial)" if partial else "")
-
-    for index, record in enumerate(records, 1):
-        stats = record.get("statistics") or []
-        values = {field: 0 for field in fields}
-        available = {field: 0 for field in fields}
-        partial = {field: not bool(stats) for field in fields}
-        request_estimate = Decimal(0)
-        request_priced = 0
-        request_partial = not bool(stats)
-        for stat in stats:
-            counts = {field: count(stat.get(field)) for field in fields}
-            for field, value in counts.items():
-                if value is None:
-                    partial[field] = True
-                else:
-                    values[field] += value
-                    available[field] += 1
-            input_count, output_count = counts["input_tokens"], counts["output_tokens"]
-            cached_count = counts["cached_tokens"]
-            model_rates = rates.get(str(stat.get("model") or record.get("model") or ""))
-            if model_rates is None or input_count is None or output_count is None:
-                request_partial = True
-                continue
-            if cached_count is None:
-                cache_assumed = True
-                cached_count = 0
-            if cached_count > input_count:
-                request_partial = True
-                continue
-            input_rate, cached_rate, output_rate = model_rates
-            # Cached input and reasoning are breakdowns of input/output respectively.
-            request_estimate += ((input_count - cached_count) * input_rate
-                                 + cached_count * cached_rate + output_count * output_rate) / 1000
-            request_priced += 1
-        for field in fields:
-            totals[field] += values[field]
-            known[field] += available[field]
-            missing[field] |= partial[field]
-        estimated += request_estimate
-        estimated_rows += request_priced
-        estimate_partial |= request_partial
-        operation = str(record.get("operation") or "AI request")
-        model = str(record.get("model") or "Unknown")
-        capacity = (f"{request_estimate:,.3f}" + (" (partial)" if request_partial else "")) if request_priced else "Unavailable"
-        rows.append(
-            f"<tr><td>{index}</td><td>{html.escape(labels.get(operation, operation))}</td>"
-            f"<td>{html.escape(model)}</td>"
-            f"<td><strong>{shown(values['input_tokens'], available['input_tokens'], partial['input_tokens'])}</strong></td>"
-            f"<td><strong>{shown(values['output_tokens'], available['output_tokens'], partial['output_tokens'])}</strong></td>"
-            f"<td>{capacity}</td></tr>"
-        )
-    unsaved = sum(record.get("persistence_status") == "unconfirmed" for record in records)
-    persistence_notice = (f"<p><strong>{unsaved} AI usage audit write(s) unconfirmed.</strong> Check Metadata access; requests were not replayed.</p>" if unsaved else "")
-    input_total = shown(totals["input_tokens"], known["input_tokens"], missing["input_tokens"]) if records else "0"
-    output_total = shown(totals["output_tokens"], known["output_tokens"], missing["output_tokens"]) if records else "0"
-    capacity_total = (
-        f"{estimated:,.3f} CU-seconds ({estimated / 3600:,.6f} CU-hours)"
-        + (" — partial estimate" if estimate_partial else "")
-    ) if estimated_rows or not records else "Unavailable"
-    table = (
-        "<div style='overflow:auto;max-height:360px;max-width:100%;'><table class='fabricops-ai-usage-table'>"
-        "<caption>Recorded AI requests for this widget instance</caption>"
-        "<thead><tr><th>#</th><th>Operation</th><th>Model</th><th>Input tokens</th>"
-        "<th>Output tokens</th><th>Estimated CU-seconds</th></tr></thead><tbody>"
-        + "".join(rows) + "</tbody></table></div>"
-    ) if rows else "<p>No AI requests made by this widget.</p>"
-    return (
-        persistence_notice +
-        "<h4 style='margin:0 0 12px;'>AI usage</h4>"
-        f"<p><strong>Total input tokens: {input_total}</strong><br>"
-        f"<strong>Total output tokens: {output_total}</strong></p>"
-        + ("<p style='font-size:12px;'>Included breakdowns — cached input: "
-           + shown(totals["cached_tokens"], known["cached_tokens"], missing["cached_tokens"])
-           + "; reasoning output: " + shown(totals["reasoning_tokens"], known["reasoning_tokens"], missing["reasoning_tokens"])
-           + ".</p>" if records else "")
-        + f"<p>Estimated AI capacity: <strong>{capacity_total}</strong></p>"
-        + table
-        + ("<p>Totals include available statistics only; missing values are not counted as zero.</p>"
-           if any(missing.values()) and records else "")
-        + ("<p>Cache statistics were unavailable for some requests; their estimate assumes no cached-input discount.</p>"
-           if cache_assumed else "")
-        + "<details><summary>Capacity and money estimate</summary>"
-        "<p>Rates checked 7 Nov 2026; CU-seconds per 1,000 tokens: "
-        "gpt-5-mini: input 8.40, cached input 0.84, output 67.23; "
-        "gpt-5.1: input 42.02, cached input 4.20, output 336.13. Rates can change. "
-        "Cached input is included in input tokens; reasoning is included in output tokens and is not added again.</p>"
-        "<p>Money equivalent ≈ estimated CU-hours × (your capacity hourly price ÷ capacity CUs). "
-        "This allocates capacity cost; it is not an invoice amount. Spark compute is separate.</p>"
-        "<p>Verify consumption in <a href='https://learn.microsoft.com/en-us/fabric/enterprise/metrics-app'>"
-        "Fabric Capacity Metrics</a>. <a href='https://learn.microsoft.com/en-us/fabric/data-science/ai-functions/billing'>"
-        "Microsoft AI Functions billing rates</a>.</p></details>"
-        "<details><summary>Raw statistics</summary><pre style='white-space:pre-wrap;max-height:240px;overflow:auto;'>"
-        + html.escape(json.dumps(records, ensure_ascii=False, indent=2, default=str)) + "</pre></details>"
-    )
-
 
 def widget_data_contract(
     *, table_id: str | None = None, contract_version: int | None = None,
@@ -1094,8 +967,8 @@ def widget_data_contract(
     manual authoring remains available. Execution and provider failures show a
     retryable message. Technical failure details are retained in the returned
     state rather than shown in the editor.
-    Data Sensitivity Assessment uses current draft descriptions and existing governed
-    evidence. Governance can stage a reviewed column or table classification from
+    Data Sensitivity Assessment follows the active Table or Columns tab and uses
+    the existing table or selected-column description with governed Metadata evidence. Governance can stage a reviewed column or table classification from
     this assessment, including a table result raised by combined evidence. Draft
     labels and treatments follow the existing save, freeze, and activation workflow.
     Sensitive Data offers Mask for categorical/text columns, Bucket for numeric
@@ -1359,6 +1232,8 @@ def widget_data_contract(
 
     def apply_view(*_args: Any) -> None:
         selected_view = str(top_nav.value)
+        if _args and callable(on_assessment_view := state.get("_assessment_view_changed")):
+            on_assessment_view()
         selected_label = next((option[0] for option in top_nav.options if isinstance(option, tuple) and option[1] == selected_view), selected_view)
         left_children, right_children = view_content.get(selected_view, ((), ()))
         left.children = sidebar_content
@@ -3482,24 +3357,7 @@ def widget_data_contract(
         dq_enabled = dq_family_controls["completeness"]["enabled"]
         dq_block = dq_family_controls["completeness"]["block"]
         sensitivity_output = widgets.HTML()
-        sensitivity_scope = widgets.Dropdown(
-            options=[("Selected column", "column"), ("All columns", "table")],
-            description="Scope", disabled=not editable,
-        )
-        sensitivity_target = widgets.Dropdown(
-            options=[("No target", ""), *((label, label) for label in classification_levels)],
-            description="Target", disabled=not editable,
-        )
         assessment_policy = getattr(governance_config, "sensitivity_assessment", {}) or {}
-        sensitivity_category = widgets.Combobox(
-            options=list(assessment_policy.get("categories", {})), ensure_option=False,
-            description="Business meaning", placeholder="For example, employee travel expenses", disabled=not editable,
-        )
-        sensitivity_linkage = widgets.Dropdown(
-            options=[("Unknown", None), ("Confirmed", True), ("Ruled out", False)],
-            description="Sensitive linkage", disabled=True,
-        )
-        sensitivity_linkage.layout.display = "none"
         sensitivity_assist = widgets.Checkbox(
             value=False, description="Use AI assistance",
             disabled=not editable or not ai_enrichment.get("enabled") or not assessment_policy.get("ai_endpoint_approved"),
@@ -3510,9 +3368,7 @@ def widget_data_contract(
         )
         apply_treatment = widgets.Button(description="Stage selected column treatment", disabled=True)
         apply_treatment.layout.width = "auto"
-        assessment_state = {"result": None, "categories": {}}
-        for control in (sensitivity_scope, sensitivity_target, sensitivity_category, sensitivity_linkage):
-            control.layout.width = "100%"
+        assessment_state = {"result": None}
         for control in (
             table_description, table_classification,
             column_description, column_classification, datatype_choice,
@@ -4193,17 +4049,9 @@ def widget_data_contract(
                          if item.get("column_name") == name and item.get("kind") == "guardrail"), None)
 
         def change_assessment_column(change):
-            selected_id = str(change.get("new") or "")
-            sensitivity_category.value = assessment_state["categories"].get(selected_id, "")
-            if sensitivity_scope.value == "column":
+            if top_nav.value == "Columns":
                 invalidate_assessment()
-            apply_treatment.disabled = not editable or selected_treatment() is None
-
-        def change_assessment_category(change):
-            cid = str(column_select.value or "")
-            if cid and assessment_state["categories"].get(cid, "") != change["new"]:
-                assessment_state["categories"][cid] = change["new"]
-                invalidate_assessment()
+            apply_treatment.disabled = not editable or top_nav.value != "Columns" or selected_treatment() is None
 
         def assessed_classification_to_stage():
             assessment = assessment_state["result"]
@@ -4212,7 +4060,7 @@ def widget_data_contract(
             scope = assessment["scope"]
             if set(assessment["limitations"]) & {"historical_profile", "standard_profile_unavailable"}:
                 return None
-            if sensitivity_scope.value == "column":
+            if top_nav.value == "Columns":
                 control = column_classification
                 selected_id = str(column_select.value or "")
                 name = next((col["column_name"] for col in columns if col["column_id"] == selected_id), None)
@@ -4247,7 +4095,7 @@ def widget_data_contract(
             invalidate_assessment()
             try:
                 selected_id = str(column_select.value or "")
-                single = sensitivity_scope.value == "column"
+                single = top_nav.value == "Columns"
                 selection = [column for column in columns
                              if not single or column["column_id"] == selected_id]
                 definitions = {}
@@ -4255,8 +4103,6 @@ def widget_data_contract(
                     cid = column["column_id"]
                     description_value, _ = _column_editable_values(cid)
                     definition = {"description": description_value}
-                    if category := assessment_state["categories"].get(cid):
-                        definition["category"] = category
                     definitions[column["column_name"]] = definition
                 source = state["manifest"].get("source") or {}
                 asset_type = "FILE" if str(state["dataset_id"]).startswith("file:") else "TABLE"
@@ -4274,11 +4120,10 @@ def widget_data_contract(
                 assessment = assess_sensitivity_profile(
                     {"assessment_reference": reference},
                     description=next(iter(definitions.values()))["description"] if single else table_description.value,
-                    column_definitions=definitions, target_classification=sensitivity_target.value or None,
+                    column_definitions=definitions,
                     use_ai=sensitivity_assist.value,
                     ai_sample_values=sensitivity_assist.value and assessment_policy.get("ai_allow_value_samples", False)
                         and assessment_policy.get("ai_endpoint_approved", False),
-                    sensitive_linkage=None if single else sensitivity_linkage.value,
                     context={**ai_runtime_context(selected_id if single else None),
                              "scope_workspace_id": resolved.get("scope_workspace_id") or routing_workspace_id,
                              "metadata_workspace_id": routing_workspace_id, "_spark_session": spark,
@@ -4292,7 +4137,8 @@ def widget_data_contract(
                 suggestion = assessment.get("suggested_classification") or assessment["classification"]
                 label = html.escape(str(suggestion or "Unresolved"))
                 floor = html.escape(str(assessment["minimum_handling_classification"] or "Unresolved"))
-                scope = html.escape(str(assessment["scope"]["kind"]).replace("_", " "))
+                scope = (" · Coverage " + html.escape(str(assessment["scope"]["kind"]).replace("_", " "))
+                         if assessment["scope"]["kind"] != "full_table" else "")
                 approved = assessment.get("approved_classification")
                 approved_text = (
                     f" · Approved {html.escape(approved)}"
@@ -4327,10 +4173,10 @@ def widget_data_contract(
                 rows.extend(f"<li>{html.escape(str(item).replace('_', ' '))}</li>" for item in details)
                 review = " · Review required" if assessment["human_review_required"] else ""
                 sensitivity_output.value = (
-                    f"<p><b>Suggested classification: {label}</b>{approved_text} · Minimum handling {floor} · {scope}{review}</p><ul>"
+                    f"<p><b>Suggested classification: {label}</b>{approved_text} · Minimum handling {floor}{scope}{review}</p><ul>"
                     + "".join(rows) + "</ul>"
                 )
-                apply_treatment.disabled = selected_treatment() is None
+                apply_treatment.disabled = top_nav.value != "Columns" or selected_treatment() is None
                 apply_assessed_classification.disabled = assessed_classification_to_stage() is None
                 apply_assessed_classification.layout.display = ""
                 refresh_ai_usage()
@@ -4382,16 +4228,14 @@ def widget_data_contract(
         apply_assessed_classification.on_click(stage_assessed_classification)
         apply_treatment.on_click(stage_assessed_treatment)
         column_select.observe(change_assessment_column, names="value")
-        sensitivity_category.observe(change_assessment_category, names="value")
-        def change_assessment_scope(change):
-            table_scope = change["new"] == "table"
-            sensitivity_linkage.layout.display = "" if table_scope else "none"
-            sensitivity_linkage.disabled = not editable or not table_scope
+        def change_assessment_scope():
+            table_scope = top_nav.value == "Table"
+            apply_treatment.layout.display = "none" if table_scope else ""
             invalidate_assessment()
 
-        sensitivity_scope.observe(change_assessment_scope, names="value")
-        for field in (sensitivity_target, sensitivity_assist, sensitivity_linkage):
-            field.observe(invalidate_assessment, names="value")
+        state["_assessment_view_changed"] = change_assessment_scope
+        change_assessment_scope()
+        sensitivity_assist.observe(invalidate_assessment, names="value")
 
         def description_changed(change: dict[str, Any]) -> None:
             if hydrating["active"]:
@@ -5013,10 +4857,12 @@ def widget_data_contract(
                 else "Sensitivity policy from notebook settings"
                 if sensitivity_publication["source"] == "notebook"
                 else "Using FabricOps sensitivity defaults"
-            ) + "</p>"), sensitivity_scope, sensitivity_category,
-                      sensitivity_linkage, sensitivity_target, sensitivity_assist, run_assessment, sensitivity_output,
+            ) + "</p>"),
+                      sensitivity_assist, run_assessment, sensitivity_output,
                       apply_assessed_classification, apply_treatment],
         )
+        table_right = (*table_right[:2], sensitivity_panel, *table_right[2:])
+        view_content["Table"] = (table_left, table_right)
         column_right = (
             column_header,
             column_definition,
@@ -7065,9 +6911,8 @@ def widget_data_contract(
             "pii_type": pii_type, "pii_reason": pii_reason,
             "sensitivity_output": sensitivity_output, "apply_treatment": apply_treatment,
             "apply_assessed_classification": apply_assessed_classification,
-            "run_assessment": run_assessment, "sensitivity_scope": sensitivity_scope,
-            "sensitivity_category": sensitivity_category, "sensitivity_target": sensitivity_target,
-            "sensitivity_linkage": sensitivity_linkage,
+            "run_assessment": run_assessment,
+            "sensitivity_panel": sensitivity_panel,
             "sensitivity_assist": sensitivity_assist,
             "mask_mode": mask_mode, "treatment_help": treatment_help,
             "bucket_mode": bucket_mode, "bucket_width": bucket_width, "bucket_origin": bucket_origin,
@@ -7180,6 +7025,8 @@ def widget_data_contract(
                             if value is not previous_controls.get(key))
 
         def dispose_editor() -> None:
+            if state.get("_assessment_view_changed") is change_assessment_scope:
+                state.pop("_assessment_view_changed", None)
             close_sidebar_widgets(editor_roots, preserve=(
                 table_exit_row, table_exit_confirm, ai_usage_view, timing_panel,
                 contract_nav_row, top_nav, sidebar_actions, operation_progress, status, section_heading,
@@ -7204,7 +7051,7 @@ def widget_data_contract(
     def refresh_ai_usage() -> None:
         """Display measured input/output totals separately from estimated AI capacity."""
         source = (state.get("current") or {}).get("payload", {}).get("source", {})
-        ai_usage_view.value = _ai_usage_html(state["ai_usage"], dataset_label="File" if source.get("asset_type") == "FILE" else "Table")
+        ai_usage_view.value = render_ai_usage(state["ai_usage"], dataset_label="File" if source.get("asset_type") == "FILE" else "Table")
 
     refresh_ai_usage()
     settings_defaults = {key: value for key, value in DEFAULT_AI_ENRICHMENT.items()
