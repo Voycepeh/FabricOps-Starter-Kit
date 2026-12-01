@@ -3036,8 +3036,13 @@ def assess_sensitivity_profile(
                     inferred.get("personal") if corroborated
                     else True if "nric_fin" in unambiguous else None
                 )
-            interpreted_contact = (positives <= {"email", "phone"}
-                                   and column["category"] in {"business_contact", "personal_contact"})
+            interpreted_contact = (
+                positives <= {"email", "phone"} and (
+                    column["category"] in {"business_contact", "personal_contact"}
+                    or (column["assessment_method"] == "corroborated_name_pattern"
+                        and header_hint in {"business_contact", "personal_contact"})
+                )
+            )
             if not interpreted_contact:
                 if column["classification"] and rank[column["classification"]] < rank[policy["suspected_handling"]]:
                     column["evidence"].append("contradictory_pattern_evidence")
