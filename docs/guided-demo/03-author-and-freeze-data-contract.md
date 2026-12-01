@@ -148,9 +148,9 @@ Use the saved profiles from the initial [02A Ungoverned run](02A-full-refresh-de
 
 | Dataset | Assess | Expected result |
 | --- | --- | --- |
-| Silver `demo.curated_orders` | Select `customer_personal_email`, choose **Personal contact**, and assess the selected column. The addresses use the synthetic `example.test` domain. | **Confidential** for the column. |
-| Gold `demo.customer_summary` | Assess `customer_id` as **Institutional identifier** and `historical_net_amount` as **Internal financial record**. Assess each separately. | **Restricted** for each column. |
-| Gold `demo.customer_summary` | Select **All columns**. Compare **Sensitive linkage → Unknown** and **Confirmed**. The customer ID links the summary amount to the synthetic contact in the detailed orders. | **Restricted** with unknown linkage. **Confidential** for the dataset once linkage is confirmed, while both columns retain **Restricted**. |
+| Silver `demo.curated_orders` | In **Columns**, describe `customer_personal_email` as a customer's personal email address. Assess it; optionally enable approved AI assistance. The addresses use the synthetic `example.test` domain. | Review the email-format observation and, with permitted AI descriptions, the reason for **Confidential** handling. |
+| Gold `demo.customer_summary` | In **Columns**, describe `customer_id` as a customer identifier and `historical_net_amount` as the customer's historical purchase total. Assess each separately. | Review each column's classification and reasons. Automatic assessment may leave unfamiliar meaning unresolved. |
+| Gold `demo.customer_summary` | In **Table**, describe how the customer identifier links the purchase totals to individual customers in detailed orders. Assess the dataset, optionally with approved AI assistance. | Review whether the combined information requires stronger handling than either column alone. Unconfirmed relationships remain unresolved; a description is not proof of linkage. |
 
 Choose **Stage assessed classification** to take a reviewed result into the draft Data Contract. In `curated_orders`, add a **Sensitive Data** Mask treatment for both `customer_id` and `customer_personal_email`. Step 04 checks both masks on the prepared Write output. Review the actual output again if you want to lower handling after treatment.
 

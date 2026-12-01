@@ -192,7 +192,7 @@ def test_widget_manual_edit_delete_import_test_publish_and_custom_levels(monkeyp
     c["requirement"].value = "Protect embargoed information"
     prompt = a["prompt"]()
     assert "Secret" in prompt and "schema" in prompt and "observed_values" not in prompt
-    with pytest.raises(ValueError, match="endpoint approval"):
+    with pytest.raises(ValueError, match="Enable AI authoring"):
         a["suggest"]()
     ai.assert_not_called()
     a["test"]()
@@ -335,11 +335,9 @@ def test_rulebook_defaults_actions_and_prompt_download_are_readable_and_do_not_c
     assert [button.description for button in c["authoring_actions"]] == [
         "Draft via AI", "Add Manually", "Download Prompt", "Import rule"]
     defaults = c["defaults"].value
-    assert "Defaults in use" in defaults and "Example rule to mimic — not active" in defaults
-    assert "0 rules, 0 category mappings, 0 combinations" in defaults
-    assert "58 teaching examples in 6 groups" in defaults
-    assert "Meaning unclear:</b> use at least Restricted" in defaults
-    assert "AI descriptions:</b> Not permitted" in defaults
+    assert "Default classifications" in defaults and "Example rule — not active" in defaults
+    assert "<b>Confidential</b>" in defaults and "classification guidance and examples" in defaults
+    assert not any(text in defaults for text in ("AI endpoint", "AI descriptions", "AI sample", "Assessment skill", "category mappings"))
     c["authoring_actions"][2].click()
     href = re.search(r'base64,([^\"]+)', c["prompt_download"].value)[1]
     text = base64.b64decode(href).decode("utf-8")
@@ -351,3 +349,45 @@ def test_rulebook_defaults_actions_and_prompt_download_are_readable_and_do_not_c
     assert c["requirement"].layout.display == "none" and c["imported"].layout.display != "none"
     ai.assert_not_called()
     assert c["publish"].disabled
+
+
+def test_rule_drafting_reuses_ai_parameters_and_usage_logs_without_policy_approval(monkeypatch):
+    """Explicit rule drafting shares the Contract AI settings and measured usage renderer."""
+    module = importlib.import_module("fabricops_kit.widgets.widget_sensitivity_settings")
+    governance = GovernanceConfig(ai_enrichment={"enabled": True})
+    monkeypatch.setattr(module, "resolve_fabric_context", lambda **_: ({}, "gov", {}))
+    monkeypatch.setattr(module, "resolve_sensitivity_policy", lambda *_, **__: (governance, {"source": "default"}))
+    monkeypatch.setattr(module, "read_governance_settings", lambda *_, **__: None)
+    monkeypatch.setattr(module, "get_spark_session", lambda **_: object())
+    monkeypatch.setattr(module.shared.WidgetStartup, "display", lambda *args: None)
+    publish = Mock()
+    monkeypatch.setattr(module, "publish_governance_settings", publish)
+    def draft(_policy, **request):
+        assert request["ai_config"]["model_deployment_name"] == "gpt-5.1"
+        assert request["ai_config"]["reasoning_effort"] == "low"
+        assert request["ai_config"]["verbosity"] == "high"
+        assert request["requirement"] == "Protect unpublished bids"
+        request["usage"].append({"operation": "sensitivity_rule_ai", "model": "gpt-5.1",
+            "statistics": [{"model": "gpt-5.1", "input_tokens": 100, "output_tokens": 20}]})
+        return json.dumps(rule())
+    ai = Mock(side_effect=draft)
+    monkeypatch.setattr(module, "suggest_sensitivity_rule", ai)
+    ui = module.widget_sensitivity_settings(profile_result=profile("opaque"),
+        ai_model="gpt-5.1", ai_reasoning_effort="low", ai_verbosity="high")
+    c = ui["controls"]
+    ai.assert_not_called()
+    assert not governance.sensitivity_assessment["ai_endpoint_approved"]
+    assert ui["ai_usage"] == [] and "No AI requests" in c["ai_usage"].value
+    c["requirement"].value = "Protect unpublished bids"
+    c["ai"].click()
+    assert len(ui["ai_usage"]) == 1 and not c["adopt"].disabled
+    assert "100" in c["ai_usage"].value and "Sensitivity rule draft" in c["ai_usage"].value
+    c["top_nav"].value = "Logs"
+    assert c["authoring_view"].layout.display == "none" and c["logs_view"].layout.display == ""
+    ai.side_effect = RuntimeError("private provider detail")
+    c["ai"].click()
+    assert "Try again or add the rule manually" in c["status"].value
+    assert "private provider detail" not in c["status"].value
+    assert ui["_ai_diagnostics"]["sensitivity_rule_ai"]
+    assert not c["ai"].disabled and c["adopt"].disabled and len(ui["ai_usage"]) == 1
+    publish.assert_not_called()

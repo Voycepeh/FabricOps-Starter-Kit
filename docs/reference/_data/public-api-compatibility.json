@@ -5543,7 +5543,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
           "signature_before": null
         }
       ],
@@ -10255,7 +10255,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -15115,7 +15115,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -17902,7 +17902,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
           "signature_before": null
         }
       ],
@@ -20677,7 +20677,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
           "signature_before": null
         }
       ],
@@ -23324,7 +23324,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
           "signature_before": null
         }
       ],
@@ -25971,7 +25971,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
           "signature_before": null
         }
       ],
@@ -28801,7 +28801,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
           "signature_before": null
         }
       ],
@@ -31699,7 +31699,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
           "signature_before": null
         }
       ],
@@ -34723,15 +34723,30 @@
     },
     {
       "baseline": "main",
-      "changes": [],
+      "changes": [
+        {
+          "change_type": "modified",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Optional parameter added: ai_model.",
+            "Optional parameter added: ai_reasoning_effort.",
+            "Optional parameter added: ai_verbosity."
+          ],
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
+        }
+      ],
       "summary": {
         "added": 0,
-        "modified": 0,
-        "nonbreaking": 0,
+        "modified": 1,
+        "nonbreaking": 1,
         "potentially_breaking": 0,
         "removed": 0,
         "review_required": 0,
-        "total": 0
+        "total": 1
       },
       "target": "working-tree"
     },
@@ -35280,7 +35295,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         }
       ],
       "summary": {
@@ -35792,7 +35807,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         },
         {
           "change_type": "added",
@@ -36368,7 +36383,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         },
         {
           "change_type": "added",
@@ -36694,7 +36709,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         }
       ],
       "summary": {
@@ -37008,7 +37023,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         }
       ],
       "summary": {
@@ -37282,7 +37297,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         }
       ],
       "summary": {
@@ -37556,7 +37571,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         }
       ],
       "summary": {
@@ -37672,7 +37687,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         }
       ],
       "summary": {
@@ -37728,7 +37743,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict"
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         }
       ],
       "summary": {
@@ -37744,15 +37759,30 @@
     },
     {
       "baseline": "working-tree",
-      "changes": [],
+      "changes": [
+        {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
+          "reasons": [
+            "Parameter removed: ai_model.",
+            "Parameter removed: ai_reasoning_effort.",
+            "Parameter removed: ai_verbosity."
+          ],
+          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
+          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
+        }
+      ],
       "summary": {
         "added": 0,
-        "modified": 0,
+        "modified": 1,
         "nonbreaking": 0,
-        "potentially_breaking": 0,
+        "potentially_breaking": 1,
         "removed": 0,
         "review_required": 0,
-        "total": 0
+        "total": 1
       },
       "target": "main"
     }
@@ -56657,11 +56687,35 @@
               "kind": "keyword_only",
               "name": "context",
               "required": false
+            },
+            {
+              "annotation": "str | None",
+              "default": "None",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "ai_model",
+              "required": false
+            },
+            {
+              "annotation": "str | None",
+              "default": "None",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "ai_reasoning_effort",
+              "required": false
+            },
+            {
+              "annotation": "str | None",
+              "default": "None",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "ai_verbosity",
+              "required": false
             }
           ],
           "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
           "return_annotation": "dict",
-          "signature": "widget_sensitivity_settings(*, profile_result = None, context = None) -> dict",
+          "signature": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
           "source_path": "src/fabricops_kit/widgets/widget_sensitivity_settings.py",
           "source_qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings"
         }
@@ -56672,7 +56726,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:5de984dadaa9258e93f59908b796ac697c2d5b723d1a8c4bfcd376ebdaf33880",
+      "source_digest": "sha256:7f5d78d1b9565d15ca55f5d176b56544421465424114717f91de388c25515c1c",
       "source_kind": "working_tree",
       "version": "working-tree"
     }
