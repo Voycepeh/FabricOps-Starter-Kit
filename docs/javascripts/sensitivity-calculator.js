@@ -29,10 +29,13 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function renderPolicyGuide(table, guide) {
+  function renderPolicyGuide(table, guide, levels) {
     const body = table.tBodies[0];
+    const classifications = new Set(levels);
     body.replaceChildren();
     for (const [decision, guidance] of guide) {
+      // The reference table lists classifications only, not separate review conditions.
+      if (!classifications.has(decision)) continue;
       const row = body.insertRow();
       const heading = element("th", decision);
       heading.scope = "row";
@@ -40,6 +43,25 @@
       row.insertCell().textContent = guidance;
     }
     table.hidden = false;
+  }
+
+  function columnEvidence(column) {
+    const source = {
+      approved: "Approved Data Contract",
+      inherited: "Verified upstream lineage",
+      deterministic: column.category ? `Business category: ${label(column.category)}` : "Configured rule",
+      inconclusive: "No supported classification yet",
+    }[column.assessment_method] ?? "Classification evidence unavailable";
+    const evidence = column.evidence ?? [];
+    const patterns = evidence.filter((code) => code.startsWith("pattern_match:"))
+      .map((code) => label(code.slice("pattern_match:".length)));
+    const reasons = [source];
+    if (patterns.length) reasons.push(`Value pattern: ${patterns.join(", ")}`);
+    if (column.guardrail_input_pii_type) reasons.push(`Contract PII: ${column.guardrail_input_pii_type}`);
+    if (column.category === "quasi_identifier") reasons.push("Indirect identification needs context");
+    const review = evidence.filter((code) => !code.startsWith("pattern_match:"));
+    if (review.length) reasons.push(`Review: ${review.map(label).join(", ")}`);
+    return reasons.join(" · ");
   }
 
   function assessmentSummary(assessment) {
@@ -56,7 +78,9 @@
         return detector === "nric_fin" ? "NRIC/FIN" : detector.replaceAll("_", " ");
       });
     const classified = assessment.is_personal_data ?? assessment.contains_personal_data;
-    const personalData = classified === true ? "PII indicated by category"
+    const explicitPII = columns.find((column) => column.guardrail_input_pii_type)?.guardrail_input_pii_type;
+    const personalData = explicitPII ? `Contract PII type: ${explicitPII}`
+      : classified === true ? "Personal data indicated by category"
       : patterns.length ? `Possible PII (${patterns.join(", ")})`
         : columns.length && columns.every(businessContact) ? "Business contact information"
           : classified === false ? "Category indicates non-personal data" : "PII status unknown";
@@ -112,7 +136,9 @@
     }
     destination.append(verdict);
     if (assessed && assessed !== handling) {
-      context.append(element("small", `Assessed as ${assessed}.`));
+      context.append(element("small", `Assessed as ${assessed}; handling is stricter pending review.`));
+    } else if (!assessed && handling) {
+      context.append(element("small", "Classification unresolved; handling is precautionary.");
     }
     context.append(element("small", personalData));
     if (reason) context.append(element("small", reason));
@@ -137,7 +163,7 @@
       const table = element("table");
       table.className = "sensitivity-calculator__table";
       const headings = table.createTHead().insertRow();
-      for (const title of ["Column", "Suggested handling"]) {
+      for (const title of ["Column", "Suggested handling", "Evidence / rule"]) {
         const head = element("th", title);
         head.scope = "col";
         headings.append(head);
@@ -149,6 +175,7 @@
         heading.scope = "row";
         row.append(heading);
         renderHandling(column, row.insertCell());
+        row.insertCell().textContent = columnEvidence(column);
       }
       const tableRegion = element("div");
       tableRegion.className = "sensitivity-calculator__results-table";
@@ -380,7 +407,7 @@
 
     function showDefaultPolicy(policy) {
       defaultPolicy = policy;
-      renderPolicyGuide(policyGuide, policy.policyGuide);
+      renderPolicyGuide(policyGuide, policy.policyGuide, policy.classificationLevels);
     }
 
     async function loadProfile({ upload, scenario }) {
