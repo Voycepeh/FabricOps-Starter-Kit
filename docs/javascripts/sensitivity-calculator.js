@@ -42,13 +42,13 @@
       row.append(heading);
       const cell = row.insertCell();
       cell.textContent = guidance;
-      const examples = {
+      const classificationExamples = {
         Unclassified: "Explicit authorised public release. No column-name hint alone grants this level.",
         Restricted: "Internal budgets, staff/student IDs, vendor bank accounts, work contacts, internal financial records. Header hints: internal_budget, staff_id, student_number, vendor_bank_account, work_email.",
         Confidential: "Personal identifiers, payroll, health, academic/admissions records, payment cards. Header hints: nric, passport_number, salary, exam_grade, medical_diagnosis, credit_card_number.",
       };
       const evidence = row.insertCell();
-      evidence.textContent = examples[decision] ?? "See your published Governance policy for the applicable category rules.";
+      evidence.textContent = classificationExamples[decision] ?? "See your published Governance policy for the applicable category rules.";
     }
     table.hidden = false;
   }
