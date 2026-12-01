@@ -227,7 +227,8 @@ def test_calculator_has_one_preview_and_no_svg_showcase():
 def test_guided_examples_are_distinct_lessons_not_the_full_regression_library():
     """Keep the public selector concise while retaining all 58 regression fixtures."""
     script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
-    guided = script.split("const examples = {", 1)[1].split("\n      };", 1)[0]
+    guided_source = script.split("fetch(scenariosURL).then(", 1)[1]
+    guided = guided_source.split("const examples = {", 1)[1].split("\n      };", 1)[0]
     choices = [line.split('"')[1] for line in guided.splitlines()
                if line.strip().startswith('["')]
     assert len(choices) == len(set(choices)) == 8
