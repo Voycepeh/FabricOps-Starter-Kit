@@ -1,0 +1,201 @@
+[
+  {
+    "id": "public-facilities",
+    "title": "Public facilities directory",
+    "description": "Published locations and opening hours, approved for public release.",
+    "csv": "facility_code,facility_name,opening_hours,access_notes\nF001,Central library,09:00–18:00,Public entrance on east side\nF002,Community hall,08:00–20:00,Step-free access\nF003,Visitor centre,10:00–17:00,Closed on public holidays\n",
+    "definitions": {
+      "facility_code": {
+        "description": "Public facility reference",
+        "category": "authorised_public_release"
+      },
+      "facility_name": {
+        "description": "Published facility name",
+        "category": "authorised_public_release"
+      },
+      "opening_hours": {
+        "description": "Published opening hours",
+        "category": "authorised_public_release"
+      },
+      "access_notes": {
+        "description": "Published visitor information",
+        "category": "authorised_public_release"
+      }
+    },
+    "sensitiveLinkage": null
+  },
+  {
+    "id": "office-budget",
+    "title": "Office supplies budget",
+    "description": "Internal departmental spending plans; no employee-level pay or personal records.",
+    "csv": "department,cost_centre,financial_year,planned_budget\nOperations,CC101,2027,18000\nFinance,CC102,2027,12000\nCustomer support,CC103,2027,9500\n",
+    "definitions": {
+      "department": {
+        "description": "Internal department name",
+        "category": "internal_programme_information"
+      },
+      "cost_centre": {
+        "description": "Internal accounting code",
+        "category": "internal_financial_record"
+      },
+      "financial_year": {
+        "description": "Budget year",
+        "category": "internal_financial_record"
+      },
+      "planned_budget": {
+        "description": "Planned departmental spending",
+        "category": "internal_budget"
+      }
+    },
+    "sensitiveLinkage": null
+  },
+  {
+    "id": "staff-directory",
+    "title": "Staff contact directory",
+    "description": "An internal business-contact directory. Work contacts are explicitly identified as business use.",
+    "csv": "staff_number,display_name,work_email,office_phone\nEMP001,Alex Example,alex@example.org,+1 202 555 0101\nEMP002,Morgan Sample,morgan@example.org,+1 202 555 0102\nEMP003,Sam Demo,sam@example.org,+1 202 555 0103\n",
+    "definitions": {
+      "staff_number": {
+        "description": "Internal staff reference",
+        "category": "institutional_identifier"
+      },
+      "display_name": {
+        "description": "Business directory display name",
+        "category": "business_contact"
+      },
+      "work_email": {
+        "description": "Work contact address",
+        "category": "business_contact"
+      },
+      "office_phone": {
+        "description": "Work contact number",
+        "category": "business_contact"
+      }
+    },
+    "sensitiveLinkage": false
+  },
+  {
+    "id": "employee-payroll",
+    "title": "Employee payroll",
+    "description": "Identifiable employee pay and bank-account records, linked within each row.",
+    "csv": "employee_number,employee_name,monthly_salary,bank_account\nEMP001,Alex Example,4200,DEMO-ACCOUNT-001\nEMP002,Morgan Sample,5100,DEMO-ACCOUNT-002\nEMP003,Sam Demo,4700,DEMO-ACCOUNT-003\n",
+    "definitions": {
+      "employee_number": {
+        "description": "Internal employee reference",
+        "category": "institutional_identifier"
+      },
+      "employee_name": {
+        "description": "Named employee in a payroll record",
+        "category": "personal_identifier"
+      },
+      "monthly_salary": {
+        "description": "Individual monthly pay",
+        "category": "payroll"
+      },
+      "bank_account": {
+        "description": "Employee bank account reference",
+        "category": "employee_bank_account"
+      }
+    },
+    "sensitiveLinkage": true
+  },
+  {
+    "id": "customer-orders",
+    "title": "Customer orders",
+    "description": "Order values alongside personal customer contact details and location information.",
+    "csv": "order_id,customer_email,shipping_postcode,order_total\nORD001,customer.one@example.org,10001,85.5\nORD002,customer.two@example.org,10002,120\nORD003,customer.three@example.org,10001,49.9\n",
+    "definitions": {
+      "order_id": {
+        "description": "Internal order reference",
+        "category": "internal_financial_record"
+      },
+      "customer_email": {
+        "description": "Personal customer contact address",
+        "category": "personal_contact"
+      },
+      "shipping_postcode": {
+        "description": "Customer delivery area",
+        "category": "quasi_identifier"
+      },
+      "order_total": {
+        "description": "Order value",
+        "category": "internal_financial_record"
+      }
+    },
+    "sensitiveLinkage": null
+  },
+  {
+    "id": "payment-transactions",
+    "title": "Payment transactions",
+    "description": "Transaction records with payment-reference values whose business meaning has not been confirmed.",
+    "csv": "transaction_id,processed_date,amount,payment_reference\nTX001,2027-01-05,85.5,4111111111111111\nTX002,2027-01-05,120,INVOICE-DEMO-002\nTX003,2027-01-06,49.9,INVOICE-DEMO-003\n",
+    "definitions": {
+      "transaction_id": {
+        "description": "Internal transaction reference",
+        "category": "internal_financial_record"
+      },
+      "processed_date": {
+        "description": "Processing date",
+        "category": "internal_financial_record"
+      },
+      "amount": {
+        "description": "Transaction amount",
+        "category": "internal_financial_record"
+      },
+      "payment_reference": {
+        "description": "Unverified reference field; includes a synthetic payment-card test value"
+      }
+    },
+    "sensitiveLinkage": null
+  },
+  {
+    "id": "wellbeing-survey",
+    "title": "Employee wellbeing survey",
+    "description": "Health-related survey responses with department and age-band information. Group sizes and reidentification risk are unverified.",
+    "csv": "response_id,department,age_band,health_notes\nRESP001,Operations,30–39,Requests ergonomic support\nRESP002,Finance,40–49,Reports recurring back pain\nRESP003,Operations,30–39,Requests wellbeing follow-up\n",
+    "definitions": {
+      "response_id": {
+        "description": "Internal response reference",
+        "category": "institutional_identifier"
+      },
+      "department": {
+        "description": "Respondent department",
+        "category": "quasi_identifier"
+      },
+      "age_band": {
+        "description": "Respondent age range",
+        "category": "quasi_identifier"
+      },
+      "health_notes": {
+        "description": "Individual health-related response",
+        "category": "health_record"
+      }
+    },
+    "sensitiveLinkage": null
+  },
+  {
+    "id": "warehouse-inventory",
+    "title": "Warehouse inventory",
+    "description": "Internal stock quantities and replenishment settings; no personal records.",
+    "csv": "sku,warehouse,quantity_on_hand,reorder_point\nSKU001,North,120,30\nSKU002,South,45,20\nSKU003,North,10,25\n",
+    "definitions": {
+      "sku": {
+        "description": "Internal product reference",
+        "category": "internal_programme_information"
+      },
+      "warehouse": {
+        "description": "Internal storage site",
+        "category": "internal_programme_information"
+      },
+      "quantity_on_hand": {
+        "description": "Current stock quantity",
+        "category": "internal_programme_information"
+      },
+      "reorder_point": {
+        "description": "Stock replenishment threshold",
+        "category": "internal_programme_information"
+      }
+    },
+    "sensitiveLinkage": null
+  }
+]

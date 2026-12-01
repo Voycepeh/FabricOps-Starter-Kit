@@ -36,77 +36,37 @@ def test_calculator_uses_seeded_policy_for_all_requests():
     assert _message(**request, policy='{"sensitivity_assessment":{"combinations":[]}}') == default
 
 
-def test_csv_profiles_rows_and_scans_values_beyond_the_first_five():
-    """Build deterministic statistics and apply the engine to rare value matches."""
-    rows = [f"{index},record-{index}," for index in range(1, 10)]
-    rows.append('10,"Synthetic note, contact person@example.org",2000-01-01')
-    csv_text = "\ufeffmonthly_salary,remarks,start_date\n" + "\n".join(rows)
-    loaded = _message(action="dataset", text=csv_text)
-    assert loaded["exampleRows"] == list(csv.reader(io.StringIO(csv_text.removeprefix("\ufeff"))))[1:11]
-    assert loaded["columns"] == [
-        {"column_name": "monthly_salary", "data_type": "long", "row_count": 10, "null_count": 0, "distinct_count": 10},
-        {"column_name": "remarks", "data_type": "string", "row_count": 10, "null_count": 0, "distinct_count": 10},
-        {"column_name": "start_date", "data_type": "date", "row_count": 10, "null_count": 9, "distinct_count": 1},
-    ]
-    definitions = loaded["definitions"]
-    assert definitions["monthly_salary"]["headerHint"] == "payroll"
-    assert definitions["remarks"]["headerHint"] is None
-    assert all("category" not in definition for definition in definitions.values())
-    result = _message(action="assess", profile=loaded["profile"], definitions=definitions)
-    assert result["classification"] is None
-    assert result["minimum_handling_classification"] == "Confidential"
-    assert result["scope"]["kind"] == "full_table"
-    assert result["columns"][0]["is_personal_data"] is None
+def test_standard_profile_does_not_add_a_full_value_detector_scan():
+    """A pattern between min/max values must not get hidden frequency evidence."""
+    loaded = _message(action="dataset", text="monthly_salary,remarks\n4200,000-clear\n5100,person@example.org\n4700,zzz-clear\n")
+    assert "frequency_profile" not in loaded["profile"]
+    assert loaded["definitions"] == {}
+    result = _message(action="assess", profile=loaded["profile"], definitions={})
+    assert result["suggested_classification"] == "Confidential"
     remarks = result["columns"][1]
-    assert remarks["evidence"] == ["pattern_match:email"]
     assert remarks["classification"] is None
-    assert remarks["minimum_handling_classification"] == "Confidential"
-    assert remarks["is_personal_data"] is None
+    assert remarks["minimum_handling_classification"] == "Restricted"
+    assert remarks["value_signals"] == []
     assert "person@example.org" not in json.dumps(result)
 
 
-@pytest.mark.parametrize(("header", "category"), [
-    ("hr_emp_base_sal_sgd", "payroll"),
-    ("hrEmployeeBaseSalarySgd", "payroll"),
-    ("AP_supplier_bank_acct_no", "vendor_bank_account"),
-    ("hr_emp_bank_acct_no", "employee_bank_account"),
-    ("EMP_NRIC_NO", "personal_identifier"),
-    ("StudentAssessmentScorePct", "academic_record"),
-    ("monthly_salary_budget", None),
-    ("employee_vendor_bank_account", None),
-    ("personal_work_email", None),
-    ("student_id_format", None),
-    ("c_014", None),
+@pytest.mark.parametrize("header,handling", [
+    ("monthly_salary", "Confidential"), ("work_email", "Restricted"), ("c_014", "Restricted"),
 ])
-def test_header_hints_handle_variants_and_leave_ambiguity_open(header, category):
-    """Suggest recognisable terms without assigning any column category."""
+def test_uploaded_names_use_only_the_shared_rulebook(header, handling):
+    """Do not keep a separate calculator-only header/category inference path."""
     loaded = _message(action="dataset", text=f"{header}\n100\n")
-    assert loaded["definitions"][header]["headerHint"] == category
-    assert "category" not in loaded["definitions"][header]
-
-
-def test_value_evidence_drives_handling_independently_of_header_hints():
-    """Preserve the PII signal for an opaque header and a business-contact hint."""
-    loaded = _message(action="dataset", text="workEmailAddress,c_014\nperson@example.org,person@example.org\n")
-    definitions = loaded["definitions"]
-    request = {"action": "assess", "profile": loaded["profile"], "definitions": definitions}
-    result = _message(**request)
-    assert definitions["workEmailAddress"]["headerHint"] == "business_contact"
-    for column in result["columns"]:
-        assert column["classification"] is None
-        assert column["minimum_handling_classification"] == "Confidential"
-        assert column["evidence"] == ["pattern_match:email"]
-    definitions["workEmailAddress"]["category"] = "business_contact"
-    confirmed = _message(**request)
-    assert confirmed["columns"][0]["minimum_handling_classification"] == "Restricted"
-    assert confirmed["columns"][1]["minimum_handling_classification"] == "Confidential"
+    result = _message(action="assess", profile=loaded["profile"], definitions={})
+    assert result["columns"][0]["category"] is None
+    assert result["classification"] is None
+    assert result["suggested_classification"] == handling
 
 
 def test_csv_profiling_preserves_identifier_strings_and_mixed_numeric_types():
     """Count distinct input values without coercing leading zeroes."""
     loaded = _message(action="dataset", text="account,balance,empty\n001,50, \n001,12.50,\n002,-8,\n")
-    assert [row["data_type"] for row in loaded["columns"]] == ["string", "decimal", "unknown"]
-    assert [row["distinct_count"] for row in loaded["columns"]] == [2, 3, 0]
+    assert [row["data_type"] for row in loaded["columns"]] == ["string", "double", "string"]
+    assert [row["distinct_count"] for row in loaded["columns"]] == [2, 3, 1]
 
 
 @pytest.mark.parametrize(("text", "match"), [
@@ -200,16 +160,37 @@ def test_calculator_has_one_preview_and_no_svg_showcase():
     assert "showcaseButtons" not in script
 
 
-def test_guided_examples_are_distinct_lessons_not_the_full_regression_library():
-    """Keep the public selector concise while retaining all 58 regression fixtures."""
-    script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
-    guided_source = script.split("fetch(scenariosURL).then(", 1)[1]
-    guided = guided_source.split("const examples = {", 1)[1].split("\n      };", 1)[0]
-    choices = [line.split('"')[1] for line in guided.splitlines()
-               if line.strip().startswith('["')]
-    assert len(choices) == len(set(choices)) == 8
-    assert set(choices) <= {case["id"] for case in SCENARIOS}
-    assert len(SCENARIOS) == 58
+DATASETS = json.loads((ASSETS / "sensitivity-datasets.json").read_text())
+DATASET_EXPECTATIONS = {
+    "public-facilities": ("Unclassified", "Unclassified"),
+    "office-budget": ("Restricted", "Restricted"),
+    "staff-directory": ("Restricted", "Restricted"),
+    "employee-payroll": ("Confidential", "Confidential"),
+    "customer-orders": ("Confidential", "Confidential"),
+    "payment-transactions": ("Restricted", "Confidential"),
+    "wellbeing-survey": ("Confidential", "Confidential"),
+    "warehouse-inventory": ("Restricted", "Restricted"),
+}
+
+
+@pytest.mark.parametrize("dataset", DATASETS, ids=lambda dataset: dataset["id"])
+def test_named_datasets_show_complete_rows_column_classifications_and_overall_reasons(dataset):
+    """Use realistic datasets with stated meanings and genuine engine results."""
+    loaded = _message(action="sample", text=dataset["csv"])
+    result = _message(action="assess", profile=loaded["profile"], definitions=dataset["definitions"],
+                      sensitiveLinkage=dataset["sensitiveLinkage"])
+    rows = list(csv.reader(io.StringIO(dataset["csv"])))
+    assert len(rows[0]) >= 4 and len(rows) >= 4
+    assert loaded["exampleRows"] == rows[1:]
+    assert set(dataset["definitions"]) == set(rows[0])
+    assert {column["column_name"] for column in result["columns"]} == set(rows[0])
+    for column in result["columns"]:
+        assert dataset["definitions"][column["column_name"]]["description"]
+        assert column["suggested_classification"] and column["rationale"]
+    assert (result["classification"], result["suggested_classification"]) == DATASET_EXPECTATIONS[dataset["id"]]
+    assert result["suggestion_reasons"]
+    assert {item["id"] for item in DATASETS} == set(DATASET_EXPECTATIONS)
+    assert len(SCENARIOS) == 58  # Retained engine regression cases are not the dataset picker.
 
 
 def test_calculator_points_to_contract_review_without_a_refinement_workflow():
@@ -222,8 +203,8 @@ def test_calculator_points_to_contract_review_without_a_refinement_workflow():
         assert removed not in page and removed not in script
 
 
-def test_policy_guide_examples_follow_configured_levels(monkeypatch):
-    """Generate examples for arbitrary labels instead of a three-label browser map."""
+def test_policy_guide_defaults_follow_configured_levels(monkeypatch):
+    """Show complete defaults for arbitrary configured classification labels."""
     from docs._tools import sensitivity_calculator as calculator
     custom = GovernanceConfig().with_classification_levels({**GovernanceConfig().classification_levels,
         "Secret": "Additional organizational controls"})
@@ -232,19 +213,75 @@ def test_policy_guide_examples_follow_configured_levels(monkeypatch):
         "explanation": "Review the embargo before release."}, requirement="Protect embargoed material")
     monkeypatch.setattr(calculator, "DEFAULT", custom)
     payload = calculator.default_policy_payload()
-    assert list(payload["ruleExamples"]) == list(custom.classification_levels)
-    assert payload["ruleExamples"]["Secret"] == ["Name contains token: embargo"]
+    assert list(payload["defaultRules"]) == list(custom.classification_levels)
+    assert payload["defaultRules"]["Secret"]["rules"][-1]["terms"] == ["embargo"]
+    assert payload["defaultRules"]["Secret"]["categories"] == []
 
 
-# Keep the public example UI aligned with the authoritative Data Contract review flow.
+def test_policy_guide_includes_every_default_rule_category_and_combination():
+    """Do not truncate categories or omit value/dataset/legacy protections."""
+    from docs._tools.sensitivity_calculator import default_policy_payload
+    policy = GovernanceConfig().sensitivity_assessment
+    groups = default_policy_payload()["defaultRules"].values()
+    assert [rule for group in groups for rule in group["rules"]] == sorted(
+        policy["rules"], key=lambda rule: list(GovernanceConfig().classification_levels).index(rule["suggested_classification"]))
+    assert {category for group in groups for category in group["categories"]} == set(policy["categories"])
+    assert [rule for group in groups for rule in group["combinations"]] == policy["combinations"]
+    assert {floor for group in groups for floor in group["handlingFloors"]} == {
+        "Missing or ambiguous evidence", "Possible sensitive findings"}
+
+
+@pytest.mark.parametrize("dataset", DATASETS, ids=lambda dataset: dataset["id"])
+def test_calculator_display_matches_actual_profile_table(dataset, spark_session, monkeypatch):
+    """Compare canonical profile_table rows, classifications and summary formatting."""
+    import importlib
+    from datetime import date
+    from pyspark.sql import types as T
+    from fabricops_kit import profile_table
+    from fabricops_kit.pipeline import shared
+    from fabricops_kit.data_contract.shared import assess_sensitivity_profile
+    from types import SimpleNamespace
+    loaded = _message(action="sample", text=dataset["csv"])
+    browser = _message(action="assess", profile=loaded["profile"], definitions=dataset["definitions"],
+                       sensitiveLinkage=dataset["sensitiveLinkage"])
+    converters = {"bigint": int, "double": float, "date": date.fromisoformat,
+                  "boolean": lambda value: value.lower() == "true", "string": str}
+    types = {"bigint": T.LongType(), "double": T.DoubleType(), "date": T.DateType(),
+             "boolean": T.BooleanType(), "string": T.StringType()}
+    columns = loaded["columns"]
+    records = list(csv.reader(io.StringIO(dataset["csv"])))[1:]
+    values = [tuple(converters[column["data_type"]](value) if value != "" else None
+                    for column, value in zip(columns, row, strict=True)) for row in records]
+    frame = spark_session.createDataFrame(values, T.StructType([
+        T.StructField(column["column_name"], types[column["data_type"]], True) for column in columns]))
+    module = importlib.import_module("fabricops_kit.pipeline.profile_table")
+    displayed = []
+    monkeypatch.setattr(module, "display_profile_presentations", lambda presentations: displayed.extend(presentations))
+    monkeypatch.setattr(module, "display_sensitivity_assessment", lambda assessment: None)
+    actual = profile_table(dataframe=frame, assess_sensitivity=True, verbose=False,
+        sensitivity_options={"column_definitions": dataset["definitions"], "sensitive_linkage": dataset["sensitiveLinkage"]},
+        context={"config": SimpleNamespace(governance_config=GovernanceConfig()), "scope_workspace_id": "docs"})
+    assert actual["frequency_profile"] is None
+    assert browser["profile_presentation"]["headers"] == displayed[0]["headers"]
+    assert browser["profile_presentation"]["rows"] == [list(row) for row in displayed[0]["rows"]]
+    # A supplied DataFrame has unverified whole-table coverage; the browser knows the complete CSV.
+    # Compare the same explicit complete-input scope for the overall assessment.
+    full = assess_sensitivity_profile({"profile": actual["profile"], "profile_scope": "full_table"},
+        column_definitions=dataset["definitions"], sensitive_linkage=dataset["sensitiveLinkage"])
+    assert browser["suggested_classification"] == full["suggested_classification"]
+    assert browser["classification"] == full["classification"]
+    assert browser["sensitivity_presentation_html"] == shared.sensitivity_presentation(full)
+
+
 def test_calculator_readability_separates_assessed_from_handling():
-    """Keep provisional classifications distinct from protective handling."""
+    """Preserve the distinction using the actual shared profiling renderer."""
+    from fabricops_kit.pipeline.shared import sensitivity_presentation
     page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
-    script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
     styles = (ASSETS.parent / "stylesheets" / "sensitivity-calculator.css").read_text()
-    assert page.index("data-results hidden") < page.index("data-sample-data hidden")
+    assert page.index("data-sample-data hidden") < page.index("data-handling-summary hidden") < page.index("data-results hidden")
     assert page.index("sensitivity-calculator__try") < page.index("sensitivity-calculator__how")
-    assert "Recommended handling" in script
-    assert "Assessed classification:" in script
-    assert "Why it was flagged" in script
+    rendered = sensitivity_presentation({"classification": "Restricted", "suggested_classification": "Confidential",
+        "minimum_handling_classification": "Confidential", "columns": [], "human_review_required": True})
+    assert "Assessed classification" in rendered and "Restricted" in rendered
+    assert "Minimum handling" in rendered and "Confidential" in rendered
     assert ".sensitivity-calculator__policy-scroll" in styles

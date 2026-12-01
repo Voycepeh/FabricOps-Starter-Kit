@@ -7930,7 +7930,7 @@ def annotate_profile_sensitivity(presentations, assessment):
         presentation["rows"] = rows
 
 
-def _sensitivity_presentation(assessment):
+def sensitivity_presentation(assessment):
     """Render the dataset outcome and its reasons ahead of the combined profile table."""
     from html import escape
 
@@ -7948,6 +7948,7 @@ def _sensitivity_presentation(assessment):
         coverage += " (retained snapshot; not current table state)"
     review = "Review required" if assessment.get("human_review_required") else "No review flags"
     fields = [
+        ("Assessed classification", assessment.get("classification") or "Unresolved"),
         ("Approved classification", assessment.get("approved_classification") or "Not assigned"),
         ("Minimum handling", assessment.get("minimum_handling_classification")),
         ("Coverage", coverage),
@@ -7983,13 +7984,34 @@ def display_sensitivity_assessment(assessment):
     try:
         from IPython import display as ip
 
-        ip.display(ip.HTML(_sensitivity_presentation(assessment)))
+        ip.display(ip.HTML(sensitivity_presentation(assessment)))
     except Exception:
         print("Data Sensitivity Assessment · "
               f"Suggested classification: {assessment.get('suggested_classification') or assessment.get('classification') or 'Unresolved'} · "
               f"Minimum handling: {assessment.get('minimum_handling_classification') or 'Unresolved'} · "
               f"Review required: {assessment.get('human_review_required')}")
         print('Formatted display unavailable. Full findings are in result["sensitivity_assessment"].')
+
+
+def build_profile_presentation_rows(rows, *, title):
+    """Format detached canonical aggregate rows for notebook or browser display.
+
+    The same headers, cell formatting and presentation limits apply to both.
+    This helper performs no Spark action and reads no source or Metadata data.
+    """
+    selected = list(rows)[:_PREVIEW_COLUMNS]
+    names, formatted = [], []
+    for row in selected:
+        names.append(row.get("_column_name", row.get("COLUMN_NAME", row.get("column_name"))))
+        cells = []
+        for raw, persisted, _label, kind in _METRICS:
+            value = row.get(raw, row.get(persisted))
+            if value is not None and kind == "text":
+                value = str(value)[:_CELL_CHARACTERS]
+            cells.append(_format_value(value, kind))
+        formatted.append(tuple(cells))
+    return {"title": title, "headers": [item[2] for item in _METRICS], "rows": formatted,
+            "column_names": names}
 
 
 def capture_profile_presentation(profile, *, scope, dry_run=False, table=None):
@@ -8010,13 +8032,11 @@ def capture_profile_presentation(profile, *, scope, dry_run=False, table=None):
             expression = F.col(name)
             if kind == "text":
                 expression = F.substring(expression.cast("string"), 1, _CELL_CHARACTERS)
-            selected.append(expression.alias(label))
+            selected.append(expression.alias(raw))
         # Keep exact column identifiers for joining assessment labels after the
         # bounded preview is detached. Displayed names remain text-bounded.
         name = "COLUMN_NAME" if "COLUMN_NAME" in columns else "column_name"
         rows = profile.select(*selected, F.col(name).alias("_column_name")).limit(_PREVIEW_COLUMNS + 1).collect()
-        formatted = [tuple(_format_value(row[label], kind) for _, _, label, kind in _METRICS)
-                     for row in rows[:_PREVIEW_COLUMNS]]
         if scope["profile_scope"] == "bounded_selection":
             coverage = f"Bounded selection (at most {scope['profiling_max_rows']:,} rows); not the entire table"
         elif scope["profile_scope"] == "full_table":
@@ -8031,9 +8051,8 @@ def capture_profile_presentation(profile, *, scope, dry_run=False, table=None):
         if len(rows) > _PREVIEW_COLUMNS:
             title += f" · First {_PREVIEW_COLUMNS} columns shown (presentation limit only)"
         title += f" · Text cells limited to {_CELL_CHARACTERS} characters"
-        return {"title": title, "headers": [item[2] for item in _METRICS], "rows": formatted,
-                "column_names": [row["_column_name"] for row in rows[:_PREVIEW_COLUMNS]],
-                "spark_session": profile.sparkSession}
+        presentation = build_profile_presentation_rows([row.asDict() for row in rows], title=title)
+        return {**presentation, "spark_session": profile.sparkSession}
     except Exception:
         return None
 

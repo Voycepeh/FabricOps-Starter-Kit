@@ -165,7 +165,7 @@ def test_historical_reuse_is_explicitly_scoped_to_the_old_snapshot(assessment_ru
     assert "historical_profile" in assessment["limitations"]
     assert assessment["human_review_required"] is True
     assert historical["sensitivity_assessment_provenance"]["eligible_for_reuse"] is False
-    assert "retained snapshot; not current table state" in shared._sensitivity_presentation(assessment)
+    assert "retained snapshot; not current table state" in shared.sensitivity_presentation(assessment)
 
 
 def test_advisory_failure_does_not_fail_a_successful_profile(assessment_runtime):
