@@ -79,7 +79,7 @@ FabricOps has **three classifications**. Try its rules on your own CSV or one of
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
 
-**How to read the result:** The *classification* is what the available evidence supports. *Minimum handling* may be stricter when sensitive data is suspected or the classification is unresolved. Column-name hints alone do not establish a business category.
+**How to read the result:** The calculator recommends the most protective classification supported by its rules. **Human review required** means that business meaning, linkage or evidence coverage remains uncertain. The Data Steward still approves the final Data Contract.
 
 <details class="sensitivity-calculator__methodology" markdown="1">
 <summary>How the rules work in FabricOps</summary>
