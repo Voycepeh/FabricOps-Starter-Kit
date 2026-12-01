@@ -29,7 +29,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function renderPolicyGuide(table, guide, levels) {
+  function renderPolicyGuide(table, guide, levels, ruleExamples = {}) {
     const body = table.tBodies[0];
     const classifications = new Set(levels);
     body.replaceChildren();
@@ -42,16 +42,9 @@
       row.append(heading);
       const cell = row.insertCell();
       cell.textContent = guidance;
-      const levelExamples = {
-        Unclassified: "Authorised public information",
-        Restricted: "Internal budgets, work contacts, staff IDs",
-        Confidential: "Payroll, personal identifiers, medical or academic records",
-      };
-      if (levelExamples[decision]) {
-        const example = element("small", `Typical categories: ${levelExamples[decision]}`);
-        example.className = "sensitivity-calculator__policy-example";
-        cell.append(example);
-      }
+      const evidence = row.insertCell();
+      evidence.textContent = (ruleExamples[decision] ?? []).join("; ") ||
+        "See the configured Governance rulebook for this level.";
     }
     table.hidden = false;
   }
@@ -61,8 +54,6 @@
       approved: "Approved Data Contract",
       inherited: "Verified upstream lineage",
       deterministic: column.category ? `Business category: ${label(column.category)}` : "Configured rule",
-      corroborated_name_pattern: "Column name corroborated by value pattern",
-      deterministic_pattern: "Validated sensitive value pattern",
       inconclusive: "Business meaning not yet established",
     }[column.assessment_method] ?? "Classification evidence unavailable";
     const evidence = column.evidence ?? [];
@@ -70,6 +61,7 @@
       .map((code) => label(code.slice("pattern_match:".length)));
     const reasons = [source];
     if (patterns.length) reasons.push(`Value pattern: ${patterns.join(", ")}`);
+    for (const rule of column.rule_findings ?? []) reasons.push(`${rule.name}: ${rule.explanation}`);
     if (column.guardrail_input_pii_type) reasons.push(`Contract PII: ${column.guardrail_input_pii_type}`);
     if (column.category === "quasi_identifier") reasons.push("Indirect identification needs context");
     const review = evidence.filter((code) => !code.startsWith("pattern_match:"));
@@ -83,9 +75,7 @@
       assessment.minimum_handling_classification ?? assessed;
     const columns = assessment.columns ?? [assessment];
     const businessContact = (column) => (
-      column.category === "business_contact" ||
-      (column.header_category_hint === "business_contact" &&
-       column.assessment_method === "corroborated_name_pattern")
+      column.category === "business_contact"
     ) && column.is_personal_data === false && column.evidence.every((code) =>
         !code.startsWith("pattern_match:") || ["pattern_match:email", "pattern_match:phone"].includes(code));
     const evidence = columns.filter((column) => !businessContact(column)).flatMap((column) => column.evidence);
@@ -116,7 +106,7 @@
       } else if (findings.includes("identifiable_sensitive_information")) {
         reason = "The linked fields can identify people in sensitive information.";
       } else if (!assessed) {
-        reason = "Confirm the business use and choose the appropriate category.";
+        reason = "Confirm the business meaning and review the suggested handling.";
       }
     }
     return { handling, assessed, personalData, review, reason };
@@ -157,7 +147,7 @@
     else if (review) context.append(element("small", "Human review required to resolve incomplete evidence."));
   }
 
-  function renderResults(result, summary, container) {
+  function renderResults(result, summary, container, reviewedColumns = []) {
     const title = result.scope.column_only ? "Suggested column classification" : "Suggested dataset classification";
     const recommendation = element("div");
     recommendation.append(element("h4", title));
@@ -191,7 +181,11 @@
         heading.scope = "row";
         row.append(heading);
         renderHandling(column, row.insertCell());
-        row.insertCell().textContent = columnEvidence(column);
+        const detail = row.insertCell();
+        const hint = reviewedColumns.find((item) => item.name === column.column_name && item.autoSuggested);
+        detail.textContent = hint
+          ? `Provisional column-name hint: ${label(hint.headerHint)} · ${columnEvidence(column)}`
+          : columnEvidence(column);
       }
       const tableRegion = element("div");
       tableRegion.className = "sensitivity-calculator__results-table";
@@ -202,7 +196,13 @@
       container.append(element("h4", "Column results"), tableRegion);
     }
 
+    const risk = !result.scope.column_only && result.dataset_risk;
     const reasons = [
+      ...(risk ? ["Dataset disclosure risk: " + [
+        `identifiability ${label(risk.identifiability)}`,
+        `sensitive inference ${label(risk.sensitive_inference)}`,
+        `group-size evidence ${label(risk.group_size_evidence)}`,
+      ].join("; ")] : []),
       ...result.dataset_findings.map((finding) => {
         if (finding.code === "conflicting_combination_rules") {
           return "Rules disagree: " + finding.rules.map((rule) => {
@@ -211,7 +211,8 @@
           }).join(" / ");
         }
         const categories = finding.categories?.map(label).join(" + ");
-        return categories ? `${label(finding.code)} (${categories})` : label(finding.code);
+        const explanation = finding.rationale || label(finding.code);
+        return categories ? `${explanation} (${categories})` : explanation;
       }),
       ...result.limitations.map(label),
       ...result.columns.flatMap((column) => column.evidence.map(
@@ -337,9 +338,16 @@
         .map((key) => [key, label(key)])
         .sort((left, right) => left[1].localeCompare(right[1]));
       for (const column of columns) {
-        syncOptions(column.category, categories, "Choose a category", column.category.value || column.initial);
-        column.suggestion.hidden = !column.headerHint ||
-          !defaultPolicy.categoryCodes.includes(column.headerHint);
+        const suggested = column.headerHint && defaultPolicy.categoryCodes.includes(column.headerHint)
+          ? column.headerHint : "";
+        const selected = column.initial || "";
+        syncOptions(column.category, categories, "Business meaning unknown", selected);
+        column.autoSuggested = !column.initial && Boolean(suggested);
+        column.suggestion.textContent = column.autoSuggested
+          ? `Suggested category: ${label(suggested)} (column-name hint, verify business meaning).`
+          : column.initial ? `Business category supplied: ${label(column.initial)}.`
+            : "No reliable category hint. Classification may remain unresolved.";
+        column.suggestion.hidden = false;
         column.initial = "";
       }
       syncOptions(target, defaultPolicy.classificationLevels.map((level) => [level, level]),
@@ -366,31 +374,39 @@
         const initial = Object.hasOwn(definitions, name) ? definitions[name] : {};
         description.value = initial.description ?? "";
         const category = element("select");
-        for (const [title, control] of [["Description", description], ["Business category", category]]) {
+        const summary = element("div", "Assessment pending");
+        summary.className = "sensitivity-calculator__column-assessment";
+        row.append(summary);
+        const advanced = element("details");
+        advanced.className = "sensitivity-calculator__category-advanced";
+        advanced.append(element("summary", "Advanced: change business category"));
+        for (const [title, control] of [["Description (optional)", description], ["Business category", category]]) {
           const wrapper = element("label", title);
           wrapper.append(control);
-          row.append(wrapper);
+          advanced.append(wrapper);
         }
+        row.append(advanced);
         const counts = [];
         if (row_count != null) counts.push(`${row_count} rows`);
         if (null_count != null) counts.push(`${null_count} blank`);
         if (distinct_count != null) counts.push(`${distinct_count} distinct`);
         const hint = initial.headerHint;
-        const suggestion = element("small", hint
-          ? `Header suggests ${label(hint)}. Select it if it matches the business use.` : "");
+        const suggestion = element("small");
         suggestion.className = "sensitivity-calculator__column-detail";
-        const column = { name, row, description, category, suggestion, headerHint: hint,
-          suggestedDescription: suggestDescriptions ? description.value.trim() : null, initial: initial.category ?? "" };
+        const column = { name, row, description, category, suggestion, summary, headerHint: hint,
+          suggestedDescription: suggestDescriptions ? description.value.trim() : null, initial: initial.category ?? "",
+          autoSuggested: false };
         category.addEventListener("change", () => {
-          column.headerHint = null;
-          suggestion.hidden = true;
+          column.autoSuggested = false;
+          suggestion.textContent = category.value ? `Category selected: ${label(category.value)}.`
+            : "Business meaning unknown. Classification may remain unresolved.";
         });
         if (counts.length) {
           const stats = element("small", counts.join(" · "));
           stats.className = "sensitivity-calculator__column-detail";
           row.append(stats);
         }
-        row.append(suggestion);
+        row.insertBefore(suggestion, advanced);
         return column;
       });
       fields.replaceChildren(...columns.map(({ row }) => row));
@@ -406,7 +422,21 @@
         action: "assess", profile, definitions, target: target.value || null,
         sensitiveLinkage: linkage.value ? linkage.value === "yes" : null,
       });
-      renderResults(result, summary, results);
+      renderResults(result, summary, results, columns);
+      for (const column of columns) {
+        const finding = result.columns?.find((item) => item.column_name === column.name);
+        if (!finding) continue;
+        const handling = finding.minimum_handling_classification || "Review";
+        const proposed = finding.suggested_classification || handling;
+        const assessed = finding.classification || "Unresolved";
+        const source = finding.assessment_method === "approved" ? "approved Data Contract"
+          : finding.assessment_method === "inherited" ? "verified lineage"
+            : column.autoSuggested ? "provisional name hint and deterministic rules"
+              : column.category.value ? "supplied business category"
+                : "available value patterns and profile evidence";
+        const caution = finding.human_review_required ? " · Human review required" : "";
+        column.summary.textContent = `Suggested classification: ${proposed} · Assessed: ${assessed} · Handling: ${handling} · Based on ${source}${caution}.`;
+      }
       status.textContent = `Assessment ready for ${profileName.textContent}.`;
       status.classList.add("sensitivity-calculator__sr-only");
       return true;
@@ -419,7 +449,7 @@
 
     function showDefaultPolicy(policy) {
       defaultPolicy = policy;
-      renderPolicyGuide(policyGuide, policy.policyGuide, policy.classificationLevels);
+      renderPolicyGuide(policyGuide, policy.policyGuide, policy.classificationLevels, policy.ruleExamples);
     }
 
     async function loadProfile({ upload, scenario }) {
@@ -531,8 +561,8 @@
           column.suggestedDescription = null;
           if (definition.category) {
             column.category.value = definition.category;
-            column.headerHint = null;
-            column.suggestion.hidden = true;
+            column.autoSuggested = false;
+            column.suggestion.textContent = `Category supplied by data dictionary: ${label(definition.category)}.`;
           }
         }
         await assess();

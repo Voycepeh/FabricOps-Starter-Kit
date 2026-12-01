@@ -4,20 +4,26 @@ FabricOps starts with **three ordered classification levels**, which Governance 
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
   <h2 id="sensitivity-policy-guide">Default classification levels</h2>
-  <table class="sensitivity-calculator__table" aria-labelledby="sensitivity-policy-guide" data-policy-guide hidden>
-    <thead><tr><th scope="col">Classification</th><th scope="col">Meaning</th></tr></thead>
-    <tbody></tbody>
+  <table class="sensitivity-calculator__table" aria-labelledby="sensitivity-policy-guide" data-policy-guide>
+    <thead><tr><th scope="col">Classification</th><th scope="col">Meaning</th><th scope="col">Default rule examples</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Unclassified</th><td>Approved for general or public release with minimal disclosure impact.</td><td>Explicit authorised public release; no column name alone grants public classification.</td></tr>
+      <tr><th scope="row">Restricted</th><td>For authorised internal use, including uncertain classifications.</td><td>Name hints: <code>internal_budget</code>, <code>work_email</code>. Retained categories such as internal budget or business contact apply only when supplied explicitly. Positive sensitive value evidence can raise handling.</td></tr>
+      <tr><th scope="row">Confidential</th><td>Sensitive or critical personal, proprietary or high-impact information.</td><td>Salary/payroll tokens, personal-contact names and health-information tokens suggest protective handling. Email, phone, validated payment-card and NRIC/FIN value patterns remain provisional findings.</td></tr>
+    </tbody>
   </table>
+  <p><small>Header patterns are hints, not automatic classification. The CSV calculator also tests value patterns (email, phone, validated payment cards and NRIC/FIN by default). Standard Read/Write uses existing profile evidence without an extra source scan. When evidence is insufficient, classification remains unresolved with at least Restricted handling; suspected sensitive evidence can require Confidential handling.</small></p>
   <section aria-labelledby="sensitivity-how-it-works">
     <h2 id="sensitivity-how-it-works">How FabricOps classifies data</h2>
     <ol>
-      <li><strong>Rules first.</strong> <code>profile_table(assess_sensitivity=True)</code> and <code>orchestrate_read()/write()</code> evaluate available metadata and profile evidence against published Governance rules, or FabricOps defaults.</li>
-      <li><strong>Optional AI in 01 Governance.</strong> In the Data Contract widget, the reviewer may enable AI assistance and click <strong>Assess sensitivity</strong>. The approved AI endpoint examines bounded metadata and rule findings to flag potential gaps. Normal Read/Write never invokes AI; sending raw example values is not part of the current widget flow.</li>
-      <li><strong>Human approval.</strong> FabricOps suggests a classification and shows why. Clear results can be reviewed quickly; incomplete or conflicting evidence is flagged for closer review. The Data Steward approves the Data Contract.</li>
+      <li><strong>Deterministic rules first.</strong> <code>profile_table(assess_sensitivity=True)</code> and <code>orchestrate_read()/write()</code> evaluate available metadata and profiling evidence against your Governance rules or FabricOps defaults.</li>
+      <li><strong>Optional AI assessment.</strong> In the Data Contract widget, reviewers can enable AI assistance and click <strong>Assess sensitivity</strong>. AI examines bounded metadata and deterministic rule findings to identify potential gaps or missed sensitivities. Normal Read/Write does not invoke AI.</li>
+      <li><strong>Human approval.</strong> FabricOps suggests a classification and explains why. Clear results can be reviewed quickly, while incomplete or conflicting evidence is flagged for closer review. The Data Steward approves the final classification in the Data Contract.</li>
     </ol>
     <p><small>Review flags indicate uncertainty; they are not numerical confidence scores or automatic approvals.</small></p>
   </section>
-  <h2>Try an assessment</h2>
+  <section class="sensitivity-calculator__try" aria-labelledby="sensitivity-try-title">
+  <h2 id="sensitivity-try-title">Try an assessment</h2>
   <p>Upload your CSV or choose a seeded demo. The result and data preview appear below.</p>
   <form>
     <div class="sensitivity-calculator__source-options">
@@ -55,10 +61,10 @@ FabricOps starts with **three ordered classification levels**, which Governance 
         </section>
         <div data-results hidden></div>
       </div>
-      <button type="button" class="md-button sensitivity-calculator__refine" aria-expanded="false" aria-controls="sensitivity-editor" data-refine>Review or adjust categories</button>
+      <button type="button" class="md-button sensitivity-calculator__refine" aria-expanded="false" aria-controls="sensitivity-editor" data-refine>Review classification</button>
       <section class="sensitivity-calculator__editor" id="sensitivity-editor" aria-labelledby="sensitivity-editor-title" data-editor hidden>
         <h4 id="sensitivity-editor-title" tabindex="-1">Refine assessment</h4>
-        <p>Edit column descriptions and categories, or supply your own data dictionary.</p>
+        <p>Review the suggested classifications and their reasons. Column-name categories are provisional hints, not approved classifications. Open Advanced on a column to change its business category or description.</p>
         <label for="sensitivity-dictionary-file">Upload a data dictionary (optional)
           <input id="sensitivity-dictionary-file" type="file" accept=".csv,.json" aria-describedby="sensitivity-dictionary-help" data-dictionary-file>
         </label>
@@ -85,6 +91,7 @@ FabricOps starts with **three ordered classification levels**, which Governance 
       </section>
     </section>
   </form>
+  </section>
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
 
@@ -94,7 +101,7 @@ FabricOps starts with **three ordered classification levels**, which Governance 
 <summary>How the rules work in FabricOps</summary>
 
 
-Under **Review or adjust categories**, optionally supply business definitions using a data dictionary or edit categories directly. The **Download review brief** button shares unresolved findings without column names or values.
+Under **Review classification**, review suggested classifications and their evidence. Recognised column names display provisional hints without selecting a business category. The shared deterministic rulebook supplies conservative handling suggestions. Use **Advanced: change business category** or a data dictionary only to supply reviewed business meaning. The **Download review brief** button shares unresolved findings without column names or values.
 
 ### How FabricOps classifies data
 
