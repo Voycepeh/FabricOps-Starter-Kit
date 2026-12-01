@@ -233,3 +233,17 @@ def test_guided_examples_are_distinct_lessons_not_the_full_regression_library():
     assert len(choices) == len(set(choices)) == 8
     assert set(choices) <= {case["id"] for case in SCENARIOS}
     assert len(SCENARIOS) == 58
+
+
+def test_calculator_category_ui_keeps_rules_and_review_separate():
+    """The browser makes provisional header hints visible without changing the engine."""
+    page = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
+    script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
+    styles = (ASSETS.parent / "stylesheets" / "sensitivity-calculator.css").read_text()
+    assert "Review classification" in page
+    assert "Advanced: change business category" in script
+    assert "const selected = column.initial || suggested" in script
+    assert "column.autoSuggested = !column.initial && Boolean(suggested)" in script
+    assert "column.autoSuggested = false" in script
+    assert "finding.minimum_handling_classification" in script
+    assert ".sensitivity-calculator__category-advanced" in styles
