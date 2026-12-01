@@ -17,7 +17,7 @@
 !!! note "First run: Observe for Governance"
     Run the complete initial Ungoverned run, ending with `pipeline_result = finalize_pipeline(pipeline)`. Read and Write calculate due profiles automatically; a successful Ungoverned execution publishes the target and persists table source and target observations in workspace-scoped Catalogue/profile metadata for Data Contract authoring. Orders CSV profiles persist with their Source ID; select its path in the existing Data Contract editor to observe its schema and inspect saved profiles. It does not grant Governance approval. Governed execution continues to profile persisted targets after successful publication. No manual profiling calls or duplicated observation coordinates are needed.
 
-    Author and freeze global Contracts in `01_governance`, validate them in Dry Run where useful, then activate exact versions for that workspace. An Ungoverned run cannot activate itself, and it cannot write a target that is already governed.
+    Use the recorded profiles to [author and freeze the Contracts in Step 03](03-author-and-freeze-data-contract.md). Then return to this 02A notebook for [Step 04 Dry Run](04-validate-frozen-data-contract.md), keeping the two table Writes for promotion. Ungoverned refuses to write to a target that is already governed in the current environment.
 
 <div class="fabricops-section-banner" markdown="1">
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-carrying.png" alt="" loading="lazy">
@@ -112,8 +112,10 @@ Run **3. Transform**. Unlike the single-source example in Step 2, this transform
 1. summarizes historical orders by `customer_id`;
 2. joins Orders, Products, and the history summary;
 3. calculates `order_net_amount`;
-4. creates `transformed_df` at order level; and
+4. creates `transformed_df` at order level, with a synthetic `customer_personal_email` under `example.test`; and
 5. creates `customer_summary_df` at customer level.
+
+If you have a frozen 02A contract from before the contact column was added, observe the new Silver schema and approve a new contract version before running the Governed Write.
 
 The optional displays show:
 
@@ -144,7 +146,7 @@ Initialize `writes = {}`, then run all three Write blocks. This demo publishes t
 | WRITE 2 — Warehouse Customer Summary | `customer_summary_df` | Gold Warehouse · `demo.customer_summary` | `writes["customer_summary_warehouse"]` |
 | WRITE 3 — Silver Lakehouse Files CSV | `transformed_df` | Silver Lakehouse Files · `demo/curated_orders.csv` | `writes["curated_orders_csv"]` |
 
-Use **Ungoverned** to publish all three targets or **Dry Run** to preview. **Governed file Writes are not currently supported**. Dry Run returns `published=False`; inspect `validation_passed` and finalize to receive a session-only summary. Ungoverned publishes without contracts and records table observations automatically.
+Use **Ungoverned** for the initial publication and profiling. WRITE 3 is an optional CSV export for Step 02A. In [Step 04](04-validate-frozen-data-contract.md), remove its code cell from this same notebook before validating the two table Writes for promotion.
 
 WRITE 3 uses the same public orchestrator:
 
@@ -193,13 +195,13 @@ The notebook now displays each Read and Write DataFrame in the same code cell as
 
 **Gold Warehouse**
 
-`demo.customer_summary` contains the customer-level aggregation.
+`demo.customer_summary` contains the customer-level aggregation, including the customer ID and historical order total. Step 03 uses it to compare separate column classifications with the combined dataset classification. [Sensitivity exercise](03-author-and-freeze-data-contract.md#assess-sensitivity-of-the-02a-outputs)
 
 ![Customer Summary saved in the Gold Warehouse](../assets/2a/Gold_Table_WH.png)
 
 ### Expected result
 
-Dry Run completes all three Reads and all three prepared Writes without publication. After a successful Ungoverned run, all three Overwrite targets publish. Finalize reports three Reads and three Writes, with file paths and CSV publication details.
+After a successful Ungoverned run, Finalize reports three Reads and publishes both Overwrite tables. When you include the optional CSV export, Finalize also reports its path and publication details.
 
 ### Data saved by the demo
 

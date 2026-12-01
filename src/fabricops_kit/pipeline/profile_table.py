@@ -93,7 +93,11 @@ def profile_table(
         ``frequency_profile`` contains the applicable canonical frequency
         Spark DataFrame, or ``None`` when no columns were selected. Governed
         ``profile`` rows additionally contain persisted snapshot identities
-        and audit fields.
+        and audit fields. When a table identity is supplied, ``profile_scope``,
+        ``profiling_max_rows`` and ``assessment_reference`` identify the coverage,
+        limit and subject for Data Sensitivity Assessment. When a physical
+        Lakehouse read can be pinned, ``delta_version`` identifies the version
+        used to calculate the profile.
 
     Notes
     -----

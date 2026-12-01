@@ -1,6 +1,6 @@
 # Step 5. Activate Contracts and deploy the notebook
 
-Governance independently approves a portable notebook candidate; Engineering separately deploys the exact approved snapshot.
+Use the saved 02A Dry Run submission from [Step 04](04-validate-frozen-data-contract.md). Governance activates the frozen Contracts and approves that submission. Engineering deploys the approved snapshot.
 
 !!! important "Fabric acceptance remains pending"
     Governed execution is blocked until signed-in Fabric validation is complete. Promotion metadata and saved-code checks alone cannot establish execution-time code identity. Only the notebook is frozen; imported dependencies are not.
@@ -9,9 +9,9 @@ Governance independently approves a portable notebook candidate; Engineering sep
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-writing.png" alt="" loading="lazy">
 <div class="fabricops-section-content" markdown="1">
 
-## Activate the physical table Contracts
+## Activate the source and target Contracts { #activate-the-physical-table-contracts }
 
-Choose an exact frozen definition for every approved source and target.
+Activate the five frozen versions selected in Step 04, including the Orders CSV source and both table targets.
 
 </div>
 </div>
@@ -37,7 +37,7 @@ Review saved submissions directly from the Metadata Lakehouse.
 </div>
 </div>
 
-1. **Engineering:** save the development notebook with `PIPELINE_MODE = "Dry Run"`; FabricOps derives its identity from Fabric. Run it through `finalize_pipeline(pipeline)`. FabricOps automatically saves the submission in the Metadata Lakehouse.
+1. **Engineering:** confirm that Finalize in Step 04 saved the submission for the two table Writes. Use that saved submission for approval.
 2. **Governance:** run `widget_activate_pipeline()` and click **Refresh submissions**. Select the **Saved pipeline submission**, choose **Approve**, and click **Review submission**. Review the notebook and checks, enter a review note, tick the confirmation, and click **Save Governance decision**.
 3. **Engineering:** beneath Finalize, click **Refresh approvals**, select that approval, and click **Review approved deployment**. Tick the deployment confirmation and click **Deploy approved notebook**. FabricOps creates the separate Governed notebook, archives its snapshot and records it in Registry.
 4. **Engineering:** open the new notebook in the Engineering workspace's **Governed** folder and update your Fabric schedule or notebook activity to target it. Keep the development notebook in Dry Run mode.

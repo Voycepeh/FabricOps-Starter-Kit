@@ -106,6 +106,13 @@ def test_dataframe_plus_identity_does_not_reread(spark_session, monkeypatch, cap
     result = profile_table(dataframe=source, table_id=identity["table_id"], frequency_columns=[])
 
     assert result["profile"].count() == 1
+    assert result["profile_scope"] == "supplied_dataframe"
+    assert result["assessment_reference"] == {
+        "profile_subject": "supplied_dataframe",
+        "table_id": identity["table_id"],
+        "asset_type": "TABLE",
+        "asset_workspace_id": "remote",
+    }
     assert canonical.call_args.kwargs["workspace_id"] == "remote"
     assert canonical.call_args.kwargs["active_workspace_id"] == "dev"
     output = capsys.readouterr().out

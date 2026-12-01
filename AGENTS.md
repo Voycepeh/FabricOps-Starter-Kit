@@ -15,6 +15,7 @@ Canonical operating guide for Codex and agent contributions in this repository. 
 - Keep examples generic and public-safe. Never include real data, secrets, tenant or workspace identifiers, internal URLs, or production screenshots.
 - Public brand name: **FabricOps Starter Kit**.
 - Preferred positioning: **governed, quality-checked, Microsoft Fabric notebook workflows**.
+- Use `assess_data_sensitivity()` for suggested column and dataset classifications. Carry combined-data findings through to the dataset classification staged in the Data Contract. Approved classifications are Governance decisions.
 - Keep metadata responsibilities separated and name the implemented tables precisely:
   - `METADATA_DATA_CATALOGUE` stores one current TABLE or FILE per physical `asset_workspace_id`, `table_id` and `asset_type`. Its validated `columns_json` stores the latest observed active schema. Files reuse their existing selector identity in `table_id`. The Catalogue uses asset_workspace_name for the readable asset workspace name. Audit workspace fields describe the executing notebook.
   - New Profile, Frequency and Access rows reference the Catalogue through physical `asset_workspace_id + table_id + asset_type`. Require one active Catalogue parent before saving a new observation. Resolve the workspace from the asset’s FabricStore and preserve the notebook workspace in the audit fields. Retained history may require exact Pipeline Run evidence for physical association.
@@ -71,6 +72,7 @@ Inspect and reuse current implementations before creating parallel paths. Avoid 
 | Public callable or function-level package source | `.agents/skills/fabricops-public-api-change/SKILL.md` |
 | SVG icons and explicitly requested logo concepts | `.agents/skills/fabricops-svg-icons/SKILL.md` (consults the upstream SVG Icon Generator) |
 | Any SVG, diagram, illustration, visual asset, website brand/style, typography, colour, or screenshot | `.agents/skills/fabricops-visual-design/SKILL.md` (requires Diagram Design skill) |
+| Browser UI code review and accessibility | `.agents/skills/web-design-guidelines/SKILL.md` (see the browser UI review in FabricOps Visual Design) |
 | Widget UI, form layout, visual styling, or interaction polish | `.agents/skills/fabricops-widget-ui/SKILL.md` (uses `.agents/skills/frontend-design/SKILL.md`) |
 | Notebook templates under `templates/notebooks/` | `.agents/skills/fabricops-notebook-template/SKILL.md` |
 | Documentation cleanup, structure, or presentation | `.agents/skills/fabricops-docs-maintenance/SKILL.md` |

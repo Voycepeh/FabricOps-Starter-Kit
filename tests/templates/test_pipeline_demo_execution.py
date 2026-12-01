@@ -12,9 +12,49 @@ ROOT = Path(__file__).resolve().parents[2]
 DEMOS = [ROOT/'templates/notebooks/02_pipeline.ipynb', *sorted((ROOT/'templates/DemoData').glob('02*.ipynb'))]
 
 
+def test_full_refresh_demo_exercises_seeded_sensitivity_on_both_outputs(spark_session):
+    """Reuse the actual 02A transform and shipped fixtures for the two sensitivity scenarios."""
+    from pyspark.sql import functions as F
 
-@pytest.mark.parametrize('path', DEMOS, ids=lambda path: path.stem)
-def test_four_stage_pipeline_executes_all_reads_and_writes(path):
+    from fabricops_kit import assess_data_sensitivity
+
+    directory = ROOT / "templates/DemoData"
+    notebook = nbformat.read(directory / "02A_full_refresh_demo.ipynb", as_version=4)
+    transform = next(cell.source for cell in notebook.cells if cell.id == "transform")
+    sources = {
+        name: {"dataframe": spark_session.read.csv(str(directory / filename), header=True, inferSchema=True)}
+        for name, filename in {"orders": "orders.csv", "products": "products.csv", "history": "order_history.csv"}.items()
+    }
+    namespace = {"F": F, "sources": sources}
+    exec(compile(transform, "02A_full_refresh_demo.ipynb:transform", "exec"), namespace)
+    detail = namespace["transformed_df"]
+    summary = namespace["customer_summary_df"]
+    email = detail.select("customer_personal_email").first()[0]
+    assert email.endswith("@example.test")
+    assert "customer_personal_email" not in summary.columns
+    contact = assess_data_sensitivity(
+        {"COLUMN_NAME": "customer_personal_email", "DATA_TYPE": "string", "MIN_VALUE": email},
+        column_definitions={"customer_personal_email": {"category": "personal_contact"}},
+    )
+    assert contact["classification"] == "Confidential"
+
+    profile = {"profile_scope": "full_table", "profile": [
+        {"COLUMN_NAME": field.name, "DATA_TYPE": field.dataType.simpleString()} for field in summary.schema
+    ]}
+    definitions = {"customer_id": {"category": "institutional_identifier"},
+                   "historical_net_amount": {"category": "internal_financial_record"}}
+    unverified = assess_data_sensitivity(profile, column_definitions=definitions)
+    linked = assess_data_sensitivity(profile, column_definitions=definitions, sensitive_linkage=True)
+    assert unverified["classification"] == "Restricted"
+    assert linked["classification"] == "Confidential"
+    assert {column["classification"] for column in linked["columns"] if column["column_name"] in definitions} == {"Restricted"}
+
+
+@pytest.mark.parametrize(("path", "mode"), [
+    *(pytest.param(path, "Ungoverned", id=path.stem) for path in DEMOS),
+    pytest.param(ROOT / "templates/DemoData/02A_full_refresh_demo.ipynb", "Dry Run", id="02A-guided-dry-run"),
+])
+def test_four_stage_pipeline_executes_all_reads_and_writes(path, mode):
     """Independent demo notebooks retain their ETL and avoid lifecycle plumbing."""
     notebook = nbformat.read(path, as_version=4)
     frame = MagicMock()
@@ -31,14 +71,19 @@ def test_four_stage_pipeline_executes_all_reads_and_writes(path):
         assert not {'execution_plan', 'sources', 'spark_session'}.intersection(kwargs)
         writes.append((kwargs.get('relative_path') or kwargs['table_name'], kwargs['write_mode']))
         return {'dataframe': dataframe, 'published': False}
+    execution_mode = "dry_run" if mode == "Dry Run" else "ungoverned"
+    finalize = Mock(return_value={"execution_mode": execution_mode, "status": f"{execution_mode}_completed"})
     namespace = {'F': MagicMock(), 'spark': MagicMock(), 'setup_pipeline': setup, 'setup_notebook': notebook_setup,
-                 'orchestrate_read': read, 'orchestrate_write': write, 'finalize_pipeline': Mock(return_value={'execution_mode': 'ungoverned', 'status': 'ungoverned_completed'}),
+                 'orchestrate_read': read, 'orchestrate_write': write, 'finalize_pipeline': finalize,
                  'read_lakehouse_table': Mock(return_value=MagicMock()),
                  'display': Mock()}
     for cell in notebook.cells:
-        if cell.cell_type != 'code':
+        if cell.cell_type != 'code' or (mode == "Dry Run" and cell.id == "write-3"):
             continue
-        tree = ast.parse(cell.source)
+        source = cell.source
+        if mode == "Dry Run" and cell.id == "contracts":
+            source = source.replace('PIPELINE_MODE = "Ungoverned"', 'PIPELINE_MODE = "Dry Run"')
+        tree = ast.parse(source)
         tree.body = [node for node in tree.body if not isinstance(node, (ast.Import, ast.ImportFrom))]
         exec(compile(tree, f'{path.name}:{cell.id}', 'exec'), namespace)
     expected_sessions = 2 if path.stem == '02B_incremental_append_demo' else 1
@@ -56,7 +101,7 @@ def test_four_stage_pipeline_executes_all_reads_and_writes(path):
         bound = setup_signature.bind_partial(*call.args, **call.kwargs)
         bound.apply_defaults()
         assert all(bound.arguments[key] == value for key, value in {
-            'pipeline_mode': 'Ungoverned', **observation
+            'pipeline_mode': mode, **observation
         }.items())
     expected = {
         '02_pipeline': (1, ['overwrite']),
@@ -65,11 +110,16 @@ def test_four_stage_pipeline_executes_all_reads_and_writes(path):
         '02C_scd_demo': (1, ['scd1','scd2']),
     }
     count, modes = expected[path.stem]
-    assert len(reads) == count and [mode for name, mode in writes] == modes
+    if mode == "Dry Run":
+        modes = ["overwrite", "overwrite"]
+    assert len(reads) == count and [write_mode for _, write_mode in writes] == modes
     assert read_modes == (['incremental', 'full'] if path.stem == '02B_incremental_append_demo' else ['full'] * count)
     if path.stem == '02A_full_refresh_demo':
         assert reads == ['demo/orders.csv', 'products', 'order_history']
-        assert writes[-1] == ('demo/curated_orders.csv', 'overwrite')
+        assert [name for name, _ in writes] == [
+            "curated_orders", "customer_summary",
+            *(["demo/curated_orders.csv"] if mode == "Ungoverned" else []),
+        ]
 
 
 

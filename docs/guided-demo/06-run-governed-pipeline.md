@@ -19,7 +19,7 @@ Logical store names resolve to the Lakehouses, Warehouses, schemas, paths, and S
 
 ## Run the promoted pipeline
 
-Run the promoted `02A_full_refresh_demo` pipeline from start to finish.
+Run the deployed Governed version of the same 02A orders pipeline validated in Step 04.
 
 </div>
 </div>
@@ -45,9 +45,9 @@ Use the same public calls: `setup_pipeline()`, `orchestrate_read()`, `orchestrat
 
 ### Check the two independent publications
 
-Confirm both `writes["curated_orders_lakehouse"]["published"]` and `writes["customer_summary_warehouse"]["published"]` are true. Review the applicable Guardrail Results and inspect the persisted target values, including the configured Sensitive Data treatment on `curated_orders`.
+Confirm both `writes["curated_orders_lakehouse"]["published"]` and `writes["customer_summary_warehouse"]["published"]` are true. Review the applicable Guardrail Results and inspect the persisted target values, including the masks on `customer_id` and `customer_personal_email` in `curated_orders`.
 
-If approval or a manifest Contract is missing, return to Governance and resolve the exact pipeline version; do not bypass enforcement or create an unapproved clone to continue. If a blocking Guardrail fails, resolve the data or implementation issue and rerun. The two Writes are independent: if the second fails, the first target may already be published. See [Step 2A's publication boundary](02A-full-refresh-demo.md#configure-the-governed-writes).
+If approval or a manifest Contract is missing, return to Governance and resolve the exact pipeline version; do not bypass enforcement or create an unapproved clone to continue. If a blocking Guardrail fails, resolve the data or implementation issue and rerun. The two Writes are independent: if the second fails, the first target may already be published. See [Step 2A's publication boundary](02A-full-refresh-demo.md#configure-the-writes).
 
 <div class="fabricops-section-banner" markdown="1">
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-prod.png" alt="" loading="lazy">

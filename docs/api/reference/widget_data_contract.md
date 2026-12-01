@@ -153,20 +153,17 @@ Missing AI configuration disables AI actions for the widget session while
 manual authoring remains available. Execution and provider failures show a
 retryable message. Technical failure details are retained in the returned
 state rather than shown in the editor.
-When enabled through ``GOVERNANCE_CONFIG.ai_enrichment`` in ``00_env_config``,
-Sensitive Data AI assesses canonical columns as Direct PII, Indirect PII, or
-Not PII from governed metadata and profile evidence. Editable draft state remains
-separate until Governance accepts a suggestion. Manual Description or Classification
-edits mark dependent advice stale for explicit re-run. AI never saves, freezes,
-activates, or enforces a contract; runtime Sensitive Data enforcement remains deterministic.
+Data Sensitivity Assessment uses current draft descriptions and existing governed
+evidence. Governance can stage a reviewed column or table classification from
+this assessment, including a table result raised by combined evidence. Draft
+labels and treatments follow the existing save, freeze, and activation workflow.
 Sensitive Data offers Mask for categorical/text columns, Bucket for numeric
 columns, and Tokenize/Remove for either. Dates offer Tokenize/Remove; complex
 types offer Remove. Text defaults to full masking; partial preservation is optional.
 Numeric buckets use approved fixed ranges or an anchored interval width.
 Text grouping and distribution-derived boundaries belong in Engineering
-exploration and transformations. AI suggestions always receive governed
-schema and contract metadata. When profiling exists, they also receive profile
-summaries including min/max and the three most frequent values.
+exploration and transformations. Description and grain suggestions use governed
+schema, contract metadata, and available profile summaries.
 Treatment failures always block.
 
 FabricOps AI helper requests automatically append measured token usage to
@@ -196,9 +193,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_data_contract.py:1012`
+`fabricops_kit/widgets/widget_data_contract.py:1011`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L1012-L7526">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L1011-L7551">View on GitHub</a>
 </div>
 
 

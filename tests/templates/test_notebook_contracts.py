@@ -246,11 +246,11 @@ def test_guided_demo_uses_the_frozen_contract_first_lifecycle():
     assert "freezing does not activate" in normalized["step_3"]
     assert "immutable data contract" in normalized["step_3"]
 
-    assert "# step 4. preview and enforce frozen data contracts" in normalized["step_4"]
+    assert "# step 4. validate the frozen data contracts in dry run" in normalized["step_4"]
     assert "dry run" in normalized["step_4"]
     assert "does not register a new pipeline" in normalized["step_4"]
     assert "finalize_pipeline(pipeline)" in normalized["step_4"]
-    assert "refuses to write any table that is already governed" in normalized["step_4"]
+    assert "02a_full_refresh_demo" in normalized["step_4"]
     assert "incomplete" in normalized["step_4"]
 
     assert "# step 5. activate contracts and deploy the notebook" in normalized["step_5"]
@@ -269,7 +269,7 @@ def test_guided_demo_uses_the_frozen_contract_first_lifecycle():
 
     lifecycle_steps = (
         "author and freeze the data contract",
-        "preview and enforce the frozen data contract",
+        "validate the frozen data contracts in dry run",
         "activate data contracts and deploy",
         "run the governed pipeline and grant access",
     )
@@ -678,12 +678,19 @@ def test_guided_demo_explains_three_execution_modes():
     """The executable walkthrough defaults to Ungoverned and explains Dry Run governance."""
     step_2a = (ROOT / "docs/guided-demo/02A-full-refresh-demo.md").read_text(encoding="utf-8")
     step_4 = (ROOT / "docs/guided-demo/04-validate-frozen-data-contract.md").read_text(encoding="utf-8")
+    step_5 = (ROOT / "docs/guided-demo/05-activate-contracts-and-deploy.md").read_text(encoding="utf-8")
+    step_6 = (ROOT / "docs/guided-demo/06-run-governed-pipeline.md").read_text(encoding="utf-8")
 
     assert 'PIPELINE_MODE = "Ungoverned"' in step_2a
     assert "PIPELINE_TESTING_WRITES" not in step_2a
     assert "finalize_pipeline(pipeline)" in step_2a
+    assert "refuses to write to a target that is already governed" in step_2a
     assert "Dry Run" in step_4 and "does not register a new pipeline" in step_4
-    assert "refuses to write any table that is already governed" in step_4
+    assert 'PIPELINE_MODE = "Governed"' not in step_4
+    assert "05-activate-contracts-and-deploy.md" in step_4
+    assert "04-validate-frozen-data-contract.md" in step_5
+    assert "06-run-governed-pipeline.md" in step_5
+    assert "05-activate-contracts-and-deploy.md" in step_6
 
 
 
