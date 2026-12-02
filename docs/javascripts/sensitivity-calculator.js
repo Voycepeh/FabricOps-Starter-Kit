@@ -117,7 +117,6 @@
 
     const form = root.querySelector("form");
     const file = root.querySelector("[data-dataset-file]");
-    const picker = root.querySelector("[data-dataset-select]");
     const inputs = root.querySelector("[data-calculator-inputs]");
     const profileName = root.querySelector("[data-profile-name]");
     const sampleData = root.querySelector("[data-sample-data]");
@@ -125,7 +124,7 @@
     const datasetLessons = root.querySelector("[data-dataset-lessons]");
     const summary = root.querySelector("[data-handling-summary]");
     const results = root.querySelector("[data-results]");
-    const status = root.querySelector("[role=status]");
+    const status = form.querySelector(".sensitivity-calculator__status");
     let worker;
     let loading = false;
     let profile;
@@ -201,7 +200,6 @@
         copyButton.disabled = loading || !lastResult;
       }
     });
-    const sampleDatasets = new Map();
 
     function send(message) {
       worker ??= new Worker(workerURL);
@@ -289,7 +287,6 @@
           : currentDescription;
         sampleData.hidden = !data.exampleRows;
         renderExampleRows(data.exampleRows, data.columns, sampleRows);
-        if (upload) picker.value = "";
         return prepareResult(dataset);
       });
       loading = false;
@@ -303,26 +300,18 @@
       demoAssessments = savedLibrary.datasets;
       demoPolicy = {classificationLevels: Object.keys(savedLibrary.classification_levels),
         classificationMeanings: savedLibrary.classification_levels, exampleGroups: savedLibrary.teaching_examples};
-      const choices = [];
-      for (const dataset of await response.json()) {
+      const sampleDatasets = await response.json();
+      for (const dataset of sampleDatasets) {
         if (!demoAssessments[dataset.id]) throw new Error("A saved example assessment is missing.");
-        sampleDatasets.set(dataset.id, dataset);
-        choices.push(new Option(dataset.lesson.title, dataset.id));
       }
-      picker.replaceChildren(new Option("Choose a classification pattern", ""), ...choices);
-      picker.disabled = false;
-      renderDatasetLessons(datasetLessons, [...sampleDatasets.values()], (dataset) => {
+      renderDatasetLessons(datasetLessons, sampleDatasets, (dataset) => {
         if (loading) return;
-        picker.value = dataset.id;
         loadProfile({ dataset });
       });
     }).catch(() => {
-      picker.replaceChildren(new Option("Datasets unavailable", ""));
+      datasetLessons.textContent = "Examples are unavailable. Reload the page to try again, or upload a CSV below.";
     });
 
-    picker.addEventListener("change", () => {
-      if (sampleDatasets.has(picker.value)) loadProfile({ dataset: sampleDatasets.get(picker.value) });
-    });
     file.addEventListener("change", () => {
       if (file.files[0]) loadProfile({ upload: file.files[0] });
     });
