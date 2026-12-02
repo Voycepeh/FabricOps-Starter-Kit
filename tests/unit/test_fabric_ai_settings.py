@@ -40,9 +40,9 @@ def test_invalid_configuration_is_rejected(settings):
 
 
 def test_defaults():
-    """Default settings select the smaller built-in model without enabling AI."""
+    """Default settings enable AI with the smaller built-in model."""
     settings = GovernanceConfig().ai_enrichment
-    assert settings["enabled"] is False
+    assert settings["enabled"] is True
     assert settings["model_deployment_name"] == "gpt-5-mini"
     assert settings["reasoning_effort"] == "low"
     assert settings["verbosity"] is None
