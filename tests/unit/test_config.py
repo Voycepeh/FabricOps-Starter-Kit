@@ -397,7 +397,7 @@ def test_config_objects_copy_nested_agreement_defaults_and_validate_paths():
     assert config.data_steward_widget["custom_fields"][0]["options"] == ["A"]
     assert "data_agreement_evidence" not in config.metadata_tables
     visible_columns = set(config.data_agreement_widget["visible_columns"])
-    assert {"business_purpose", "provider_steward_id", "recipient_steward_id"}.issubset(visible_columns)
+    assert {"business_purpose", "participants_json"}.issubset(visible_columns)
     assert "recipient" not in visible_columns
     assert not any(field.startswith("approved_usage_") for field in config.data_agreement_widget["visible_columns"])
     with pytest.raises(ValueError, match="paths must be a non-empty mapping"):
@@ -458,7 +458,7 @@ def test_setup_metadata_tables_directly_bootstraps_canonical_tables(monkeypatch)
     def read_table(table_name, *, store, schema=None, spark_session=None, context=None):
         assert store == "Metadata"
         assert schema == ("governance" if table_name in {
-            "METADATA_SENSITIVITY_FEEDBACK", "METADATA_DATA_STEWARD", "METADATA_DATA_AGREEMENT", "METADATA_DATA_CONTRACT", "METADATA_DATA_CONTRACT_ACTIVATION", "METADATA_PIPELINE_ACTIVATION",
+            "METADATA_SENSITIVITY_FEEDBACK", "METADATA_DATA_OWNERSHIP", "METADATA_DATA_STEWARD", "METADATA_DATA_AGREEMENT", "METADATA_DATA_CONTRACT", "METADATA_DATA_CONTRACT_ACTIVATION", "METADATA_PIPELINE_ACTIVATION",
         } else "engineering")
         assert context["scope_workspace_id"] == "dev"
         if table_name not in spark.tables:
@@ -898,7 +898,7 @@ def test_setup_evolves_existing_tables_with_new_readable_identity_columns(monkey
     result = call_with_spark(Spark(), setup_metadata_tables,  config=framework_config(), workspace_id="dev", verbose=False)
     assert result["status"] == "ready"
     expected_evolved = {
-        "METADATA_DATA_AGREEMENT", "METADATA_DATA_CONTRACT", "METADATA_DATA_PROFILED",
+        "METADATA_DATA_CONTRACT", "METADATA_DATA_PROFILED",
         "METADATA_DATA_PROFILED_FREQUENCY", "METADATA_DATA_ACCESS",
         "METADATA_GUARDRAIL_RESULTS",
     }
@@ -966,7 +966,7 @@ def test_setup_metadata_tables_creates_new_tables_with_canonical_schema(monkeypa
     result = call_with_spark(Spark(), setup_metadata_tables,  config=framework_config(), workspace_id="dev")
 
     assert result["created_tables"] == list(registry)
-    assert result["active_metadata_table_count"] == 15
+    assert result["active_metadata_table_count"] == 16
     assert "METADATA_PROCESSING_STATE" not in created
     assert created["METADATA_DATA_ACCESS"].fieldNames() == registry["METADATA_DATA_ACCESS"].fieldNames()
     access_fields = {field.name: field for field in created["METADATA_DATA_ACCESS"].fields}

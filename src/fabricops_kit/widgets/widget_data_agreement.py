@@ -18,6 +18,7 @@ from fabricops_kit.widgets.shared import (
     DATA_AGREEMENT_TABLE,
     DATA_AGREEMENT_VISIBLE_FIELDS,
     FIELD_LABELS,
+    stewardship_editor,
     WIDGET_CONFIG_DEFAULTS,
     collect_custom_fields,
     form_section,
@@ -46,7 +47,7 @@ from fabricops_kit.widgets.shared import (
 
 
 def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Render a wide, single-flow data-agreement editor.
+    """Maintain multi-party sharing terms and dataset ownership decisions.
 
     The top-right gear/status control opens the settings editor. Defaults apply
     until explicitly customized; saved settings show their publisher and time.
@@ -92,7 +93,7 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
     kind = "data_agreement_widget"
     config, settings_editor = agreement_widget_settings(widgets, config=config, context=_context, spark=spark, kind=kind)
     widget_config = {**WIDGET_CONFIG_DEFAULTS[kind], **dict(config_value(config, kind, {}) or {})}
-    steward_fields = ("provider_steward_id", "recipient_steward_id")
+    steward_fields = ("participants_json",)
     fields = [
         field
         for field in get_widget_visible_fields(config, kind)
@@ -111,7 +112,8 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
 
     with startup.phase("metadata_loading", "Loading configured metadata…"):
         existing_rows = [
-            row for row in list_data_agreements(config, active_workspace_id, spark_session=spark, missing_ok=True) if _row_id(row)
+            row for row in list_data_agreements(config, active_workspace_id, spark_session=spark, missing_ok=True)
+            if _row_id(row) and "asset" not in json.loads(row.get("ownership_json") or "{}")
         ]
     _refresh_lookup(existing_rows)
     selected_selector = render_searchable_selector(
@@ -121,7 +123,7 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         label_fn=_agreement_label,
         value_fn=_row_id,
         placeholder="Search agreements...",
-        search_fields=["agreement_name", "provider_steward_name", "recipient_steward_name", "start_date", "expiry_date"],
+        search_fields=["agreement_name", "participants_json", "start_date", "expiry_date"],
         empty_label="Create new agreement",
         search_label="Search agreements",
     )
@@ -133,24 +135,10 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         steward_id for row in active_steward_rows if (steward_id := str(row.get("steward_id") or "").strip())
     }
     form = {field: standard_widget(field) for field in fields}
-    steward_field_selectors: dict[str, dict[str, Any]] = {}
-    for field in steward_fields:
-        selector = render_searchable_selector(
-            widgets=widgets,
-            label=FIELD_LABELS[field],
-            rows=active_steward_rows,
-            label_fn=_steward_label,
-            value_fn=lambda row: str(row.get("steward_id") or "").strip(),
-            placeholder="Search active stewards...",
-            search_fields=["steward_name", "steward_role", "contact", "steward_id"],
-            context_fields=[("steward_name", "Steward name"), ("steward_role", "Role"), ("contact", "Contact")],
-            empty_label="Select an active data steward",
-            search_label=(
-                "Search provider data stewards" if field == "provider_steward_id" else "Search recipient data stewards"
-            ),
-        )
-        steward_field_selectors[field] = selector
-        form[field] = selector["selector"]
+    participants = widgets.SelectMultiple(description="Participating stewards", options=[
+        (_steward_label(row), str(row["steward_id"])) for row in active_steward_rows],
+        layout=widgets.Layout(width="100%", height="150px"))
+    form["participants_json"] = participants
 
     custom = render_custom_fields(widget_config)
     usage_options = [str(option) for option in widget_config.get("approved_usage_options", [])]
@@ -211,7 +199,7 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         status.value = f'<span style="color:{colour}">{escape(message)}</span>'
 
     required_fields = (
-        "agreement_name", "domain", "provider_steward_id", "recipient_steward_id",
+        "agreement_name", "domain", "participants_json",
         "start_date", "expiry_date", "business_purpose",
     )
     required_custom = [
@@ -222,7 +210,7 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         save.disabled = (
             len(active_steward_ids) < 2
             or any(field not in form or not str(form[field].value or "").strip() for field in required_fields)
-            or form["provider_steward_id"].value == form["recipient_steward_id"].value
+            or len(participants.value) < 2
             or not any(checkbox.value for checkbox in approved_usage_checkboxes.values())
             or any(key not in custom or custom[key].value in (None, "", []) for key in required_custom)
         )
@@ -237,7 +225,8 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
             status.value = ""
 
     def _refresh_existing_options(selected_id: str | None = None) -> None:
-        rows = [row for row in list_data_agreements(config, active_workspace_id, spark_session=spark, missing_ok=True) if _row_id(row)]
+        rows = [row for row in list_data_agreements(config, active_workspace_id, spark_session=spark, missing_ok=True)
+            if _row_id(row) and "asset" not in json.loads(row.get("ownership_json") or "{}")]
         _refresh_lookup(rows)
         selected.refresh_rows(rows, selected_id if selected_id in row_lookup else "")
 
@@ -247,9 +236,9 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         active_steward_ids = {
             steward_id for row in active_steward_rows if (steward_id := str(row.get("steward_id") or "").strip())
         }
-        for field in steward_fields:
-            current = str(form[field].value or "")
-            form[field].refresh_rows(active_steward_rows, current if current in active_steward_ids else "")
+        current = participants.value
+        participants.options = [(_steward_label(row), str(row["steward_id"])) for row in active_steward_rows]
+        participants.value = tuple(value for value in current if value in active_steward_ids)
         _update_steward_prerequisite(refreshed=True)
 
     refresh_stewards = widgets.Button(description="Refresh active stewards")
@@ -277,6 +266,8 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         row = row_lookup.get(row_id, {}) if row_id else {}
         for field, widget in form.items():
             value = row.get(field, "")
+            if field == "participants_json":
+                value = [party["steward_id"] for party in json.loads(value or "[]") if party["steward_id"] in active_steward_ids]
             if field in {"start_date", "expiry_date"}:
                 value = date.fromisoformat(str(value)[:10]) if value else None
             _apply_widget_value(widget, value)
@@ -388,13 +379,6 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         widget.observe(_sync_save_state, names="value")
     _update_steward_prerequisite()
     full_width_layout = widgets.Layout(width="100%", height="auto", overflow="visible")
-    row_layout = widgets.Layout(
-        display="flex",
-        flex_flow="row wrap",
-        justify_content="space-between",
-        align_items="flex-start",
-        width="100%",
-    )
     if "business_purpose" in form:
         form["business_purpose"].layout = widgets.Layout(width="100%", height="90px")
 
@@ -406,36 +390,8 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         detail_controls.append(form["business_purpose"])
     details_section = form_section(widgets, title="Agreement details", children=detail_controls)
 
-    steward_panels = []
-    for field in steward_fields:
-        selector_panel = steward_field_selectors[field]["container"]
-        selector_panel.layout = full_width_layout
-        steward_panels.append(
-            widgets.VBox(
-                [selector_panel],
-                layout=widgets.Layout(
-                    width="49%",
-                    height="auto",
-                    overflow="visible",
-                    min_width="280px",
-                    flex="1 1 320px",
-                    border="1px solid #dce4ed",
-                    padding="10px 12px",
-                ),
-            )
-        )
-    steward_panels_row = widgets.HBox(steward_panels, layout=row_layout)
-    add_class = getattr(steward_panels_row, "add_class", None)
-    if callable(add_class):
-        add_class("fabricops-steward-panels")
-    steward_section = form_section(
-        widgets,
-        title="Provider and recipient data stewards",
-        children=[
-            steward_panels_row,
-            widgets.HBox([refresh_stewards], layout=widgets.Layout(justify_content="flex-end", width="100%")),
-        ],
-    )
+    steward_section = form_section(widgets, title="Participating data stewards", children=[
+        participants, widgets.HTML("<p>Select two or more stewards. Use Ctrl/Cmd to select several.</p>"), refresh_stewards])
 
     supporting_section = form_section(
         widgets,
@@ -470,15 +426,21 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         title="Save agreement",
         children=[action_row(widgets, [discard, save]), status],
     )
+    with startup.phase("stewardship_loading", "Loading dataset stewardship…"):
+        ownership_editor = stewardship_editor(widgets,
+            context={**_context, "config": config, "scope_workspace_id": active_workspace_id},
+            spark=spark, mode="agreements", stewards=active_steward_rows)
+    workflows = widgets.Tab(children=[widgets.VBox([form_flow, actions]), ownership_editor["container"]])
+    workflows.set_title(0, "Sharing terms")
+    workflows.set_title(1, "Steward change")
     container = form_page(
         widgets,
         title="Data Agreement Creation Widget", tone="governance",
         description=(
-            "Governance-level agreement: defines who is sharing data, why it may be shared, "
-            "and the governing conditions. Specific datasets and technical delivery terms are "
-            "defined later through Data Contracts."
+            "Governance-level agreement: records sharing terms or resolves dataset ownership changes. "
+            "Same-steward pipelines inherit ownership without an Agreement."
         ),
-        children=[settings_editor, form_flow, actions],
+        children=[settings_editor, workflows],
     )
     startup.display(container)
     return {
@@ -489,8 +451,8 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         "existing_record_context": selected_selector["context"],
         "existing_records_by_id": row_lookup,
         "fields": form,
-        "provider_steward_selector": form["provider_steward_id"],
-        "recipient_steward_selector": form["recipient_steward_id"],
+        "participant_selector": participants,
+        "ownership_editor": ownership_editor,
         "supporting_documents": supporting_document_rows,
         "supporting_documents_container": supporting_documents,
         "add_supporting_document_button": add_supporting_document_button,
@@ -591,14 +553,9 @@ def _steward_label(row: dict[str, Any]) -> str:
 def _agreement_label(row: dict[str, Any]) -> str:
     name = str(row.get("agreement_name") or "Unnamed agreement").strip()
     details: list[str] = []
-    provider = str(row.get("provider_steward_name") or "").strip()
-    recipient = str(row.get("recipient_steward_name") or "").strip()
-    if provider and recipient:
-        details.append(f"between {provider} and {recipient}")
-    elif provider:
-        details.append(f"provider: {provider}")
-    elif recipient:
-        details.append(f"recipient: {recipient}")
+    parties = json.loads(row.get("participants_json") or "[]")
+    if parties:
+        details.append("between " + " and ".join(str(party.get("name") or party["steward_id"]) for party in parties))
     start_date = str(row.get("start_date") or "").strip()[:10]
     expiry_date = str(row.get("expiry_date") or "").strip()[:10]
     if start_date and expiry_date:
@@ -656,8 +613,7 @@ def _create_or_update_data_agreement(
         "agreement_version",
         "agreement_name",
         "domain",
-        "provider_steward_id",
-        "recipient_steward_id",
+        "participants_json",
         "start_date",
         "expiry_date",
         "business_purpose",
@@ -673,20 +629,24 @@ def _create_or_update_data_agreement(
         active_steward_ids = {
             str(item["steward_id"]) for item in list_data_stewards(config, active_workspace_id, spark_session=spark, active_only=True)
         }
-    provider_id = str(row["provider_steward_id"])
-    recipient_id = str(row["recipient_steward_id"])
-    if provider_id == recipient_id:
-        raise ValueError("Provider and recipient data stewards must be different.")
-    if provider_id not in active_steward_ids:
-        raise ValueError("provider_steward_id must reference an active data steward.")
-    if recipient_id not in active_steward_ids:
-        raise ValueError("recipient_steward_id must reference an active data steward.")
-    steward_names = {
-        str(item.get("steward_id") or ""): str(item.get("steward_name") or "")
-        for item in list_data_stewards(config, active_workspace_id, spark_session=spark, active_only=False)
-    }
-    row["provider_steward_name"] = steward_names.get(provider_id, "")
-    row["recipient_steward_name"] = steward_names.get(recipient_id, "")
+    selected_parties = values.get("participants_json", [])
+    if isinstance(selected_parties, str):
+        selected_parties = json.loads(selected_parties)
+    if not isinstance(selected_parties, (list, tuple)):
+        raise ValueError("participants_json must identify at least two distinct active data stewards.")
+    identities = [str(party["steward_id"] if isinstance(party, dict) else party).strip() for party in selected_parties]
+    if len(set(identities)) < 2 or len(set(identities)) != len(identities):
+        raise ValueError("Select at least two distinct data stewards; duplicate participants are not allowed.")
+    if set(identities) - active_steward_ids:
+        raise ValueError("participants_json must reference active data stewards.")
+    steward_names = {str(item["steward_id"]): str(item.get("steward_name") or "")
+        for item in list_data_stewards(config, active_workspace_id, spark_session=spark, active_only=False)}
+    prior_parties = {party["steward_id"]: party for party in json.loads((latest or {}).get("participants_json") or "[]")}
+    row["participants_json"] = json.dumps([{"steward_id": identity, "name": steward_names.get(identity, ""),
+        "role": prior_parties.get(identity, {}).get("role", "participant")} for identity in identities], ensure_ascii=False)
+    row["ownership_json"] = None
+    if latest and "asset" in json.loads(latest.get("ownership_json") or "{}"):
+        raise ValueError("Review dataset ownership decisions in Dataset transfer or conflict; sharing edits cannot change them.")
     row["custom_fields_json"] = serialize_custom_fields(custom_fields)
     if latest is not None:
         if _business_agreement_snapshot(row) == _business_agreement_snapshot(latest):

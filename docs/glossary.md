@@ -18,9 +18,9 @@ Terms are grouped by where their meaning comes from: FabricOps, Microsoft Fabric
 </details>
 
 <details id="data-agreement">
-<summary><strong>Data Agreement</strong> — A versioned agreement between provider and recipient Data Stewards that defines why data may be shared and used.</summary>
-<p>A Data Agreement records accountable provider/recipient stewards, purpose, approved uses and validity. Governance associates an exact Agreement version with each applicable physical frozen Contract selection in METADATA_DATA_CONTRACT_ACTIVATION. Engineering Registry records are deployment evidence and cannot grant policy authorization.</p>
-<p><strong>Also known as:</strong> data agreements</p>
+<summary><strong>Data Agreement</strong> — A versioned agreement among affected Data Stewards covering sharing terms, ownership transfers or multi-steward resolution.</summary>
+<p>Every dataset resolves to one accountable Data Steward. Complete same-steward lineage inherits that owner without an Agreement. A change of steward or a combination of different stewards requires a Data Agreement in METADATA_DATA_AGREEMENT, recording all participants, their source table/column contributions, responsibilities and independent approvals, and one final accountable steward. Existing sharing terms and exact Contract Activation associations remain supported.</p>
+<p><strong>Also known as:</strong> data agreements, dataset stewardship agreement</p>
 </details>
 
 <details id="data-contract">
@@ -296,13 +296,8 @@ Terms are grouped by where their meaning comes from: FabricOps, Microsoft Fabric
 
 <details id="data-steward">
 <summary><strong>Data Steward</strong> — A person or role responsible for maintaining the meaning, quality expectations, governance rules, classification, and appropriate use of data.</summary>
-<p>A Data Steward is accountable for datasets within assigned domains independently of sharing agreements. Published lineage can inherit one upstream steward; multiple upstream stewards record a dataset stewardship agreement naming the final accountable steward and continuing source responsibilities. Authorised stewards review sensitivity in Data Contract and maintain scoped, versioned prompt guidance in Data Steward.</p>
+<p>Every dataset resolves to one accountable Data Steward independently of sharing. Explicit source links are stored in METADATA_DATA_OWNERSHIP; complete same-steward lineage carries ownership downstream. A Data Agreement resolves steward changes or mixed-steward conflicts. Authorised stewards review sensitivity in Data Contract and maintain domain prompt guidance in Data Steward.</p>
 <p><strong>Also known as:</strong> data stewards</p>
-</details>
-
-<details id="dataset-stewardship-agreement">
-<summary><strong>dataset stewardship agreement</strong> — A reviewed ownership decision identifying contributing stewards and the final accountable steward for one dataset.</summary>
-<p>A dataset stewardship agreement records the output physical dataset, upstream tables and available column contributions, continuing responsibilities and restrictions, rationale, and each participating steward approval. It is retained in the versioned dataset_stewardship registry in GOVERNANCE_WIDGET_SETTINGS. Sharing permissions remain governed separately by Data Agreements. Changed lineage or contributor ownership requires review.</p>
 </details>
 
 <details id="data-sensitivity">

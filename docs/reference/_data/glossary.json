@@ -13,12 +13,13 @@
     "id": "data-agreement",
     "term": "data agreement",
     "aliases": [
-      "data agreements"
+      "data agreements",
+      "dataset stewardship agreement"
     ],
     "category": "FabricOps concepts",
-    "short_definition": "A versioned agreement between provider and recipient Data Stewards that defines why data may be shared and used.",
-    "long_definition": "A Data Agreement records accountable provider/recipient stewards, purpose, approved uses and validity. Governance associates an exact Agreement version with each applicable physical frozen Contract selection in METADATA_DATA_CONTRACT_ACTIVATION. Engineering Registry records are deployment evidence and cannot grant policy authorization.",
-    "preferred_usage": "Use Data Agreement for the provider/recipient sharing relationship. Dataset ownership exists independently; use dataset stewardship agreement for resolving contributing stewards and final accountability.",
+    "short_definition": "A versioned agreement among affected Data Stewards covering sharing terms, ownership transfers or multi-steward resolution.",
+    "long_definition": "Every dataset resolves to one accountable Data Steward. Complete same-steward lineage inherits that owner without an Agreement. A change of steward or a combination of different stewards requires a Data Agreement in METADATA_DATA_AGREEMENT, recording all participants, their source table/column contributions, responsibilities and independent approvals, and one final accountable steward. Existing sharing terms and exact Contract Activation associations remain supported.",
+    "preferred_usage": "Use one Data Agreement model for participating stewards and reviewed terms. Do not require an ownership Agreement for an unchanged steward along normal lineage.",
     "avoid_usage": "data contract when table-level guarantees are meant"
   },
   {
@@ -392,8 +393,8 @@
     ],
     "category": "Data Governance concepts",
     "short_definition": "A person or role responsible for maintaining the meaning, quality expectations, governance rules, classification, and appropriate use of data.",
-    "long_definition": "A Data Steward is accountable for datasets within assigned domains independently of sharing agreements. Published lineage can inherit one upstream steward; multiple upstream stewards record a dataset stewardship agreement naming the final accountable steward and continuing source responsibilities. Authorised stewards review sensitivity in Data Contract and maintain scoped, versioned prompt guidance in Data Steward.",
-    "preferred_usage": "Use data steward for the governance role responsible for maintaining trusted data context.",
+    "long_definition": "Every dataset resolves to one accountable Data Steward independently of sharing. Explicit source links are stored in METADATA_DATA_OWNERSHIP; complete same-steward lineage carries ownership downstream. A Data Agreement resolves steward changes or mixed-steward conflicts. Authorised stewards review sensitivity in Data Contract and maintain domain prompt guidance in Data Steward.",
+    "preferred_usage": "Name the dataset accountable steward. Use Data Agreement only for an ownership change or conflict, or applicable sharing terms.",
     "avoid_usage": "owner when stewardship is meant"
   },
   {
@@ -847,15 +848,5 @@
     "long_definition": "Engineering can capture at most 32 candidates only when Standard profiling runs, then select up to eight diverse complete rows locally. Governance reuses the exact matching Metadata sample for previews, Data Quality authoring and reviewer-triggered AI. Samples may contain sensitive raw values and require scoped Metadata access. They are previews, never population statistics.",
     "preferred_usage": "Name METADATA_DATA_SAMPLE when explaining sample persistence or access.",
     "avoid_usage": "representative statistical sample or frequency profile"
-  },
-  {
-    "id": "dataset-stewardship-agreement",
-    "term": "dataset stewardship agreement",
-    "aliases": [],
-    "category": "Data Governance concepts",
-    "short_definition": "A reviewed ownership decision identifying contributing stewards and the final accountable steward for one dataset.",
-    "long_definition": "A dataset stewardship agreement records the output physical dataset, upstream tables and available column contributions, continuing responsibilities and restrictions, rationale, and each participating steward approval. It is retained in the versioned dataset_stewardship registry in GOVERNANCE_WIDGET_SETTINGS. Sharing permissions remain governed separately by Data Agreements. Changed lineage or contributor ownership requires review.",
-    "preferred_usage": "Use for resolving multi-steward dataset accountability; the final steward can belong to a different domain from the contributors.",
-    "avoid_usage": "sharing agreement when only ownership is being resolved"
   }
 ]

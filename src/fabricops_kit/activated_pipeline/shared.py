@@ -65,10 +65,19 @@ def exact_record(rows, **identity):
 
 def agreement_definition(row):
     """Exclude mutable audit fields from frozen Agreement content."""
-    return {key: value.isoformat() if isinstance(value, date) else value for key, value in row.items() if not key.startswith("_")}
+    definition = {key: value.isoformat() if isinstance(value, date) else value for key, value in row.items() if not key.startswith("_")}
+    retained = json.loads(row.get("ownership_json") or "{}")
+    if "migrated_parties" in retained:
+        definition.pop("participants_json", None)
+        definition.pop("ownership_json", None)
+        definition.update(retained["migrated_parties"])
+    return definition
 
 def validate_agreement(row):
     """Preserve exact currently effective Agreement safeguards."""
+    ownership = json.loads(row.get("ownership_json") or "{}")
+    if "asset" in ownership and ownership.get("status") != "approved":
+        raise ValueError("The dataset Data Agreement requires every affected steward's approval.")
     start, end = (date.fromisoformat(str(row[key])[:10]) for key in ("start_date", "expiry_date"))
     if not start <= date.today() <= end:
         raise ValueError("The exact Data Agreement version is not currently effective.")
@@ -1459,6 +1468,11 @@ def check_contract_agreement(activation, *, execution_workspace_id, context, spa
     row = exact_record(metadata_records("METADATA_DATA_AGREEMENT", context=context, spark_session=spark_session),
         agreement_id=refs[0], agreement_version=refs[1])
     validate_agreement(row)
+    decision = json.loads(row.get("ownership_json") or "{}")
+    if "asset" in decision:
+        from fabricops_kit.data_contract.shared import stewardship_asset_key
+        if stewardship_asset_key(decision["asset"]) != stewardship_asset_key(activation):
+            raise ValueError("This Data Agreement approves ownership for a different dataset.")
     if manifest_digest(agreement_definition(row)) != refs[2]:
         raise ValueError("Associated Agreement content changed.")
 

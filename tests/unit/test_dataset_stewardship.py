@@ -107,8 +107,24 @@ def governed(monkeypatch):
         return deepcopy(state["registry"]), {"revision": state["revision"]}
     def publish(key, values, *, expected_revision, **_):
         assert key == shared.STEWARDSHIP_SETTINGS_KEY and expected_revision == state["revision"]
-        state.update(registry=deepcopy(values), revision=state["revision"] + 1)
+        assert "assignments" not in values and "agreements" not in values
+        state.update(registry={**deepcopy(values), "assignments": state["registry"]["assignments"],
+            "agreements": state["registry"]["agreements"]}, revision=state["revision"] + 1)
         return {"revision": state["revision"], "settings": values}
+    def commit(table, row, *, expected, **_):
+        if table == "METADATA_DATA_OWNERSHIP":
+            state["registry"]["assignments"][shared.stewardship_asset_key(row)] = {
+                **json.loads(row["ownership_json"]), "steward_id": row["steward_id"], "_record": deepcopy(row)}
+        else:
+            decision = json.loads(row["ownership_json"])
+            state["registry"]["agreements"][row["agreement_id"]] = {
+                **decision, "agreement_version": row["agreement_version"], "_record": deepcopy(row)}
+            if decision["status"] == "approved":
+                state["registry"]["assignments"][shared.stewardship_asset_key(decision["asset"])] = {
+                    **{key: decision[key] for key in ("domain", "steward_id", "lineage_fingerprint", "rationale", "self_source_owner")},
+                    "agreement_id": row["agreement_id"], "_record": deepcopy(row)}
+        return row
+    monkeypatch.setattr(shared, "commit_stewardship_record", commit)
     monkeypatch.setattr(shared, "stewardship_registry", read)
     monkeypatch.setattr(shared, "stewardship_actor", lambda: state["actor"])
     monkeypatch.setattr(shared, "active_registered_stewards", lambda **_: {"hr", "finance", "it"})
@@ -142,7 +158,7 @@ def test_agreement_requires_each_party_then_assigns_final_it_steward(governed):
 
 def test_manual_assignment_cannot_bypass_multi_steward_agreement(governed):
     """Central Governance must obtain contributor approval for a mixed dataset."""
-    with pytest.raises(ValueError, match="agreement"):
+    with pytest.raises(ValueError, match="Agreement"):
         change(governed, "assign", asset=C, domain="IT", rationale="Reporting")
 
 
@@ -448,3 +464,13 @@ def test_stewardship_refresh_loads_new_people_and_handles_inactive_domain_owner(
     editor["domain"].value = "Finance"
     editor["domain"].value = "HR"
     assert editor["steward"].value == "" and editor["principals"].value == "alice"
+
+
+def test_review_rejects_changed_ownership_without_a_domain_settings_revision(review_runtime):
+    """Dataset transfers are Metadata decisions independent of prompt-settings revisions."""
+    state = review_runtime
+    state["assessment"]["stewardship"] = {"steward_id": "it", "domain": "IT"}
+    with pytest.raises(ValueError, match="ownership or lineage changed"):
+        shared.save_sensitivity_review(state["assessment"], state["decisions"], context={"config": {}},
+            spark_session=Mock(), review_id="00000000-0000-0000-0000-000000000001")
+    assert not state["rows"]

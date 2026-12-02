@@ -223,6 +223,7 @@ METADATA_FIELD_DESCRIPTIONS = {
 PHYSICAL_ASSET_WORKSPACE_ID = "ID of the Fabric workspace that contains the physical asset."
 
 ASSET_WORKSPACE_DESCRIPTIONS = {
+    "METADATA_DATA_OWNERSHIP": PHYSICAL_ASSET_WORKSPACE_ID + " Identifies the dataset linked to one accountable steward.",
     "METADATA_SENSITIVITY_FEEDBACK": PHYSICAL_ASSET_WORKSPACE_ID + " Identifies the dataset reviewed by its accountable steward.",
     "METADATA_DATA_CATALOGUE": PHYSICAL_ASSET_WORKSPACE_ID,
     "METADATA_DATA_CONTRACT": PHYSICAL_ASSET_WORKSPACE_ID + " Part of the required Catalogue reference for this Contract version.",

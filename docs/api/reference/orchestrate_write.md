@@ -233,7 +233,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 314 |
+| Live-critical dependencies | 315 |
 
 ### Release history
 
@@ -327,6 +327,7 @@ No related guides documented.
 <li><code>fabricops_kit.data_contract.scheduled_refresh.normalize_scheduled_refresh</code></li>
 <li><code>fabricops_kit.data_contract.shared.file_source_identity</code></li>
 <li><code>fabricops_kit.data_contract.shared.normalize_guardrail_action</code></li>
+<li><code>fabricops_kit.data_contract.shared.stewardship_asset_key</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_definitions</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_source</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_grain_contract</code></li>

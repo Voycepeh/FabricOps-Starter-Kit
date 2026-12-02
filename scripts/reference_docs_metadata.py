@@ -191,19 +191,23 @@ METADATA_TABLE_MODELS = {
         "primary_key": list(METADATA_PRIMARY_KEYS["METADATA_DATA_STEWARD"]),
         "foreign_keys": [],
         "relationships": [
-            {"cardinality": "1:N", "statement": "One Data Steward can appear as the provider steward on many Data Agreement versions."},
-            {"cardinality": "1:N", "statement": "One Data Steward can appear as the recipient steward on many Data Agreement versions."},
+            {"cardinality": "1:N", "statement": "One Data Steward can participate in many Data Agreement versions."},
         ],
     },
+    "METADATA_DATA_OWNERSHIP": {
+        "purpose": "Links a physical dataset to one accountable steward; complete same-steward lineage inherits that link.",
+        "grain": "One current explicit dataset steward link, including approved transfers and conflict resolutions.",
+        "primary_key": list(METADATA_PRIMARY_KEYS["METADATA_DATA_OWNERSHIP"]),
+        "foreign_keys": [{"local_field": "steward_id", "referenced_table": "METADATA_DATA_STEWARD", "referenced_field": "steward_id", "cardinality": "N:1", "statement": "Exactly one accountable steward per explicit dataset link."}],
+        "relationships": [{"related_table": "METADATA_DATA_CATALOGUE", "fields": ["asset_workspace_id", "table_id", "asset_type"], "cardinality": "N:1", "statement": "A dataset link requires an active registered Catalogue asset."}],
+    },
     "METADATA_DATA_AGREEMENT": {
-        "purpose": "Records who is sharing data, with whom, why it is shared, and the conditions of that sharing.",
+        "purpose": "Records multi-party sharing terms, dataset steward transfers and mixed-steward resolutions.",
         "grain": "One version of a Data Agreement.",
         "primary_key": list(METADATA_PRIMARY_KEYS["METADATA_DATA_AGREEMENT"]),
-        "foreign_keys": [
-            {"local_field": "provider_steward_id", "referenced_table": "METADATA_DATA_STEWARD", "referenced_field": "steward_id", "cardinality": "N:1", "statement": "Each Data Agreement version has one provider steward; one steward can provide many agreement versions."},
-            {"local_field": "recipient_steward_id", "referenced_table": "METADATA_DATA_STEWARD", "referenced_field": "steward_id", "cardinality": "N:1", "statement": "Each Data Agreement version has one recipient steward; one steward can receive many agreement versions."},
-        ],
+        "foreign_keys": [],
         "relationships": [
+            {"related_table": "METADATA_DATA_STEWARD", "fields": ["participants_json"], "cardinality": "N:M", "statement": "The participant list records every affected steward and role."},
             {"cardinality": "1:N", "statement": "One exact Data Agreement version can govern many physical frozen Contract selections."},
         ],
     },
@@ -296,6 +300,7 @@ METADATA_TABLE_MODELS = {
 # per-column provenance; do not list read-only access resolution as a writer.
 METADATA_EXPLORER_WRITE_ENTRYPOINTS = {
     "METADATA_SENSITIVITY_FEEDBACK": ["widget_data_contract"],
+    "METADATA_DATA_OWNERSHIP": ["widget_data_steward", "widget_data_agreement"],
     "METADATA_DATA_STEWARD": ["widget_data_steward"],
     "METADATA_DATA_AGREEMENT": ["widget_data_agreement"],
     "METADATA_DATA_CONTRACT": ["widget_data_contract"],
@@ -314,6 +319,7 @@ METADATA_EXPLORER_WRITE_ENTRYPOINTS = {
 
 METADATA_REFERENCE_ORDER = [
     "METADATA_SENSITIVITY_FEEDBACK",
+    "METADATA_DATA_OWNERSHIP",
     "METADATA_PIPELINE_ACTIVATION",
     "METADATA_PIPELINE_REGISTRY",
     "METADATA_PIPELINE_RUN",
@@ -340,12 +346,11 @@ _UNTRACED_SCHEMA_OWNER = {
     "reason": "The schema is canonical in metadata_schemas.py, but no current src/fabricops_kit writer was traced for this field.",
 }
 
-_UNTRACED_AGREEMENT_STEWARD_OWNER = {
-    "label": "No traced writer in current agreement workflow",
-    "reason": "The current agreement widget writes steward_id, while the implemented schema exposes provider_steward_id and recipient_steward_id.",
-}
-
 METADATA_COLUMN_OWNERS = {
+    "METADATA_DATA_OWNERSHIP": {
+        "__default__": ["fabricops_kit.data_contract.shared.publish_stewardship_change", "fabricops_kit.data_contract.shared.commit_stewardship_record"],
+        "__audit__": ["fabricops_kit.config.audit.build_runtime_audit_fields"],
+    },
     "METADATA_SENSITIVITY_FEEDBACK": {
         "__default__": ["fabricops_kit.data_contract.shared.save_sensitivity_review"],
         "__audit__": ["fabricops_kit.config.audit.build_runtime_audit_fields"],
@@ -386,8 +391,8 @@ METADATA_COLUMN_OWNERS = {
             "fabricops_kit.widgets.widget_data_agreement._create_or_update_data_agreement",
             "fabricops_kit.widgets.widget_data_agreement._next_minor_version",
         ],
-        "provider_steward_id": [_UNTRACED_AGREEMENT_STEWARD_OWNER],
-        "recipient_steward_id": [_UNTRACED_AGREEMENT_STEWARD_OWNER],
+        "participants_json": ["fabricops_kit.widgets.widget_data_agreement._create_or_update_data_agreement", "fabricops_kit.data_contract.shared.publish_stewardship_change", "fabricops_kit.config.metadata_schemas.migrate_agreement_participants"],
+        "ownership_json": ["fabricops_kit.data_contract.shared.publish_stewardship_change", "fabricops_kit.config.metadata_schemas.migrate_agreement_participants"],
         "start_date": [
             "fabricops_kit.widgets.widget_data_agreement._create_or_update_data_agreement",
             "fabricops_kit.widgets.shared.parse_iso_date",

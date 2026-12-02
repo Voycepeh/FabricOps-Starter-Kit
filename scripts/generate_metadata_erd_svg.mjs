@@ -10,8 +10,10 @@ function renderMetadataSvg(layout, models) {
   const directKey = (name, field) => !field.local_field.includes("[]") && !field.referenced_field.includes("[]") &&
     !(name === "PIPELINE_RUN" && field.local_field === "promotion_id" && field.referenced_table === "METADATA_PIPELINE_REGISTRY");
   const routes = [
+    ["DATA_STEWARD","DATA_OWNERSHIP","1-N","physical","M1205 220H1140V395H1115",[1205,220],[1115,395],"One steward owns many source dataset links; same-steward lineage inherits ownership"],
+    ["DATA_CATALOGUE","DATA_OWNERSHIP","1-0..1","physical","M600 653V550Q600 542 608 542H775Q783 542 783 534V460Q783 452 791 452H815",[600,653],[815,452],"A Catalogue dataset has at most one explicit source steward link; derived datasets inherit through lineage"],
     ["DATA_CATALOGUE","DATA_CONTRACT","1-N","physical","M425 705H193Q185 705 185 697V253",[425,705],[185,253],"Required Contract Catalogue reference: asset_workspace_id + table_id + asset_type; the Catalogue asset must exist before draft creation"],
-    ["DATA_STEWARD","DATA_AGREEMENT","1-N","physical","M1205 170H1115",[1205,170],[1115,170],"One steward may participate in many agreements"],
+    ["DATA_STEWARD","DATA_AGREEMENT","N-N","physical","M1205 170H1115",[1205,170],[1115,170],"One steward may participate in many agreements"],
     ["DATA_AGREEMENT","DATA_CONTRACT_ACTIVATION","1-N","physical","M815 170H725",[815,170],[725,170],"One exact Agreement version may govern many physical frozen Contract selections"],
     ["PIPELINE_ACTIVATION","PIPELINE_REGISTRY","1-N","physical","M1745 253V653",[1745,253],[1745,653],"Exact independently approved package authorizes Engineering deployment; approval does not deploy"],
     ["DATA_CONTRACT_ACTIVATION","DATA_CONTRACT","N-1","physical","M425 170H335",[425,170],[335,170],"Each physical workspace/Table ID activation references one exact frozen Contract version independently of Pipeline Promotion"],
@@ -55,14 +57,15 @@ function renderMetadataSvg(layout, models) {
     const nestedKeys = [...new Set(Object.values(models).flatMap(other => (other.foreign_keys || [])
       .filter(fk => fk.referenced_table === "METADATA_" + name && fk.referenced_field.includes("[]"))
       .map(fk => fk.referenced_field)))].map(value => ["UK", value]);
-    const catalogueReference = model.catalogue_reference_fields || [];
+    // Ownership uses the same three columns as both its PK and Catalogue reference.
+    const catalogueReference = name === "DATA_OWNERSHIP" ? [] : model.catalogue_reference_fields || [];
     const cataloguePrimary = name === "DATA_CATALOGUE";
     const operationReference = name === "PIPELINE_RUN" ? model.asset_identity_fields : [];
     const resultReference = name === "GUARDRAIL_RESULTS" ? model.asset_identity_fields : [];
     const lineageReferences = name === "DATA_LINEAGE"
       ? ["source_", "target_"].map(prefix => model.asset_identity_fields.filter(field => field.startsWith(prefix))) : [];
     const groupedAssetFields = [...resultReference, ...lineageReferences.flat()];
-    const groupedPrimary = cataloguePrimary || name === "DATA_CONTRACT";
+    const groupedPrimary = cataloguePrimary || name === "DATA_CONTRACT" || name === "DATA_OWNERSHIP";
     const primaryRows = groupedPrimary ? pk.map(([, field]) => ["", field])
       : catalogueReference.length && pk.length > 1 ? [["PK", model.primary_key.join(" + ")]]
       : pk;
@@ -76,6 +79,7 @@ function renderMetadataSvg(layout, models) {
       ...identityFields,
     ].map(value => ["", value]);
     if (cataloguePrimary) fields.push(["", "asset_workspace_name"], ["", "columns_json (current schema)"]);
+    if (name === "DATA_AGREEMENT") fields.push(["", "participants_json"], ["", "ownership_json"]);
     const all = [...keys, ...fields];
     const maxRows = name === "DATA_LINEAGE" ? 8 : 6;
     const rows = all.length > maxRows ? [...all.slice(0, maxRows - 1), ["", `+${all.length - maxRows + 1} more fields`]] : all;
@@ -110,7 +114,7 @@ function renderMetadataSvg(layout, models) {
     return block;
   });
   const named=Object.keys(models);
-  if(named.length!==15||found.size!==named.length)throw Error("Canonical model / visual layout changed. Review placements for "+named.filter(n=>!found.has(n)).join(", "));
+  if(named.length!==16||found.size!==named.length)throw Error("Canonical model / visual layout changed. Review placements for "+named.filter(n=>!found.has(n)).join(", "));
   for(const row of routes){if(!found.has(row[0])||!found.has(row[1]))throw Error("Unknown relationship table");if(row[0]===row[1])throw Error("Self-referential 1-N connector would be misleading: "+row[0]);}
   // Every direct scalar key reference in this overview needs one connector.
   // Optional promotion provenance and nested references remain in the full schema.

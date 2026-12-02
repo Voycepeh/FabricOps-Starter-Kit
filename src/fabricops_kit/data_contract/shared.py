@@ -3051,12 +3051,138 @@ def stewardship_actor():
     return str(actor).strip().casefold()
 
 
-def stewardship_registry(*, context, spark_session=None):
-    """Read the authoritative versioned registry; no Agreement implies ownership."""
+def stewardship_registry(*, context, spark_session=None, agreement_rows=None):
+    """Read domain settings and authoritative dataset links/Data Agreements."""
+    from copy import deepcopy
     saved = read_governance_settings(STEWARDSHIP_SETTINGS_KEY, context=context, spark=spark_session)
-    empty = {"format_version": 1, "administrators": [], "memberships": {},
-             "domains": {}, "assignments": {}, "agreements": {}, "guidance": {}}
-    return (saved["settings"] if saved and saved["settings"] else empty), saved
+    registry = deepcopy(saved["settings"]) if saved and saved["settings"] else {
+        "format_version": 1, "administrators": [], "memberships": {}, "domains": {}, "guidance": {}}
+    registry.update(assignments={}, agreements={})
+    if not saved:
+        return registry, saved
+    config, workspace, runtime = resolve_fabric_context(context=context)
+    def read(table):
+        return row_dicts(read_lakehouse_table(table, store="Metadata", schema=metadata_table_physical_schema(config, table),
+            context={**runtime, "scope_workspace_id": str(runtime.get("metadata_workspace_id") or workspace),
+                     "_spark_session": spark_session, "_fabricops_suppress_io_log": True}))
+    for row in read("METADATA_DATA_OWNERSHIP"):
+        key = stewardship_asset_key(row)
+        if key in registry["assignments"]:
+            raise ValueError("Duplicate dataset ownership link; Governance must resolve it.")
+        registry["assignments"][key] = {**json.loads(row["ownership_json"]), "steward_id": row["steward_id"], "_record": row}
+    ownership_records = {key: item["_record"] for key, item in registry["assignments"].items()}
+    latest = {}
+    for row in read("METADATA_DATA_AGREEMENT") if agreement_rows is None else agreement_rows:
+        version = tuple(int(part) for part in row["agreement_version"].split("."))
+        identity = row["agreement_id"]
+        if identity in latest and version == latest[identity][0]:
+            raise ValueError("Duplicate Data Agreement version; Governance must resolve it.")
+        if identity not in latest or version > latest[identity][0]:
+            latest[identity] = (version, row)
+    for _, row in sorted(latest.values(), key=lambda item: str(item[1].get("_committed_at") or "")):
+        decision = json.loads(row.get("ownership_json") or "{}")
+        if "asset" not in decision:
+            continue
+        identity = row["agreement_id"]
+        registry["agreements"][identity] = {**decision, "agreement_version": row["agreement_version"], "_record": row}
+        if decision["status"] == "approved":
+            key = stewardship_asset_key(decision["asset"])
+            linked = ownership_records.get(key)
+            link_pending = (not linked or linked["steward_id"] != decision["steward_id"]
+                or any(json.loads(linked["ownership_json"]).get(name) != value for name, value in {
+                    "agreement_id": identity, "domain": decision["domain"],
+                    "lineage_fingerprint": decision["lineage_fingerprint"]}.items()))
+            registry["agreements"][identity]["link_pending"] = link_pending
+            registry["assignments"][key] = {
+                **{key: decision[key] for key in ("domain", "steward_id", "lineage_fingerprint", "rationale", "self_source_owner")},
+                "agreement_id": identity, "agreement_version": row["agreement_version"], "_record": row,
+                "_ownership_record": linked, "link_pending": link_pending}
+    for identity, agreement in registry["agreements"].items():
+        if agreement["status"] == "approved":
+            current = registry["assignments"][stewardship_asset_key(agreement["asset"])]
+            agreement["link_pending"] = current["agreement_id"] == identity and current["link_pending"]
+    return registry, saved
+
+
+def sync_dataset_steward_link(agreement_id, *, context, spark_session):
+    """Finish an approved transfer's current dataset link without replaying consent.
+
+    Agreement and ownership tables commit independently. Until the link is
+    confirmed, resolution fails closed and Governance can retry this step.
+    """
+    registry, _ = stewardship_registry(context=context, spark_session=spark_session)
+    agreement = registry["agreements"][agreement_id]
+    current = registry["assignments"].get(stewardship_asset_key(agreement["asset"]), {})
+    if agreement["status"] != "approved" or current.get("agreement_id") != agreement_id:
+        raise ValueError("The approved ownership decision changed; refresh before linking the dataset.")
+    if not current.get("link_pending"):
+        return
+    values = {key: agreement[key] for key in ("domain", "rationale", "lineage_fingerprint", "self_source_owner")}
+    values.update(agreement_id=agreement_id, agreement_version=agreement["agreement_version"])
+    commit_stewardship_record("METADATA_DATA_OWNERSHIP", {**agreement["asset"], "steward_id": agreement["steward_id"],
+        "ownership_json": json.dumps(values, sort_keys=True)}, expected=current.get("_ownership_record"),
+        context=context, spark_session=spark_session)
+
+
+def validate_ownership_decision(decision, *, registry, lineage):
+    """Bind a Data Agreement to complete current lineage and the previous owner."""
+    current = resolve_dataset_steward(decision["asset"], registry=registry, lineage=lineage)
+    if not current.get("lineage_complete"):
+        raise ValueError("Lineage coverage is incomplete; resolve gaps and propose a new agreement.")
+    if registry["domains"].get(decision["domain"]) != decision["steward_id"]:
+        raise ValueError("The final domain steward changed; propose a new agreement.")
+    if decision["previous_owner"] != {name: current.get(name) for name in ("steward_id", "domain", "agreement_id")}:
+        raise ValueError("The dataset steward changed; propose a new Data Agreement.")
+    if current["lineage_fingerprint"] != decision["lineage_fingerprint"]:
+        raise ValueError("Lineage or contributing owners changed; propose a new agreement.")
+
+
+def commit_stewardship_record(table, row, *, expected, context, spark_session):
+    """Conditionally save a dataset link or append an immutable Data Agreement version."""
+    from fabricops_kit.activated_pipeline.shared import mutate_metadata
+    from fabricops_kit.config.audit import build_runtime_audit_fields
+    if table not in {"METADATA_DATA_OWNERSHIP", "METADATA_DATA_AGREEMENT"}:
+        raise ValueError("Unsupported stewardship metadata table.")
+    config, workspace, runtime = resolve_fabric_context(context=context)
+    row = {**row, **build_runtime_audit_fields(config=config, active_workspace_id=workspace, runtime_context=runtime)}
+    asset = row if table == "METADATA_DATA_OWNERSHIP" else json.loads(row.get("ownership_json") or "{}").get("asset")
+    if asset:
+        catalogue = current_catalogue_observations(read_lakehouse_table("METADATA_DATA_CATALOGUE", store="Metadata",
+            schema=metadata_table_physical_schema(config, "METADATA_DATA_CATALOGUE"),
+            context={**runtime, "scope_workspace_id": str(runtime.get("metadata_workspace_id") or workspace),
+                     "_spark_session": spark_session, "_fabricops_suppress_io_log": True}))
+        if not any(stewardship_asset_key(item) == stewardship_asset_key(asset) for item in catalogue):
+            raise ValueError("Select an active registered Catalogue dataset before linking stewardship.")
+    def mutate(rows):
+        if table == "METADATA_DATA_AGREEMENT":
+            matches = [item for item in rows if item["agreement_id"] == row["agreement_id"]]
+            current = max(matches, key=lambda item: tuple(int(part) for part in item["agreement_version"].split(".")), default=None)
+        else:
+            matches = [item for item in rows if stewardship_asset_key(item) == stewardship_asset_key(row)]
+            if len(matches) > 1:
+                raise ValueError("Duplicate dataset ownership links.")
+            current = matches[0] if matches else None
+        if current != expected:
+            raise ValueError("Dataset ownership or Agreement changed; refresh before saving.")
+        if table == "METADATA_DATA_OWNERSHIP":
+            decision_id = json.loads(row["ownership_json"]).get("agreement_id")
+            if decision_id:
+                registry, _ = stewardship_registry(context=context, spark_session=spark_session)
+                latest = registry["assignments"].get(stewardship_asset_key(row), {})
+                if latest.get("agreement_id") != decision_id:
+                    raise ValueError("The dataset ownership decision changed; refresh before linking.")
+        if table == "METADATA_DATA_AGREEMENT":
+            # Revalidate from the transaction's pinned Agreement rows on every
+            # retry, including another proposal approved for the same dataset.
+            decision = json.loads(row.get("ownership_json") or "{}")
+            if "asset" in decision:
+                registry, _ = stewardship_registry(context=context, spark_session=spark_session, agreement_rows=rows)
+                validate_ownership_decision(decision, registry=registry,
+                    lineage=stewardship_lineage(context=context, spark_session=spark_session))
+        if table == "METADATA_DATA_OWNERSHIP":
+            rows = [item for item in rows if item not in matches]
+        return [*rows, row], row
+    return mutate_metadata(table, mutate, context=context, spark_session=spark_session)
 
 
 def stewardship_asset_key(asset):
@@ -3154,13 +3280,15 @@ def resolve_dataset_steward(asset, *, registry, lineage, visiting=()):
     if assignment:
         steward = assignment["steward_id"]
         active = bool(registry.get("memberships", {}).get(steward)) and registry.get("domains", {}).get(assignment["domain"]) == steward
-        stale = assignment.get("lineage_fingerprint") != fingerprint
-        return {"status": "resolved" if active and not stale and not unresolved else "review_required",
+        # Changes within the same steward's complete lineage need no Agreement.
+        stale = assignment.get("lineage_fingerprint") != fingerprint and contributors != {steward}
+        pending = assignment.get("link_pending", False)
+        return {"status": "resolved" if active and not stale and not unresolved and not pending else "review_required",
             "steward_id": steward, "domain": assignment["domain"], "source": "explicit",
-            "reason": "lineage_or_ownership_changed" if stale else "inactive_steward" if not active else "incomplete_lineage" if unresolved else None,
+            "reason": "ownership_link_pending" if pending else "lineage_or_ownership_changed" if stale else "inactive_steward" if not active else "incomplete_lineage" if unresolved else None,
             "contributors": sorted(contributors), "contributions": contribution,
             "lineage_fingerprint": fingerprint, "lineage_complete": not unresolved, "agreement_id": assignment.get("agreement_id"),
-            "self_source_owner": self_source_owner}
+            "self_source_owner": self_source_owner, "link_pending": pending}
     if not unresolved and len(contributors) == 1:
         steward = next(iter(contributors))
         domains = sorted(domain for domain in source_domains if domain)
@@ -3211,6 +3339,11 @@ def require_dataset_steward(asset, *, context, spark_session=None):
     registry, publication = stewardship_registry(context=context, spark_session=spark_session)
     if not publication or publication["revision"] != result["registry_revision"]:
         raise ValueError("Stewardship changed during review; refresh before making a decision.")
+    current = resolve_dataset_steward(asset, registry=registry,
+        lineage=stewardship_lineage(context=context, spark_session=spark_session))
+    if current["status"] != "resolved" or any(result.get(key) != current.get(key)
+            for key in ("steward_id", "domain", "agreement_id", "lineage_fingerprint") if key in result):
+        raise ValueError("Dataset ownership changed during review; refresh before making a decision.")
     if result["steward_id"] not in active_registered_stewards(context=context, spark_session=spark_session):
         raise ValueError("The accountable Data Steward is inactive; reassign ownership before review.")
     require_stewardship_permission(registry, steward_id=result["steward_id"], context=context, spark_session=spark_session)
@@ -3268,30 +3401,60 @@ def publish_stewardship_change(action, values, *, expected_revision, context, sp
         lineage = stewardship_lineage(context=context, spark_session=spark_session)
         current = resolve_dataset_steward(asset, registry=registry, lineage=lineage)
         key = stewardship_asset_key(asset)
+        if current.get("link_pending"):
+            raise ValueError("Finish the approved Data Agreement's dataset link before another ownership change.")
         if action == "assign":
-            if len(current["contributors"]) > 1:
-                raise ValueError("Multiple upstream stewards require a dataset stewardship agreement.")
+            affected = set(current["contributors"])
+            if current.get("steward_id"):
+                affected.add(current["steward_id"])
+            if len(affected) > 1 or affected - {steward}:
+                raise ValueError("A steward change or multiple upstream stewards requires a Data Agreement.")
+            if not current.get("lineage_complete"):
+                raise ValueError("Resolve incomplete lineage before assigning dataset ownership.")
+            if current.get("status") == "resolved" and current.get("steward_id") == steward:
+                return {"revision": expected_revision}
             draft["assignments"][key] = {"steward_id": steward, "domain": domain, "rationale": rationale,
                 "lineage_fingerprint": current["lineage_fingerprint"], "self_source_owner": current.get("self_source_owner", {}),
                 "assigned_by": actor, "assigned_at": now}
+            commit_stewardship_record("METADATA_DATA_OWNERSHIP", {**asset, "steward_id": steward,
+                "ownership_json": json.dumps({name: value for name, value in draft["assignments"][key].items()
+                    if name not in {"steward_id", "assigned_by", "assigned_at"}}, sort_keys=True)},
+                expected=registry["assignments"].get(key, {}).get("_record"), context=context, spark_session=spark_session)
+            return {"revision": expected_revision}
         else:
             if not current.get("lineage_complete"):
                 raise ValueError("Resolve missing source ownership and lineage gaps before proposing an agreement.")
+            affected = set(current["contributors"])
+            if current.get("steward_id"):
+                affected.add(current["steward_id"])
+            if not affected or affected == {steward}:
+                raise ValueError("No steward change or conflict: assign or inherit the dataset steward without an Agreement.")
             agreement_id = str(uuid.uuid4())
             draft["agreements"][agreement_id] = {"asset": asset, "domain": domain, "steward_id": steward,
+                "previous_owner": {name: current.get(name) for name in ("steward_id", "domain", "agreement_id")},
                 "rationale": rationale, "contributors": current["contributors"],
                 "contributions": current.get("contributions", []), "lineage_fingerprint": current["lineage_fingerprint"],
                 "self_source_owner": current.get("self_source_owner", {}),
                 "responsibilities": str(values.get("responsibilities") or "").strip(),
-                "required_stewards": sorted({steward, *current["contributors"]}),
+                "required_stewards": sorted({steward, *affected}),
                 "approvals": {}, "status": "proposed", "proposed_by": actor, "proposed_at": now}
             if not draft["agreements"][agreement_id]["responsibilities"]:
                 raise ValueError("Record contributor responsibilities and continuing restrictions.")
+            from datetime import date
+            decision = draft["agreements"][agreement_id]
+            commit_stewardship_record("METADATA_DATA_AGREEMENT", {
+                "agreement_id": agreement_id, "agreement_version": "1.0.0", "agreement_name": "Dataset ownership: " + asset["table_id"],
+                "domain": domain, "participants_json": json.dumps([
+                    {"steward_id": party, "role": "accountable" if party == steward else "contributor"} for party in decision["required_stewards"]]),
+                "ownership_json": json.dumps(decision, sort_keys=True), "start_date": date.today(), "expiry_date": date.max,
+                "business_purpose": rationale, "supporting_documents_json": "[]", "approved_usage_json": "[]", "custom_fields_json": None},
+                expected=None, context=context, spark_session=spark_session)
+            return {"revision": expected_revision, "agreement_id": agreement_id}
     elif action == "approve_agreement":
         if values.get("confirmed") is not True:
             raise ValueError("Review contributions, responsibilities and final ownership before approving.")
         agreement = draft["agreements"][values["agreement_id"]]
-        if agreement["status"] != "proposed":
+        if agreement["status"] not in {"proposed", "approved"}:
             raise ValueError("Only a proposed agreement can be approved.")
         steward = values["steward_id"]
         if steward not in agreement["required_stewards"]:
@@ -3301,21 +3464,23 @@ def publish_stewardship_change(action, values, *, expected_revision, context, sp
         # Administrators cannot impersonate a contributing steward's approval.
         if actor not in registry["memberships"].get(steward, []):
             raise PermissionError("Each participating steward must record their own approval.")
-        current = resolve_dataset_steward(agreement["asset"], registry=registry,
+        if agreement["status"] == "approved":
+            sync_dataset_steward_link(values["agreement_id"], context=context, spark_session=spark_session)
+            return {"revision": expected_revision}
+        validate_ownership_decision(agreement, registry=registry,
             lineage=stewardship_lineage(context=context, spark_session=spark_session))
-        if not current.get("lineage_complete"):
-            raise ValueError("Lineage coverage is incomplete; resolve gaps and propose a new agreement.")
-        if registry["domains"].get(agreement["domain"]) != agreement["steward_id"]:
-            raise ValueError("The final domain steward changed; propose a new agreement.")
-        if current["lineage_fingerprint"] != agreement["lineage_fingerprint"]:
-            raise ValueError("Lineage or contributing owners changed; propose a new agreement.")
         agreement["approvals"][steward] = {"actor": actor, "at": now}
         if set(agreement["approvals"]) == set(agreement["required_stewards"]):
             agreement["status"] = "approved"
-            draft["assignments"][stewardship_asset_key(agreement["asset"])] = {
-                key: agreement[key] for key in ("domain", "steward_id", "lineage_fingerprint", "rationale")}
-            draft["assignments"][stewardship_asset_key(agreement["asset"])]["self_source_owner"] = agreement.get("self_source_owner", {})
-            draft["assignments"][stewardship_asset_key(agreement["asset"])]["agreement_id"] = values["agreement_id"]
+        prior = agreement.pop("_record")
+        agreement.pop("link_pending", None)
+        version = tuple(int(part) for part in agreement.pop("agreement_version").split("."))
+        commit_stewardship_record("METADATA_DATA_AGREEMENT", {**prior,
+            "agreement_version": f"{version[0]}.{version[1]}.{version[2] + 1}",
+            "ownership_json": json.dumps(agreement, sort_keys=True)}, expected=prior, context=context, spark_session=spark_session)
+        if agreement["status"] == "approved":
+            sync_dataset_steward_link(values["agreement_id"], context=context, spark_session=spark_session)
+        return {"revision": expected_revision}
     elif action == "policy":
         require_stewardship_permission(registry, administrator=True)
         from dataclasses import replace
@@ -3355,7 +3520,8 @@ def publish_stewardship_change(action, values, *, expected_revision, context, sp
             "review_rationale": str(values.get("review_rationale") or ""), "review_ids": values.get("review_ids", [])}
     else:
         raise ValueError("Unknown stewardship action.")
-    return publish_governance_settings(STEWARDSHIP_SETTINGS_KEY, draft, expected_revision=expected_revision,
+    return publish_governance_settings(STEWARDSHIP_SETTINGS_KEY,
+        {key: value for key, value in draft.items() if key not in {"assignments", "agreements"}}, expected_revision=expected_revision,
         context=context, spark=spark_session)
 
 
@@ -3366,6 +3532,10 @@ def save_sensitivity_review(assessment, decisions, *, context, spark_session, re
     if assessment.get("ai_status") != "completed":
         raise ValueError("A completed AI assessment is required before saving feedback.")
     owner = require_dataset_steward(assessment["asset"], context=context, spark_session=spark_session)
+    assessed_owner = assessment.get("stewardship")
+    if assessed_owner and any(assessed_owner.get(name) != owner.get(name)
+            for name in ("steward_id", "domain", "agreement_id", "lineage_fingerprint")):
+        raise ValueError("Dataset ownership or lineage changed; reassess before saving feedback.")
     registry, publication = stewardship_registry(context=context, spark_session=spark_session)
     if assessment.get("stewardship_revision") != publication["revision"]:
         raise ValueError("Stewardship or guidance changed; reassess before saving this review.")
@@ -3400,6 +3570,7 @@ def save_sensitivity_review(assessment, decisions, *, context, spark_session, re
     row = {"review_id": str(uuid.UUID(review_id)), **assessment["asset"], "steward_id": owner["steward_id"],
         "domain": owner["domain"], "reviewer_id": stewardship_actor(), "registry_revision": publication["revision"],
         "review_json": json.dumps({"suggestions": expected, "decisions": clean,
+            "ownership": {key: owner.get(key) for key in ("steward_id", "domain", "agreement_id", "lineage_fingerprint")},
             "rationales": {item["column_name"]: item["rationale"] for item in assessment["columns"]},
             "dataset_rationale": assessment.get("dataset_rationale"),
             "scope": {k: assessment["scope"].get(k) for k in ("kind", "profile_snapshot_id", "run_id")},

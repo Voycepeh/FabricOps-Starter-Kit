@@ -97,4 +97,10 @@
 <text x="1355" y="332" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">SENSITIVITY_FEEDBACK</text>
 <title>Open metadata documentation: SENSITIVITY_FEEDBACK</title>
 </a>
+<a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_ownership/" target="_blank">
+<rect x="815" y="308" width="300" height="175" rx="4" fill="white" stroke="#7C3AED" stroke-width="1.65"/>
+<path d="M819 308H1111Q1115 308 1115 312V345H815V312Q815 308 819 308Z" fill="#7C3AED"/>
+<text x="965" y="332" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">DATA_OWNERSHIP</text>
+<title>Open metadata documentation: DATA_OWNERSHIP</title>
+</a>
 </svg>

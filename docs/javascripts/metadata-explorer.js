@@ -6,7 +6,8 @@
   const definitions = [
     ["SENSITIVITY_FEEDBACK", "governance", ["review_id"], ["steward_id"], "metadata_sensitivity_feedback/"],
     ["DATA_STEWARD", "governance", ["steward_id"], [], "metadata_data_steward/"],
-    ["DATA_AGREEMENT", "governance", ["agreement_id", "agreement_version"], ["provider_steward_id", "recipient_steward_id"], "metadata_data_agreement/"],
+    ["DATA_OWNERSHIP", "governance", ["asset_workspace_id", "table_id", "asset_type"], ["steward_id"], "metadata_data_ownership/"],
+    ["DATA_AGREEMENT", "governance", ["agreement_id", "agreement_version"], [], "metadata_data_agreement/"],
     ["DATA_CONTRACT", "governance", ["contract_id", "contract_version"], [], "metadata_data_contract/"],
     ["DATA_CONTRACT_ACTIVATION", "governance", ["activation_id"], ["contract_id/version", "agreement_id/version"], "metadata_data_contract_activation/"],
     ["PIPELINE_ACTIVATION", "governance", ["approval_id"], [], "metadata_pipeline_activation/"],

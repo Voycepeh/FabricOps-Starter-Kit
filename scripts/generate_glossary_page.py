@@ -84,7 +84,6 @@ GLOSSARY_GROUPS = [
         [
             "metadata",
             "data-steward",
-            "dataset-stewardship-agreement",
             "data-sensitivity",
             "sensitive-data",
             "pii",

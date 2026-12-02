@@ -15,6 +15,7 @@ METADATA_PRIMARY_KEYS = {
     "METADATA_PIPELINE_RUN": ('run_id',),
     "METADATA_SENSITIVITY_FEEDBACK": ('review_id',),
     "METADATA_DATA_STEWARD": ('steward_id',),
+    "METADATA_DATA_OWNERSHIP": ('asset_workspace_id', 'table_id', 'asset_type'),
     "METADATA_DATA_AGREEMENT": ('agreement_id', 'agreement_version'),
     "METADATA_DATA_CONTRACT": ('contract_id', 'contract_version'),
     "METADATA_DATA_CATALOGUE": ('asset_workspace_id', 'table_id', 'asset_type'),
@@ -27,6 +28,7 @@ METADATA_PRIMARY_KEYS = {
 
 CANONICAL_METADATA_TABLES = [
     "METADATA_DATA_STEWARD",
+    "METADATA_DATA_OWNERSHIP",
     "METADATA_DATA_AGREEMENT",
     "METADATA_DATA_CONTRACT",
     "METADATA_DATA_CONTRACT_ACTIVATION",
@@ -61,6 +63,31 @@ RETIRED_METADATA_COLUMNS.update({
 })
 
 RETIRED_METADATA_COLUMNS["METADATA_PIPELINE_RUN"] = {"approval_id": None, "activation_revision": None}
+
+
+def migrate_agreement_participants(row):
+    """Convert released v0.5.0 parties without changing retained Agreement digests.
+
+    Setup commits this conversion and retired columns atomically. Repeating it
+    leaves current rows unchanged. Retained party fields preserve exact frozen
+    activation hashes; rolling back requires restoring the pre-upgrade Delta
+    version before new-format agreements are authored.
+    """
+    import json
+
+    fields = ("provider_steward_id", "provider_steward_name", "recipient_steward_id", "recipient_steward_name")
+    if not any(name in row for name in fields):
+        return dict(row)
+    if row.get("participants_json") is not None or row.get("ownership_json") is not None:
+        raise ValueError("Agreement contains both released and current parties; existing data preserved.")
+    if not row.get("provider_steward_id") or not row.get("recipient_steward_id"):
+        raise ValueError("Released Agreement parties are incomplete; existing data preserved.")
+    result = {key: value for key, value in row.items() if key not in fields}
+    result["participants_json"] = json.dumps([
+        {"steward_id": row[role + "_steward_id"], "name": row.get(role + "_steward_name"), "role": role}
+        for role in ("provider", "recipient")], ensure_ascii=False)
+    result["ownership_json"] = json.dumps({"migrated_parties": {key: row[key] for key in fields if key in row}}, ensure_ascii=False)
+    return result
 
 
 def _canonical_profiling_workspaces(value):
@@ -223,6 +250,7 @@ RETIRED_PREVIEW_METADATA_TABLES = {
 GOVERNANCE_METADATA_TABLES = (
     "METADATA_SENSITIVITY_FEEDBACK",
     "METADATA_DATA_STEWARD",
+    "METADATA_DATA_OWNERSHIP",
     "METADATA_DATA_AGREEMENT",
     "METADATA_DATA_CONTRACT",
     "METADATA_DATA_CONTRACT_ACTIVATION",
@@ -492,13 +520,18 @@ def metadata_table_schema_registry(*, logical: bool = False) -> dict[str, Any]:
              ("reviewer_id", "string", False), ("registry_revision", "long", False),
              ("review_json", "string", False), *audit],
         ),
+        "METADATA_DATA_OWNERSHIP": build_metadata_schema(
+            "METADATA_DATA_OWNERSHIP",
+            [("asset_workspace_id", "string", False), ("table_id", "string", False), ("asset_type", "string", False),
+             ("steward_id", "string", False), ("ownership_json", "string", False), *audit],
+        ),
         "METADATA_DATA_STEWARD": build_metadata_schema(
             "METADATA_DATA_STEWARD",
             [("steward_id", "string", False), ("steward_name", "string"), ("steward_role", "string"), ("contact", "string"), ("is_active", "boolean"), ("custom_fields_json", "string"), *audit],
         ),
         "METADATA_DATA_AGREEMENT": build_metadata_schema(
             "METADATA_DATA_AGREEMENT",
-            [("agreement_id", "string", False), ("agreement_version", "string", False), ("agreement_name", "string", False), ("domain", "string", False), ("provider_steward_id", "string", False), ("provider_steward_name", "string"), ("recipient_steward_id", "string", False), ("recipient_steward_name", "string"), ("start_date", "date", False), ("expiry_date", "date", False), ("business_purpose", "string", False), ("supporting_documents_json", "string", True), ("approved_usage_json", "string", False), ("custom_fields_json", "string", True), *audit],
+            [("agreement_id", "string", False), ("agreement_version", "string", False), ("agreement_name", "string", False), ("domain", "string", False), ("participants_json", "string", False), ("ownership_json", "string"), ("start_date", "date", False), ("expiry_date", "date", False), ("business_purpose", "string", False), ("supporting_documents_json", "string", True), ("approved_usage_json", "string", False), ("custom_fields_json", "string", True), *audit],
         ),
         "METADATA_DATA_CONTRACT": build_metadata_schema(
             "METADATA_DATA_CONTRACT",

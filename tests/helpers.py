@@ -69,8 +69,7 @@ def agreement_config(*, metadata_tables: dict[str, str] | None = None) -> Simple
                 "visible_columns": [
                     "agreement_name",
                     "domain",
-                    "provider_steward_id",
-                    "recipient_steward_id",
+                    "participants_json",
                     "start_date",
                     "expiry_date",
                     "business_purpose",
@@ -103,8 +102,7 @@ def agreement_row(**overrides: Any) -> dict[str, Any]:
     row = {
         "agreement_name": "Orders Agreement",
         "domain": "Operations",
-        "provider_steward_id": "11111111-1111-4111-8111-111111111111",
-        "recipient_steward_id": "22222222-2222-4222-8222-222222222222",
+        "participants_json": '[{"steward_id":"11111111-1111-4111-8111-111111111111","role":"participant"},{"steward_id":"22222222-2222-4222-8222-222222222222","role":"participant"}]',
         "start_date": "2026-01-01",
         "expiry_date": "2026-12-31",
         "business_purpose": "Governed reporting",
