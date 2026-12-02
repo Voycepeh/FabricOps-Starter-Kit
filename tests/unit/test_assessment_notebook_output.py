@@ -138,7 +138,7 @@ def test_assessment_displays_summary_then_annotated_statistics(assessment_runtim
     state = assessment_runtime
     assess_data_sensitivity(state.profile, context=state.context())
     assert len(state.rendered) == 2
-    assert "Suggested dataset classification" in state.rendered[0]
+    assert "Dataset classification" in state.rendered[0]
     assert "AI status" in state.rendered[0] and "Value sample" in state.rendered[0]
     assert "Column sensitivity recommendations" in state.rendered[1]
     assert all(name in state.rendered[1] for name in ("opaque", "amount", "Suggested classification", "Assessment reason", "Rows", "Nulls"))

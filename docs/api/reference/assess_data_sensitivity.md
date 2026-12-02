@@ -97,12 +97,12 @@ assessment["ai_status"]
 dict
     Structured column and dataset recommendations, explanations, review
     flags, approved classifications, minimum handling, scope and limitations.
-    ``assessment_mode`` is ``ai_only``. ``assessment_status`` is ``completed`` only when
-    the requested AI assessment completed, ``incomplete`` otherwise. Always inspect
-    ``ai_status``, ``human_review_required`` and ``limitations`` before use.
+    ``assessment_mode`` is ``ai_only``. ``assessment_status`` is ``completed``
+    when AI finishes or ``incomplete`` otherwise; ``ai_status`` identifies
+    failures and ``limitations`` records missing context.
     ``ai_sample_status`` and ``ai_sample_reason`` report whether matching
-    Metadata samples were used. Recommendations remain provisional and
-    require Data Steward review.
+    Metadata samples were used. The existing approved labels remain in
+    the returned dictionary for Contract review.
 
 ## Raises / Errors
 
@@ -123,10 +123,9 @@ Metadata references are supplied, the column table uses the returned
 recommendations without another display-only read. Incomplete AI requests are labelled explicitly. Preview tables show at most
 100 columns and 120 characters per text cell; the returned assessment remains
 complete. Display failures never rerun assessment or prevent its return.
-Review the recommendations and adjust the supplied descriptions or column
-definitions when needed. Applying a decision requires the separate, explicit
-Data Contract review and approval workflow; changing this returned dictionary
-does not change Metadata or an approved Contract.
+Use the Data Contract's Classification fields to accept or override results.
+Only overrides need a rationale. Save review, apply to the draft, then save
+and freeze to approve. This function does not write Metadata or Contracts.
 
 </div>
 
@@ -134,15 +133,13 @@ does not change Metadata or an approved Contract.
 
 <div class="reference-docstring-intro" markdown="1">
 
-This explicit Preview workflow reuses the canonical sensitivity assessment
-skill and shared Governance engine. It never calls a profiler, scans an
-Engineering source, approves a Data Contract, or changes approved labels.
-Routine Read, Write and ``profile_table()`` only collect profile metrics;
-contract validation and protective treatments remain active in Engineering.
-Assessment results and AI usage stay in-session; this call writes no FabricOps
-Metadata and never stages or applies a Governance decision. AI settings follow
-published Data Contract authoring settings when present, otherwise notebook
-Governance configuration, with the same validated per-call overrides.
+Reuse a profile to display one dataset classification and a classification
+with a reason for each column. This Preview workflow uses the shared
+Governance AI engine and reads existing Metadata profiles and permitted
+samples. Results stay in-session. In the Data Contract, a steward can keep
+the assessment or override it with a rationale, then save and freeze.
+AI settings follow published authoring settings or notebook configuration,
+with the validated per-call overrides below.
 
 </div>
 
@@ -155,7 +152,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/assess_data_sensitivity.py:11`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L149">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L146">View on GitHub</a>
 </div>
 
 

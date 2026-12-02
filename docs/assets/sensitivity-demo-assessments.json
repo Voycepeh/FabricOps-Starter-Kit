@@ -1165,8 +1165,8 @@
           "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
           "headers": [
             "Column",
-            "Illustrative classification",
-            "Assessment reason",
+            "Classification",
+            "Reason",
             "Type",
             "Rows",
             "Non-null",
@@ -1267,7 +1267,7 @@
             "access_notes"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Unclassified</h3><p>The scenario explicitly states these facility locations, opening hours and visitor notes are approved for public release. The columns serve that published purpose and contain no individual records. That stated release context, rather than harmless-looking names, supports Unclassified.</p><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Unclassified</h3><p>The scenario explicitly states these facility locations, opening hours and visitor notes are approved for public release. The columns serve that published purpose and contain no individual records. That stated release context, rather than harmless-looking names, supports Unclassified.</p></section>"
       },
       "source_sha256": "9f8cd766b3c8b6bb302077cbb8d14c0bc98cff30211852182c9999422dced533",
       "assessment": {
@@ -1542,8 +1542,8 @@
           "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
           "headers": [
             "Column",
-            "Illustrative classification",
-            "Assessment reason",
+            "Classification",
+            "Reason",
             "Type",
             "Rows",
             "Non-null",
@@ -1644,7 +1644,7 @@
             "planned_budget"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Restricted</h3><p>These are internal departmental spending plans, accounting references and budget periods. No individual pay or personal records are described. Internal financial planning supports Restricted; neither the absence of names nor routine amounts establishes public-release permission.</p><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Restricted</h3><p>These are internal departmental spending plans, accounting references and budget periods. No individual pay or personal records are described. Internal financial planning supports Restricted; neither the absence of names nor routine amounts establishes public-release permission.</p></section>"
       },
       "source_sha256": "d4cda48fb74703f07760e03c8842ca897b0f1539581688abe80f72fcd5544f99",
       "assessment": {
@@ -1919,8 +1919,8 @@
           "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
           "headers": [
             "Column",
-            "Illustrative classification",
-            "Assessment reason",
+            "Classification",
+            "Reason",
             "Type",
             "Rows",
             "Non-null",
@@ -2021,7 +2021,7 @@
             "office_phone"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Restricted</h3><p>The supplied purpose is an internal directory of business contacts. Work-use names, addresses and phone numbers do not become sensitive personal contact records merely because their formats identify people. Staff references remain linkable, but this scenario explicitly excludes sensitive linkage; Restricted fits the stated internal use.</p><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Restricted</h3><p>The supplied purpose is an internal directory of business contacts. Work-use names, addresses and phone numbers do not become sensitive personal contact records merely because their formats identify people. Staff references remain linkable, but this scenario explicitly excludes sensitive linkage; Restricted fits the stated internal use.</p></section>"
       },
       "source_sha256": "566be81986c8b706d9e4d6aaa198de4f4427a49e75f272d88e0a70629ec1c09e",
       "assessment": {
@@ -2296,8 +2296,8 @@
           "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
           "headers": [
             "Column",
-            "Illustrative classification",
-            "Assessment reason",
+            "Classification",
+            "Reason",
             "Type",
             "Rows",
             "Non-null",
@@ -2398,7 +2398,7 @@
             "bank_account"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Confidential</h3><p>Each row explicitly links an identified employee to individual pay and a personal bank reference. Disclosure would reveal attributable financial information. Confidential is driven by that declared meaning and actual row linkage, rather than a payroll keyword or account-like format alone.</p><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Confidential</h3><p>Each row explicitly links an identified employee to individual pay and a personal bank reference. Disclosure would reveal attributable financial information. Confidential is driven by that declared meaning and actual row linkage, rather than a payroll keyword or account-like format alone.</p></section>"
       },
       "source_sha256": "5e9f697efb0769005bd7b8fc22cb7fb5dcaaf154d267273714e6d550fdec5c21",
       "assessment": {
@@ -2673,8 +2673,8 @@
           "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
           "headers": [
             "Column",
-            "Illustrative classification",
-            "Assessment reason",
+            "Classification",
+            "Reason",
             "Type",
             "Rows",
             "Non-null",
@@ -2775,7 +2775,7 @@
             "order_total"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Confidential</h3><p>The scenario describes order records combining personal customer contact details, delivery area and purchase amount. This can disclose a person&#x27;s purchasing activity and approximate location. Confidential protects that personal commercial context; an individual postcode or amount alone would not establish the same conclusion.</p><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Confidential</h3><p>The scenario describes order records combining personal customer contact details, delivery area and purchase amount. This can disclose a person&#x27;s purchasing activity and approximate location. Confidential protects that personal commercial context; an individual postcode or amount alone would not establish the same conclusion.</p></section>"
       },
       "source_sha256": "c7ea8e97183054b181fe3bb69edbf32b77b5efe75c4014024c736a8d73a00c5a",
       "assessment": {
@@ -3052,8 +3052,8 @@
           "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
           "headers": [
             "Column",
-            "Illustrative classification",
-            "Assessment reason",
+            "Classification",
+            "Reason",
             "Type",
             "Rows",
             "Non-null",
@@ -3154,7 +3154,7 @@
             "payment_reference"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Confidential (precautionary)</h3><p>The known fields describe internal transactions. The payment-reference field has unconfirmed business meaning and mixes invoice-like references with a synthetic card test value. A format match does not prove real payment credentials. Use Confidential as a precautionary recommendation until the field&#x27;s permitted contents are confirmed; this is an explicit uncertainty, not a fabricated definitive finding.</p><ul><li>Does payment_reference permit real card or account credentials, or only non-sensitive invoice identifiers?</li></ul><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Confidential (precautionary)</h3><p>The known fields describe internal transactions. The payment-reference field has unconfirmed business meaning and mixes invoice-like references with a synthetic card test value. A format match does not prove real payment credentials. Use Confidential as a precautionary recommendation until the field&#x27;s permitted contents are confirmed; this is an explicit uncertainty, not a fabricated definitive finding.</p><ul><li>Does payment_reference permit real card or account credentials, or only non-sensitive invoice identifiers?</li></ul></section>"
       },
       "source_sha256": "a83f76f94f4c468d8013a169fc33fed31ae4bf17aba89b9030acb43f6197bb9f",
       "assessment": {
@@ -3433,8 +3433,8 @@
           "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
           "headers": [
             "Column",
-            "Illustrative classification",
-            "Assessment reason",
+            "Classification",
+            "Reason",
             "Type",
             "Rows",
             "Non-null",
@@ -3535,7 +3535,7 @@
             "health_notes"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Confidential</h3><p>The descriptions establish individual health-related responses. Department and age band create plausible linkage opportunities, while population group sizes and reidentification risk remain unverified. Removing names does not establish anonymity. Confidential protects the health records without claiming that the small synthetic sample proves real-world identifiability.</p><ul><li>For any real release, confirm population group sizes, access to linkage information and intended audience.</li></ul><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Confidential</h3><p>The descriptions establish individual health-related responses. Department and age band create plausible linkage opportunities, while population group sizes and reidentification risk remain unverified. Removing names does not establish anonymity. Confidential protects the health records without claiming that the small synthetic sample proves real-world identifiability.</p><ul><li>For any real release, confirm population group sizes, access to linkage information and intended audience.</li></ul></section>"
       },
       "source_sha256": "da7d27b9fe9ce8e8155643ef2a836b47529c5bf54b4e1d9a9030922c234e62e1",
       "assessment": {
@@ -3812,8 +3812,8 @@
           "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
           "headers": [
             "Column",
-            "Illustrative classification",
-            "Assessment reason",
+            "Classification",
+            "Reason",
             "Type",
             "Rows",
             "Non-null",
@@ -3914,7 +3914,7 @@
             "reorder_point"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p><h3>Example dataset classification: Restricted</h3><p>Stock quantities, storage-site references and reorder thresholds describe internal operational planning with no personal records. Restricted is appropriate for the stated internal audience. No supplied fact establishes a stronger security or confidentiality obligation, and absence of personal data does not authorize public release.</p><p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>"
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Restricted</h3><p>Stock quantities, storage-site references and reorder thresholds describe internal operational planning with no personal records. Restricted is appropriate for the stated internal audience. No supplied fact establishes a stronger security or confidentiality obligation, and absence of personal data does not authorize public release.</p></section>"
       },
       "source_sha256": "eacc98fa688d1106c73b9790359a9265aad4ec05a53e51d51bce2d36bad20a80",
       "assessment": {
