@@ -23,7 +23,7 @@ Bootstrap `setup_metadata_tables()` initializes canonical metadata and `misc.PRO
 
 ## Canonical records
 
-The canonical inventory contains **13 tables**, including `governance.METADATA_PIPELINE_ACTIVATION`.
+The canonical inventory includes `governance.METADATA_PIPELINE_ACTIVATION`.
 
 | Table or path | Grain and responsibility |
 | --- | --- |
