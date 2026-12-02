@@ -810,45 +810,90 @@ def test_living_file_write_callers_use_current_public_keywords(relative):
                 signature.bind(*[object() for _ in call.args], **keywords)
 
 
-@pytest.mark.parametrize("relative,transform,inspection,write,source_key,profile_count", [
-    ("notebooks/02_pipeline.ipynb", "transform", "sensitivity-inspection", "write-heading", "read_1", 1),
-    ("DemoData/02A_full_refresh_demo.ipynb", "transform", "sensitivity-inspection", "write-heading", "orders", 2),
-    ("DemoData/02B_incremental_append_demo.ipynb", "transform", "sensitivity-inspection", "write-heading", "incremental_append_all", 1),
-    ("DemoData/02B_incremental_append_demo.ipynb", "transform-full", "sensitivity-inspection-full", "write-2-heading", "full_append_new_only", 1),
-    ("DemoData/02C_scd_demo.ipynb", "transform", "sensitivity-inspection", "write-heading", "product_master", 1),
+@pytest.mark.parametrize("relative", [
+    "notebooks/02_pipeline.ipynb",
+    "DemoData/02A_full_refresh_demo.ipynb",
+    "DemoData/02B_incremental_append_demo.ipynb",
+    "DemoData/02C_scd_demo.ipynb",
 ])
-def test_optional_sensitivity_inspection_reuses_read_or_chains_profile(relative, transform, inspection, write, source_key, profile_count):
-    """Every optional flow passes profiles, never rows, and remains inactive by default."""
+def test_optional_assessments_follow_their_read_transform_and_write(relative):
+    """Keep each assessment next to its producer and pass profiles rather than rows."""
     import inspect
     from fabricops_kit import assess_data_sensitivity, profile_table
 
     notebook = _load_notebook(ROOT / "templates" / relative)
     cells = {cell.id: cell for cell in notebook.cells}
     ids = [cell.id for cell in notebook.cells]
-    assert ids.index(transform) < ids.index(inspection) < ids.index(write)
-    text = cells[inspection.replace("sensitivity-inspection", "sensitivity-inspection-heading")].source
-    assert "never profiles" in text
+    text = "\n".join(cell.source for cell in notebook.cells)
     assert "assess_data_sensitivity/#signature" in text and "profile_table/#signature" in text
     assert "data_sample_enabled=True" in text and "writes no FabricOps Metadata" in text
-    assert "automatically show a suggested dataset classification" not in "\n".join(cell.source for cell in notebook.cells)
-    source = cells[inspection].source
-    assert not ast.parse(source).body
-    uncommented = "\n".join(line[2:] if line.startswith("# ") else line for line in source.splitlines())
-    profiles, assessments = [], []
-    retained = {"profile": "existing-read-statistics"}
-    def profile(**kwargs):
-        inspect.signature(profile_table).bind(**kwargs)
-        value = {"profile": kwargs["dataframe"]}
-        profiles.append(value)
-        return value
-    def assess(value, **kwargs):
-        inspect.signature(assess_data_sensitivity).bind(value, **kwargs)
-        assert value is (profiles[-1] if profiles else retained)
-        assessments.append(value)
-        return {"assessment_status": "completed"}
-    namespace = {"profile_table": profile, "assess_data_sensitivity": assess,
-                 "sources": {source_key: {"profile_result": retained}},
-                 "transformed_df": object(), "customer_summary_df": object(),
-                 "incremental_append_all_df": object(), "full_append_new_only_df": object()}
-    exec(compile(uncommented, f"{relative}:{inspection}", "exec"), namespace)
-    assert len(profiles) == profile_count and len(assessments) == profile_count + 1
+    assert "automatically show a suggested dataset classification" not in text
+
+    def uncomment(source):
+        return "\n".join(line[2:] if line.startswith("# ") else line for line in source.splitlines())
+
+    operations = []
+    for cell in notebook.cells:
+        if cell.cell_type != "code" or not re.fullmatch(r"(?:read|write)-[0-9]+", cell.id):
+            continue
+        optional_source = "\n".join(line for line in cell.source.splitlines()
+                                    if not line.startswith(("# READ ", "# WRITE ")))
+        source = uncomment(optional_source) if not ast.parse(cell.source).body else cell.source
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+                func = node.value.func
+                if isinstance(func, ast.Name) and func.id in {"orchestrate_read", "orchestrate_write"}:
+                    target = node.targets[0]
+                    operations.append((cell.id, target.value.id, target.slice.value))
+
+    assert operations
+    for producer, collection, key in operations:
+        assessment = cells[producer + "-assessment"]
+        assert ids.index(assessment.id) == ids.index(producer) + 2
+        assert not ast.parse(assessment.source).body
+        retained = {"profile": (collection, key)}
+        calls = []
+
+        def assess(value, **kwargs):
+            inspect.signature(assess_data_sensitivity).bind(value, **kwargs)
+            assert value is retained
+            calls.append(value)
+            return {"assessment_status": "completed"}
+
+        def no_profile(**kwargs):
+            pytest.fail("Read and Write assessments must reuse their operation profile")
+
+        namespace = {collection: {key: {"profile_result": retained}},
+                     "assess_data_sensitivity": assess, "profile_table": no_profile}
+        exec(compile(uncomment(assessment.source), relative, "exec"), namespace)
+        assert calls == [retained]
+
+    transforms = [("transform", "sensitivity-inspection", "write-heading")]
+    if "transform-full" in cells:
+        transforms.append(("transform-full", "sensitivity-inspection-full", "write-2-heading"))
+    if "customer-summary-assessment" in cells:
+        transforms.append(("transform", "customer-summary-assessment", "write-heading"))
+    for producer, inspection, write in transforms:
+        assert ids.index(producer) < ids.index(inspection) < ids.index(write)
+        source = cells[inspection].source
+        assert not ast.parse(source).body
+        assert "sources[" not in source and "writes[" not in source
+        profiles, assessments = [], []
+
+        def profile(**kwargs):
+            inspect.signature(profile_table).bind(**kwargs)
+            result = {"profile": kwargs["dataframe"]}
+            profiles.append(result)
+            return result
+
+        def assess(value, **kwargs):
+            inspect.signature(assess_data_sensitivity).bind(value, **kwargs)
+            assert value is profiles[-1]
+            assessments.append(value)
+            return {"assessment_status": "completed"}
+
+        namespace = {"profile_table": profile, "assess_data_sensitivity": assess,
+                     "transformed_df": object(), "customer_summary_df": object(),
+                     "incremental_append_all_df": object(), "full_append_new_only_df": object()}
+        exec(compile(uncomment(source), relative, "exec"), namespace)
+        assert len(profiles) == len(assessments) == 1
