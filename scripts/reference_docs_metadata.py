@@ -300,7 +300,7 @@ METADATA_TABLE_MODELS = {
 # per-column provenance; do not list read-only access resolution as a writer.
 METADATA_EXPLORER_WRITE_ENTRYPOINTS = {
     "METADATA_SENSITIVITY_FEEDBACK": ["widget_data_contract"],
-    "METADATA_DATA_OWNERSHIP": ["widget_data_steward", "widget_data_agreement"],
+    "METADATA_DATA_OWNERSHIP": ["widget_data_contract", "widget_data_agreement"],
     "METADATA_DATA_STEWARD": ["widget_data_steward"],
     "METADATA_DATA_AGREEMENT": ["widget_data_agreement"],
     "METADATA_DATA_CONTRACT": ["widget_data_contract"],
@@ -909,7 +909,7 @@ PUBLIC_SYMBOL_DOCS = [
  {'kind': 'function',
   'module': 'widgets.widget_data_steward',
   'function_type': 'callable',
-  'summary_override': 'Manage Data Stewards, lineage ownership, dataset agreements and domain AI guidance.',
+  'summary_override': 'Maintain the Data Steward directory and steward access settings.',
   'symbol_name': 'widget_data_steward',
   'template_notebook': '01_governance',
   'template_segment': 'Agreement intake',

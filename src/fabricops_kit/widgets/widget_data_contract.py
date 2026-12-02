@@ -3000,8 +3000,15 @@ def widget_data_contract(
             section_children.append(content)
             return shared.form_section(widgets, title=title, children=section_children)
 
+        ownership_asset = {"asset_workspace_id": row.get("asset_workspace_id") or state["workspace_id"] or active_workspace_id,
+            "table_id": row["table_id"], "asset_type": row.get("asset_type") or "TABLE",
+            "table_name": current.get("table", {}).get("table_name") or row.get("table_name")}
+        stewardship = shared.stewardship_editor(widgets, context={**resolved, "config": config}, spark=spark,
+            mode="contract", asset=ownership_asset)
+        state["_controls"]["stewardship"] = stewardship
         table_definition_primary = widgets.VBox(
             [
+                widgets.HTML("<b>Data steward</b>"), stewardship["container"],
                 widgets.HTML("<b>Classification</b>"),
                 table_classification,
                 table_classification_sources,

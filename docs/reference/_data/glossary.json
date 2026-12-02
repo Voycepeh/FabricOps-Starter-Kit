@@ -393,7 +393,7 @@
     ],
     "category": "Data Governance concepts",
     "short_definition": "A person or role responsible for maintaining the meaning, quality expectations, governance rules, classification, and appropriate use of data.",
-    "long_definition": "Every dataset resolves to one accountable Data Steward independently of sharing. Explicit source links are stored in METADATA_DATA_OWNERSHIP; complete same-steward lineage carries ownership downstream. A Data Agreement resolves steward changes or mixed-steward conflicts. Authorised stewards review sensitivity in Data Contract and maintain domain prompt guidance in Data Steward.",
+    "long_definition": "Every dataset resolves to one accountable Data Steward independently of sharing. Explicit source links are stored in METADATA_DATA_OWNERSHIP; complete same-steward lineage carries ownership downstream. A Data Agreement resolves steward changes or mixed-steward conflicts. Source stewards are selected directly in Data Contract, where authorised stewards also review sensitivity. Data Steward maintains the directory and access settings without domains.",
     "preferred_usage": "Name the dataset accountable steward. Use Data Agreement only for an ownership change or conflict, or applicable sharing terms.",
     "avoid_usage": "owner when stewardship is meant"
   },
@@ -675,7 +675,7 @@
     "aliases": [],
     "category": "FabricOps concepts",
     "short_definition": "AI-only advisory classification of column meaning and combined dataset disclosure risk from existing profile context.",
-    "long_definition": "Data Sensitivity Assessment uses one versioned AI skill across the explicit Engineering function and Data Contract widget. It reads existing Metadata profiles, applicable Contracts, permitted matching samples and scoped published domain guidance without scanning Engineering sources. Missing AI leaves assessment incomplete without deterministic fallback. Feedback is saved explicitly by authorised stewards in Data Contract; reviewed guidance is published in Data Steward. Approved classifications remain in Data Contracts, separate from provisional AI suggestions. Routine Read, Write and profile_table do not run advisory classification.",
+    "long_definition": "Data Sensitivity Assessment uses one versioned AI skill across the explicit Engineering function and Data Contract widget. It reads existing Metadata profiles, applicable Contracts, permitted matching samples and scoped published steward guidance without scanning Engineering sources. Missing AI leaves assessment incomplete without deterministic fallback. Feedback is saved explicitly by authorised stewards in Data Contract; feedback does not change guidance automatically. Approved classifications remain in Data Contracts, separate from provisional AI suggestions. Routine Read, Write and profile_table do not run advisory classification.",
     "preferred_usage": "Use Data Sensitivity Assessment for the callable and widget workflow.",
     "avoid_usage": "Use Information Classification for the approved descriptive Enrichment.",
     "tooltip_labels": [

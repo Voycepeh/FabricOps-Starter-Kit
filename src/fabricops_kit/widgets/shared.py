@@ -411,15 +411,14 @@ class WidgetStartup:
 
 def status_message(widgets: Any) -> Any:
     """Create a full-width message region that reserves space as text changes."""
-    message = widgets.HTML(value="")
-    message.layout = widgets.Layout(
+    message = widgets.HTML(value="", layout=widgets.Layout(
         width="100%",
         min_width="0",
         max_width="100%",
         min_height=_STATUS_MIN_HEIGHT,
         height="auto",
         overflow="visible",
-    )
+    ))
     add_class = getattr(message, "add_class", None)
     if callable(add_class):
         add_class("fabricops-status")
@@ -782,12 +781,12 @@ DATA_STEWARD_TABLE = "METADATA_DATA_STEWARD"
 STANDARD_RUNTIME_AUDIT_COLUMNS = ["_committed_by", "_committed_at", "_workspace_id", "_workspace_name", "_notebook_id", "_notebook_name", "_metadata_lakehouse_name", "_activity_id"]
 DATA_STEWARD_VISIBLE_FIELDS = ["steward_name", "steward_role", "contact"]
 DATA_STEWARD_BACKEND_FIELDS = ["steward_id", *DATA_STEWARD_VISIBLE_FIELDS, "is_active"]
-DATA_AGREEMENT_VISIBLE_FIELDS = ["agreement_name", "domain", "participants_json", "start_date", "expiry_date", "business_purpose"]
+DATA_AGREEMENT_VISIBLE_FIELDS = ["agreement_name", "participants_json", "start_date", "expiry_date", "business_purpose"]
 DATA_AGREEMENT_GENERATED_FIELDS = ["agreement_id", "agreement_version"]
 DATA_STEWARD_FIELDS = DATA_STEWARD_BACKEND_FIELDS + ["custom_fields_json"] + STANDARD_RUNTIME_AUDIT_COLUMNS
 DATA_AGREEMENT_FIELDS = DATA_AGREEMENT_GENERATED_FIELDS + DATA_AGREEMENT_VISIBLE_FIELDS + ["ownership_json", "supporting_documents_json", "approved_usage_json", "custom_fields_json"] + STANDARD_RUNTIME_AUDIT_COLUMNS
-WIDGET_CONFIG_DEFAULTS = {"data_steward_widget": {"visible_columns": DATA_STEWARD_VISIBLE_FIELDS, "custom_fields": []}, "data_agreement_widget": {"visible_columns": DATA_AGREEMENT_VISIBLE_FIELDS, "approved_usage_options": ["internal cross domain", "internal single domain", "research", "external"], "custom_fields": []}}
-FIELD_LABELS = {"participants_json": "Participating Data Stewards","steward_id": "Steward ID", "steward_name": "Steward Name", "steward_role": "Steward Role", "contact": "Contact", "effective_from": "Effective From", "effective_to": "Effective To", "is_active": "Is Active", "agreement_name": "Agreement Name", "domain": "Domain", "start_date": "Start Date", "expiry_date": "Expiry Date", "business_purpose": "Business Purpose"}
+WIDGET_CONFIG_DEFAULTS = {"data_steward_widget": {"visible_columns": DATA_STEWARD_VISIBLE_FIELDS, "custom_fields": []}, "data_agreement_widget": {"visible_columns": DATA_AGREEMENT_VISIBLE_FIELDS, "approved_usage_options": ["internal", "research", "external"], "custom_fields": []}}
+FIELD_LABELS = {"participants_json": "Participating Data Stewards","steward_id": "Steward ID", "steward_name": "Steward Name", "steward_role": "Steward Role", "contact": "Contact", "effective_from": "Effective From", "effective_to": "Effective To", "is_active": "Is Active", "agreement_name": "Agreement Name", "start_date": "Start Date", "expiry_date": "Expiry Date", "business_purpose": "Business Purpose"}
 CATALOGUE_TABLE = "METADATA_DATA_CATALOGUE"
 PROFILED_TABLE = "METADATA_DATA_PROFILED"
 GUARDRAIL_RESULTS_TABLE = "METADATA_GUARDRAIL_RESULTS"
@@ -903,6 +902,7 @@ def get_widget_visible_fields(config: Any, kind: str) -> list[str]:
         hidden.update(set(configured) - set(DATA_STEWARD_VISIBLE_FIELDS))
     if kind == "data_agreement_widget":
         hidden.update(DATA_AGREEMENT_GENERATED_FIELDS)
+        hidden.update(set(configured) - set(DATA_AGREEMENT_VISIBLE_FIELDS))
     return [field for field in configured if field not in hidden]
 
 def collect_custom_fields(config: list[dict[str, Any]] | dict[str, Any], widgets_by_key: dict[str, Any]) -> dict[str, Any]:
@@ -1526,197 +1526,206 @@ def agreement_widget_settings(widgets, *, config, context, spark, kind):
         publication = {"source": "default" if legacy == defaults else "notebook"}
     editor = governance_settings_editor(widgets, key=kind, context=context, spark=spark, defaults=defaults,
                                         current=current, publication=publication, validate=validate)
+    if kind == "data_steward_widget":
+        loaded = {"value": False}
+        def open_access(change):
+            if change["new"] and not loaded["value"]:
+                access = stewardship_editor(widgets, context={**context, "config": config}, spark=spark, mode="access")
+                body = editor.children[1]
+                body.children = (*body.children, form_section(widgets, title="Steward access", children=[access["container"]]))
+                loaded["value"] = True
+        editor.children[0].children[0].observe(open_access, names="value")
     return config, editor
 
 
-def stewardship_editor(widgets, *, context, spark, mode="steward", stewards=None):
-    """Compose Governance ownership and guidance controls inside Data Steward."""
+def stewardship_editor(widgets, *, context, spark, mode="contract", stewards=None, asset=None):
+    """Select a source steward or review a transfer, without a domain setup step."""
     from fabricops_kit.data_contract import shared as contracts
-    from fabricops_kit.config.shared import resolve_sensitivity_policy, sensitivity_policy_settings, publish_governance_settings
     import json
-    state = {"publication": None, "registry": None, "proposal": None}
-    status = status_message(widgets)
-    config, workspace, runtime = config_shared.resolve_fabric_context(context=context)
-    domains = widgets.Dropdown(description="Domain", options=[("Select domain", "")])
-    domain_name = widgets.Text(description="Domain name")
-    if stewards is None:
-        stewards = list_data_stewards(config, workspace, spark_session=spark, missing_ok=True)
-    steward = widgets.Dropdown(description="Steward", options=[("Select steward", "")] + [
-        (row["steward_name"], row["steward_id"]) for row in stewards])
-    steward_names = {row["steward_id"]: row["steward_name"] for row in stewards}
-    principals = widgets.Textarea(description="Fabric user IDs", placeholder="One authorised Fabric principal ID per line")
-    workspace_id = widgets.Text(description="Asset workspace")
-    table_id = widgets.Text(description="Table ID")
-    asset_type = widgets.Dropdown(description="Asset type", options=["TABLE", "FILE"])
-    rationale = widgets.Textarea(description="Ownership rationale", placeholder="Who benefits most and why should this domain be accountable?")
-    responsibilities = widgets.Textarea(description="Responsibilities", placeholder="Source contributions, responsibilities and continuing restrictions")
-    ownership = widgets.HTML()
-    agreements = widgets.Dropdown(description="Agreement", options=[("Select proposal", "")])
-    approval_steward = widgets.Dropdown(description="Approving steward", options=steward.options)
-    agreement_details = widgets.HTML()
-    agreement_confirm = widgets.Checkbox(description="I reviewed these contributions, responsibilities and final ownership", value=False)
-    requirement = widgets.Textarea(description="Lesson or feedback", placeholder="Describe the contextual correction to consider")
-    proposal = widgets.Textarea(description="Proposed guidance", layout=widgets.Layout(width="100%", height="240px"))
-    proposal_notes = widgets.HTML()
-    resolution = widgets.Textarea(description="Review rationale", placeholder="Explain conflict resolution and evaluation against the demo/teaching cases")
-    confirmed = widgets.Checkbox(description="I reviewed policy conflicts and evaluation cases", value=False)
-    policy, policy_publication = resolve_sensitivity_policy(config, context=context, spark=spark)
-    administrators = widgets.Textarea(description="Governance administrators", value="\n".join(state["registry"]["administrators"]) if state["registry"] else "", placeholder="One Fabric principal ID per line")
-    permissions = {name: widgets.Checkbox(value=policy.sensitivity_assessment[name], description=label)
-        for name, label in (("ai_endpoint_approved", "Approve Fabric AI endpoint for sensitivity assessment"),
-            ("ai_allow_descriptions", "Allow names, descriptions and review rationales to be sent to AI"),
-            ("ai_allow_value_samples", "Allow matching Metadata sample values to be sent to AI"))}
-    controls = {}
+    from html import escape
 
-    def button(name, label, callback):
-        control = widgets.Button(description=label, button_style="primary" if name in {"save_domain", "publish"} else "")
+    status = status_message(widgets)
+    controls = {}
+    state = {"registry": {}, "publication": None, "ownership": {}}
+    body = widgets.VBox(layout=widgets.Layout(width="100%"))
+
+    def button(key, label, callback):
+        control = widgets.Button(description=label, button_style="primary" if key in {"propose", "assign", "approve"} else "")
         def run(_):
             control.disabled = True
             try:
                 callback()
             except Exception as exc:
-                status.value = '<p role="alert">' + _html_escape(str(exc)) + '</p>'
+                status.value = '<p role="alert">' + escape(str(exc)) + '</p>'
             finally:
                 control.disabled = False
+                if state.get("_sync_actions"):
+                    state["_sync_actions"]()
         control.on_click(run)
-        controls[name] = control
+        controls[key] = control
         return control
 
-    def refresh():
-        registry, publication = contracts.stewardship_registry(context=context, spark_session=spark)
-        if state["registry"] is not None:
-            people = list_data_stewards(config, workspace, spark_session=spark, missing_ok=True)
-            steward_names.clear()
-            steward_names.update({person["steward_id"]: person["steward_name"] for person in people})
-            options = [("Select steward", "")] + [(person["steward_name"], person["steward_id"]) for person in people]
-            for selector in (steward, approval_steward):
-                selected = selector.value
-                selector.options = options
-                selector.value = selected if selected in {value for _, value in options} else ""
-        state.update(registry=registry, publication=publication)
-        administrators.value = "\n".join(registry["administrators"])
-        previous = domains.value
-        domains.options = [("Select domain", "")] + [(name, name) for name in sorted(registry["domains"])]
-        if previous in registry["domains"]:
-            domains.value = previous
-        agreements.options = [("Select proposal", "")] + [(f"{item['domain']}: {json.loads(key_asset)[1]} ({key})", key)
-            for key, item in registry["agreements"].items() if item["status"] == "proposed" or item.get("link_pending")
-            for key_asset in [contracts.stewardship_asset_key(item["asset"])]]
-        status.value = '<p role="status">Stewardship revision ' + str(publication["revision"] if publication else 0) + ' loaded.</p>'
+    try:
+        config, workspace, runtime = config_shared.resolve_fabric_context(context=context)
+        people = stewards if stewards is not None else list_data_stewards(config, workspace, spark_session=spark, missing_ok=True)
+        names = {row["steward_id"]: row["steward_name"] for row in people}
+        steward = widgets.Dropdown(description="Data steward", options=[("Select steward", ""), *[(name, key) for key, name in names.items()]])
+        controls["steward"] = steward
 
-    def change(action, values):
-        contracts.publish_stewardship_change(action, values,
-            expected_revision=state["publication"]["revision"] if state["publication"] else 0,
-            context=context, spark_session=spark)
+        def refresh():
+            if state["registry"]:
+                current_people = list_data_stewards(config, workspace, spark_session=spark, missing_ok=True)
+                names.clear()
+                names.update({row["steward_id"]: row["steward_name"] for row in current_people})
+                options = [("Select steward", ""), *[(name, key) for key, name in names.items()]]
+                for selector in (steward, controls.get("approval_steward")):
+                    if selector is not None:
+                        selected = selector.value
+                        selector.options = options
+                        selector.value = selected if selected in names else ""
+            registry, publication = contracts.stewardship_registry(context=context, spark_session=spark)
+            state.update(registry=registry, publication=publication)
+
+        def change(action, values):
+            if not state["publication"]:
+                contracts.publish_stewardship_change("bootstrap", {}, expected_revision=0, context=context, spark_session=spark)
+                refresh()
+            result = contracts.publish_stewardship_change(action, values,
+                expected_revision=state["publication"]["revision"], context=context, spark_session=spark)
+            refresh()
+            status.value = '<p role="status">Saved.</p>'
+            return result
+
         refresh()
-        status.value = '<p role="status">Governance change saved.</p>'
+        if mode == "access":
+            principals = widgets.Textarea(description="Fabric user IDs", placeholder="One authorised Fabric principal ID per line")
+            def load(change):
+                principals.value = '\n'.join(state["registry"].get("memberships", {}).get(change["new"], []))
+            steward.observe(load, names="value")
+            body.children = (steward, principals, button("save_access", "Save steward access", lambda: change("membership", {
+                "steward_id": steward.value, "principals": principals.value.splitlines()})), button("refresh", "Refresh stewards", refresh))
+            return {"container": widgets.VBox([body, status]), "state": state, "controls": controls, "status": status}
 
-    def publish_policy():
-        contracts.publish_stewardship_change("policy", {"permissions": {name: field.value for name, field in permissions.items()},
-            "policy_revision": policy_publication.get("revision", 0)},
-            expected_revision=state["publication"]["revision"] if state["publication"] else 0,
-            context=context, spark_session=spark)
-        status.value = '<p role="status">AI sharing policy published. Reopen editors before further policy changes.</p>'
-
-    def asset():
-        return {"asset_workspace_id": workspace_id.value.strip(), "table_id": table_id.value.strip(), "asset_type": asset_type.value}
-
-    def inspect():
-        result = contracts.dataset_stewardship(asset(), context=context, spark_session=spark)
-        rows = ''.join('<tr>' + ''.join('<td>' + _html_escape(item.get(key) or '—') + '</td>'
-            for key in ("source_steward_id", "source_table_id", "source_column_name", "target_column_name", "dependency_type")) + '</tr>'
-            for item in result.get("contributions", []))
-        ownership.value = '<p><b>' + _html_escape(result["status"]) + '</b> · ' + _html_escape(result.get("steward_id") or result.get("reason") or '') + '</p>' + (
-            '<div style="overflow:auto"><table><thead><tr><th>Source steward</th><th>Source table</th><th>Source column</th><th>Output column</th><th>Dependency</th></tr></thead><tbody>' + rows + '</tbody></table></div>' if rows else '')
-
-    def assign(action):
-        change(action, {"asset": asset(), "domain": domains.value, "rationale": rationale.value,
-                        "responsibilities": responsibilities.value})
-        inspect()
-
-    def suggest():
-        result = contracts.suggest_steward_guidance(domains.value, requirement.value, context=context, spark_session=spark)
-        state["proposal"] = {**result, "domain": domains.value}
-        proposal.value = json.dumps(result["items"], ensure_ascii=False, indent=2)
-        proposal_notes.value = '<p>' + _html_escape(result["summary"]) + '</p><ul>' + ''.join(
-            '<li>' + _html_escape(item) + '</li>' for item in result["conflicts"]) + '</ul>'
-        confirmed.value = False
-
-    def publish():
-        candidate = state["proposal"]
-        if not candidate or candidate["domain"] != domains.value:
-            raise ValueError("Ask AI to propose guidance for the selected domain first.")
-        if candidate["registry_revision"] != state["publication"]["revision"]:
-            raise ValueError("Registry changed; generate and review a fresh proposal.")
-        if not resolution.value.strip():
-            raise ValueError("Record how conflicts were resolved and which evaluation cases were reviewed.")
-        change("guidance", {"domain": domains.value, "items": json.loads(proposal.value),
-            "review_confirmed": confirmed.value, "review_rationale": resolution.value,
-            "review_ids": candidate["review_ids"]})
-        state["proposal"] = None
-
-    def show_agreement(change):
-        agreement_confirm.value = False
-        item = state["registry"]["agreements"].get(change["new"])
-        if not item:
-            agreement_details.value = ""
-            return
-        parties = ", ".join(steward_names.get(party, party) for party in item["required_stewards"])
-        approved = ", ".join(steward_names.get(party, party) for party in item["approvals"]) or "None yet"
-        details = "".join('<tr><td>' + _html_escape(row.get("source_table_id") or "Unknown") + '</td><td>'
-            + _html_escape(row.get("source_column_name") or "Table-level dependency") + '</td><td>'
-            + _html_escape(row.get("target_column_name") or "Unknown") + '</td></tr>' for row in item["contributions"])
-        target = item["asset"]
-        target_label = f"{target['asset_workspace_id']} / {target['table_id']} ({target['asset_type']})"
-        agreement_details.value = '<p><b>Dataset: ' + _html_escape(target_label) + '</b></p><p><b>Final accountable domain: ' + _html_escape(item["domain"]) + '</b><br>' + _html_escape(item["rationale"]) + '</p><p>Required stewards: ' + _html_escape(parties) + '<br>Approved: ' + _html_escape(approved) + '</p><p>' + _html_escape(item["responsibilities"]) + '</p><div style="overflow:auto"><table><thead><tr><th>Source table</th><th>Source column</th><th>Output column</th></tr></thead><tbody>' + details + '</tbody></table></div>'
-    agreements.observe(show_agreement, names="value")
-
-    def load_domain(change):
-        domain = change["new"]
-        if domain:
-            domain_name.value = domain
-            owner = state["registry"]["domains"][domain]
-            steward.value = owner if owner in {value for _, value in steward.options} else ""
-            principals.value = '\n'.join(state["registry"]["memberships"].get(owner, []))
-        state["proposal"] = None
-        proposal.value = json.dumps(state["registry"]["guidance"].get(domain, {}).get("items", []), indent=2)
-        confirmed.value = False
-    domains.observe(load_domain, names="value")
-    refresh()
-    policy_editor = widgets.Accordion(children=[widgets.VBox([*permissions.values(), button("policy", "Publish AI sharing permissions", publish_policy), administrators, button("administrators", "Save Governance administrators", lambda: change("administrators", {"principals": administrators.value.splitlines()}))])], selected_index=None)
-    policy_editor.set_title(0, "Central Governance AI permissions")
-    domain_page = widgets.VBox([policy_editor, form_grid(widgets, [domain_name, steward, principals]),
-        button("save_domain", "Save domain and authorisation", lambda: change("domain", {"domain": domain_name.value, "steward_id": steward.value, "principals": principals.value.splitlines()}))])
-    dataset_inputs = [form_grid(widgets, [workspace_id, table_id, asset_type]),
-        button("inspect", "Inspect lineage ownership", inspect), ownership, rationale]
-    if mode == "agreements":
-        create = widgets.Accordion(children=[widgets.VBox([*dataset_inputs, responsibilities,
-            button("propose", "Propose Data Agreement", lambda: assign("propose_agreement"))])],
-            selected_index=0 if not state["registry"]["agreements"] else None)
-        create.set_title(0, "Propose a transfer or conflict resolution")
-        ownership_page = widgets.VBox([agreements, agreement_details,
-            approval_steward, agreement_confirm,
-            button("approve", "Approve or finish link", lambda: change("approve_agreement", {
-                "agreement_id": agreements.value, "steward_id": approval_steward.value, "confirmed": agreement_confirm.value})), create])
-    else:
-        ownership_page = widgets.VBox([*dataset_inputs,
-            button("assign", "Link dataset to steward", lambda: assign("assign")),
-            widgets.HTML("<p>Same-steward pipelines inherit ownership. Open Data Agreement only for a steward change or mixed-steward output.</p>")])
-    guidance_page = widgets.VBox([requirement, button("suggest", "Suggest guidance improvements", suggest), proposal_notes,
-        proposal, resolution, confirmed, button("publish", "Publish reviewed guidance", publish)])
-    pages = widgets.Tab(children=[domain_page, ownership_page, guidance_page])
-    for index, title in enumerate(("Domain authority", "Dataset ownership", "Sensitivity guidance")):
-        pages.set_title(index, title)
-    root = form_section(widgets, title="Dataset transfer or conflict" if mode == "agreements" else "Dataset stewardship and sensitivity guidance", children=[
-        widgets.HTML('<p>Every dataset resolves to one accountable steward. Data Agreements are required only for a transfer or mixed-steward conflict.</p>'),
-        action_row(widgets, [button("refresh", "Refresh stewardship", refresh),
-            *([button("bootstrap", "Initialize Governance ownership", lambda: change("bootstrap", {}))] if mode == "steward" else [])]),
-        domains, ownership_page if mode == "agreements" else pages, status])
-    return {"container": root, "tabs": pages, "state": state, "controls": controls, "domain": domains, "steward": steward,
-        "asset_workspace_id": workspace_id, "table_id": table_id, "asset_type": asset_type,
-        "rationale": rationale, "responsibilities": responsibilities, "proposal": proposal,
-        "principals": principals, "domain_name": domain_name, "agreements": agreements, "agreement_confirm": agreement_confirm, "agreement_details": agreement_details, "approval_steward": approval_steward,
-        "requirement": requirement, "resolution": resolution, "confirmed": confirmed, "permissions": permissions, "status": status}
+        datasets = ([dict(asset)] if asset else contracts.current_catalogue_observations(read_lakehouse_table(
+            "METADATA_DATA_CATALOGUE", store="Metadata", schema=metadata_table_physical_schema(config, "METADATA_DATA_CATALOGUE"),
+            context={**runtime, "_spark_session": spark, "_fabricops_suppress_io_log": True})))
+        assets = {contracts.stewardship_asset_key(row): row for row in datasets}
+        def dataset_name(row):
+            return str(row.get("table_name") or row.get("table_id") or "Dataset")
+        dataset = widgets.Dropdown(description="Dataset", options=[("Select dataset", ""), *[
+            (dataset_name(row) + (" · " + str(row.get("asset_workspace_name") or row["asset_workspace_id"]) if not asset else ""), key)
+            for key, row in assets.items()]])
+        controls["dataset"] = dataset
+        ownership = widgets.HTML()
+        rationale = widgets.Textarea(description="Reason", placeholder="Explain the transfer or conflict resolution", layout=widgets.Layout(width="100%", height="72px"))
+        responsibilities = widgets.Textarea(description="Responsibilities", placeholder="Record continuing responsibilities or restrictions", layout=widgets.Layout(width="100%", height="72px"))
+        controls.update(rationale=rationale, responsibilities=responsibilities)
+        def selected_asset():
+            row = assets[dataset.value]
+            return {key: row[key] for key in ("asset_workspace_id", "table_id", "asset_type")}
+        def inspect(_=None):
+            if not dataset.value:
+                ownership.value = ""
+                return
+            result = contracts.dataset_stewardship(selected_asset(), context=context, spark_session=spark)
+            state["ownership"] = result
+            owner = names.get(result.get("steward_id"), result.get("steward_id") or "Unassigned")
+            ownership.value = '<p><b>Data steward: ' + escape(owner) + '</b>' + (
+                ' · Inherited from source tables' if result.get("source") == "inherited" else '') + '</p>'
+            if result["status"] in {"conflict", "review_required"}:
+                ownership.value += '<p>Resolve the contributing stewards in Data Agreement.</p>'
+            if mode == "contract":
+                steward.disabled = result["status"] == "resolved" or result.get("reason") != "no_owner"
+                steward.value = result.get("steward_id") if result.get("steward_id") in names else ""
+        dataset.observe(inspect, names="value")
+        if mode == "contract":
+            assigning = {"active": False}
+            def select(change_event):
+                if assigning["active"] or not change_event["new"] or state["ownership"].get("status") == "resolved":
+                    return
+                assigning["active"] = True
+                try:
+                    change("assign", {"asset": selected_asset(), "steward_id": change_event["new"], "rationale": "Initial source steward selected in Data Contract."})
+                    inspect()
+                except Exception as exc:
+                    status.value = '<p role="alert">' + escape(str(exc)) + '</p>'
+                finally:
+                    assigning["active"] = False
+            steward.observe(select, names="value")
+            if assets:
+                dataset.value = next(iter(assets))
+            body.children = (ownership, steward)
+        else:
+            agreements = widgets.Dropdown(description="Agreement")
+            details = widgets.HTML()
+            approval_steward = widgets.Dropdown(description="Approving steward", options=steward.options)
+            controls["approval_steward"] = approval_steward
+            confirmed = widgets.Checkbox(description="I agree to this ownership decision", value=False)
+            def show(change_event):
+                confirmed.value = False
+                item = state["registry"].get("agreements", {}).get(change_event["new"])
+                if not item:
+                    details.value = ""
+                    controls["approve"].disabled = True
+                    return
+                controls["approve"].description = "Finish ownership transfer" if item.get("link_pending") else "Approve agreement"
+                controls["approve"].disabled = not confirmed.value
+                parties = ', '.join(names.get(key, key) for key in item["required_stewards"])
+                approved = ', '.join(names.get(key, key) for key in item["approvals"]) or "None yet"
+                table_rows = {contracts.stewardship_asset_key(item["asset"]): item["asset"]}
+                for row in item.get("contributions", []):
+                    source = {key: row.get("source_" + key) for key in ("asset_workspace_id", "table_id", "asset_type")}
+                    if all(source.values()):
+                        table_rows[contracts.stewardship_asset_key(source)] = source
+                tables = ', '.join(dataset_name(assets.get(key, row)) for key, row in table_rows.items())
+                details.value = '<p><b>New steward: ' + escape(names.get(item["steward_id"], item["steward_id"])) + '</b></p><p>Stewards: ' + escape(parties) + '<br>Datasets: ' + escape(tables) + '<br>Approved: ' + escape(approved) + '</p><p>' + escape(item["rationale"]) + '</p><p>' + escape(item["responsibilities"]) + '</p>'
+                options = [(names.get(key, key), key) for key in item["required_stewards"]]
+                approval_steward.options = [("Select steward", ""), *options]
+            agreements.observe(show, names="value")
+            confirmed.observe(lambda change: setattr(controls["approve"], "disabled", not change["new"] or not agreements.value), names="value")
+            def refresh_agreements():
+                refresh()
+                agreements.options = [("Select agreement", ""), *[(dataset_name(assets.get(contracts.stewardship_asset_key(item["asset"]), item["asset"])) + ' → ' + names.get(item["steward_id"], item["steward_id"]), key)
+                    for key, item in state["registry"].get("agreements", {}).items() if item["status"] == "proposed" or item.get("link_pending")]]
+                show({"new": agreements.value})
+            def propose():
+                result = change("propose_agreement", {"asset": selected_asset(), "steward_id": steward.value,
+                    "rationale": rationale.value, "responsibilities": responsibilities.value})
+                refresh_agreements()
+                agreements.value = result["agreement_id"]
+                dataset.value = ""
+                steward.value = ""
+                rationale.value = ""
+                responsibilities.value = ""
+            def approve():
+                change("approve_agreement", {"agreement_id": agreements.value, "steward_id": approval_steward.value, "confirmed": confirmed.value})
+                refresh_agreements()
+            review = form_section(widgets, title="Review agreement", children=[agreements, details, approval_steward, confirmed,
+                action_row(widgets, [button("approve", "Approve agreement", approve), button("refresh", "Refresh", refresh_agreements)])])
+            create = form_section(widgets, title="Transfer or resolve ownership", children=[form_grid(widgets, [dataset, steward]), ownership,
+                form_grid(widgets, [rationale, responsibilities]), action_row(widgets, [button("propose", "Create agreement", propose)])])
+            def sync_actions(*_):
+                controls["propose"].disabled = not (dataset.value and steward.value and rationale.value.strip() and responsibilities.value.strip())
+                controls["approve"].disabled = not (agreements.value and approval_steward.value and confirmed.value)
+            state["_sync_actions"] = sync_actions
+            for field in (dataset, steward, rationale, responsibilities, agreements, approval_steward, confirmed):
+                field.observe(sync_actions, names="value")
+            refresh_agreements()
+            sync_actions()
+            body.children = (create, review)
+        return {"container": widgets.VBox([body, status]), "state": state, "controls": controls, "steward": steward, "status": status}
+    except Exception as exc:
+        status.value = '<p role="alert">Unable to load stewardship: ' + escape(str(exc)) + '</p>'
+        # Retain partially created models in the editor tree so its normal
+        # disposal closes them on navigation, including failed metadata loads.
+        created = locals()
+        retained = list(controls.values())
+        retained.extend(created[name] for name in ("ownership", "rationale", "responsibilities", "agreements", "details", "confirmed") if name in created)
+        body.children = tuple({id(control): control for control in retained}.values())
+        for control in retained:
+            if hasattr(control, "disabled"):
+                control.disabled = True
+        return {"container": widgets.VBox([body, status]), "state": state, "controls": controls, "status": status}
 
 
 def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
@@ -1798,6 +1807,6 @@ def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
 .fabricops-assessment-review-row textarea {height:72px!important;min-height:72px!important}
 </style>""")
     table = widgets.VBox([header, *rows], tabbable=True, layout=widgets.Layout(width="100%", overflow="auto"))
-    message = widgets.HTML('<p>Accountable domain: ' + _html_escape(assessment.get("stewardship", {}).get("domain") or "Unassigned") + '. AI suggestions require human review. Only the authorised accountable steward can save feedback and stage classifications.</p>')
+    message = widgets.HTML('<p>Accountable steward: ' + _html_escape(assessment.get("stewardship", {}).get("steward_id") or "Unassigned") + '. AI suggestions require human review. Only the authorised accountable steward can save feedback and stage classifications.</p>')
     return {"container": widgets.VBox([style, message, *dataset_fields, table, action_row(widgets, [save, apply]), status]),
         "editors": editors, "save": save, "stage": apply, "status": status}

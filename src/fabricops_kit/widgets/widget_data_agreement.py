@@ -199,7 +199,7 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         status.value = f'<span style="color:{colour}">{escape(message)}</span>'
 
     required_fields = (
-        "agreement_name", "domain", "participants_json",
+        "agreement_name", "participants_json",
         "start_date", "expiry_date", "business_purpose",
     )
     required_custom = [
@@ -382,7 +382,7 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
     if "business_purpose" in form:
         form["business_purpose"].layout = widgets.Layout(width="100%", height="90px")
 
-    detail_controls = [form_grid(widgets, [form[field] for field in ("agreement_name", "domain") if field in form])]
+    detail_controls = [form_grid(widgets, [form[field] for field in ("agreement_name",) if field in form])]
     detail_controls.append(
         form_grid(widgets, [form[field] for field in ("start_date", "expiry_date") if field in form])
     )
@@ -430,17 +430,15 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         ownership_editor = stewardship_editor(widgets,
             context={**_context, "config": config, "scope_workspace_id": active_workspace_id},
             spark=spark, mode="agreements", stewards=active_steward_rows)
-    workflows = widgets.Tab(children=[widgets.VBox([form_flow, actions]), ownership_editor["container"]])
-    workflows.set_title(0, "Sharing terms")
-    workflows.set_title(1, "Steward change")
+    sharing_terms = widgets.Accordion(children=[widgets.VBox([form_flow, actions])], selected_index=None)
+    sharing_terms.set_title(0, "Optional sharing terms")
     container = form_page(
         widgets,
-        title="Data Agreement Creation Widget", tone="governance",
+        title="Data Agreement", tone="governance",
         description=(
-            "Governance-level agreement: records sharing terms or resolves dataset ownership changes. "
-            "Same-steward pipelines inherit ownership without an Agreement."
+            "Resolve ownership conflicts or transfer a dataset between stewards."
         ),
-        children=[settings_editor, workflows],
+        children=[settings_editor, ownership_editor["container"], sharing_terms],
     )
     startup.display(container)
     return {
@@ -530,6 +528,8 @@ def _deserialize_approved_usage(value: Any, options: list[str]) -> list[str]:
         raise ValueError("approved_usage_json must be a JSON list.") from exc
     if not isinstance(selected, list) or any(not isinstance(item, str) for item in selected):
         raise ValueError("approved_usage_json must be a JSON list of configured values.")
+    if "internal" in options:
+        selected = ["internal" if item in {"internal cross domain", "internal single domain"} else item for item in selected]
     return json.loads(_serialize_approved_usage(selected, options))
 
 
@@ -612,7 +612,6 @@ def _create_or_update_data_agreement(
         "agreement_id",
         "agreement_version",
         "agreement_name",
-        "domain",
         "participants_json",
         "start_date",
         "expiry_date",

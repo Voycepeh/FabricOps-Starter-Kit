@@ -28,9 +28,9 @@ via `participants_json`
 ## Column summary
 
 <div class="metadata-column-kpis" aria-label="Column counts by responsibility">
-<div class="metadata-column-kpi metadata-column-kpi--total"><span class="metadata-column-kpi__label">Total columns</span><strong class="metadata-column-kpi__value">20</strong></div>
+<div class="metadata-column-kpi metadata-column-kpi--total"><span class="metadata-column-kpi__label">Total columns</span><strong class="metadata-column-kpi__value">19</strong></div>
 <div class="metadata-column-kpi metadata-column-kpi--engineering"><span class="metadata-column-kpi__label">Engineering columns</span><strong class="metadata-column-kpi__value">0</strong></div>
-<div class="metadata-column-kpi metadata-column-kpi--governance"><span class="metadata-column-kpi__label">Governance columns</span><strong class="metadata-column-kpi__value">12</strong></div>
+<div class="metadata-column-kpi metadata-column-kpi--governance"><span class="metadata-column-kpi__label">Governance columns</span><strong class="metadata-column-kpi__value">11</strong></div>
 <div class="metadata-column-kpi metadata-column-kpi--audit"><span class="metadata-column-kpi__label">Standard audit columns</span><strong class="metadata-column-kpi__value">8</strong></div>
 </div>
 
@@ -43,7 +43,6 @@ Blue rows are Engineering columns; purple rows are Governance columns. Neutral r
 <tr class="metadata-column--governance"><td><code>agreement_id</code></td><td><code>string</code></td><td>Stable identifier for the agreement lifecycle.</td></tr>
 <tr class="metadata-column--governance"><td><code>agreement_version</code></td><td><code>string</code></td><td>Canonical agreement version associated with the row.</td></tr>
 <tr class="metadata-column--governance"><td><code>agreement_name</code></td><td><code>string</code></td><td>Human-readable name for the agreement.</td></tr>
-<tr class="metadata-column--governance"><td><code>domain</code></td><td><code>string</code></td><td>Business domain recorded for the metadata row.</td></tr>
 <tr class="metadata-column--governance"><td><code>participants_json</code></td><td><code>string</code></td><td>JSON payload stored for <code>participants_json</code>.</td></tr>
 <tr class="metadata-column--governance"><td><code>ownership_json</code></td><td><code>string</code></td><td>JSON payload stored for <code>ownership_json</code>.</td></tr>
 <tr class="metadata-column--governance"><td><code>start_date</code></td><td><code>date</code></td><td>Date stored for <code>start_date</code>.</td></tr>
@@ -62,3 +61,13 @@ Blue rows are Engineering columns; purple rows are Governance columns. Neutral r
 <tr class="metadata-column--audit"><td><code>_activity_id</code></td><td><code>string</code></td><td>Fabric execution activity identifier for the current notebook or pipeline run.</td></tr>
 </tbody></table>
 </div>
+
+## Automatic column cleanup
+
+`setup_metadata_tables()` removes only the explicitly retired columns below. It preserves canonical rows, all eight audit columns and other extension columns. Domain values are archived as declared; conflicts block cleanup.
+
+| Retired column | Removal condition |
+| --- | --- |
+| `domain` | Preserved inside `custom_fields_json`; conflicts or malformed JSON block cleanup |
+
+See [`setup_metadata_tables`](../../api/reference/setup_metadata_tables.md) for transaction results and the Delta recovery boundary.

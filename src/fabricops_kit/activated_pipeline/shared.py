@@ -66,6 +66,10 @@ def exact_record(rows, **identity):
 def agreement_definition(row):
     """Exclude mutable audit fields from frozen Agreement content."""
     definition = {key: value.isoformat() if isinstance(value, date) else value for key, value in row.items() if not key.startswith("_")}
+    archive = json.loads(row.get("custom_fields_json") or "{}")
+    if "_retired_domain" in archive and "_retired_custom_fields_json" in archive:
+        definition["domain"] = archive["_retired_domain"]
+        definition["custom_fields_json"] = archive["_retired_custom_fields_json"]
     retained = json.loads(row.get("ownership_json") or "{}")
     if "migrated_parties" in retained:
         definition.pop("participants_json", None)

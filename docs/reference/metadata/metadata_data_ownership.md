@@ -5,7 +5,7 @@ Links a physical dataset to one accountable steward; complete same-steward linea
 ## Writer functions
 
 * [`widget_data_agreement`](../../api/reference/widget_data_agreement.md)
-* [`widget_data_steward`](../../api/reference/widget_data_steward.md)
+* [`widget_data_contract`](../../api/reference/widget_data_contract.md)
 
 ## Used in Workflow Template
 

@@ -1070,13 +1070,12 @@ class DataAgreementConfig:
         default_factory=lambda: {
             "visible_columns": [
                 "agreement_name",
-                "domain",
                 "participants_json",
                 "start_date",
                 "expiry_date",
                 "business_purpose",
             ],
-            "approved_usage_options": ["internal cross domain", "internal single domain", "research", "external"],
+            "approved_usage_options": ["internal", "research", "external"],
             "custom_fields": [],
         }
     )

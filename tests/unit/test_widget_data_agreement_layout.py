@@ -143,8 +143,7 @@ def test_agreement_form_has_meaningful_groups_and_fabric_safe_status(monkeypatch
     assert "Save result" not in text
     assert "Custom columns" in text
     assert {key: (box.description, box.value) for key, box in controls["approved_usage_checkboxes"].items()} == {
-        "internal cross domain": ("Internal Cross Domain", False),
-        "internal single domain": ("Internal Single Domain", False),
+        "internal": ("Internal", False),
         "research": ("Research", False),
         "external": ("External", False),
     }
@@ -163,8 +162,8 @@ def test_governance_save_sections_share_white_card_layout(monkeypatch):
     agreement = _render(monkeypatch)
     steward = _render_steward(monkeypatch)
     for controls, heading in ((agreement, "Save agreement"), (steward, "Save steward")):
-        actions = (controls["container"].children[-2] if heading == "Save steward"
-            else controls["container"].children[2].children[0].children[1])
+        actions = (controls["container"].children[-1] if heading == "Save steward"
+            else controls["container"].children[-1].children[0].children[1])
         assert actions.layout.kwargs["border"] == "1px solid #dce4ed"
         assert heading in actions.children[0].value
         assert controls["status"] is actions.children[-1]
@@ -191,7 +190,7 @@ def test_agreement_save_enables_only_after_required_inputs(monkeypatch):
         if field in controls["fields"]:
             controls["fields"][field].value = (tuple(party["steward_id"] for party in json.loads(value))
                 if field == "participants_json" else value)
-    controls["approved_usage_checkboxes"]["internal cross domain"].value = True
+    controls["approved_usage_checkboxes"]["internal"].value = True
     controls["fields"]["agreement_name"].callbacks[-1]({"new": "Orders Agreement"})
     assert not controls["save_button"].disabled
     controls["fields"]["agreement_name"].value = ""
@@ -232,7 +231,7 @@ def test_save_preserves_emitted_lakehouse_output_and_restores_button(monkeypatch
 
     monkeypatch.setattr(agreement_widget, "_create_or_update_data_agreement", save)
     controls = _render(monkeypatch)
-    controls["approved_usage_checkboxes"]["internal cross domain"].value = True
+    controls["approved_usage_checkboxes"]["internal"].value = True
     controls["save_button"].click_callbacks[0](None)
 
     assert message in capsys.readouterr().out
@@ -263,7 +262,7 @@ def test_agreement_save_validation_error_stays_in_status_and_later_success_recov
         original_refresh_rows(rows, selected)
 
     controls["existing_record"].refresh_rows = refresh_rows
-    controls["approved_usage_checkboxes"]["internal cross domain"].value = True
+    controls["approved_usage_checkboxes"]["internal"].value = True
 
     controls["save_button"].click_callbacks[0](None)
 
@@ -477,4 +476,4 @@ def test_steward_selector_search_population_and_save_paths_remain_unchanged(monk
 @pytest.fixture(autouse=True)
 def isolate_stewardship_composer(monkeypatch):
     """Keep existing intake assertions focused; ownership controls have separate native-widget tests."""
-    monkeypatch.setattr(steward_widget, "stewardship_editor", lambda widgets, **_: {"container": widgets.HTML()})
+    monkeypatch.setattr(agreement_widget, "stewardship_editor", lambda widgets, **_: {"container": widgets.HTML()})

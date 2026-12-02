@@ -63,10 +63,8 @@ At the end of Step 1 you should have:
 
 **Next:** [Plug-and-Play 02: Pipeline Template](02-build-and-run-etl.md)
 
-### Assign dataset stewardship and domain guidance
+### Assign dataset stewardship
 
-After Engineering has registered the datasets, reopen Data Steward in `01_governance`. Initialize Governance ownership once, register each domain and its authorised Fabric user IDs, then inspect a dataset using its physical workspace, Table ID and asset type. Assign source dataset owners explicitly. Complete published lineage carries the same steward through standard pipelines. Only a steward change or mixed-steward conflict requires a Data Agreement.
+After Engineering registers a dataset, open its Data Contract and select its Data Steward. Complete lineage from sources with the same steward inherits that steward automatically. No domain setup or Agreement is needed. Data Steward only maintains the directory; its Settings contain steward access permissions.
 
-In **Data Agreement → Steward change**, propose IT as the accountable domain for an HR + Finance output, explain the benefit and record continuing contributor responsibilities. HR, Finance and IT each record their own approval. The accountable steward then reviews the output's Data Contract. Missing or stale ownership blocks freeze. Existing sharing agreements do not automatically establish dataset ownership.
-
-Use **Suggest guidance improvements** to review lessons from saved Data Contract assessments. Publish a consolidated domain prompt only after resolving conflicts and reviewing evaluation cases. See [sensitivity assessment and stewardship](../reference/data-sensitivity-assessment.md#stewardship-review-and-prompt-guidance) for storage, permissions and the feedback lifecycle.
+Open **Data Agreement** for an ownership transfer or mixed-steward conflict. Select the dataset and its new steward, explain the decision and record continuing responsibilities. Review lists all involved stewards and datasets. Each affected steward approves independently before ownership changes. Optional sharing terms stay collapsed unless needed.
