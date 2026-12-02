@@ -179,7 +179,7 @@ def handle_message(request_json):
         if column["classification"] is None:
             label += " (precautionary)"
         annotated.append((row[0], label, column["rationale"][:120], *row[1:]))
-    presentation["headers"][1:1] = ["Illustrative classification", "Assessment reason"]
+    presentation["headers"][1:1] = ["Classification", "Reason"]
     presentation["rows"] = annotated
     result["profile_presentation"] = presentation
     result["sensitivity_presentation_html"] = render_saved_demo_assessment(stored)
@@ -196,7 +196,7 @@ def render_saved_demo_assessment(assessment):
     questions = assessment.get("unresolved_questions") or []
     details = ("<ul>" + "".join("<li>" + escape(question) + "</li>" for question in questions) + "</ul>") if questions else ""
     return ('<section class="sensitivity-calculator__upload-ready" aria-label="Saved demo assessment">'
-        '<p><strong>Saved AI-assisted demo</strong> · Synthetic example only</p>'
+        '<p><strong>Teaching example</strong></p>'
         + '<h3>Example dataset classification: ' + label + '</h3>'
         + '<p>' + escape(assessment["dataset_rationale"]) + '</p>' + details
-        + '<p>Prepared once with the canonical prompt pack. This is an illustration, not a Governance approval.</p></section>')
+        + '</section>')

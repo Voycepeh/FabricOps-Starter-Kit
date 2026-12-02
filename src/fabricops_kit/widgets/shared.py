@@ -1715,7 +1715,7 @@ def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
     from fabricops_kit.data_contract import shared as contracts
     import uuid
     rows, editors, dataset_fields = [], {}, []
-    grid_columns = "minmax(100px,1fr) minmax(100px,1fr) minmax(200px,2fr) minmax(100px,1fr) minmax(140px,1fr) minmax(220px,2fr)"
+    grid_columns = "minmax(100px,1fr) minmax(140px,1fr) minmax(240px,3fr) minmax(220px,2fr)"
     status = status_message(widgets)
     policy, _ = config_shared.resolve_sensitivity_policy(context["config"], context=context, spark=spark)
     labels = [("Select classification", "")] + [(label, label) for label in policy.classification_levels]
@@ -1727,24 +1727,28 @@ def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
     findings = [*([("dataset", assessment.get("ai_dataset_classification"), assessment.get("dataset_rationale"), assessment.get("approved_classification"))] if not assessment["scope"].get("column_only") else []),
         *[("column:" + item["column_name"], item.get("ai_suggested_classification"), item.get("rationale"), item.get("approved_classification")) for item in assessment["columns"]]]
     for name, suggestion, reason, approved in findings:
-        choice = widgets.Dropdown(description="Reviewer decision" if name == "dataset" else name.removeprefix("column:") + " classification", tooltip=name, options=labels, value=suggestion if suggestion in policy.classification_levels else "", disabled=not allowed,
+        choice = widgets.Dropdown(description="Classification" if name == "dataset" else name.removeprefix("column:") + " classification", tooltip=name, options=labels, value=suggestion if suggestion in policy.classification_levels else "", disabled=not allowed,
             layout=widgets.Layout(width="100%"))
         rationale = widgets.Textarea(description="Override rationale" if name == "dataset" else name.removeprefix("column:") + " override rationale", tooltip=name, placeholder="Required when changing the AI suggestion", disabled=not allowed,
             layout=widgets.Layout(width="100%", height="65px"))
+        def show_override(change=None, *, choice=choice, rationale=rationale, suggestion=suggestion):
+            rationale.layout.display = "" if choice.value != (suggestion or "") else "none"
+        choice.observe(show_override, names="value")
+        show_override()
+        choice.tooltip = "Assessed: " + (suggestion or "Unresolved") + ("; current Contract: " + approved if approved else "")
         editors[name] = {"classification": choice, "rationale": rationale}
         if name == "dataset":
             dataset_fields = [form_section(widgets, title="Dataset assessment", children=[
-                widgets.HTML('<p><b>AI suggestion: ' + _html_escape(suggestion or 'Unresolved') + '</b> · Approved: ' + _html_escape(approved or 'None') + '</p><p>' + _html_escape(reason or 'AI assessment incomplete') + '</p>'),
+                widgets.HTML('<p>' + _html_escape(reason or 'AI assessment incomplete') + '</p>'),
                 form_grid(widgets, [choice, rationale])])]
             continue
         cells = [widgets.HTML('<b>' + _html_escape(name.removeprefix('column:')) + '</b>'),
-            widgets.HTML(_html_escape(suggestion or 'Unresolved')), widgets.HTML(_html_escape(reason or 'AI assessment incomplete')),
-            widgets.HTML(_html_escape(approved or '—')), choice, rationale]
-        row = widgets.GridBox(cells, layout=widgets.Layout(width="100%", min_width="960px", grid_template_columns=grid_columns, grid_gap="8px"))
+            choice, widgets.HTML(_html_escape(reason or 'AI assessment incomplete')), rationale]
+        row = widgets.GridBox(cells, layout=widgets.Layout(width="100%", min_width="720px", grid_template_columns=grid_columns, grid_gap="8px"))
         row.add_class("fabricops-assessment-review-row")
         rows.append(row)
     save = widgets.Button(description="Save review", button_style="primary", disabled=not allowed)
-    apply = widgets.Button(description="Stage reviewed classifications", disabled=True)
+    apply = widgets.Button(description="Apply to draft", disabled=True)
     saved = {"review_id": str(uuid.uuid4()), "decisions": None}
     def invalidate(_):
         saved["decisions"] = None
@@ -1760,7 +1764,7 @@ def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
             contracts.save_sensitivity_review(assessment, decisions, context=context, spark_session=spark, review_id=saved["review_id"])
             saved["decisions"] = decisions
             apply.disabled = False
-            status.value = '<p role="status">Review saved. Classifications can now be staged for Contract approval.</p>'
+            status.value = '<p role="status">Review saved. Apply classifications to the draft.</p>'
         except Exception as exc:
             status.value = '<p role="alert">' + _html_escape(str(exc)) + '</p>'
         finally:
@@ -1771,24 +1775,24 @@ def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
             if saved["decisions"] is None:
                 raise ValueError("Save the reviewed decisions before staging.")
             stage(saved["decisions"])
-            status.value = '<p role="status">Reviewed classifications staged. Save and freeze the Contract separately.</p>'
+            status.value = '<p role="status">Classifications applied to the draft. Save and freeze the Contract to approve.</p>'
         except Exception as exc:
             status.value = '<p role="alert">' + _html_escape(str(exc)) + '</p>'
     save.on_click(save_review)
     apply.on_click(stage_review)
     header = widgets.GridBox([widgets.HTML('<b>' + title + '</b>') for title in
-        ("Column", "AI suggestion", "AI rationale", "Approved", "Reviewer classification", "Override rationale")],
-        layout=widgets.Layout(width="100%", min_width="960px", grid_template_columns=grid_columns, grid_gap="8px"))
+        ("Column", "Classification", "Reason", "Override rationale")],
+        layout=widgets.Layout(width="100%", min_width="720px", grid_template_columns=grid_columns, grid_gap="8px"))
     header.add_class("fabricops-assessment-review-header")
     style = widgets.HTML("""<style>
 .fabricops-assessment-review-header {background:var(--form-tint);padding:10px 8px;border-bottom:1px solid var(--form-border)}
 .fabricops-assessment-review-row {background:#fff;padding:10px 8px;border-bottom:1px solid var(--form-border);align-items:start}
 .fabricops-assessment-review-row .widget-label {position:absolute!important;width:1px!important;height:1px!important;overflow:hidden;clip-path:inset(50%)}
 .fabricops-assessment-review-row .widget-html-content {overflow-wrap:anywhere}
-.fabricops-assessment-review-row .widget-inline-hbox {display:block!important}
+.fabricops-assessment-review-row .widget-inline-hbox {display:block}
 .fabricops-assessment-review-row textarea {height:72px!important;min-height:72px!important}
 </style>""")
     table = widgets.VBox([header, *rows], tabbable=True, layout=widgets.Layout(width="100%", overflow="auto"))
-    message = widgets.HTML('<p>Accountable steward: ' + _html_escape(assessment.get("stewardship", {}).get("team_name") or assessment.get("stewardship", {}).get("steward_id") or "Unassigned") + '. AI suggestions require human review. Supporting team members can prepare feedback and draft classifications. Final Contract approval requires the Lead or an explicit delegate.</p>')
+    message = widgets.HTML('<p>Accountable team: ' + _html_escape(assessment.get("stewardship", {}).get("team_name") or assessment.get("stewardship", {}).get("steward_id") or "Unassigned") + '. Keep the assessed classification or override it with a reason. Save review, then apply to the draft. Members prepare the work; final Contract approval requires the Data Steward (Lead).</p>')
     return {"container": widgets.VBox([style, message, *dataset_fields, table, action_row(widgets, [save, apply]), status]),
         "editors": editors, "save": save, "stage": apply, "status": status}

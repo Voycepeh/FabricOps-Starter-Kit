@@ -346,7 +346,10 @@ def test_data_contract_review_controls_save_before_staging_and_invalidate_edits(
     editor = ui.sensitivity_review_editor(widgets, state["assessment"], context={"config": {}}, spark=Mock(), stage=staged.append)
     assert not state["rows"] and not staged and editor["stage"].disabled
     control = editor["editors"]["column:identifier"]
+    assert control["classification"].value == "Restricted"
+    assert control["rationale"].layout.display == "none"
     control["classification"].value = "Confidential"
+    assert control["rationale"].layout.display == ""
     editor["save"].click()
     assert not state["rows"] and "rationale" in editor["status"].value
     control["rationale"].value = "The identifier links to named individuals."
@@ -358,6 +361,9 @@ def test_data_contract_review_controls_save_before_staging_and_invalidate_edits(
     assert staged[0]["column:identifier"]["classification"] == "Confidential"
     control["rationale"].value = "Updated context"
     assert editor["stage"].disabled
+    control["classification"].value = "Restricted"
+    assert control["rationale"].layout.display == "none"
+    assert control["rationale"].value == "Updated context"
 
 
 def test_review_controls_are_read_only_for_engineering_identity(review_runtime, monkeypatch):

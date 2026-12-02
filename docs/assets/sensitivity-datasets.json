@@ -23,7 +23,13 @@
       }
     },
     "sensitiveLinkage": null,
-    "story": "A facilities team publishes building names, opening hours and visitor access notes after approving them for public release. The approval matters more than the harmless-looking column names."
+    "lesson": {
+      "pattern": "public_release",
+      "title": "All columns are Unclassified",
+      "column_labels": "All Unclassified",
+      "table_label": "Unclassified",
+      "explanation": "Every column is part of a public facilities directory approved for public release."
+    }
   },
   {
     "id": "office-budget",
@@ -49,33 +55,13 @@
       }
     },
     "sensitiveLinkage": null,
-    "story": "A department plans office supply spending by cost centre. No individual salaries are included, but the figures are still internal planning information rather than automatically public data."
-  },
-  {
-    "id": "staff-directory",
-    "title": "Staff contact directory",
-    "description": "An internal business-contact directory. Work contacts are explicitly identified as business use.",
-    "csv": "staff_number,display_name,work_email,office_phone\nEMP001,Alex Example,alex@example.org,+1 202 555 0101\nEMP002,Morgan Sample,morgan@example.org,+1 202 555 0102\nEMP003,Sam Demo,sam@example.org,+1 202 555 0103\n",
-    "definitions": {
-      "staff_number": {
-        "description": "Internal staff reference",
-        "category": "institutional_identifier"
-      },
-      "display_name": {
-        "description": "Business directory display name",
-        "category": "business_contact"
-      },
-      "work_email": {
-        "description": "Work contact address",
-        "category": "business_contact"
-      },
-      "office_phone": {
-        "description": "Work contact number",
-        "category": "business_contact"
-      }
-    },
-    "sensitiveLinkage": false,
-    "story": "An internal directory lists staff numbers, names, work emails and office phones. These are business contacts, but staff numbers may link to other systems, so intended audience and linkage matter."
+    "lesson": {
+      "pattern": "internal_only",
+      "title": "All columns are Restricted",
+      "column_labels": "All Restricted",
+      "table_label": "Restricted",
+      "explanation": "Departmental budgets are internal planning information. No column or combination adds a Confidential fact."
+    }
   },
   {
     "id": "employee-payroll",
@@ -101,33 +87,37 @@
       }
     },
     "sensitiveLinkage": true,
-    "story": "Payroll records link employee names and numbers to individual salaries and bank references. Identifiers make sensitive financial details attributable to specific people."
+    "lesson": {
+      "pattern": "confidential_column",
+      "title": "A Confidential column sets the table level",
+      "column_labels": "Restricted + Confidential",
+      "table_label": "Confidential",
+      "explanation": "Salary and bank account are Confidential. The table inherits that level; employee references and names stay Restricted."
+    }
   },
   {
-    "id": "customer-orders",
-    "title": "Customer orders",
-    "description": "Order values alongside personal customer contact details and location information.",
-    "csv": "order_id,customer_email,shipping_postcode,order_total\nORD001,customer.one@example.org,10001,85.5\nORD002,customer.two@example.org,10002,120\nORD003,customer.three@example.org,10001,49.9\n",
+    "id": "linked-salary-bands",
+    "title": "Linked staff salary bands",
+    "description": "Each row links an internal staff number to that employee’s salary band. Staff numbers resolve to named people in the staff directory. Individual remuneration is Confidential under the example organisation’s policy.",
+    "csv": "staff_number,salary_band\nST-1042,\"3,500–4,499\"\nST-1087,\"4,500–5,499\"\nST-1163,\"5,500–6,499\"\n",
     "definitions": {
-      "order_id": {
-        "description": "Internal order reference",
-        "category": "internal_financial_record"
+      "staff_number": {
+        "description": "Internal staff reference, assessed on its own without pay information. It resolves to a named employee in the staff directory.",
+        "category": "institutional_identifier"
       },
-      "customer_email": {
-        "description": "Personal customer contact address",
-        "category": "personal_contact"
-      },
-      "shipping_postcode": {
-        "description": "Customer delivery area",
-        "category": "quasi_identifier"
-      },
-      "order_total": {
-        "description": "Order value",
-        "category": "internal_financial_record"
+      "salary_band": {
+        "description": "Coarse salary range, assessed on its own without staff references. In this table each range belongs to the employee in the same row.",
+        "category": "deidentified_employment_statistics"
       }
     },
-    "sensitiveLinkage": null,
-    "story": "An order record puts personal customer contacts and delivery locations alongside purchase amounts. The combined information can expose a person's activity and approximate location."
+    "sensitiveLinkage": true,
+    "lesson": {
+      "pattern": "combined_disclosure",
+      "title": "Restricted columns combine into a Confidential table",
+      "column_labels": "Restricted + Restricted",
+      "table_label": "Confidential",
+      "explanation": "A staff number and a coarse salary band are each Restricted alone. Linking them reveals a named employee’s pay range."
+    }
   },
   {
     "id": "payment-transactions",
@@ -152,58 +142,12 @@
       }
     },
     "sensitiveLinkage": null,
-    "story": "Payment transactions include amounts, dates and an unfamiliar payment-reference field. A value resembles a synthetic card number, but its format alone cannot establish whether real credentials are present."
-  },
-  {
-    "id": "wellbeing-survey",
-    "title": "Employee wellbeing survey",
-    "description": "Health-related survey responses with department and age-band information. Group sizes and reidentification risk are unverified.",
-    "csv": "response_id,department,age_band,health_notes\nRESP001,Operations,30–39,Requests ergonomic support\nRESP002,Finance,40–49,Reports recurring back pain\nRESP003,Operations,30–39,Requests wellbeing follow-up\n",
-    "definitions": {
-      "response_id": {
-        "description": "Internal response reference",
-        "category": "institutional_identifier"
-      },
-      "department": {
-        "description": "Respondent department",
-        "category": "quasi_identifier"
-      },
-      "age_band": {
-        "description": "Respondent age range",
-        "category": "quasi_identifier"
-      },
-      "health_notes": {
-        "description": "Individual health-related response",
-        "category": "health_record"
-      }
-    },
-    "sensitiveLinkage": null,
-    "story": "A wellbeing survey records department, age bands and health comments. Even without names, small groups and available external information can make a person's answers identifiable."
-  },
-  {
-    "id": "warehouse-inventory",
-    "title": "Warehouse inventory",
-    "description": "Internal stock quantities and replenishment settings; no personal records.",
-    "csv": "sku,warehouse,quantity_on_hand,reorder_point\nSKU001,North,120,30\nSKU002,South,45,20\nSKU003,North,10,25\n",
-    "definitions": {
-      "sku": {
-        "description": "Internal product reference",
-        "category": "internal_programme_information"
-      },
-      "warehouse": {
-        "description": "Internal storage site",
-        "category": "internal_programme_information"
-      },
-      "quantity_on_hand": {
-        "description": "Current stock quantity",
-        "category": "internal_programme_information"
-      },
-      "reorder_point": {
-        "description": "Stock replenishment threshold",
-        "category": "internal_programme_information"
-      }
-    },
-    "sensitiveLinkage": null,
-    "story": "A warehouse tracks stock quantities and reorder thresholds without personal data. The information is still operational and its intended audience and disclosure consequences need consideration."
+    "lesson": {
+      "pattern": "missing_meaning",
+      "title": "One field needs its meaning confirmed",
+      "column_labels": "Restricted + unresolved",
+      "table_label": "Unresolved; handle as Confidential",
+      "explanation": "Confirm whether payment_reference stores payment credentials or only invoice IDs. That fact decides its classification."
+    }
   }
 ]

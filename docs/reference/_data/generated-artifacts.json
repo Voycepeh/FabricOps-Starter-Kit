@@ -22,14 +22,14 @@
       "output_path": "docs/assets/public-function-call-flows-dashboard.html"
     },
     "public_function_call_flows_json": {
-      "generated_at_sgt": "02 Dec 2026, 9:21 PM SGT",
-      "generated_at_utc": "2026-12-02T13:21:02.727729Z",
+      "generated_at_sgt": "02 Dec 2026, 9:22 PM SGT",
+      "generated_at_utc": "2026-12-02T13:22:11.180998Z",
       "generator": "scripts/generate_public_function_call_flows_json.py",
       "label": "Public function call-flow data",
       "output_path": "docs/reference/_data/public-function-call-flows.json"
     }
   },
-  "last_generated_at_sgt": "02 Dec 2026, 9:21 PM SGT",
-  "last_generated_at_utc": "2026-12-02T13:21:02.727729Z",
+  "last_generated_at_sgt": "02 Dec 2026, 9:22 PM SGT",
+  "last_generated_at_utc": "2026-12-02T13:22:11.180998Z",
   "schema": "fabricops_generated_artifact_timestamps_v1"
 }

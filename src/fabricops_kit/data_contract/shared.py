@@ -2321,7 +2321,10 @@ def invoke_assessment_ai(columns, findings, description, scope, governance, runt
         + '"dataset_classification" and "dataset_rationale". Use only supplied references and configured classification labels. '
         + 'Every supplied ref must appear once. Any classification or personal indicator may be null. '
         + 'Business categories may describe unfamiliar meanings; examples are not an exhaustive vocabulary. '
-        + 'Each rationale and dataset_rationale must explain evidence or uncertainty in 1–500 characters. '
+        + 'Choose a classification when the supplied meaning and evidence support it; use null only for a specific unresolved fact. '
+        + 'Each rationale and dataset_rationale must state the decisive fact and disclosure impact in 1–500 characters. '
+        + 'Mention missing context only when it could change the classification, and name the fact needed. '
+        + 'Do not repeat generic disclaimers, approval reminders or legal caveats in rationales. '
         + 'Return no raw sample values; refer to columns by ref. Return JSON only.\n'
         + json.dumps(context, sort_keys=True)
     )
