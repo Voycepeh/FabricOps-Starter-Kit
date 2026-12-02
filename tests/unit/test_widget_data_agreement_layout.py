@@ -93,6 +93,19 @@ def test_shared_form_viewport_is_bounded_while_sections_expand_naturally():
     assert grid.layout.kwargs["grid_gap"] == "16px 24px"
 
 
+@pytest.mark.parametrize("render", [_render, _render_steward])
+def test_settings_are_available_above_the_authoring_form(monkeypatch, render):
+    """Expose the named Settings disclosure in both governance workflows."""
+    controls = render(monkeypatch)
+    panel = controls["container"].children[1]
+    toggle = panel.children[0].children[0]
+    body = panel.children[1]
+    assert toggle.description == "Settings"
+    assert body.layout.kwargs["display"] == "none"
+    toggle.callbacks[0]({"new": True})
+    assert body.layout.display == ""
+
+
 def test_long_search_results_use_one_compact_combobox_without_scrolling_the_form():
     """Keep long dynamic lists searchable without rendering a permanent list box."""
     selector = shared.render_searchable_selector(

@@ -431,7 +431,7 @@ DEFAULT_CLASSIFICATION_LEVELS = {
 
 
 DEFAULT_AI_ENRICHMENT = {
-    "enabled": False,
+    "enabled": True,
     "model_deployment_name": "gpt-5-mini",
     "reasoning_effort": "low",
     "verbosity": None,
@@ -811,7 +811,7 @@ class GovernanceConfig:
         explanations, ranked from lowest to highest. Labels are stored as
         Enrichment; explanations guide authors and AI output suggestions.
     ai_enrichment : dict[str, Any]
-        Optional AI Enrichment authoring settings. ``enabled`` controls the
+        AI Enrichment authoring settings, enabled by default. ``enabled`` controls the
         assistant and the prompt fields provide project instructions. Built-in models
         are ``gpt-5-mini`` (default) and ``gpt-5.1``; reasoning defaults to ``low``
         and verbosity to None (provider default).

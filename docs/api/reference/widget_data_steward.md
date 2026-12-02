@@ -84,7 +84,7 @@ RuntimeError
 
 <div class="reference-docstring-intro" markdown="1">
 
-The top-right gear/status control opens the settings editor. Defaults apply
+The top-right Settings control opens the settings editor. Defaults apply
 until explicitly customized; saved settings show their publisher and time.
 
 Spark is resolved automatically from the existing execution session.

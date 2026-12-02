@@ -49,7 +49,7 @@ from fabricops_kit.widgets.shared import (
 def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Maintain multi-party sharing terms and dataset ownership decisions.
 
-    The top-right gear/status control opens the settings editor. Defaults apply
+    The top-right Settings control opens the settings editor. Defaults apply
     until explicitly customized; saved settings show their publisher and time.
 
     Spark is resolved automatically from the existing execution session.

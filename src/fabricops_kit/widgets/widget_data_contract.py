@@ -7010,7 +7010,7 @@ def widget_data_contract(
 
     ai_availability = widgets.HTML(
         html.escape(ai_configuration_error) if ai_configuration_error else "" if ai_enrichment.get("enabled") else
-        "<span style='color:#666;font-size:12px;'>AI drafting is off. Open the gear control to enable it when needed.</span>"
+        "<span style='color:#666;font-size:12px;'>AI drafting is off. Open Settings to enable it.</span>"
     )
     change_table_button = widgets.Button(
         description="Back to datasets",
