@@ -1045,8 +1045,8 @@ class DataAgreementConfig:
         Custom fields are rendered dynamically and persisted in
         ``custom_fields_json`` instead of becoming physical table columns.
     steward_role_options : list[str]
-        Controlled Data Steward role labels rendered by ``01_governance`` as the
-        ``steward_role`` dropdown.
+        Historical individual-role configuration retained for existing notebooks.
+        The team widget uses a Lead and Members without a role dropdown.
 
     """
 
