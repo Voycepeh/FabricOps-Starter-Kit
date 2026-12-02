@@ -303,6 +303,7 @@
 
 .sensitivity-calculator__policy-scroll { max-inline-size: 100%; overflow-x: auto; }
 [data-dataset-lessons] > table { min-inline-size: 800px; }
+[data-dataset-lessons] :is(th, td) { overflow-wrap: normal; }
 [data-dataset-lessons] .md-button { padding: 0.35rem 0.6rem; white-space: nowrap; }
 
 [data-policy-details] { overflow-wrap: anywhere; }
