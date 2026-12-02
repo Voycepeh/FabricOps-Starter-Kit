@@ -18,7 +18,7 @@ Signature: `setup_metadata_tables(*, config: 'FrameworkConfig | dict[str, Any]',
 
 ## Description
 
-Create, validate and safely evolve the 13 canonical metadata tables.
+Create, validate and safely evolve the canonical metadata tables.
 
 ## Parameters
 
