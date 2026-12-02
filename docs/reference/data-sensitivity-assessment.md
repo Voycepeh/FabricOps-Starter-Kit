@@ -59,11 +59,6 @@ Governance can add more classification levels.
     </section>
   </form>
   </section>
-  <section class="sensitivity-calculator__how" aria-labelledby="sensitivity-how-it-works">
-    <h2 id="sensitivity-how-it-works">How it works</h2>
-    <p><strong>Examples are assessed once.</strong> The 8 synthetic datasets show saved AI-assisted classifications and explanations using the canonical sensitivity skill. Each result explains the column meanings and combined disclosure risk.</p>
-    <p><strong>Your CSV is profiled locally.</strong> Copy its prompt pack to your approved GPT or AI assistant for assessment. The browser makes no external AI request. Raw uploaded rows and values are excluded from the copied pack.</p>
-  </section>
   <details class="sensitivity-calculator__examples">
     <summary>Explore the 8 example datasets</summary>
     <p>Each story matches a dataset in the calculator. Select one to inspect its columns and saved assessment.</p>
