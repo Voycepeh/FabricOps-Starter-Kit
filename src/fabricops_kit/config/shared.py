@@ -1071,8 +1071,7 @@ class DataAgreementConfig:
             "visible_columns": [
                 "agreement_name",
                 "domain",
-                "provider_steward_id",
-                "recipient_steward_id",
+                "participants_json",
                 "start_date",
                 "expiry_date",
                 "business_purpose",

@@ -287,3 +287,9 @@ The saved draft is available for Engineering to test in Step 04.
     Contract definitions are global and immutable when frozen. Physical workspace/Table ID or file Source ID activations select exact versions independently; authoring observations and profile snapshots do not mutate frozen payloads.
 
 **Next:** [Step 4. Validate the saved Data Contracts in Dry Run](04-validate-frozen-data-contract.md).
+
+### Review sensitivity with the accountable steward
+
+Resolve the dataset's accountable steward in Data Steward before freezing. Run **Assess sensitivity** in Data Contract to compare the AI's column suggestions and rationale with approved classifications. Only the authorised steward or central Governance can save a review. Explain every override, save the review explicitly, then stage its classifications and continue through Contract save/freeze. Assessment alone saves no review or approved classification. AI failure remains incomplete; no deterministic substitute is applied.
+
+[Stewardship and prompt guidance](../reference/data-sensitivity-assessment.md#stewardship-review-and-prompt-guidance) explains inherited ownership, multi-steward agreements and reviewed prompt improvement.

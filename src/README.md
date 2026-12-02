@@ -211,7 +211,7 @@ Routine Read/Write and `profile_table()` gather statistical profiles and continu
 from fabricops_kit import profile_table, assess_data_sensitivity
 
 profile = profile_table(store="Bronze", schema="demo", table_name="employees")
-assessment = assess_data_sensitivity(profile, use_ai=True)
+assessment = assess_data_sensitivity(profile)
 ```
 
-The standalone call reuses supplied profiles and existing Metadata without another profiling scan. It defaults to configured, Governance-approved Fabric AI. Check `assessment_status`, `ai_status` and review flags; unavailable AI remains incomplete. Use `use_ai=False` for deterministic policy diagnostics only. Recommendations never approve or update a Data Contract; use `widget_data_contract()` for Governance review. The former `profile_table(assess_sensitivity=..., sensitivity_options=...)` arguments are removed and raise `TypeError`.
+The standalone call reuses supplied profiles and existing Metadata without another profiling scan. It defaults to configured, Governance-approved Fabric AI and automatic use of approved matching Metadata samples (`ai_sample_values=None`). Check `ai_sample_status` and `ai_sample_reason`; sample capture is a separate profiling opt-in and the assessment never scans source rows. The `ai_model`, `ai_reasoning_effort` and `ai_verbosity` overrides match `widget_data_contract()`. The call automatically displays the dataset summary and column recommendations alongside supplied statistics. Check `assessment_status`, `ai_status` and review flags; unavailable AI remains incomplete. Assessment is AI-only, without a deterministic fallback. Recommendations and AI usage remain in-session; the assessment writes no FabricOps Metadata and never stages, approves or updates a Data Contract; use `widget_data_contract()` for Governance review. The former `profile_table(assess_sensitivity=..., sensitivity_options=...)` arguments are removed and raise `TypeError`.

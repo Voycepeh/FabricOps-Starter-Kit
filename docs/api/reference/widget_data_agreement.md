@@ -103,9 +103,9 @@ appends one complete agreement row only after final validation.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_data_agreement.py:48`
+`fabricops_kit/widgets/widget_data_agreement.py:49`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_agreement.py#L48-L506">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_agreement.py#L49-L468">View on GitHub</a>
 </div>
 
 
@@ -121,7 +121,7 @@ appends one complete agreement row only after final validation.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 96 |
+| Live-critical dependencies | 100 |
 
 ### Release history
 
@@ -171,6 +171,8 @@ appends one complete agreement row only after final validation.
 <li><code>fabricops_kit.config.shared.read_governance_settings</code></li>
 <li><code>fabricops_kit.config.shared.resolve_fabric_context</code></li>
 <li><code>fabricops_kit.config.shared.resolve_runtime_context</code></li>
+<li><code>fabricops_kit.config.shared.resolve_sensitivity_policy</code></li>
+<li><code>fabricops_kit.config.shared.sensitivity_policy_settings</code></li>
 <li><code>fabricops_kit.io.shared._join_lakehouse_area_path</code></li>
 <li><code>fabricops_kit.io.shared._normalize_schema_name</code></li>
 <li><code>fabricops_kit.io.shared._normalize_table_name</code></li>
@@ -216,6 +218,7 @@ appends one complete agreement row only after final validation.
 <li><code>fabricops_kit.widgets.shared.serialize_custom_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.standard_widget</code></li>
 <li><code>fabricops_kit.widgets.shared.status_message</code></li>
+<li><code>fabricops_kit.widgets.shared.stewardship_editor</code></li>
 <li><code>fabricops_kit.widgets.shared.to_bool</code></li>
 <li><code>fabricops_kit.widgets.shared.to_iso_date</code></li>
 <li><code>fabricops_kit.widgets.shared.widget_common</code></li>
@@ -229,6 +232,7 @@ appends one complete agreement row only after final validation.
 <li><code>fabricops_kit.widgets.widget_data_agreement._parse_agreement_version</code></li>
 <li><code>fabricops_kit.widgets.widget_data_agreement._serialize_approved_usage</code></li>
 <li><code>fabricops_kit.widgets.widget_data_agreement._serialize_supporting_documents</code></li>
+<li><code>fabricops_kit.widgets.widget_data_agreement._steward_label</code></li>
 </ul>
 
 

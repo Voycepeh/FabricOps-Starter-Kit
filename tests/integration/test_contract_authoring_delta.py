@@ -21,6 +21,8 @@ def authoring_delta(spark_session, tmp_path, monkeypatch):
     pytest.importorskip("delta.tables")
     if "DeltaSparkSessionExtension" not in spark_session.conf.get("spark.sql.extensions", ""):
         pytest.skip("requires Delta Spark extensions")
+    # Ownership permission has independent service coverage; these tests exercise Delta races.
+    monkeypatch.setattr(contracts, "require_dataset_steward", lambda *a, **k: {"steward_id": "reviewer", "domain": "Demo"})
     table = contracts.DATA_CONTRACT_TABLE
     path = str(tmp_path / table)
     spark_session.createDataFrame([], metadata_table_schema_registry()[table]).write.format("delta").option(

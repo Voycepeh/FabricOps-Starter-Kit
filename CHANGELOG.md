@@ -8,12 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Add Preview `assess_data_sensitivity(profile_result, use_ai=True)` to reuse an existing profile and the canonical sensitivity skill. Results expose AI completion, recommendations and review flags; `use_ai=False` returns policy diagnostics only.
+- Add independent domain/dataset stewardship, published-lineage inheritance and multi-steward dataset agreements in Data Steward. Data Contract captures explicit, scoped sensitivity reviews in `METADATA_SENSITIVITY_FEEDBACK`; reviewed domain prompt improvements publish as retained Governance settings revisions.
+
+- Add Preview `assess_data_sensitivity(profile_result)` to reuse an existing profile and the canonical sensitivity skill. Results display a dataset summary and column recommendations with supplied statistics, AI/sample status and review flags; Assessment is AI-only and incomplete AI never invokes a heuristic fallback. The `ai_model`, `ai_reasoning_effort` and `ai_verbosity` options match Data Contract authoring. Approved matching Metadata samples are included automatically unless opted out. Assessment results and AI usage remain in-session without FabricOps Metadata writes; maintained 02 pipeline variants include optional review cells.
 - Simplify the sensitivity guide and calculator, with eight selectable dataset stories and a portable AI prompt that excludes raw CSV rows and values. Preserve all 58 maintained assessment cases.
 
 ### Breaking changes
 
-- Remove `assess_sensitivity` and `sensitivity_options` from `profile_table()`. Replace combined calls with `profile = profile_table(...)` followed by `assessment = assess_data_sensitivity(profile, use_ai=True)`.
+- Remove the assessment `use_ai` switch and standalone `widget_sensitivity_settings`; manage reviewed sensitivity prompt guidance in Data Steward. Contract classification changes and freeze require resolved ownership and an authorised Governance reviewer. Existing sharing parties do not automatically establish dataset ownership.
+
+- Remove `assess_sensitivity` and `sensitivity_options` from `profile_table()`. Replace combined calls with `profile = profile_table(...)` followed by `assessment = assess_data_sensitivity(profile)`.
 - Read, Write and scheduled profiling no longer assess advisory sensitivity, annotate statistical output with classifications, or publish/reuse advisory assessment payloads. Approved Contract validation and sensitive-data treatments remain active. Historical metadata stays readable.
 
 

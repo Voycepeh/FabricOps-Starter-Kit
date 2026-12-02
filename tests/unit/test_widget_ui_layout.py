@@ -38,7 +38,6 @@ def _install_fake_notebook_widgets(monkeypatch):
 
 LIVE_WIDGETS = {
     "widget_data_contract",
-    "widget_sensitivity_settings",
     "widget_activate_pipeline",
     "widget_activate_data_contract",
     "widget_data_steward",

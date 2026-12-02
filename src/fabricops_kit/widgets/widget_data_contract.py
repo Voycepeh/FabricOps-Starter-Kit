@@ -3357,15 +3357,13 @@ def widget_data_contract(
         dq_enabled = dq_family_controls["completeness"]["enabled"]
         dq_block = dq_family_controls["completeness"]["block"]
         sensitivity_output = widgets.HTML()
+        sensitivity_review = widgets.VBox([])
         assessment_policy = getattr(governance_config, "sensitivity_assessment", {}) or {}
         sensitivity_assist = widgets.Checkbox(
-            value=False, description="Use AI assistance",
-            disabled=not editable or not ai_enrichment.get("enabled") or not assessment_policy.get("ai_endpoint_approved"),
+            value=True, description="AI-only sensitivity assessment",
+            disabled=True,
         )
         run_assessment = widgets.Button(description="Assess sensitivity", disabled=not editable, button_style="primary")
-        apply_assessed_classification = widgets.Button(
-            description="Stage assessed classification", disabled=True, layout=widgets.Layout(width="auto", display="none"),
-        )
         apply_treatment = widgets.Button(description="Stage selected column treatment", disabled=True)
         apply_treatment.layout.width = "auto"
         assessment_state = {"result": None}
@@ -3980,8 +3978,7 @@ def widget_data_contract(
             if assessment_state["result"] is not None:
                 sensitivity_output.value = "<p>Assessment inputs changed. Run the assessment again.</p>"
             assessment_state["result"] = None
-            apply_assessed_classification.disabled = True
-            apply_assessed_classification.layout.display = "none"
+            sensitivity_review.children = ()
             apply_treatment.disabled = True
 
         def mark_all_sensitive_stale() -> None:
@@ -4053,40 +4050,6 @@ def widget_data_contract(
                 invalidate_assessment()
             apply_treatment.disabled = not editable or top_nav.value != "Columns" or selected_treatment() is None
 
-        def assessed_classification_to_stage():
-            assessment = assessment_state["result"]
-            if not editable or not assessment:
-                return None
-            scope = assessment["scope"]
-            if set(assessment["limitations"]) & {"historical_profile", "standard_profile_unavailable"}:
-                return None
-            if top_nav.value == "Columns":
-                control = column_classification
-                selected_id = str(column_select.value or "")
-                name = next((col["column_name"] for col in columns if col["column_id"] == selected_id), None)
-                finding = next((item for item in assessment["columns"] if item["column_name"] == name), None)
-                if finding is None or "treatment_execution_unverified" in finding.get("evidence", ()):
-                    return None
-            else:
-                control = table_classification
-                finding = assessment
-                if scope["kind"] != "full_table" or any(
-                    item["code"] == "treatment_execution_unverified" for item in assessment["dataset_findings"]
-                ):
-                    return None
-            label = finding.get("suggested_classification") or finding["classification"]
-            if (control.disabled or label not in classification_rank
-                    or classification_rank.get(finding.get("minimum_handling_classification"), -1) > classification_rank[label]
-                    or classification_rank.get(control.value, -1) >= classification_rank[label]):
-                return None
-            return control, label
-
-        def stage_assessed_classification(_button):
-            if staged := assessed_classification_to_stage():
-                control, label = staged
-                control.value = label
-                sensitivity_output.value = f"<p role='status'>Staged {html.escape(label)} for Data Contract review.</p>"
-
         @busy_action("Assessing data sensitivity…")
         def assess_current(_button):
             if not editable or run_assessment.disabled:
@@ -4121,7 +4084,6 @@ def widget_data_contract(
                     {"assessment_reference": reference},
                     description=next(iter(definitions.values()))["description"] if single else table_description.value,
                     column_definitions=definitions,
-                    use_ai=sensitivity_assist.value,
                     ai_sample_values=sensitivity_assist.value and assessment_policy.get("ai_allow_value_samples", False)
                         and assessment_policy.get("ai_endpoint_approved", False),
                     context={**ai_runtime_context(selected_id if single else None),
@@ -4134,51 +4096,21 @@ def widget_data_contract(
                         and assessment["policy_version"] != sensitivity_publication.get("revision")):
                     raise ValueError("The sensitivity policy changed. Reopen the Data Contract widget before staging results.")
                 assessment_state["result"] = assessment
-                suggestion = assessment.get("suggested_classification") or assessment["classification"]
-                label = html.escape(str(suggestion or "Unresolved"))
-                floor = html.escape(str(assessment["minimum_handling_classification"] or "Unresolved"))
-                scope = (" · Coverage " + html.escape(str(assessment["scope"]["kind"]).replace("_", " "))
-                         if assessment["scope"]["kind"] != "full_table" else "")
-                approved = assessment.get("approved_classification")
-                approved_text = (
-                    f" · Approved {html.escape(approved)}"
-                    if approved else ""
-                )
-                rows = [
-                    f"<li><b>{html.escape(finding['column_name'])}</b> · "
-                    f"{html.escape(str(finding.get('suggested_classification') or finding['classification'] or 'Unresolved'))} · "
-                    f"{html.escape(finding['assessment_method'].replace('_', ' '))}"
-                    + (" · Review required" if finding["human_review_required"] else "")
-                    + (f"<br>Minimum handling {html.escape(str(finding['minimum_handling_classification']))}"
-                       if finding.get("minimum_handling_classification") else "")
-                    + (f"<br>{html.escape(finding['rationale'])}" if finding.get("rationale") else "")
-                    + ("<br>" + html.escape(", ".join(finding["evidence"]).replace("_", " "))
-                       if finding.get("evidence") else "")
-                    + "</li>"
-                    for finding in assessment["columns"]
-                ]
-                details = [*assessment["limitations"], *assessment["residual_risks"]]
-                if not single and (risk := assessment.get("dataset_risk")):
-                    details.append("Dataset disclosure risk: " + "; ".join(
-                        f"{key.replace('_', ' ')}: {str(risk[key]).replace('_', ' ')}"
-                        for key in ("identifiability", "sensitive_inference", "group_size_evidence")))
-                details.extend(f"{item['column_name']}: suggested business category {item['suggested_business_category']}"
-                               for item in assessment["columns"] if item.get("suggested_business_category"))
-                details.extend(item.get("rationale") or item["code"].replace("_", " ") for item in assessment["dataset_findings"])
-                details.extend(f"{item['column_name']} · {item['parameters']['treatment']}"
-                               for item in assessment["recommended_treatments"] if item.get("column_name"))
-                if sensitivity_assist.value:
-                    details.append(f"AI {assessment['ai_status'].replace('_', ' ')}")
-                    details.append("AI sample " + assessment.get("ai_sample_status", "disabled"))
-                rows.extend(f"<li>{html.escape(str(item).replace('_', ' '))}</li>" for item in details)
-                review = " · Review required" if assessment["human_review_required"] else ""
-                sensitivity_output.value = (
-                    f"<p><b>Suggested classification: {label}</b>{approved_text} · Minimum handling {floor}{scope}{review}</p><ul>"
-                    + "".join(rows) + "</ul>"
-                )
+                def stage_reviewed(decisions):
+                    records = [enrichment_record("table", "Classification", decisions["dataset"]["classification"])] if not single else []
+                    for column in selection:
+                        key = "column:" + column["column_name"]
+                        if key in decisions:
+                            records.append(enrichment_record("column", "Classification", decisions[key]["classification"], column["column_id"]))
+                    stage_enrichment(records)
+                    render()
+                review = shared.sensitivity_review_editor(widgets, assessment,
+                    context={**resolved, "config": config, "scope_workspace_id": routing_workspace_id},
+                    spark=spark, stage=stage_reviewed)
+                sensitivity_review.children = (review["container"],)
+                state["_controls"]["sensitivity_review"] = review
                 apply_treatment.disabled = top_nav.value != "Columns" or selected_treatment() is None
-                apply_assessed_classification.disabled = assessed_classification_to_stage() is None
-                apply_assessed_classification.layout.display = ""
+                sensitivity_output.value = "<p>AI " + html.escape(assessment["ai_status"]) + ". Samples: " + html.escape(assessment.get("ai_sample_status", "unavailable")) + ".</p>"
                 refresh_ai_usage()
             except (ValueError, RuntimeError, TypeError) as exc:
                 sensitivity_output.value = f"<p>{html.escape(str(exc))}</p>"
@@ -4225,7 +4157,6 @@ def widget_data_contract(
             lambda _button: run_column_enrichment_ai(str(column_select.value or ""), force=True)
         )
         run_assessment.on_click(assess_current)
-        apply_assessed_classification.on_click(stage_assessed_classification)
         apply_treatment.on_click(stage_assessed_treatment)
         column_select.observe(change_assessment_column, names="value")
         def change_assessment_scope():
@@ -4858,8 +4789,7 @@ def widget_data_contract(
                 if sensitivity_publication["source"] == "notebook"
                 else "Using FabricOps sensitivity defaults"
             ) + "</p>"),
-                      sensitivity_assist, run_assessment, sensitivity_output,
-                      apply_assessed_classification, apply_treatment],
+                      run_assessment, sensitivity_output, sensitivity_review, apply_treatment],
         )
         table_right = (*table_right[:2], sensitivity_panel, *table_right[2:])
         view_content["Table"] = (table_left, table_right)
@@ -6910,7 +6840,6 @@ def widget_data_contract(
             "rerun_column_description": rerun_column_description,
             "pii_type": pii_type, "pii_reason": pii_reason,
             "sensitivity_output": sensitivity_output, "apply_treatment": apply_treatment,
-            "apply_assessed_classification": apply_assessed_classification,
             "run_assessment": run_assessment,
             "sensitivity_panel": sensitivity_panel,
             "sensitivity_assist": sensitivity_assist,

@@ -219,6 +219,16 @@ def lifecycle(monkeypatch, spark_session, tmp_path):
     ], "id long, email string, modified_at timestamp, day string")
     state.business["products"] = state.business["orders"]
     state.metadata["METADATA_DATA_AGREEMENT"] = [{"agreement_id": "agreement", "agreement_version": "1", "agreement_name": "Demo", "start_date": "2020-01-01", "expiry_date": "2099-01-01", **audit}]
+    ownership = {"administrators": [], "memberships": {"domain-steward": ["reviewer"]},
+        "domains": {"Demo": "domain-steward"}, "assignments": {}, "agreements": {}, "guidance": {}}
+    for asset in state.metadata["METADATA_DATA_CATALOGUE"]:
+        fingerprint = contracts.resolve_dataset_steward(asset, registry=ownership, lineage=[])["lineage_fingerprint"]
+        ownership["assignments"][contracts.stewardship_asset_key(asset)] = {
+            "domain": "Demo", "steward_id": "domain-steward", "lineage_fingerprint": fingerprint}
+    state.metadata["METADATA_DATA_STEWARD"] = [{"steward_id": "domain-steward", "is_active": True}]
+    monkeypatch.setattr(contracts, "stewardship_registry", lambda **_: (ownership, {"revision": 1}))
+    monkeypatch.setattr(contracts, "stewardship_lineage", lambda **_: [])
+    monkeypatch.setattr(contracts, "stewardship_actor", lambda: "reviewer")
     state.spark, state.read, state.write = spark_session, read, write
     return state
 

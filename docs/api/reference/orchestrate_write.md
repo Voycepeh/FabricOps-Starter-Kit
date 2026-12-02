@@ -233,7 +233,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 313 |
+| Live-critical dependencies | 315 |
 
 ### Release history
 
@@ -327,6 +327,7 @@ No related guides documented.
 <li><code>fabricops_kit.data_contract.scheduled_refresh.normalize_scheduled_refresh</code></li>
 <li><code>fabricops_kit.data_contract.shared.file_source_identity</code></li>
 <li><code>fabricops_kit.data_contract.shared.normalize_guardrail_action</code></li>
+<li><code>fabricops_kit.data_contract.shared.stewardship_asset_key</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_definitions</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_contract_source</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_grain_contract</code></li>
@@ -520,6 +521,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.print_pipeline_contract</code></li>
 <li><code>fabricops_kit.pipeline.shared.processing_state_path</code></li>
 <li><code>fabricops_kit.pipeline.shared.processing_state_schema</code></li>
+<li><code>fabricops_kit.pipeline.shared.profile_presentation_html</code></li>
 <li><code>fabricops_kit.pipeline.shared.profiling_completion_history</code></li>
 <li><code>fabricops_kit.pipeline.shared.profiling_context_key</code></li>
 <li><code>fabricops_kit.pipeline.shared.profiling_due</code></li>

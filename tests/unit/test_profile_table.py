@@ -35,7 +35,7 @@ def test_profile_only_and_standalone_assessment(monkeypatch):
     assert execute.call_count == 1
     assert engine.assess_data_sensitivity(result)["human_review_required"]
     assert assess.call_args.args[0] is result
-    assert assess.call_args.kwargs["use_ai"] is True
+    assert "use_ai" not in assess.call_args.kwargs
 
 def test_assessment_presentation_keeps_unknowns_and_escapes_content():
     """Render review and coverage explicitly without leaking statistical values."""
@@ -202,7 +202,7 @@ def test_profile_lakehouse_file_and_assess_explicitly(spark_session, monkeypatch
     capsys.readouterr()
 
     from fabricops_kit import assess_data_sensitivity
-    direct = assess_data_sensitivity(profile, context=context, use_ai=False)
+    direct = assess_data_sensitivity(profile, context=context)
     assert "customer@example.test" not in capsys.readouterr().out
     assert direct["asset"] == {
         "table_id": profile["assessment_reference"]["table_id"],
@@ -211,7 +211,8 @@ def test_profile_lakehouse_file_and_assess_explicitly(spark_session, monkeypatch
     }
     assert direct["scope"]["profile_subject"] == "file_selection"
     assert direct["scope"]["kind"] == "supplied_dataframe"
-    assert direct["minimum_handling_classification"] == "Confidential"
+    assert direct["minimum_handling_classification"] is None
+    assert direct["assessment_status"] == "incomplete"
 
 
 @pytest.mark.parametrize(
@@ -1151,7 +1152,7 @@ def test_standalone_ai_uses_profile_without_source_dataframe(monkeypatch):
     profile = {"profile": [{"COLUMN_NAME": "sal_z", "DATA_TYPE": "string"}]}
     assess = Mock(return_value={"human_review_required": True})
     monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
-    module.assess_data_sensitivity(profile, use_ai=True, ai_sample_values=True)
+    module.assess_data_sensitivity(profile, ai_sample_values=True)
     assert assess.call_args.args[0] is profile
     assert "dataframe" not in assess.call_args.kwargs
     assert assess.call_args.kwargs["ai_sample_values"] is True
@@ -1209,20 +1210,22 @@ def test_compact_profile_preserves_a_retained_handling_floor_without_a_suggestio
     assert "Use at least Confidential until reviewed" in preview["rows"][0][2]
 
 
-def test_unknown_columns_show_readable_status_and_every_escaped_name():
+@pytest.mark.parametrize("handling", [None, "Restricted"])
+def test_unknown_columns_show_readable_status_and_every_escaped_name(handling):
     """Unknown meaning must not look like seven confirmed Restricted columns."""
     names = ["College", "Degree Type", "Gender", "Programme", "Residency", "Student ID", "<Year>"]
-    evidence = {"classification": None, "suggested_classification": "Restricted",
+    evidence = {"classification": None, "suggested_classification": None,
+        "minimum_handling_classification": handling,
         "human_review_required": True, "scope": {"kind": "full_table"},
         "columns": [{"column_name": name, "classification": None} for name in names]}
     html = presentation.sensitivity_presentation(evidence)
     assert "Dataset classification: <strong>Needs review</strong>" in html
-    assert "<strong>Use at least Restricted until reviewed.</strong>" in html
+    assert ("<strong>Use at least Restricted until reviewed.</strong>" in html) is (handling is not None)
     assert "<strong>Columns needing review (7):</strong>" in html
     assert "<li><strong>&lt;Year&gt;</strong></li>" in html and "<Year>" not in html
     assert all(f"<li><strong>{name}</strong></li>" in html for name in names[:-1])
     assert "and 1 more" not in html and "<dl>" not in html
-    assert evidence["suggested_classification"] == "Restricted" and evidence["classification"] is None
+    assert evidence["suggested_classification"] is None and evidence["classification"] is None
 
 
 def test_explicit_assessment_cannot_replay_spark_source_work(spark_session):
@@ -1240,7 +1243,7 @@ def test_explicit_assessment_cannot_replay_spark_source_work(spark_session):
     profile = profile_table(dataframe=source, frequency_enabled=True, frequency_columns=["reference"], verbose=False)
     before = evaluated.value
     assert before > 0 and profile["frequency_profile"] is not None
-    assessed = assess_data_sensitivity(profile, use_ai=False)
+    assessed = assess_data_sensitivity(profile)
     assert len(assessed["columns"]) == 1
     assert evaluated.value == before
     assert "lazy_frequency_values_not_reused" in assessed["limitations"]

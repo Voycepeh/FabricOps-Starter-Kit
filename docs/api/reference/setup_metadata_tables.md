@@ -175,6 +175,18 @@ must use the same protocol. Re-run setup before using upgraded writers.
 
 </div>
 
+## Behavior and scope
+
+<div class="reference-docstring-intro" markdown="1">
+
+Released v0.5.0 Agreement provider/recipient columns become a participant
+list atomically, preserving roles, authored values and frozen activation
+hashes. Dataset steward links are Governance-owned. Repeating setup is safe;
+restore the pre-upgrade Delta version before authoring new-format records
+to roll back a supported upgrade.
+
+</div>
+
 ## See also
 
 - [Templates](https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks)
@@ -183,9 +195,9 @@ must use the same protocol. Re-run setup before using upgraded writers.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/config/setup_metadata_tables.py:634`
+`fabricops_kit/config/setup_metadata_tables.py:639`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/config/setup_metadata_tables.py#L634-L966">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/config/setup_metadata_tables.py#L639-L977">View on GitHub</a>
 </div>
 
 
@@ -201,7 +213,7 @@ must use the same protocol. Re-run setup before using upgraded writers.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 68 |
+| Live-critical dependencies | 69 |
 
 ### Release history
 
@@ -234,6 +246,7 @@ must use the same protocol. Re-run setup before using upgraded writers.
 <li><code>fabricops_kit.config.metadata_schemas.metadata_table_owner</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.metadata_table_physical_schema</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.metadata_table_schema_registry</code></li>
+<li><code>fabricops_kit.config.metadata_schemas.migrate_agreement_participants</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.migrate_asset_references</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.operation_physical_binding</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.parse_metadata_json</code></li>

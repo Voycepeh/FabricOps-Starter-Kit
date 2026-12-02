@@ -348,3 +348,11 @@
 
 .sensitivity-calculator__ai > div { min-inline-size: 0; }
 .sensitivity-calculator__ai { overflow-wrap: anywhere; }
+
+.sensitivity-calculator__upload-ready {
+  padding: 1rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  background: var(--md-default-bg-color);
+  overflow-wrap: anywhere;
+}
+.sensitivity-calculator__upload-ready h3 { margin-top: 0; }

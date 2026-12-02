@@ -6,6 +6,7 @@ from tests.helpers import call_with_spark
 
 from types import SimpleNamespace
 import sys
+import json
 
 import pytest
 
@@ -13,7 +14,7 @@ import fabricops_kit.widgets.shared as shared
 import fabricops_kit.widgets.widget_data_agreement as agreement_widget
 import fabricops_kit.widgets.widget_data_steward as steward_widget
 from tests.helpers import agreement_config, agreement_row, steward_row
-from tests.unit.test_agreements import _FakeWidget, _FakeWidgets
+from tests.unit.test_agreements import _FakeWidget, _FakeWidgets, stewardship_services
 
 pytestmark = pytest.mark.unit
 
@@ -119,8 +120,7 @@ def test_agreement_form_has_meaningful_groups_and_fabric_safe_status(monkeypatch
 
     for label in (
         "Approved usages",
-        "Provider Data Steward",
-        "Recipient Data Steward",
+        "Participating stewards",
         "Document name",
         "Document link",
         "Custom columns",
@@ -150,7 +150,8 @@ def test_governance_save_sections_share_white_card_layout(monkeypatch):
     agreement = _render(monkeypatch)
     steward = _render_steward(monkeypatch)
     for controls, heading in ((agreement, "Save agreement"), (steward, "Save steward")):
-        actions = controls["container"].children[-1]
+        actions = (controls["container"].children[-2] if heading == "Save steward"
+            else controls["container"].children[2].children[0].children[1])
         assert actions.layout.kwargs["border"] == "1px solid #dce4ed"
         assert heading in actions.children[0].value
         assert controls["status"] is actions.children[-1]
@@ -161,8 +162,7 @@ def test_agreement_selector_shows_parties_and_dates_without_identity_details():
     row = agreement_row(
         agreement_id="33333333-3333-4333-8333-333333333333",
         agreement_version="1.2.0",
-        provider_steward_name="Provider",
-        recipient_steward_name="Recipient",
+        participants_json=json.dumps([{"steward_id": "hr", "name": "Provider"}, {"steward_id": "it", "name": "Recipient"}]),
     )
     label = agreement_widget._agreement_label(row)
     assert label == "Orders Agreement — between Provider and Recipient — 2026-01-01 to 2026-12-31"
@@ -176,7 +176,8 @@ def test_agreement_save_enables_only_after_required_inputs(monkeypatch):
     assert controls["save_button"].disabled
     for field, value in agreement_row().items():
         if field in controls["fields"]:
-            controls["fields"][field].value = value
+            controls["fields"][field].value = (tuple(party["steward_id"] for party in json.loads(value))
+                if field == "participants_json" else value)
     controls["approved_usage_checkboxes"]["internal cross domain"].value = True
     controls["fields"]["agreement_name"].callbacks[-1]({"new": "Orders Agreement"})
     assert not controls["save_button"].disabled
@@ -458,3 +459,9 @@ def test_steward_selector_search_population_and_save_paths_remain_unchanged(monk
     assert writes[-1]["steward_id"] == "33333333-3333-4333-8333-333333333333"
     assert writes[-1]["custom_fields"] == {"group": "New group"}
     assert "Data steward saved successfully: New Steward. Form cleared." in controls["status"].value
+
+
+@pytest.fixture(autouse=True)
+def isolate_stewardship_composer(monkeypatch):
+    """Keep existing intake assertions focused; ownership controls have separate native-widget tests."""
+    monkeypatch.setattr(steward_widget, "stewardship_editor", lambda widgets, **_: {"container": widgets.HTML()})

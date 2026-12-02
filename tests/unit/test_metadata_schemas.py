@@ -20,8 +20,10 @@ pytestmark = pytest.mark.unit
 def test_canonical_tables_have_one_authoritative_writer_class():
     """Every canonical table belongs to exactly one ownership class."""
     expected_owners = {
+        "METADATA_SENSITIVITY_FEEDBACK": "governance",
         "METADATA_DATA_STEWARD": "governance",
         "METADATA_DATA_AGREEMENT": "governance",
+        "METADATA_DATA_OWNERSHIP": "governance",
         "METADATA_DATA_CONTRACT": "governance",
         "METADATA_DATA_CONTRACT_ACTIVATION": "governance",
         "METADATA_DATA_CATALOGUE": "engineering",
@@ -61,8 +63,8 @@ def test_data_contract_uses_versioned_table_or_file_schema():
         "contract_id", "contract_version",
         "table_id", "asset_type", "table_name", "asset_workspace_id", "contract_payload_json", "status", *audit_names,
     ]
-    assert "provider_steward_name" in metadata_table_schema_registry()["METADATA_DATA_AGREEMENT"].fieldNames()
-    assert "recipient_steward_name" in metadata_table_schema_registry()["METADATA_DATA_AGREEMENT"].fieldNames()
+    assert "participants_json" in metadata_table_schema_registry()["METADATA_DATA_AGREEMENT"].fieldNames()
+    assert "ownership_json" in metadata_table_schema_registry()["METADATA_DATA_AGREEMENT"].fieldNames()
     assert {"metadata_table_key", "schema_fingerprint", "approved_usage_json"}.isdisjoint(schema.fieldNames())
     assert [(field.name, type(field.dataType).__name__, field.nullable) for field in schema.fields[:8]] == [
         ("contract_id", "StringType", False), ("contract_version", "IntegerType", False),

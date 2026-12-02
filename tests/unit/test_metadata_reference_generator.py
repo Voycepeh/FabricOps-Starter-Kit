@@ -233,8 +233,8 @@ def test_metadata_explorer_keeps_keys_readable_and_loads_canonical_details() -> 
     svg_source = diagram.read_text(encoding="utf-8")
     svg = ET.fromstring(svg_source)
     links = svg.findall(".//{http://www.w3.org/2000/svg}a")
-    assert len(links) == 14
-    assert len({link.get("{http://www.w3.org/1999/xlink}href") for link in links}) == 14
+    assert len(links) == 16
+    assert len({link.get("{http://www.w3.org/1999/xlink}href") for link in links}) == 16
     assert "metadata-explorer-approved-svg" in js
     assert "fabricops-metadata-approved.svg" in js
     table_titles = [link.find("{http://www.w3.org/2000/svg}title").text for link in links]
@@ -307,9 +307,8 @@ def test_metadata_explorer_payload_matches_canonical_model(tmp_path, monkeypatch
         "operations[].asset_workspace_id", "operations[].table_id", "operations[].asset_type"
     ]
     agreement_fk = payload["DATA_AGREEMENT"]["foreign_keys"]
-    assert [fk["local_field"] for fk in agreement_fk] == [
-        "provider_steward_id", "recipient_steward_id"
-    ]
+    assert agreement_fk == []
+    assert payload["DATA_OWNERSHIP"]["primary_key"] == ["asset_workspace_id", "table_id", "asset_type"]
 
 
 def test_metadata_explorer_compact_details_and_hover_summary() -> None:
@@ -452,7 +451,7 @@ def test_generated_svg_preserves_layout_and_has_explicit_cardinality_for_all_rel
         node.text
         for node in svg_tree.findall(f".//{namespace}a/{namespace}title")
     ]
-    assert len(titles) == len(CANONICAL_METADATA_TABLES) == 14
+    assert len(titles) == len(CANONICAL_METADATA_TABLES) == 16
     assert set(titles) == {
         f"Open metadata documentation: {name.removeprefix('METADATA_')}"
         for name in CANONICAL_METADATA_TABLES
@@ -492,14 +491,14 @@ def test_generated_svg_preserves_layout_and_has_explicit_cardinality_for_all_rel
     connectors = svg_tree.findall(
         f".//{namespace}g[@id='metadata-er-relationships']/{namespace}g"
     )
-    assert len(connectors) == 16
+    assert len(connectors) == 19
     actual = {
         (edge.get("data-from"), edge.get("data-to")): edge
         for edge in connectors
     }
     assert len(actual) == len(connectors)
     assert all(source != target for source, target in actual)
-    assert all(edge.get("data-cardinality") in {"1-N", "N-1", "N-N", "0..1-N", ""} for edge in connectors)
+    assert all(edge.get("data-cardinality") in {"1-N", "N-1", "N-N", "0..1-N", "1-0..1", ""} for edge in connectors)
     assert all(edge.find(f"{namespace}path") is not None for edge in connectors)
     for omitted in (("PIPELINE_REGISTRY", "PIPELINE_RUN"), ("PIPELINE_RUN", "DATA_CONTRACT"),
                     ("PIPELINE_REGISTRY", "DATA_CONTRACT_ACTIVATION")):
@@ -543,12 +542,12 @@ def test_generated_svg_preserves_layout_and_has_explicit_cardinality_for_all_rel
 
     assert actual[("DATA_AGREEMENT", "DATA_CONTRACT_ACTIVATION")].get("data-cardinality") == "1-N"
     assert actual[("DATA_CONTRACT_ACTIVATION", "DATA_CONTRACT")].get("data-cardinality") == "N-1"
-    assert all(edge.get("data-cardinality") in {"1-N", "N-1"} for edge in connectors if edge.get("data-kind") == "physical")
+    assert all(edge.get("data-cardinality") in {"1-N", "N-1", "N-N", "1-0..1"} for edge in connectors if edge.get("data-kind") == "physical")
     assert all("arrow" not in (edge.find(f"{namespace}title").text or "").lower() for edge in connectors)
     registry = next(a for a in svg_tree.findall(f".//{namespace}a")
                     if a.find(f"{namespace}title").text.endswith("PIPELINE_REGISTRY"))
     assert registry.get("transform") is None
-    assert registry.find(f"{namespace}rect").get("y") == "423"
+    assert registry.find(f"{namespace}rect").get("y") == "653"
     boxes = {a.find(f"{namespace}title").text.removeprefix("Open metadata documentation: "):
         a.find(f"{namespace}rect") for a in svg_tree.findall(f".//{namespace}a")}
     expected_rows = [
@@ -640,7 +639,7 @@ def test_metadata_explorer_navigation_matches_canonical_svg() -> None:
     assert set(names) == {name.removeprefix("METADATA_") for name in CANONICAL_METADATA_TABLES}
     svg = ET.parse(root / "docs/assets/fabricops-metadata-approved.svg")
     edges = svg.findall(".//{http://www.w3.org/2000/svg}g[@class='metadata-er-relationship']")
-    assert len(edges) == 16
+    assert len(edges) == 19
     assert {edge.get("data-from") for edge in edges} | {edge.get("data-to") for edge in edges} <= set(names)
     assert 'Array.from(svg.querySelectorAll(".metadata-er-relationship")' in js
     assert "const links = [" not in js

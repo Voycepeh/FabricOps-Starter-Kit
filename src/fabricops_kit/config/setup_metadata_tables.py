@@ -317,6 +317,8 @@ def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metada
 
     catalogue = table_name == "METADATA_DATA_CATALOGUE"
     retirements = dict(RETIRED_METADATA_COLUMNS.get(table_name, {}))
+    agreement_columns = {"provider_steward_id", "provider_steward_name", "recipient_steward_id", "recipient_steward_name"} if table_name == "METADATA_DATA_AGREEMENT" else set()
+    retirements.update(dict.fromkeys(agreement_columns))
     if catalogue:
         retirements.update(dict.fromkeys(_LEGACY_CATALOGUE_FIELDS))
     renames = PHYSICAL_WORKSPACE_COLUMNS.get(table_name, {})
@@ -373,6 +375,9 @@ def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metada
             workspace = str(values.get("asset_workspace_id") or "").casefold()
             if not workspace or not isinstance(destination, dict) or workspace != str(destination.get("asset_workspace_id") or "").casefold():
                 raise ValueError("Contract Activation workspace conflicts with its retained physical destination.")
+        if agreement_columns & set(values):
+            from fabricops_kit.config.metadata_schemas import migrate_agreement_participants
+            values = migrate_agreement_participants(values)
         decoded = decode_metadata_row(table_name, values)
         if table_name == "METADATA_PIPELINE_RUN":
             from fabricops_kit.pipeline.shared import validate_pipeline_run
@@ -383,7 +388,7 @@ def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metada
         return encode_metadata_row(table_name, values)
 
     def validate(frame):
-        if not logical_fields:
+        if not logical_fields and not agreement_columns:
             return
         has_rows = False
         catalogue_keys = set()
@@ -439,7 +444,7 @@ def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metada
                 or any(key.startswith("delta.constraints.") for key in properties)
                 or any("delta.generationExpression" in field.metadata for field in physical_schema)):
             raise ValueError(f"{table_name}: retired columns require an unsupported partition, mapping or constraint migration; existing data preserved.")
-        for name in sorted(retired - set(renames) - (_LEGACY_CATALOGUE_FIELDS if legacy_catalogue else set())):
+        for name in sorted(retired - set(renames) - agreement_columns - (_LEGACY_CATALOGUE_FIELDS if legacy_catalogue else set())):
             replacement_name = retirements[name]
             column = F.col('`' + name.replace('`', '``') + '`')
             safe = column.isNull()
@@ -639,7 +644,13 @@ def setup_metadata_tables(
     verbose: bool = True,
     raise_on_failure: bool = False,
 ) -> dict[str, Any]:
-    """Create, validate and safely evolve the 13 canonical metadata tables.
+    """Create, validate and safely evolve the canonical metadata tables.
+
+    Released v0.5.0 Agreement provider/recipient columns become a participant
+    list atomically, preserving roles, authored values and frozen activation
+    hashes. Dataset steward links are Governance-owned. Repeating setup is safe;
+    restore the pre-upgrade Delta version before authoring new-format records
+    to roll back a supported upgrade.
 
     Parameters
     ----------

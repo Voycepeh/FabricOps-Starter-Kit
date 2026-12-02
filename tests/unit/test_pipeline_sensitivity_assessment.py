@@ -30,9 +30,9 @@ def test_profile_table_no_longer_accepts_assessment_options():
 
 def test_explicit_assessment_validates_ai_switch_before_engine_call():
     """Verify the explicit assessment and documentation boundary."""
-    with pytest.raises(ValueError, match="use_ai"):
+    with pytest.raises(TypeError, match="use_ai"):
         assess_data_sensitivity({"profile": []}, use_ai="True")
-    with pytest.raises(ValueError, match="requires use_ai"):
+    with pytest.raises(TypeError, match="use_ai"):
         assess_data_sensitivity({"profile": []}, use_ai=False, ai_sample_values=True)
 
 
@@ -56,7 +56,7 @@ def test_standalone_requires_enabled_and_approved_ai(monkeypatch, enabled, appro
         {"COLUMN_NAME": "amount", "DATA_TYPE": "double"}]},
         context={"scope_workspace_id": "test", "config": SimpleNamespace(governance_config=GovernanceConfig(
             ai_enrichment={"enabled": enabled}, sensitivity_assessment={"ai_endpoint_approved": approved}))})
-    assert result["assessment_mode"] == "ai_assisted"
+    assert result["assessment_mode"] == "ai_only"
     assert result["assessment_status"] == "incomplete"
     assert result["ai_status"] == "unavailable"
     assert result["human_review_required"]
@@ -76,7 +76,6 @@ def test_standalone_reuses_aggregates_and_respects_sharing_and_approved_labels(m
                                        "MIN_VALUE": "private-value-sentinel", "ROW_COUNT": 4}]
     profile = {"profile_scope": "full_table", "profile": aggregate}
     monkeypatch.setattr(shared, "execute_table_profile", Mock(side_effect=AssertionError("profiling scan")))
-    monkeypatch.setattr(engine, "_scan_sensitivity_values", Mock(side_effect=AssertionError("source scan")))
     monkeypatch.setattr(engine, "assessment_contract_evidence", lambda *_: {
         "classification": "Restricted", "columns": {"private_name": {"classification": "Restricted"}}})
     monkeypatch.setattr(engine, "assess_lineage_protection", lambda *_: {})
@@ -96,7 +95,8 @@ def test_standalone_reuses_aggregates_and_respects_sharing_and_approved_labels(m
     assert "private-description-sentinel" not in prompts[0]
     assert engine.load_sensitivity_assessment_skill()["instructions"] in prompts[0]
     assert result["assessment_status"] == "completed"
-    assert result["approved_classification"] == result["classification"] == "Restricted"
+    assert result["approved_classification"] == "Restricted"
+    assert result["classification"] == "Confidential"
     assert result["minimum_handling_classification"] == "Confidential"
     assert result["human_review_required"]
     assert profile["profile"] is aggregate and "sensitivity_assessment" not in profile
@@ -109,9 +109,8 @@ def test_standalone_diagnostics_are_explicit_and_ai_failure_is_incomplete(monkey
     from fabricops_kit.data_contract import shared as engine
 
     profile = {"profile_scope": "full_table", "profile": [{"COLUMN_NAME": "amount", "DATA_TYPE": "double"}]}
-    diagnostic = assess_data_sensitivity(profile, use_ai=False)
-    assert diagnostic["assessment_mode"] == "policy_diagnostics"
-    assert diagnostic["assessment_status"] == "diagnostics_only" and diagnostic["ai_status"] == "disabled"
+    with pytest.raises(TypeError, match="use_ai"):
+        assess_data_sensitivity(profile, use_ai=False)
     provider = Mock(side_effect=RuntimeError("Provider unavailable"))
     monkeypatch.setattr(engine, "invoke_fabric_ai", provider)
     result = assess_data_sensitivity(profile, context={"scope_workspace_id": "test", "config": SimpleNamespace(

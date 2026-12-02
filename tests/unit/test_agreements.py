@@ -21,13 +21,22 @@ from tests.helpers import agreement_config, agreement_row, steward_row
 pytestmark = pytest.mark.unit
 
 
+@pytest.fixture(autouse=True)
+def stewardship_services(monkeypatch):
+    """Keep embedded ownership controls real while substituting offline services."""
+    from fabricops_kit.data_contract import shared as contracts
+    monkeypatch.setattr(agreement.config_shared, "resolve_fabric_context", lambda **_: (agreement_config(), "dev", {}))
+    monkeypatch.setattr(agreement.config_shared, "read_governance_settings", lambda *a, **k: None)
+    monkeypatch.setattr(contracts, "read_governance_settings", lambda *a, **k: None)
+    monkeypatch.setattr(agreement, "list_data_stewards", lambda *a, **k: [])
+
+
 def test_agreement_labels_use_business_identity_and_latest_version_only(monkeypatch):
     """Show agreement name, parties, and dates while keeping IDs and versions internal."""
     row = agreement_row(
         agreement_id="33333333-3333-4333-8333-333333333333",
         agreement_version="1.2.0",
-        provider_steward_name="Provider Team",
-        recipient_steward_name="Recipient Team",
+        participants_json=json.dumps([{"steward_id": "hr", "name": "Provider Team"}, {"steward_id": "finance", "name": "Recipient Team"}]),
     )
     label = agreement_widget._agreement_label(row)
 
@@ -196,11 +205,9 @@ def test_agreement_two_party_append_only_identity_and_no_change(monkeypatch):
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
-        ({"provider_steward_id": ""}, "provider_steward_id"),
-        ({"recipient_steward_id": ""}, "recipient_steward_id"),
-        ({"provider_steward_id": "99999999-9999-4999-8999-999999999999"}, "provider_steward_id"),
-        ({"recipient_steward_id": "99999999-9999-4999-8999-999999999999"}, "recipient_steward_id"),
-        ({"recipient_steward_id": "11111111-1111-4111-8111-111111111111"}, "must be different"),
+        ({"participants_json": ""}, "participants_json"),
+        ({"participants_json": '[{"steward_id":"99999999-9999-4999-8999-999999999999"},{"steward_id":"11111111-1111-4111-8111-111111111111"}]'}, "active data stewards"),
+        ({"participants_json": '[{"steward_id":"11111111-1111-4111-8111-111111111111"},{"steward_id":"11111111-1111-4111-8111-111111111111"}]'}, "distinct"),
     ],
 )
 def test_agreement_requires_two_different_active_stewards(monkeypatch, overrides, message):
@@ -296,6 +303,13 @@ class _FakeWidgets:
     """Minimal widget module used by public render tests."""
 
     Text = _FakeWidget
+    class SelectMultiple(_FakeWidget):
+        """Keep native multi-selection values as tuples."""
+
+        def __init__(self, value=(), **kwargs):
+            super().__init__(**kwargs)
+            self.value = tuple(value)
+
     Select = _FakeWidget
     Combobox = _FakeWidget
     HTML = _FakeWidget
@@ -392,34 +406,23 @@ def test_public_agreement_and_steward_widgets_render_independent_workflows(monke
     steward_controls = call_with_spark(spark, steward_widget.widget_data_steward, )
 
     assert "identity_context" not in agreement_controls
-    assert agreement_controls["provider_steward_selector"].options
-    assert agreement_controls["recipient_steward_selector"].options
+    assert agreement_controls["participant_selector"].options
     assert "recipient" not in agreement_controls["fields"]
     # The collapsed settings status sits above the primary agreement flow.
-    form_flow = agreement_controls["container"].children[2]
+    workflows = agreement_controls["container"].children[2]
+    assert workflows.titles[1] == "Steward change"
+    form_flow = workflows.children[0].children[0]
     assert len(form_flow.children) == 6
     agreement_header = agreement_controls["container"].children[0]
     assert "Data Agreement Creation Widget" in agreement_header.value
     assert "Governance-level agreement" in agreement_header.value
-    assert "Specific datasets and technical delivery terms" in agreement_header.value
+    assert "Same-steward pipelines inherit ownership" in agreement_header.value
     assert "schema versions" not in agreement_header.value
     assert "fabricops-page-header" in agreement_header.value
     assert "--form-tint:#f1edf8" in agreement_header.value
     assert agreement_controls["container"].layout.kwargs["width"] == "100%"
-    assert "widgets.Tab" not in inspect.getsource(agreement_widget.widget_data_agreement)
     steward_section = form_flow.children[2]
-    steward_panels_row = steward_section.children[1]
-    assert len(steward_panels_row.children) == 2
-    for panel, selector in zip(
-        steward_panels_row.children,
-        (agreement_controls["provider_steward_selector"], agreement_controls["recipient_steward_selector"]),
-        strict=True,
-    ):
-        assert panel.layout.kwargs["width"] == "49%"
-        search_selector_summary = panel.children[0]
-        assert len(search_selector_summary.children) == 2
-        assert search_selector_summary.children[0].placeholder == "Search active stewards..."
-        assert selector not in search_selector_summary.children
+    assert agreement_controls["participant_selector"] in steward_section.children
     assert len(agreement_controls["supporting_documents"]) == 1
     document_container = agreement_controls["supporting_documents"][0]["container"]
     assert [child.description for child in document_container.children[:2]] == [
@@ -519,14 +522,12 @@ def test_agreement_widget_always_renders_mandatory_stewards(monkeypatch):
 
     controls = call_with_spark(object(), agreement_widget.widget_data_agreement, )
 
-    assert controls["provider_steward_selector"].options
-    assert controls["recipient_steward_selector"].options
-    controls["provider_steward_selector"].value = ""
-    controls["recipient_steward_selector"].value = ""
+    assert controls["participant_selector"].options
+    controls["participant_selector"].value = ()
     controls["approved_usage_checkboxes"]["internal cross domain"].value = True
     controls["save_button"].click_callbacks[0](None)
-    assert "provider_steward_id" in controls["status"].value
-    assert "recipient_steward_id" in controls["status"].value
+    assert "participants_json" in controls["status"].value
+
 
 
 @pytest.mark.parametrize(
@@ -570,20 +571,17 @@ def test_agreement_widget_refresh_updates_steward_prerequisite(monkeypatch):
 
     controls = call_with_spark(object(), agreement_widget.widget_data_agreement, )
     active_rows.append(second)
-    controls["provider_steward_selector"].value = steward_row()["steward_id"]
-    controls["recipient_steward_selector"].value = second["steward_id"]
+    controls["participant_selector"].value = (steward_row()["steward_id"], second["steward_id"])
     controls["refresh_stewards_button"].click_callbacks[0](None)
 
     assert controls["save_button"].disabled is True  # Steward prerequisite passes; other fields are blank.
-    assert controls["provider_steward_selector"].value == steward_row()["steward_id"]
-    assert controls["recipient_steward_selector"].value == second["steward_id"]
+    assert controls["participant_selector"].value == (steward_row()["steward_id"], second["steward_id"])
 
     active_rows[:] = [second]
     controls["refresh_stewards_button"].click_callbacks[0](None)
 
     assert controls["save_button"].disabled is True
-    assert controls["provider_steward_selector"].value == ""
-    assert controls["recipient_steward_selector"].value == second["steward_id"]
+    assert controls["participant_selector"].value == (second["steward_id"],)
     assert "At least two distinct active data stewards are required" in controls["status"].value
 
 
@@ -625,15 +623,14 @@ def test_canonical_agreement_schema_exact_order_and_nullability():
     schema = metadata_table_schema_registry()[agreement.DATA_AGREEMENT_TABLE]
     expected = [
         "agreement_id", "agreement_version", "agreement_name", "domain",
-        "provider_steward_id", "provider_steward_name", "recipient_steward_id",
-        "recipient_steward_name", "start_date",
+        "participants_json", "ownership_json", "start_date",
         "expiry_date", "business_purpose", "supporting_documents_json",
         "approved_usage_json", "custom_fields_json", *agreement.STANDARD_RUNTIME_AUDIT_COLUMNS,
     ]
     assert schema.fieldNames() == expected
     fields = {field.name: field for field in schema.fields}
-    assert not fields["provider_steward_id"].nullable
-    assert not fields["recipient_steward_id"].nullable
+    assert not fields["participants_json"].nullable
+    assert fields["ownership_json"].nullable
     assert fields["supporting_documents_json"].nullable
     assert not fields["approved_usage_json"].nullable
     assert "steward_id" not in fields
@@ -654,3 +651,9 @@ def test_canonical_steward_schema_identity_and_existing_order():
     assert type(steward_id.dataType).__name__ == "StringType"
     assert steward_id.nullable is False
     assert all(field.nullable for field in schema.fields[1:6])
+
+
+@pytest.fixture(autouse=True)
+def isolate_stewardship_composer(monkeypatch):
+    """Keep existing intake assertions focused; ownership controls have separate native-widget tests."""
+    monkeypatch.setattr(steward_widget, "stewardship_editor", lambda widgets, **_: {"container": widgets.HTML()})

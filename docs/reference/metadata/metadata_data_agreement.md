@@ -1,6 +1,6 @@
 # METADATA_DATA_AGREEMENT
 
-Records who is sharing data, with whom, why it is shared, and the conditions of that sharing.
+Records multi-party sharing terms, dataset steward transfers and mixed-steward resolutions.
 
 ## Writer functions
 
@@ -22,15 +22,15 @@ Records who is sharing data, with whom, why it is shared, and the conditions of 
 
 **Relationships:**
 
-`METADATA_DATA_STEWARD` **(N → 1)**
-via `provider_steward_id` + `recipient_steward_id`
+`METADATA_DATA_STEWARD` **(N → M)**
+via `participants_json`
 
 ## Column summary
 
 <div class="metadata-column-kpis" aria-label="Column counts by responsibility">
-<div class="metadata-column-kpi metadata-column-kpi--total"><span class="metadata-column-kpi__label">Total columns</span><strong class="metadata-column-kpi__value">22</strong></div>
+<div class="metadata-column-kpi metadata-column-kpi--total"><span class="metadata-column-kpi__label">Total columns</span><strong class="metadata-column-kpi__value">20</strong></div>
 <div class="metadata-column-kpi metadata-column-kpi--engineering"><span class="metadata-column-kpi__label">Engineering columns</span><strong class="metadata-column-kpi__value">0</strong></div>
-<div class="metadata-column-kpi metadata-column-kpi--governance"><span class="metadata-column-kpi__label">Governance columns</span><strong class="metadata-column-kpi__value">14</strong></div>
+<div class="metadata-column-kpi metadata-column-kpi--governance"><span class="metadata-column-kpi__label">Governance columns</span><strong class="metadata-column-kpi__value">12</strong></div>
 <div class="metadata-column-kpi metadata-column-kpi--audit"><span class="metadata-column-kpi__label">Standard audit columns</span><strong class="metadata-column-kpi__value">8</strong></div>
 </div>
 
@@ -44,10 +44,8 @@ Blue rows are Engineering columns; purple rows are Governance columns. Neutral r
 <tr class="metadata-column--governance"><td><code>agreement_version</code></td><td><code>string</code></td><td>Canonical agreement version associated with the row.</td></tr>
 <tr class="metadata-column--governance"><td><code>agreement_name</code></td><td><code>string</code></td><td>Human-readable name for the agreement.</td></tr>
 <tr class="metadata-column--governance"><td><code>domain</code></td><td><code>string</code></td><td>Business domain recorded for the metadata row.</td></tr>
-<tr class="metadata-column--governance"><td><code>provider_steward_id</code></td><td><code>string</code></td><td>Steward identifier recorded for the provider side of the agreement.</td></tr>
-<tr class="metadata-column--governance"><td><code>provider_steward_name</code></td><td><code>string</code></td><td>Provider steward name captured when this Data Agreement version was written; later steward renames do not change it.</td></tr>
-<tr class="metadata-column--governance"><td><code>recipient_steward_id</code></td><td><code>string</code></td><td>Steward identifier recorded for the recipient side of the agreement.</td></tr>
-<tr class="metadata-column--governance"><td><code>recipient_steward_name</code></td><td><code>string</code></td><td>Recipient steward name captured when this Data Agreement version was written; later steward renames do not change it.</td></tr>
+<tr class="metadata-column--governance"><td><code>participants_json</code></td><td><code>string</code></td><td>JSON payload stored for <code>participants_json</code>.</td></tr>
+<tr class="metadata-column--governance"><td><code>ownership_json</code></td><td><code>string</code></td><td>JSON payload stored for <code>ownership_json</code>.</td></tr>
 <tr class="metadata-column--governance"><td><code>start_date</code></td><td><code>date</code></td><td>Date stored for <code>start_date</code>.</td></tr>
 <tr class="metadata-column--governance"><td><code>expiry_date</code></td><td><code>date</code></td><td>Date stored for <code>expiry_date</code>.</td></tr>
 <tr class="metadata-column--governance"><td><code>business_purpose</code></td><td><code>string</code></td><td>Business purpose recorded for the agreement or access request.</td></tr>

@@ -169,3 +169,29 @@ def test_released_run_populated_approval_fields_are_never_discarded(release_delt
     with pytest.raises(ValueError, match='not provably redundant'):
         state.upgrade()
     assert state.version() == version and state.read().collect() == before
+
+
+def test_released_agreement_party_migration_preserves_hash_and_rollback(release_delta):
+    """Released two-party rows become participant lists in one reversible Delta commit."""
+    from datetime import date
+    import json
+    from fabricops_kit.activated_pipeline.shared import agreement_definition, manifest_digest
+    state = release_delta.seed('METADATA_DATA_AGREEMENT', {
+        'agreement_id': 'sharing', 'agreement_version': '1.0.0',
+        'provider_steward_id': 'hr', 'provider_steward_name': 'HR team',
+        'recipient_steward_id': 'it', 'recipient_steward_name': 'IT team',
+        'start_date': date(2026, 1, 1), 'expiry_date': date(2026, 12, 31),
+        'approved_usage_json': '[ "internal" ]'})
+    original = state.read().first().asDict(recursive=True)
+    version = state.version()
+    migrated, info = state.upgrade()
+    row = migrated.first().asDict(recursive=True)
+    assert info is not None
+    assert 'provider_steward_id' not in row and 'recipient_steward_id' not in row
+    assert [party['steward_id'] for party in json.loads(row['participants_json'])] == ['hr', 'it']
+    assert row['consumer_extension'] == original['consumer_extension']
+    assert row['approved_usage_json'] == original['approved_usage_json']
+    assert manifest_digest(agreement_definition(row)) == manifest_digest(agreement_definition(original))
+    assert state.upgrade()[1] is None
+    state.delta.restoreToVersion(version)
+    assert state.read().first().asDict(recursive=True) == original

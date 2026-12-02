@@ -12,6 +12,7 @@ from fabricops_kit.config.audit import build_runtime_audit_fields
 from fabricops_kit.config.shared import DEFAULT_STEWARD_ROLE_OPTIONS, resolve_fabric_context
 from fabricops_kit.widgets.shared import (
     WidgetStartup,
+    stewardship_editor,
     agreement_widget_settings,
     DATA_STEWARD_TABLE,
     DATA_STEWARD_VISIBLE_FIELDS,
@@ -38,7 +39,7 @@ from fabricops_kit.widgets.shared import (
 
 
 def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Render current data steward create/update maintenance.
+    """Maintain stewards, source dataset links and domain AI guidance.
 
     The top-right gear/status control opens the settings editor. Defaults apply
     until explicitly customized; saved settings show their publisher and time.
@@ -268,14 +269,16 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
     actions = form_section(
         widgets, title="Save steward", children=[action_row(widgets, [discard, save]), status]
     )
+    with startup.phase("stewardship_loading", "Loading dataset ownership and domain guidance…"):
+        stewardship = stewardship_editor(widgets, context=_context, spark=spark)
     container = form_page(
         widgets,
         title="Data Steward", tone="governance",
         description="Create or update data stewards",
-        children=[settings_editor, selection_section, details_section, *supporting_sections, actions],
+        children=[settings_editor, selection_section, details_section, *supporting_sections, actions, stewardship["container"]],
     )
     startup.display(container)
-    return {"container": container, "existing_record": selected, "existing_record_search": selected_selector["search"], "existing_record_context": selected_selector["context"], "existing_records_by_id": row_lookup, "identity_context": None, "fields": form, "custom_fields": custom, "refresh_stewards_button": None, "refresh_existing_options": _refresh_existing_options, "refresh_steward_options": None, "after_save_callbacks": after_save_callbacks, "save_button": save, "discard_button": discard, "status": status}
+    return {"stewardship": stewardship, "container": container, "existing_record": selected, "existing_record_search": selected_selector["search"], "existing_record_context": selected_selector["context"], "existing_records_by_id": row_lookup, "identity_context": None, "fields": form, "custom_fields": custom, "refresh_stewards_button": None, "refresh_existing_options": _refresh_existing_options, "refresh_steward_options": None, "after_save_callbacks": after_save_callbacks, "save_button": save, "discard_button": discard, "status": status}
 
 
 def _generate_steward_id() -> str:
