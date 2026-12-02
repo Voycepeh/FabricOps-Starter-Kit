@@ -41,7 +41,7 @@ from fabricops_kit.widgets.shared import (
 def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]:
     """Maintain stewards, source dataset links and domain AI guidance.
 
-    The top-right gear/status control opens the settings editor. Defaults apply
+    The top-right Settings control opens the settings editor. Defaults apply
     until explicitly customized; saved settings show their publisher and time.
 
     Spark is resolved automatically from the existing execution session.

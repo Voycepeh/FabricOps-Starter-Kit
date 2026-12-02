@@ -1353,7 +1353,7 @@ def governance_settings_panel(widgets, *, publication, children):
     """Keep settings behind a keyboard-accessible status control with publication provenance."""
     from html import escape
 
-    toggle = widgets.ToggleButton(icon="cog", layout=widgets.Layout(width="auto", max_width="100%"))
+    toggle = widgets.ToggleButton(description="Settings", layout=widgets.Layout(width="auto", max_width="100%"))
     toggle.add_class("fabricops-settings-toggle")
     provenance = widgets.HTML(layout=widgets.Layout(width="100%"))
     body = widgets.VBox(list(children), layout=widgets.Layout(display="none", width="100%", min_width="0"))
@@ -1361,8 +1361,8 @@ def governance_settings_panel(widgets, *, publication, children):
 
     def update(details):
         source = details.get("source", "default")
-        toggle.description = {"default": "Using defaults", "notebook": "Using notebook settings"}.get(source, "Using custom settings")
-        toggle.tooltip = "Open or close settings"
+        settings_status = {"default": "Using defaults", "notebook": "Using notebook settings"}.get(source, "Using custom settings")
+        toggle.tooltip = f"Open or close Settings · {settings_status}"
         author, timestamp = details.get("published_by"), details.get("published_at")
         text = ""
         if author or timestamp:

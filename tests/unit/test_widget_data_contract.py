@@ -586,6 +586,18 @@ def test_unregistered_workspace_uses_central_metadata_without_taking_ownership(
     assert state["current"]["workspace_id"] == "engineering-prod"
 
 
+@pytest.mark.parametrize("saved_settings,expected", [(None, True), ({"enabled": False}, False)])
+def test_contract_ai_defaults_on_and_respects_saved_disable(widget_runtime, monkeypatch, saved_settings, expected):
+    """Missing preferences enable drafting while an explicit saved opt-out survives."""
+    widget_runtime["ai_enrichment"].clear()
+    monkeypatch.setattr(module, "read_governance_settings", lambda *a, **k: (
+        {"settings": saved_settings, "revision": 1} if saved_settings is not None else None
+    ))
+    panel = widget_runtime["start"]()["_controls"]["authoring_preferences"]
+    assert panel.children[0].children[0].description == "Settings"
+    assert panel.children[1].children[1].children[0].value is expected
+
+
 def test_contract_settings_omit_model_parameters_already_supplied_to_the_callable(widget_runtime):
     """Keep published preferences focused on AI enablement and drafting prompts."""
     controls = widget_runtime["start"]()["_controls"]

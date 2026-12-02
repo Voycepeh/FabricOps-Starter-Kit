@@ -168,7 +168,8 @@ def test_settings_initialization_and_reset_use_configured_path(monkeypatch, sett
     spark.sql.assert_not_called()
 
 
-def test_settings_disclosure_preserves_edits_and_updates_reset_provenance(monkeypatch):
+@pytest.mark.parametrize("source", ["default", "notebook", "published"])
+def test_settings_disclosure_preserves_edits_and_updates_reset_provenance(monkeypatch, source):
     """Settings start hidden; disclosure preserves edits and reset records the publisher."""
     import ipywidgets as widgets
     from fabricops_kit.widgets import shared
@@ -178,10 +179,12 @@ def test_settings_disclosure_preserves_edits_and_updates_reset_provenance(monkey
     monkeypatch.setattr(config, "publish_governance_settings", publish)
     panel = shared.governance_settings_editor(widgets, key="example", context={}, spark=None,
         defaults={"roles_options": ["Owner"]}, current={"roles_options": ["Owner"]},
-        publication={"source": "default"}, validate=lambda value: value)
+        publication={"source": source}, validate=lambda value: value)
     header, body = panel.children
     toggle, provenance = header.children
-    assert toggle.description == "Using defaults"
+    assert toggle.description == "Settings"
+    assert {"default": "Using defaults", "notebook": "Using notebook settings", "published": "Using custom settings"}[source] in toggle.tooltip
+    assert not toggle.icon
     assert body.layout.display == "none" and provenance.layout.display == "none"
     toggle.value = True
     assert body.layout.display == ""
@@ -199,7 +202,8 @@ def test_settings_disclosure_preserves_edits_and_updates_reset_provenance(monkey
     reset_confirm.value = True
     reset.click()
     assert publish.call_args.args == ("example", None)
-    assert toggle.description == "Using defaults"
+    assert toggle.description == "Settings"
+    assert "Using defaults" in toggle.tooltip
     assert "Reset by governance-author" in provenance.value
     assert "2026-12-01" in provenance.value
     assert control.value == "Owner"
