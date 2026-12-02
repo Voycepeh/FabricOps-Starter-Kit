@@ -42,7 +42,7 @@
 </details>
 
 <details class="fabricops-release-inventory" markdown>
-<summary>12 Live metadata tables</summary>
+<summary>Live metadata inventory</summary>
 
 | Metadata table | Purpose |
 | --- | --- |
