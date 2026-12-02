@@ -25,9 +25,9 @@ def roster(support='central', delegate=False):
 @pytest.fixture
 def team_delta(spark_session, tmp_path, monkeypatch):
     """Keep physical writes, transaction fences and roster validation real."""
-    from delta.tables import DeltaTable
     if 'DeltaSparkSessionExtension' not in spark_session.conf.get('spark.sql.extensions', ''):
         pytest.skip('requires Delta Spark extensions')
+    from delta.tables import DeltaTable
     schema = metadata_table_schema_registry()[TABLE]
     path = str(tmp_path / 'team_directory')
     row = {field.name: datetime(2026, 1, 1) if field.dataType.typeName() == 'timestamp' else 'audit'

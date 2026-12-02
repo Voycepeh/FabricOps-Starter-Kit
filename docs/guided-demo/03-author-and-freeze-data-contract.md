@@ -292,4 +292,4 @@ The saved draft is available for Engineering to test in Step 04.
 
 Resolve the dataset's accountable steward in Data Steward before freezing. Run **Data Sensitivity Assessment** in Data Contract, then keep each classification or override it with a reason. The authorised steward or central Governance selects **Save review → Apply to draft**, then saves and freezes the Contract to approve.
 
-[Assign dataset stewardship and domain guidance](01-establish-governance-context.md#assign-dataset-stewardship-and-domain-guidance) covers inherited ownership, steward changes and prompt improvements.
+[Assign dataset stewardship and domain guidance](01-establish-governance-context.md#assign-dataset-stewardship) covers inherited ownership, steward changes and prompt improvements.

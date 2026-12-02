@@ -16,11 +16,11 @@ setup = importlib.import_module('fabricops_kit.config.setup_metadata_tables')
 @pytest.mark.parametrize('conflict', [False, True])
 def test_domain_cleanup_preserves_rows_history_hashes_and_repeatability(spark_session, monkeypatch, tmp_path, table, conflict):
     """One atomic Delta migration archives values and preserves the recovery version."""
-    from delta.tables import DeltaTable
     from pyspark.sql.types import StructField, StructType, StringType
     from fabricops_kit.io import shared as io
     if 'DeltaSparkSessionExtension' not in spark_session.conf.get('spark.sql.extensions', ''):
         pytest.skip('requires Delta Spark extensions')
+    from delta.tables import DeltaTable
     current_schema = metadata_table_schema_registry()[table]
     old_schema = StructType([*current_schema.fields, StructField('domain', StringType(), True)])
     values = {}
