@@ -3084,6 +3084,8 @@ def resolve_dataset_steward(asset, *, registry, lineage, visiting=()):
 
     Latest committed publication is selected per physical target. Unknown,
     conflicting, partial or cyclic dependencies never grant inherited authority.
+    A direct self-read retains an existing active explicit owner as a contributor;
+    the new output still requires review against its complete contribution set.
     """
     key = stewardship_asset_key(asset)
     if key in visiting or len(visiting) >= 64:
@@ -3105,18 +3107,31 @@ def resolve_dataset_steward(asset, *, registry, lineage, visiting=()):
         dependencies = [row for row in dependencies if row.get("run_id") in runs]
     source_keys, contributors, source_domains, unresolved = set(), set(), set(), False
     source_owners = {}
-    contribution = []
+    contribution, gaps = [], []
     for row in dependencies:
         source = {name: row.get("source_" + name) for name in ("asset_workspace_id", "table_id", "asset_type")}
         if row.get("record_type") == "OUTPUT":
             unresolved = unresolved or row.get("coverage") != "complete"
+            if row.get("coverage") != "complete":
+                gaps.append({name: row.get(name) for name in ("record_type", "coverage", "target_column_name")})
             continue
         if not all(source.values()):
             unresolved = True
+            gaps.append({name: row.get(name) for name in ("record_type", "coverage", "target_column_name",
+                "source_asset_workspace_id", "source_table_id", "source_asset_type", "source_column_name", "dependency_type")})
             continue
         source_key = stewardship_asset_key(source)
         if source_key not in source_keys:
-            result = resolve_dataset_steward(source, registry=registry, lineage=lineage, visiting=(*visiting, key))
+            retained = registry.get("assignments", {}).get(key) if source_key == key else None
+            if retained and retained.get("self_source_owner", {}).get("run_id") == next(iter(runs)):
+                retained = retained["self_source_owner"]
+            if (retained and registry.get("memberships", {}).get(retained["steward_id"])
+                    and registry.get("domains", {}).get(retained["domain"]) == retained["steward_id"]):
+                # This input is the previously owned target, not the output
+                # currently being resolved. Other cycles remain unresolved.
+                result = {"status": "resolved", "steward_id": retained["steward_id"], "domain": retained["domain"]}
+            else:
+                result = resolve_dataset_steward(source, registry=registry, lineage=lineage, visiting=(*visiting, key))
             if result["status"] != "resolved":
                 unresolved = True
             else:
@@ -3131,26 +3146,32 @@ def resolve_dataset_steward(asset, *, registry, lineage, visiting=()):
         if row.get("coverage") != "complete":
             unresolved = True
     fingerprint = hashlib.sha256(json.dumps({"sources": sorted(source_keys), "stewards": sorted(contributors),
+        "lineage_complete": not unresolved, "gaps": sorted(gaps, key=lambda row: json.dumps(row, sort_keys=True)),
         "columns": sorted(contribution, key=lambda row: json.dumps(row, sort_keys=True))}, sort_keys=True).encode()).hexdigest()
+    self_source_owner = ({**source_owners[key], "run_id": next(iter(runs))}
+        if source_owners.get(key, {}).get("status") == "resolved" else {})
     assignment = registry.get("assignments", {}).get(key)
     if assignment:
         steward = assignment["steward_id"]
         active = bool(registry.get("memberships", {}).get(steward)) and registry.get("domains", {}).get(assignment["domain"]) == steward
         stale = assignment.get("lineage_fingerprint") != fingerprint
-        return {"status": "resolved" if active and not stale else "review_required",
+        return {"status": "resolved" if active and not stale and not unresolved else "review_required",
             "steward_id": steward, "domain": assignment["domain"], "source": "explicit",
-            "reason": "lineage_or_ownership_changed" if stale else "inactive_steward" if not active else None,
+            "reason": "lineage_or_ownership_changed" if stale else "inactive_steward" if not active else "incomplete_lineage" if unresolved else None,
             "contributors": sorted(contributors), "contributions": contribution,
-            "lineage_fingerprint": fingerprint, "lineage_complete": not unresolved, "agreement_id": assignment.get("agreement_id")}
+            "lineage_fingerprint": fingerprint, "lineage_complete": not unresolved, "agreement_id": assignment.get("agreement_id"),
+            "self_source_owner": self_source_owner}
     if not unresolved and len(contributors) == 1:
         steward = next(iter(contributors))
         domains = sorted(domain for domain in source_domains if domain)
         return {"status": "resolved" if len(domains) == 1 else "review_required", "steward_id": steward,
             "domain": domains[0] if len(domains) == 1 else None, "source": "inherited",
-            "contributors": [steward], "contributions": contribution, "lineage_fingerprint": fingerprint, "lineage_complete": True}
+            "contributors": [steward], "contributions": contribution, "lineage_fingerprint": fingerprint, "lineage_complete": True,
+            "self_source_owner": self_source_owner}
     return {"status": "conflict" if len(contributors) > 1 else "unresolved",
         "reason": "multiple_stewards" if len(contributors) > 1 else "incomplete_lineage" if unresolved else "no_owner",
-        "contributors": sorted(contributors), "contributions": contribution, "lineage_fingerprint": fingerprint, "lineage_complete": not unresolved}
+        "contributors": sorted(contributors), "contributions": contribution, "lineage_fingerprint": fingerprint, "lineage_complete": not unresolved,
+        "self_source_owner": self_source_owner}
 
 
 def active_registered_stewards(*, context, spark_session=None):
@@ -3251,7 +3272,8 @@ def publish_stewardship_change(action, values, *, expected_revision, context, sp
             if len(current["contributors"]) > 1:
                 raise ValueError("Multiple upstream stewards require a dataset stewardship agreement.")
             draft["assignments"][key] = {"steward_id": steward, "domain": domain, "rationale": rationale,
-                "lineage_fingerprint": current["lineage_fingerprint"], "assigned_by": actor, "assigned_at": now}
+                "lineage_fingerprint": current["lineage_fingerprint"], "self_source_owner": current.get("self_source_owner", {}),
+                "assigned_by": actor, "assigned_at": now}
         else:
             if not current.get("lineage_complete"):
                 raise ValueError("Resolve missing source ownership and lineage gaps before proposing an agreement.")
@@ -3259,6 +3281,7 @@ def publish_stewardship_change(action, values, *, expected_revision, context, sp
             draft["agreements"][agreement_id] = {"asset": asset, "domain": domain, "steward_id": steward,
                 "rationale": rationale, "contributors": current["contributors"],
                 "contributions": current.get("contributions", []), "lineage_fingerprint": current["lineage_fingerprint"],
+                "self_source_owner": current.get("self_source_owner", {}),
                 "responsibilities": str(values.get("responsibilities") or "").strip(),
                 "required_stewards": sorted({steward, *current["contributors"]}),
                 "approvals": {}, "status": "proposed", "proposed_by": actor, "proposed_at": now}
@@ -3280,6 +3303,10 @@ def publish_stewardship_change(action, values, *, expected_revision, context, sp
             raise PermissionError("Each participating steward must record their own approval.")
         current = resolve_dataset_steward(agreement["asset"], registry=registry,
             lineage=stewardship_lineage(context=context, spark_session=spark_session))
+        if not current.get("lineage_complete"):
+            raise ValueError("Lineage coverage is incomplete; resolve gaps and propose a new agreement.")
+        if registry["domains"].get(agreement["domain"]) != agreement["steward_id"]:
+            raise ValueError("The final domain steward changed; propose a new agreement.")
         if current["lineage_fingerprint"] != agreement["lineage_fingerprint"]:
             raise ValueError("Lineage or contributing owners changed; propose a new agreement.")
         agreement["approvals"][steward] = {"actor": actor, "at": now}
@@ -3287,6 +3314,7 @@ def publish_stewardship_change(action, values, *, expected_revision, context, sp
             agreement["status"] = "approved"
             draft["assignments"][stewardship_asset_key(agreement["asset"])] = {
                 key: agreement[key] for key in ("domain", "steward_id", "lineage_fingerprint", "rationale")}
+            draft["assignments"][stewardship_asset_key(agreement["asset"])]["self_source_owner"] = agreement.get("self_source_owner", {})
             draft["assignments"][stewardship_asset_key(agreement["asset"])]["agreement_id"] = values["agreement_id"]
     elif action == "policy":
         require_stewardship_permission(registry, administrator=True)

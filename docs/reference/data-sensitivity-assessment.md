@@ -124,6 +124,22 @@ In **01 Governance → Data Steward**, register domain stewards and their author
 
 The authoritative registry, agreements and domain guidance use the `dataset_stewardship` key in versioned `GOVERNANCE_WIDGET_SETTINGS`; sharing agreements remain in `METADATA_DATA_AGREEMENT`. Existing sharing parties are not automatically treated as dataset owners. Review and explicitly register ownership when adopting this workflow. Sharing agreements remain optional for ownership and required wherever existing sharing controls require them.
 
+**A dataset stewardship agreement supports any number of contributors and one final accountable steward.** It is stored under `settings_json.agreements[agreement_id]` in that registry publication; no `steward_1`, `steward_2` or extra physical steward columns are added. The existing `METADATA_DATA_AGREEMENT.provider_steward_id` and `recipient_steward_id` continue to describe a sharing relationship.
+
+| Ownership agreement field | Meaning |
+| --- | --- |
+| `asset` | Output physical workspace, Table ID and asset type. |
+| `contributors` | List of upstream steward IDs; HR and Finance can both contribute. |
+| `contributions` | Source steward/domain, source physical dataset and column, target column, dependency type and coverage for each captured contribution. |
+| `domain`, `steward_id` | One final accountable domain and steward, such as IT. |
+| `required_stewards` | Unique list of all contributors plus the final steward. |
+| `approvals` | Map from each required steward ID to their approving actor and timestamp. |
+| `responsibilities`, `rationale` | Continuing contributor restrictions/responsibilities and the reason for final ownership. Responsibilities are recorded as reviewed text, not structured per-steward rules. |
+| `lineage_fingerprint`, `status` | Reviewed contribution/coverage fingerprint and proposal/approval state. |
+| `self_source_owner` | For a direct self-read, the retained target owner and Run ID used as an input contribution. |
+
+All required stewards approve independently before ownership changes. Incomplete lineage or a changed final domain steward blocks approval and requires a fresh proposal. Self-reads retain the previously assigned target owner as a contributor for that publication; they do not grant authority to an unowned dataset or resolve cycles across datasets. Registry publications retain prior revisions rather than replacing agreement history.
+
 In **Data Contract → Assess sensitivity**, review dataset-level reasoning separately from the column table. The table compares AI suggestions, explanations, existing approved labels and reviewer decisions. Only the authorised accountable steward or central Governance can **Save review**; overrides require rationale. Saving appends to `METADATA_SENSITIVITY_FEEDBACK`, without raw sample rows and without changing the Contract. **Stage reviewed classifications**, then save and freeze through the existing Contract lifecycle. Freezing requires resolved ownership and an authorised reviewer. Approved classifications remain in `METADATA_DATA_CONTRACT`.
 
 In **Data Steward → Suggest guidance improvements**, AI considers the selected domain's recent saved feedback and current guidance. It proposes a consolidated replacement: add contextual lessons, edit or retire existing items, merge duplicates and flag conflicts. Review the proposal against organisation policy, the eight demos and the 58 teaching cases; record conflict resolution and evaluation rationale before publishing. Published guidance versions are retained. Re-publish a reviewed previous set to roll back. Saving feedback never changes guidance automatically and never trains model weights.

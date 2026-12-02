@@ -157,6 +157,84 @@ def test_stale_agreement_and_stale_editor_are_rejected(governed):
         shared.publish_stewardship_change("bootstrap", {}, expected_revision=0, context={}, spark_session=Mock())
 
 
+@pytest.mark.parametrize("gap", [
+    {"record_type": "CAPTURE_GAP", "source_table_id": None, "coverage": "unknown"},
+    {"record_type": "OUTPUT", "coverage": "partial"},
+])
+def test_new_coverage_gaps_invalidate_pending_and_existing_approvals(governed, gap):
+    """Missing source identities and output coverage must both invalidate ownership."""
+    change(governed, "propose_agreement", asset=C, domain="IT", rationale="Reporting", responsibilities="Keep source restrictions")
+    identity = next(iter(governed["registry"]["agreements"]))
+    before = shared.resolve_dataset_steward(C, registry=governed["registry"], lineage=governed["lineage"])
+    governed["lineage"].append(dependency(**gap))
+    governed["actor"] = "alice"
+    with pytest.raises(ValueError, match="incomplete"):
+        change(governed, "approve_agreement", agreement_id=identity, confirmed=True, steward_id="hr")
+    assert governed["registry"]["agreements"][identity]["approvals"] == {}
+    governed["registry"]["assignments"][shared.stewardship_asset_key(C)] = {
+        "domain": "IT", "steward_id": "it", "lineage_fingerprint": before["lineage_fingerprint"]}
+    current = shared.resolve_dataset_steward(C, registry=governed["registry"], lineage=governed["lineage"])
+    assert current["lineage_fingerprint"] != before["lineage_fingerprint"]
+    assert current["status"] == "review_required" and not current["lineage_complete"]
+    # Even a manually assigned matching fingerprint cannot authorize incomplete coverage.
+    governed["registry"]["assignments"][shared.stewardship_asset_key(C)]["lineage_fingerprint"] = current["lineage_fingerprint"]
+    assert shared.resolve_dataset_steward(C, registry=governed["registry"], lineage=governed["lineage"])["status"] == "review_required"
+
+
+def test_changed_final_domain_steward_invalidates_pending_agreement(governed, monkeypatch):
+    """An active former owner cannot approve on behalf of a reassigned domain."""
+    change(governed, "propose_agreement", asset=C, domain="IT", rationale="Reporting", responsibilities="Keep source restrictions")
+    identity = next(iter(governed["registry"]["agreements"]))
+    governed["actor"] = "alice"
+    change(governed, "approve_agreement", agreement_id=identity, confirmed=True, steward_id="hr")
+    governed["actor"] = "governor"
+    monkeypatch.setattr(shared, "resolve_fabric_context", lambda **_: ({}, "gov", {}))
+    monkeypatch.setattr(shared, "read_lakehouse_table", lambda *a, **k: [{"steward_id": "new-it", "is_active": True}])
+    change(governed, "domain", domain="IT", steward_id="new-it", principals=["dave"])
+    for actor, steward in (("bob", "finance"), ("carol", "it")):
+        governed["actor"] = actor
+        with pytest.raises(ValueError, match="final domain steward changed"):
+            change(governed, "approve_agreement", agreement_id=identity, confirmed=True, steward_id=steward)
+    assert governed["registry"]["agreements"][identity]["status"] == "proposed"
+    assert shared.stewardship_asset_key(C) not in governed["registry"]["assignments"]
+
+
+@pytest.mark.parametrize("domain, final_steward", [("IT", "it"), ("HR", "hr")])
+def test_self_read_can_be_reviewed_without_losing_prior_target_owner(governed, domain, final_steward):
+    """Three-party review can retain or replace the owner of a read-modify-write target."""
+    before = shared.resolve_dataset_steward(C, registry=governed["registry"], lineage=governed["lineage"])
+    governed["registry"]["assignments"][shared.stewardship_asset_key(C)] = {
+        "domain": "IT", "steward_id": "it", "lineage_fingerprint": before["lineage_fingerprint"]}
+    governed["lineage"].append(dependency(C))
+    current = shared.resolve_dataset_steward(C, registry=governed["registry"], lineage=governed["lineage"])
+    assert current["status"] == "review_required" and current["lineage_complete"]
+    assert current["contributors"] == ["finance", "hr", "it"]
+    change(governed, "propose_agreement", asset=C, domain=domain, rationale="Reviewed target ownership", responsibilities="Keep prior target and source restrictions")
+    identity = next(iter(governed["registry"]["agreements"]))
+    for actor, steward in (("alice", "hr"), ("bob", "finance"), ("carol", "it")):
+        governed["actor"] = actor
+        change(governed, "approve_agreement", agreement_id=identity, confirmed=True, steward_id=steward)
+    current = shared.resolve_dataset_steward(C, registry=governed["registry"], lineage=governed["lineage"])
+    assert current["status"] == "resolved" and current["steward_id"] == final_steward
+    assert current["self_source_owner"]["steward_id"] == "it"
+    # The next publication reads the newly assigned target, not its older owner.
+    governed["lineage"] = [dependency(source, run_id="run-2", _committed_at="2026-12-02T00:00:00") for source in (A, B, C)]
+    current = shared.resolve_dataset_steward(C, registry=governed["registry"], lineage=governed["lineage"])
+    assert current["self_source_owner"]["steward_id"] == final_steward
+    assert current["lineage_complete"]
+
+
+@pytest.mark.parametrize("owner", [None, "inactive"])
+def test_self_read_cannot_invent_or_reactivate_an_owner(owner):
+    """Only an active retained explicit assignment can anchor a self-read."""
+    root = registry()
+    if owner:
+        root["assignments"][shared.stewardship_asset_key(C)] = {
+            "domain": "IT", "steward_id": owner, "lineage_fingerprint": "old"}
+    result = shared.resolve_dataset_steward(C, registry=root, lineage=[dependency(C)])
+    assert result["status"] != "resolved" and not result["lineage_complete"]
+
+
 def test_engineer_and_wrong_domain_cannot_publish_guidance(governed):
     """Permissions are checked at publication even if a hidden button is invoked."""
     for actor in ("engineer", "bob"):
