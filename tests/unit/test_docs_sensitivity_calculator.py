@@ -31,7 +31,7 @@ def test_uploaded_csv_is_profiled_without_any_classification():
 
 @pytest.mark.parametrize("dataset", DATASETS, ids=lambda value: value["id"])
 def test_saved_demo_matches_dataset_and_updated_prompt_pack(dataset):
-    """All eight saved examples identify the exact synthetic source and canonical prompt."""
+    """Each teaching example identifies the exact synthetic source and canonical prompt."""
     skill = load_sensitivity_assessment_skill()
     assert SAVED["canonical_skill_sha256"] == skill["sha256"]
     assert SAVED["canonical_skill_version"] == skill["version"] == 2
@@ -52,7 +52,7 @@ def test_demo_does_not_require_a_python_worker_and_upload_does_not_call_ai():
     assert 'demoAssessments[dataset.id].preview' in script
     assert 'dataset ? saved : await send({ action: "prepare_prompt", profile })' in script
     assert 'action: "assess"' not in script
-    assert len(DATASETS) == len(SAVED["datasets"]) == 8
+    assert {dataset["id"] for dataset in DATASETS} == set(SAVED["datasets"])
 
 
 def test_prompt_pack_preserves_all_cases_and_aggregate_only_contextual_example():
@@ -92,3 +92,28 @@ def test_copy_prompt_excludes_uploaded_rows_and_uses_response_contract():
     assert "min_value" not in prompt and "max_value" not in prompt
     assert "dataset_classification" in prompt and 'ref: `c${rows.indexOf(row)}`' in prompt
     assert "sensitivity-assessment-skill.txt" in script
+
+
+def test_examples_cover_distinct_column_to_table_classification_patterns():
+    """Demonstrate distinct outcomes rather than adding scenarios with duplicate lessons."""
+    patterns = {dataset["lesson"]["pattern"]: dataset for dataset in DATASETS}
+    assert len(patterns) == len(DATASETS)
+    assert set(patterns) == {"public_release", "internal_only", "confidential_column",
+                             "combined_disclosure", "missing_meaning"}
+    for pattern, column_labels, table_label in (
+        ("public_release", {"Unclassified"}, "Unclassified"),
+        ("internal_only", {"Restricted"}, "Restricted"),
+        ("confidential_column", {"Restricted", "Confidential"}, "Confidential"),
+        ("combined_disclosure", {"Restricted"}, "Confidential"),
+        ("missing_meaning", {"Restricted", None}, None),
+    ):
+        dataset = patterns[pattern]
+        assessment = SAVED["datasets"][dataset["id"]]["assessment"]
+        assert {column["classification"] for column in assessment["columns"]} == column_labels
+        assert assessment["classification"] == table_label
+        assert dataset["lesson"]["explanation"]
+    combination = patterns["combined_disclosure"]
+    assert combination["sensitiveLinkage"] is True
+    assert set(combination["definitions"]) == {"staff_number", "salary_band"}
+    unknown = SAVED["datasets"][patterns["missing_meaning"]["id"]]["assessment"]
+    assert unknown["suggested_classification"] == "Confidential" and unknown["unresolved_questions"]

@@ -19,20 +19,38 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function renderDatasetStories(container, datasets, selectDataset) {
+  function renderDatasetLessons(container, datasets, selectDataset) {
     container.replaceChildren();
+    container.tabIndex = 0;
+    container.setAttribute("role", "region");
+    container.setAttribute("aria-label", "Column and table classification patterns");
+    const table = element("table");
+    table.className = "sensitivity-calculator__table";
+    const header = table.createTHead().insertRow();
+    for (const title of ["Pattern", "Column labels", "Table label", "What this teaches", "Example"]) {
+      const cell = element("th", title);
+      cell.scope = "col";
+      header.append(cell);
+    }
+    const body = table.createTBody();
     for (const dataset of datasets) {
-      const card = element("article");
-      card.className = "sensitivity-calculator__story";
-      const title = element("h3", dataset.title);
-      const description = element("p", dataset.story);
-      const button = element("button", "Try this dataset");
+      const lesson = dataset.lesson;
+      const row = body.insertRow();
+      const title = element("th", lesson.title);
+      title.scope = "row";
+      row.append(title);
+      for (const text of [lesson.column_labels, lesson.table_label, lesson.explanation]) {
+        row.insertCell().textContent = text;
+      }
+      const button = element("button", "View example");
       button.type = "button";
       button.className = "md-button";
+      button.title = dataset.title;
+      button.setAttribute("aria-label", `Inspect ${dataset.title}: ${lesson.title}`);
       button.addEventListener("click", () => selectDataset(dataset));
-      card.append(title, description, button);
-      container.append(card);
+      row.insertCell().append(button);
     }
+    container.append(table);
   }
 
   function renderExampleRows(rows, columns, container) {
@@ -104,7 +122,7 @@
     const profileName = root.querySelector("[data-profile-name]");
     const sampleData = root.querySelector("[data-sample-data]");
     const sampleRows = sampleData.querySelector("[data-sample-rows]");
-    const datasetStories = root.querySelector("[data-dataset-stories]");
+    const datasetLessons = root.querySelector("[data-dataset-lessons]");
     const summary = root.querySelector("[data-handling-summary]");
     const results = root.querySelector("[data-results]");
     const status = root.querySelector("[role=status]");
@@ -233,7 +251,7 @@
       lastResult = result;
       copyButton.disabled = false;
       renderResults(result, summary, results);
-      status.textContent = dataset ? `Saved demo assessment ready for ${profileName.textContent}.` : "Profile ready. Copy the prompt pack for AI assessment.";
+      status.textContent = dataset ? `Example assessment ready for ${profileName.textContent}.` : "Profile ready. Copy the prompt pack for AI assessment.";
       status.classList.add("sensitivity-calculator__sr-only");
       return true;
     }
@@ -266,7 +284,9 @@
         results.hidden = true;
         profileName.textContent = upload ? upload.name : dataset.title;
         currentDescription = upload ? "Uploaded CSV; business meaning not supplied." : dataset.description;
-        root.querySelector("[data-dataset-description]").textContent = currentDescription;
+        root.querySelector("[data-dataset-description]").textContent = dataset
+          ? `${dataset.lesson.column_labels} → ${dataset.lesson.table_label}. ${dataset.lesson.explanation}`
+          : currentDescription;
         sampleData.hidden = !data.exampleRows;
         renderExampleRows(data.exampleRows, data.columns, sampleRows);
         if (upload) picker.value = "";
@@ -287,11 +307,11 @@
       for (const dataset of await response.json()) {
         if (!demoAssessments[dataset.id]) throw new Error("A saved example assessment is missing.");
         sampleDatasets.set(dataset.id, dataset);
-        choices.push(new Option(dataset.title, dataset.id));
+        choices.push(new Option(dataset.lesson.title, dataset.id));
       }
-      picker.replaceChildren(new Option("Choose a dataset", ""), ...choices);
+      picker.replaceChildren(new Option("Choose a classification pattern", ""), ...choices);
       picker.disabled = false;
-      renderDatasetStories(datasetStories, [...sampleDatasets.values()], (dataset) => {
+      renderDatasetLessons(datasetLessons, [...sampleDatasets.values()], (dataset) => {
         if (loading) return;
         picker.value = dataset.id;
         loadProfile({ dataset });

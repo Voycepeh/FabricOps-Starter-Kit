@@ -196,7 +196,7 @@ def render_saved_demo_assessment(assessment):
     questions = assessment.get("unresolved_questions") or []
     details = ("<ul>" + "".join("<li>" + escape(question) + "</li>" for question in questions) + "</ul>") if questions else ""
     return ('<section class="sensitivity-calculator__upload-ready" aria-label="Saved demo assessment">'
-        '<p><strong>Saved example assessment</strong></p>'
+        '<p><strong>Teaching example</strong></p>'
         + '<h3>Example dataset classification: ' + label + '</h3>'
         + '<p>' + escape(assessment["dataset_rationale"]) + '</p>' + details
         + '</section>')

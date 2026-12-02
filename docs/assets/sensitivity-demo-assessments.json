@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "purpose": "Saved AI-assisted illustrations for the eight synthetic website demos only; never a classification policy or Governance approval.",
-  "prepared_by": "Codex (AI assistant), using the canonical assessment skill and supplied synthetic scenarios",
+  "purpose": "Authored teaching examples of distinct column-to-table classification patterns, using the canonical assessment skill.",
+  "prepared_by": "Codex (AI assistant), curated from the canonical teaching cases and synthetic scenarios",
   "prepared_on": "2026-12-02",
   "canonical_skill_sha256": "d022f8ad5b1446013581c76286c9a2b0e7acf58f0590df0586a27201cde12361",
   "canonical_skill_version": 2,
@@ -1095,7 +1095,7 @@
       "rendered": {
         "assessment_mode": "illustrative_demo",
         "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
+        "ai_status": "authored_example",
         "ai_sample_status": "synthetic_examples",
         "classification": "Unclassified",
         "suggested_classification": "Unclassified",
@@ -1107,9 +1107,9 @@
           "profile_subject": "synthetic_demo",
           "column_only": false
         },
-        "dataset_rationale": "The scenario explicitly states these facility locations, opening hours and visitor notes are approved for public release. The columns serve that published purpose and contain no individual records. That stated release context, rather than harmless-looking names, supports Unclassified.",
+        "dataset_rationale": "The facility references, names, opening hours and visitor notes are approved public information. All columns and the table are Unclassified.",
         "suggestion_reasons": [
-          "The scenario explicitly states these facility locations, opening hours and visitor notes are approved for public release. The columns serve that published purpose and contain no individual records. That stated release context, rather than harmless-looking names, supports Unclassified."
+          "The facility references, names, opening hours and visitor notes are approved public information. All columns and the table are Unclassified."
         ],
         "columns": [
           {
@@ -1121,7 +1121,7 @@
             "category": "authorised_public_release",
             "rationale": "Public facility reference used in an explicitly approved public directory.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "facility_name",
@@ -1132,7 +1132,7 @@
             "category": "authorised_public_release",
             "rationale": "Published facility name within the approved release scope.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "opening_hours",
@@ -1143,7 +1143,7 @@
             "category": "authorised_public_release",
             "rationale": "Opening hours are intentionally published visitor information.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "access_notes",
@@ -1154,7 +1154,7 @@
             "category": "authorised_public_release",
             "rationale": "Visitor access guidance is explicitly within the approved public release.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           }
         ],
         "dataset_findings": [],
@@ -1267,13 +1267,13 @@
             "access_notes"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Unclassified</h3><p>The scenario explicitly states these facility locations, opening hours and visitor notes are approved for public release. The columns serve that published purpose and contain no individual records. That stated release context, rather than harmless-looking names, supports Unclassified.</p></section>"
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Teaching example</strong></p><h3>Example dataset classification: Unclassified</h3><p>The facility references, names, opening hours and visitor notes are approved public information. All columns and the table are Unclassified.</p></section>"
       },
-      "source_sha256": "9f8cd766b3c8b6bb302077cbb8d14c0bc98cff30211852182c9999422dced533",
+      "source_sha256": "c49fa03cdc11ca56d7dd8771e0a0f9973ddf7ace49a9f2218abef0e9c562d182",
       "assessment": {
         "assessment_mode": "illustrative_demo",
         "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
+        "ai_status": "authored_example",
         "ai_sample_status": "synthetic_examples",
         "classification": "Unclassified",
         "suggested_classification": "Unclassified",
@@ -1285,9 +1285,9 @@
           "profile_subject": "synthetic_demo",
           "column_only": false
         },
-        "dataset_rationale": "The scenario explicitly states these facility locations, opening hours and visitor notes are approved for public release. The columns serve that published purpose and contain no individual records. That stated release context, rather than harmless-looking names, supports Unclassified.",
+        "dataset_rationale": "The facility references, names, opening hours and visitor notes are approved public information. All columns and the table are Unclassified.",
         "suggestion_reasons": [
-          "The scenario explicitly states these facility locations, opening hours and visitor notes are approved for public release. The columns serve that published purpose and contain no individual records. That stated release context, rather than harmless-looking names, supports Unclassified."
+          "The facility references, names, opening hours and visitor notes are approved public information. All columns and the table are Unclassified."
         ],
         "columns": [
           {
@@ -1299,7 +1299,7 @@
             "category": "authorised_public_release",
             "rationale": "Public facility reference used in an explicitly approved public directory.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "facility_name",
@@ -1310,7 +1310,7 @@
             "category": "authorised_public_release",
             "rationale": "Published facility name within the approved release scope.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "opening_hours",
@@ -1321,7 +1321,7 @@
             "category": "authorised_public_release",
             "rationale": "Opening hours are intentionally published visitor information.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "access_notes",
@@ -1332,7 +1332,7 @@
             "category": "authorised_public_release",
             "rationale": "Visitor access guidance is explicitly within the approved public release.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           }
         ],
         "dataset_findings": [],
@@ -1472,7 +1472,7 @@
       "rendered": {
         "assessment_mode": "illustrative_demo",
         "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
+        "ai_status": "authored_example",
         "ai_sample_status": "synthetic_examples",
         "classification": "Restricted",
         "suggested_classification": "Restricted",
@@ -1484,9 +1484,9 @@
           "profile_subject": "synthetic_demo",
           "column_only": false
         },
-        "dataset_rationale": "These are internal departmental spending plans, accounting references and budget periods. No individual pay or personal records are described. Internal financial planning supports Restricted; neither the absence of names nor routine amounts establishes public-release permission.",
+        "dataset_rationale": "Department, cost centre, budget year and planned spending are internal planning information. All columns and the table are Restricted.",
         "suggestion_reasons": [
-          "These are internal departmental spending plans, accounting references and budget periods. No individual pay or personal records are described. Internal financial planning supports Restricted; neither the absence of names nor routine amounts establishes public-release permission."
+          "Department, cost centre, budget year and planned spending are internal planning information. All columns and the table are Restricted."
         ],
         "columns": [
           {
@@ -1498,7 +1498,7 @@
             "category": "internal_programme_information",
             "rationale": "Internal department context for an organizational spending plan.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "cost_centre",
@@ -1509,7 +1509,7 @@
             "category": "internal_financial_record",
             "rationale": "Internal accounting reference; no individual financial account is described.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "financial_year",
@@ -1520,7 +1520,7 @@
             "category": "internal_financial_record",
             "rationale": "Budget-period context belongs to the internal planning record.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "planned_budget",
@@ -1531,7 +1531,7 @@
             "category": "internal_budget",
             "rationale": "Departmental planned spending is internal financial information, not individual remuneration.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           }
         ],
         "dataset_findings": [],
@@ -1644,13 +1644,13 @@
             "planned_budget"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Restricted</h3><p>These are internal departmental spending plans, accounting references and budget periods. No individual pay or personal records are described. Internal financial planning supports Restricted; neither the absence of names nor routine amounts establishes public-release permission.</p></section>"
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Teaching example</strong></p><h3>Example dataset classification: Restricted</h3><p>Department, cost centre, budget year and planned spending are internal planning information. All columns and the table are Restricted.</p></section>"
       },
-      "source_sha256": "d4cda48fb74703f07760e03c8842ca897b0f1539581688abe80f72fcd5544f99",
+      "source_sha256": "88a9580930f72b2e18335ba9c87f066a6d5fb38122d3436b2964a7d10905cce6",
       "assessment": {
         "assessment_mode": "illustrative_demo",
         "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
+        "ai_status": "authored_example",
         "ai_sample_status": "synthetic_examples",
         "classification": "Restricted",
         "suggested_classification": "Restricted",
@@ -1662,9 +1662,9 @@
           "profile_subject": "synthetic_demo",
           "column_only": false
         },
-        "dataset_rationale": "These are internal departmental spending plans, accounting references and budget periods. No individual pay or personal records are described. Internal financial planning supports Restricted; neither the absence of names nor routine amounts establishes public-release permission.",
+        "dataset_rationale": "Department, cost centre, budget year and planned spending are internal planning information. All columns and the table are Restricted.",
         "suggestion_reasons": [
-          "These are internal departmental spending plans, accounting references and budget periods. No individual pay or personal records are described. Internal financial planning supports Restricted; neither the absence of names nor routine amounts establishes public-release permission."
+          "Department, cost centre, budget year and planned spending are internal planning information. All columns and the table are Restricted."
         ],
         "columns": [
           {
@@ -1676,7 +1676,7 @@
             "category": "internal_programme_information",
             "rationale": "Internal department context for an organizational spending plan.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "cost_centre",
@@ -1687,7 +1687,7 @@
             "category": "internal_financial_record",
             "rationale": "Internal accounting reference; no individual financial account is described.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "financial_year",
@@ -1698,7 +1698,7 @@
             "category": "internal_financial_record",
             "rationale": "Budget-period context belongs to the internal planning record.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "planned_budget",
@@ -1709,384 +1709,7 @@
             "category": "internal_budget",
             "rationale": "Departmental planned spending is internal financial information, not individual remuneration.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          }
-        ],
-        "dataset_findings": [],
-        "limitations": [],
-        "unresolved_questions": [],
-        "governance_approval": false
-      }
-    },
-    "staff-directory": {
-      "preview": {
-        "profile": {
-          "profile": [
-            {
-              "column_name": "staff_number",
-              "data_type": "string",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 3,
-              "distinct_percent": 100.0,
-              "mean_value": null,
-              "stddev_value": null,
-              "min_value": "EMP001",
-              "percentile_25_value": null,
-              "median_value": null,
-              "percentile_75_value": null,
-              "max_value": "EMP003"
-            },
-            {
-              "column_name": "display_name",
-              "data_type": "string",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 3,
-              "distinct_percent": 100.0,
-              "mean_value": null,
-              "stddev_value": null,
-              "min_value": "Alex Example",
-              "percentile_25_value": null,
-              "median_value": null,
-              "percentile_75_value": null,
-              "max_value": "Sam Demo"
-            },
-            {
-              "column_name": "work_email",
-              "data_type": "string",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 3,
-              "distinct_percent": 100.0,
-              "mean_value": null,
-              "stddev_value": null,
-              "min_value": "alex@example.org",
-              "percentile_25_value": null,
-              "median_value": null,
-              "percentile_75_value": null,
-              "max_value": "sam@example.org"
-            },
-            {
-              "column_name": "office_phone",
-              "data_type": "string",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 3,
-              "distinct_percent": 100.0,
-              "mean_value": null,
-              "stddev_value": null,
-              "min_value": "+1 202 555 0101",
-              "percentile_25_value": null,
-              "median_value": null,
-              "percentile_75_value": null,
-              "max_value": "+1 202 555 0103"
-            }
-          ],
-          "profile_scope": "full_table"
-        },
-        "columns": [
-          {
-            "column_name": "staff_number",
-            "data_type": "string",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 3
-          },
-          {
-            "column_name": "display_name",
-            "data_type": "string",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 3
-          },
-          {
-            "column_name": "work_email",
-            "data_type": "string",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 3
-          },
-          {
-            "column_name": "office_phone",
-            "data_type": "string",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 3
-          }
-        ],
-        "definitions": {},
-        "exampleRows": [
-          [
-            "EMP001",
-            "Alex Example",
-            "alex@example.org",
-            "+1 202 555 0101"
-          ],
-          [
-            "EMP002",
-            "Morgan Sample",
-            "morgan@example.org",
-            "+1 202 555 0102"
-          ],
-          [
-            "EMP003",
-            "Sam Demo",
-            "sam@example.org",
-            "+1 202 555 0103"
-          ]
-        ],
-        "columnOnly": false
-      },
-      "rendered": {
-        "assessment_mode": "illustrative_demo",
-        "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
-        "ai_sample_status": "synthetic_examples",
-        "classification": "Restricted",
-        "suggested_classification": "Restricted",
-        "minimum_handling_classification": "Restricted",
-        "approved_classification": null,
-        "human_review_required": true,
-        "scope": {
-          "kind": "full_table",
-          "profile_subject": "synthetic_demo",
-          "column_only": false
-        },
-        "dataset_rationale": "The supplied purpose is an internal directory of business contacts. Work-use names, addresses and phone numbers do not become sensitive personal contact records merely because their formats identify people. Staff references remain linkable, but this scenario explicitly excludes sensitive linkage; Restricted fits the stated internal use.",
-        "suggestion_reasons": [
-          "The supplied purpose is an internal directory of business contacts. Work-use names, addresses and phone numbers do not become sensitive personal contact records merely because their formats identify people. Staff references remain linkable, but this scenario explicitly excludes sensitive linkage; Restricted fits the stated internal use."
-        ],
-        "columns": [
-          {
-            "column_name": "staff_number",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "institutional_identifier",
-            "rationale": "Internal staff identifier can link to other systems; no sensitive linked fact is supplied here.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "display_name",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "business_contact",
-            "rationale": "Business directory name used for internal contact, with no private attribute described.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "work_email",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "business_contact",
-            "rationale": "Explicitly a work contact address, rather than an assumed personal email address.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "office_phone",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "business_contact",
-            "rationale": "Explicitly an office contact number for the internal business directory.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          }
-        ],
-        "dataset_findings": [],
-        "limitations": [],
-        "unresolved_questions": [],
-        "governance_approval": false,
-        "profile_presentation": {
-          "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
-          "headers": [
-            "Column",
-            "Classification",
-            "Reason",
-            "Type",
-            "Rows",
-            "Non-null",
-            "Nulls",
-            "Null %",
-            "Distinct",
-            "Distinct % (all rows)",
-            "Mean",
-            "Std. deviation",
-            "Minimum",
-            "25th percentile",
-            "Median",
-            "75th percentile",
-            "Maximum"
-          ],
-          "rows": [
-            [
-              "staff_number",
-              "Restricted",
-              "Internal staff identifier can link to other systems; no sensitive linked fact is supplied here.",
-              "string",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "3",
-              "100.00%",
-              "—",
-              "—",
-              "EMP001",
-              "—",
-              "—",
-              "—",
-              "EMP003"
-            ],
-            [
-              "display_name",
-              "Restricted",
-              "Business directory name used for internal contact, with no private attribute described.",
-              "string",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "3",
-              "100.00%",
-              "—",
-              "—",
-              "Alex Example",
-              "—",
-              "—",
-              "—",
-              "Sam Demo"
-            ],
-            [
-              "work_email",
-              "Restricted",
-              "Explicitly a work contact address, rather than an assumed personal email address.",
-              "string",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "3",
-              "100.00%",
-              "—",
-              "—",
-              "alex@example.org",
-              "—",
-              "—",
-              "—",
-              "sam@example.org"
-            ],
-            [
-              "office_phone",
-              "Restricted",
-              "Explicitly an office contact number for the internal business directory.",
-              "string",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "3",
-              "100.00%",
-              "—",
-              "—",
-              "+1 202 555 0101",
-              "—",
-              "—",
-              "—",
-              "+1 202 555 0103"
-            ]
-          ],
-          "column_names": [
-            "staff_number",
-            "display_name",
-            "work_email",
-            "office_phone"
-          ]
-        },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Restricted</h3><p>The supplied purpose is an internal directory of business contacts. Work-use names, addresses and phone numbers do not become sensitive personal contact records merely because their formats identify people. Staff references remain linkable, but this scenario explicitly excludes sensitive linkage; Restricted fits the stated internal use.</p></section>"
-      },
-      "source_sha256": "566be81986c8b706d9e4d6aaa198de4f4427a49e75f272d88e0a70629ec1c09e",
-      "assessment": {
-        "assessment_mode": "illustrative_demo",
-        "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
-        "ai_sample_status": "synthetic_examples",
-        "classification": "Restricted",
-        "suggested_classification": "Restricted",
-        "minimum_handling_classification": "Restricted",
-        "approved_classification": null,
-        "human_review_required": true,
-        "scope": {
-          "kind": "full_table",
-          "profile_subject": "synthetic_demo",
-          "column_only": false
-        },
-        "dataset_rationale": "The supplied purpose is an internal directory of business contacts. Work-use names, addresses and phone numbers do not become sensitive personal contact records merely because their formats identify people. Staff references remain linkable, but this scenario explicitly excludes sensitive linkage; Restricted fits the stated internal use.",
-        "suggestion_reasons": [
-          "The supplied purpose is an internal directory of business contacts. Work-use names, addresses and phone numbers do not become sensitive personal contact records merely because their formats identify people. Staff references remain linkable, but this scenario explicitly excludes sensitive linkage; Restricted fits the stated internal use."
-        ],
-        "columns": [
-          {
-            "column_name": "staff_number",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "institutional_identifier",
-            "rationale": "Internal staff identifier can link to other systems; no sensitive linked fact is supplied here.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "display_name",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "business_contact",
-            "rationale": "Business directory name used for internal contact, with no private attribute described.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "work_email",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "business_contact",
-            "rationale": "Explicitly a work contact address, rather than an assumed personal email address.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "office_phone",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "business_contact",
-            "rationale": "Explicitly an office contact number for the internal business directory.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           }
         ],
         "dataset_findings": [],
@@ -2226,7 +1849,7 @@
       "rendered": {
         "assessment_mode": "illustrative_demo",
         "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
+        "ai_status": "authored_example",
         "ai_sample_status": "synthetic_examples",
         "classification": "Confidential",
         "suggested_classification": "Confidential",
@@ -2238,9 +1861,9 @@
           "profile_subject": "synthetic_demo",
           "column_only": false
         },
-        "dataset_rationale": "Each row explicitly links an identified employee to individual pay and a personal bank reference. Disclosure would reveal attributable financial information. Confidential is driven by that declared meaning and actual row linkage, rather than a payroll keyword or account-like format alone.",
+        "dataset_rationale": "Monthly salary and employee bank account are Confidential. The table is Confidential because it contains those financial details; employee number and name remain Restricted.",
         "suggestion_reasons": [
-          "Each row explicitly links an identified employee to individual pay and a personal bank reference. Disclosure would reveal attributable financial information. Confidential is driven by that declared meaning and actual row linkage, rather than a payroll keyword or account-like format alone."
+          "Monthly salary and employee bank account are Confidential. The table is Confidential because it contains those financial details; employee number and name remain Restricted."
         ],
         "columns": [
           {
@@ -2252,7 +1875,7 @@
             "category": "institutional_identifier",
             "rationale": "Employee reference identifies a person; the linked payroll dataset requires Confidential protection.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "employee_name",
@@ -2263,7 +1886,7 @@
             "category": "personal_identifier",
             "rationale": "Employee name is identifying context; Confidential is required for the linked financial record.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "monthly_salary",
@@ -2274,7 +1897,7 @@
             "category": "payroll",
             "rationale": "The description establishes individual employee remuneration linked to that employee.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "bank_account",
@@ -2285,7 +1908,7 @@
             "category": "employee_bank_account",
             "rationale": "The reference belongs to an employee bank account, not merely an organizational vendor account.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           }
         ],
         "dataset_findings": [],
@@ -2398,13 +2021,13 @@
             "bank_account"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Confidential</h3><p>Each row explicitly links an identified employee to individual pay and a personal bank reference. Disclosure would reveal attributable financial information. Confidential is driven by that declared meaning and actual row linkage, rather than a payroll keyword or account-like format alone.</p></section>"
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Teaching example</strong></p><h3>Example dataset classification: Confidential</h3><p>Monthly salary and employee bank account are Confidential. The table is Confidential because it contains those financial details; employee number and name remain Restricted.</p></section>"
       },
-      "source_sha256": "5e9f697efb0769005bd7b8fc22cb7fb5dcaaf154d267273714e6d550fdec5c21",
+      "source_sha256": "e284340e1fc5a12de35453a609b6861c7be9e3c9c26e83c6626e0a3873a5deb1",
       "assessment": {
         "assessment_mode": "illustrative_demo",
         "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
+        "ai_status": "authored_example",
         "ai_sample_status": "synthetic_examples",
         "classification": "Confidential",
         "suggested_classification": "Confidential",
@@ -2416,9 +2039,9 @@
           "profile_subject": "synthetic_demo",
           "column_only": false
         },
-        "dataset_rationale": "Each row explicitly links an identified employee to individual pay and a personal bank reference. Disclosure would reveal attributable financial information. Confidential is driven by that declared meaning and actual row linkage, rather than a payroll keyword or account-like format alone.",
+        "dataset_rationale": "Monthly salary and employee bank account are Confidential. The table is Confidential because it contains those financial details; employee number and name remain Restricted.",
         "suggestion_reasons": [
-          "Each row explicitly links an identified employee to individual pay and a personal bank reference. Disclosure would reveal attributable financial information. Confidential is driven by that declared meaning and actual row linkage, rather than a payroll keyword or account-like format alone."
+          "Monthly salary and employee bank account are Confidential. The table is Confidential because it contains those financial details; employee number and name remain Restricted."
         ],
         "columns": [
           {
@@ -2430,7 +2053,7 @@
             "category": "institutional_identifier",
             "rationale": "Employee reference identifies a person; the linked payroll dataset requires Confidential protection.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "employee_name",
@@ -2441,7 +2064,7 @@
             "category": "personal_identifier",
             "rationale": "Employee name is identifying context; Confidential is required for the linked financial record.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "monthly_salary",
@@ -2452,7 +2075,7 @@
             "category": "payroll",
             "rationale": "The description establishes individual employee remuneration linked to that employee.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "bank_account",
@@ -2463,7 +2086,7 @@
             "category": "employee_bank_account",
             "rationale": "The reference belongs to an employee bank account, not merely an organizational vendor account.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           }
         ],
         "dataset_findings": [],
@@ -2472,12 +2095,12 @@
         "governance_approval": false
       }
     },
-    "customer-orders": {
+    "linked-salary-bands": {
       "preview": {
         "profile": {
           "profile": [
             {
-              "column_name": "order_id",
+              "column_name": "staff_number",
               "data_type": "string",
               "row_count": 3,
               "non_null_count": 3,
@@ -2487,14 +2110,14 @@
               "distinct_percent": 100.0,
               "mean_value": null,
               "stddev_value": null,
-              "min_value": "ORD001",
+              "min_value": "ST-1042",
               "percentile_25_value": null,
               "median_value": null,
               "percentile_75_value": null,
-              "max_value": "ORD003"
+              "max_value": "ST-1163"
             },
             {
-              "column_name": "customer_email",
+              "column_name": "salary_band",
               "data_type": "string",
               "row_count": 3,
               "non_null_count": 3,
@@ -2504,74 +2127,26 @@
               "distinct_percent": 100.0,
               "mean_value": null,
               "stddev_value": null,
-              "min_value": "customer.one@example.org",
+              "min_value": "3,500–4,499",
               "percentile_25_value": null,
               "median_value": null,
               "percentile_75_value": null,
-              "max_value": "customer.two@example.org"
-            },
-            {
-              "column_name": "shipping_postcode",
-              "data_type": "bigint",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 2,
-              "distinct_percent": 66.667,
-              "mean_value": 10001.333333333334,
-              "stddev_value": 0.5773502691896257,
-              "min_value": "10001",
-              "percentile_25_value": 10001.0,
-              "median_value": 10001.0,
-              "percentile_75_value": 10001.5,
-              "max_value": "10002"
-            },
-            {
-              "column_name": "order_total",
-              "data_type": "double",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 3,
-              "distinct_percent": 100.0,
-              "mean_value": 85.13333333333333,
-              "stddev_value": 35.05143839178834,
-              "min_value": "49.9",
-              "percentile_25_value": 67.7,
-              "median_value": 85.5,
-              "percentile_75_value": 102.75,
-              "max_value": "120.0"
+              "max_value": "5,500–6,499"
             }
           ],
           "profile_scope": "full_table"
         },
         "columns": [
           {
-            "column_name": "order_id",
+            "column_name": "staff_number",
             "data_type": "string",
             "row_count": 3,
             "null_count": 0,
             "distinct_count": 3
           },
           {
-            "column_name": "customer_email",
+            "column_name": "salary_band",
             "data_type": "string",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 3
-          },
-          {
-            "column_name": "shipping_postcode",
-            "data_type": "bigint",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 2
-          },
-          {
-            "column_name": "order_total",
-            "data_type": "double",
             "row_count": 3,
             "null_count": 0,
             "distinct_count": 3
@@ -2580,30 +2155,24 @@
         "definitions": {},
         "exampleRows": [
           [
-            "ORD001",
-            "customer.one@example.org",
-            "10001",
-            "85.5"
+            "ST-1042",
+            "3,500–4,499"
           ],
           [
-            "ORD002",
-            "customer.two@example.org",
-            "10002",
-            "120"
+            "ST-1087",
+            "4,500–5,499"
           ],
           [
-            "ORD003",
-            "customer.three@example.org",
-            "10001",
-            "49.9"
+            "ST-1163",
+            "5,500–6,499"
           ]
         ],
         "columnOnly": false
       },
-      "rendered": {
+      "assessment": {
         "assessment_mode": "illustrative_demo",
         "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
+        "ai_status": "authored_example",
         "ai_sample_status": "synthetic_examples",
         "classification": "Confidential",
         "suggested_classification": "Confidential",
@@ -2615,57 +2184,104 @@
           "profile_subject": "synthetic_demo",
           "column_only": false
         },
-        "dataset_rationale": "The scenario describes order records combining personal customer contact details, delivery area and purchase amount. This can disclose a person's purchasing activity and approximate location. Confidential protects that personal commercial context; an individual postcode or amount alone would not establish the same conclusion.",
+        "dataset_rationale": "Staff number and salary band are each Restricted on their own. Each row links the salary range to an employee who can be named through the staff directory. This reveals individual remuneration, so the combined table is Confidential.",
         "suggestion_reasons": [
-          "The scenario describes order records combining personal customer contact details, delivery area and purchase amount. This can disclose a person's purchasing activity and approximate location. Confidential protects that personal commercial context; an individual postcode or amount alone would not establish the same conclusion."
+          "Staff number and salary band are each Restricted on their own. Each row links the salary range to an employee who can be named through the staff directory. This reveals individual remuneration, so the combined table is Confidential."
         ],
         "columns": [
           {
-            "column_name": "order_id",
+            "column_name": "staff_number",
             "classification": "Restricted",
             "suggested_classification": "Restricted",
             "minimum_handling_classification": "Restricted",
             "approved_classification": null,
-            "category": "internal_financial_record",
-            "rationale": "Internal order identifier; sensitivity increases when linked to the customer record.",
+            "category": "institutional_identifier",
+            "rationale": "Internal staff reference. On its own it contains no salary information.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
-            "column_name": "customer_email",
-            "classification": "Confidential",
-            "suggested_classification": "Confidential",
-            "minimum_handling_classification": "Confidential",
-            "approved_classification": null,
-            "category": "personal_contact",
-            "rationale": "Explicitly a personal customer contact address in an order record.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "shipping_postcode",
+            "column_name": "salary_band",
             "classification": "Restricted",
             "suggested_classification": "Restricted",
             "minimum_handling_classification": "Restricted",
             "approved_classification": null,
-            "category": "quasi_identifier",
-            "rationale": "Delivery area is an indirect identifier; linkage to personal contacts increases dataset risk.",
+            "category": "deidentified_employment_statistics",
+            "rationale": "A coarse salary range. On its own it does not identify whose pay it describes.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "order_total",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "internal_financial_record",
-            "rationale": "Order amount alone is internal commercial information; the identified order record is Confidential.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           }
         ],
-        "dataset_findings": [],
+        "dataset_findings": [
+          {
+            "code": "sensitive_combination",
+            "classification": "Confidential",
+            "rationale": "Staff number and salary band are each Restricted on their own. Each row links the salary range to an employee who can be named through the staff directory. This reveals individual remuneration, so the combined table is Confidential.",
+            "column_names": [
+              "staff_number",
+              "salary_band"
+            ]
+          }
+        ],
+        "limitations": [],
+        "unresolved_questions": [],
+        "governance_approval": false
+      },
+      "source_sha256": "d842d010b5baa54b0c18a4cbc3b084aeba51f4068a51d222f377c04207641189",
+      "rendered": {
+        "assessment_mode": "illustrative_demo",
+        "assessment_status": "saved_demo",
+        "ai_status": "authored_example",
+        "ai_sample_status": "synthetic_examples",
+        "classification": "Confidential",
+        "suggested_classification": "Confidential",
+        "minimum_handling_classification": "Confidential",
+        "approved_classification": null,
+        "human_review_required": true,
+        "scope": {
+          "kind": "full_table",
+          "profile_subject": "synthetic_demo",
+          "column_only": false
+        },
+        "dataset_rationale": "Staff number and salary band are each Restricted on their own. Each row links the salary range to an employee who can be named through the staff directory. This reveals individual remuneration, so the combined table is Confidential.",
+        "suggestion_reasons": [
+          "Staff number and salary band are each Restricted on their own. Each row links the salary range to an employee who can be named through the staff directory. This reveals individual remuneration, so the combined table is Confidential."
+        ],
+        "columns": [
+          {
+            "column_name": "staff_number",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "institutional_identifier",
+            "rationale": "Internal staff reference. On its own it contains no salary information.",
+            "human_review_required": true,
+            "assessment_method": "authored_teaching_example"
+          },
+          {
+            "column_name": "salary_band",
+            "classification": "Restricted",
+            "suggested_classification": "Restricted",
+            "minimum_handling_classification": "Restricted",
+            "approved_classification": null,
+            "category": "deidentified_employment_statistics",
+            "rationale": "A coarse salary range. On its own it does not identify whose pay it describes.",
+            "human_review_required": true,
+            "assessment_method": "authored_teaching_example"
+          }
+        ],
+        "dataset_findings": [
+          {
+            "code": "sensitive_combination",
+            "classification": "Confidential",
+            "rationale": "Staff number and salary band are each Restricted on their own. Each row links the salary range to an employee who can be named through the staff directory. This reveals individual remuneration, so the combined table is Confidential.",
+            "column_names": [
+              "staff_number",
+              "salary_band"
+            ]
+          }
+        ],
         "limitations": [],
         "unresolved_questions": [],
         "governance_approval": false,
@@ -2692,9 +2308,9 @@
           ],
           "rows": [
             [
-              "order_id",
+              "staff_number",
               "Restricted",
-              "Internal order identifier; sensitivity increases when linked to the customer record.",
+              "Internal staff reference. On its own it contains no salary information.",
               "string",
               "3",
               "3",
@@ -2704,16 +2320,16 @@
               "100.00%",
               "—",
               "—",
-              "ORD001",
+              "ST-1042",
               "—",
               "—",
               "—",
-              "ORD003"
+              "ST-1163"
             ],
             [
-              "customer_email",
-              "Confidential",
-              "Explicitly a personal customer contact address in an order record.",
+              "salary_band",
+              "Restricted",
+              "A coarse salary range. On its own it does not identify whose pay it describes.",
               "string",
               "3",
               "3",
@@ -2723,130 +2339,19 @@
               "100.00%",
               "—",
               "—",
-              "customer.one@example.org",
+              "3,500–4,499",
               "—",
               "—",
               "—",
-              "customer.two@example.org"
-            ],
-            [
-              "shipping_postcode",
-              "Restricted",
-              "Delivery area is an indirect identifier; linkage to personal contacts increases dataset risk.",
-              "bigint",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "2",
-              "66.67%",
-              "1e+04",
-              "0.5774",
-              "10001",
-              "1e+04",
-              "1e+04",
-              "1e+04",
-              "10002"
-            ],
-            [
-              "order_total",
-              "Restricted",
-              "Order amount alone is internal commercial information; the identified order record is Confidential.",
-              "double",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "3",
-              "100.00%",
-              "85.13",
-              "35.05",
-              "49.9",
-              "67.7",
-              "85.5",
-              "102.8",
-              "120.0"
+              "5,500–6,499"
             ]
           ],
           "column_names": [
-            "order_id",
-            "customer_email",
-            "shipping_postcode",
-            "order_total"
+            "staff_number",
+            "salary_band"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Confidential</h3><p>The scenario describes order records combining personal customer contact details, delivery area and purchase amount. This can disclose a person&#x27;s purchasing activity and approximate location. Confidential protects that personal commercial context; an individual postcode or amount alone would not establish the same conclusion.</p></section>"
-      },
-      "source_sha256": "c7ea8e97183054b181fe3bb69edbf32b77b5efe75c4014024c736a8d73a00c5a",
-      "assessment": {
-        "assessment_mode": "illustrative_demo",
-        "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
-        "ai_sample_status": "synthetic_examples",
-        "classification": "Confidential",
-        "suggested_classification": "Confidential",
-        "minimum_handling_classification": "Confidential",
-        "approved_classification": null,
-        "human_review_required": true,
-        "scope": {
-          "kind": "full_table",
-          "profile_subject": "synthetic_demo",
-          "column_only": false
-        },
-        "dataset_rationale": "The scenario describes order records combining personal customer contact details, delivery area and purchase amount. This can disclose a person's purchasing activity and approximate location. Confidential protects that personal commercial context; an individual postcode or amount alone would not establish the same conclusion.",
-        "suggestion_reasons": [
-          "The scenario describes order records combining personal customer contact details, delivery area and purchase amount. This can disclose a person's purchasing activity and approximate location. Confidential protects that personal commercial context; an individual postcode or amount alone would not establish the same conclusion."
-        ],
-        "columns": [
-          {
-            "column_name": "order_id",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "internal_financial_record",
-            "rationale": "Internal order identifier; sensitivity increases when linked to the customer record.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "customer_email",
-            "classification": "Confidential",
-            "suggested_classification": "Confidential",
-            "minimum_handling_classification": "Confidential",
-            "approved_classification": null,
-            "category": "personal_contact",
-            "rationale": "Explicitly a personal customer contact address in an order record.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "shipping_postcode",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "quasi_identifier",
-            "rationale": "Delivery area is an indirect identifier; linkage to personal contacts increases dataset risk.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "order_total",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "internal_financial_record",
-            "rationale": "Order amount alone is internal commercial information; the identified order record is Confidential.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          }
-        ],
-        "dataset_findings": [],
-        "limitations": [],
-        "unresolved_questions": [],
-        "governance_approval": false
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Teaching example</strong></p><h3>Example dataset classification: Confidential</h3><p>Staff number and salary band are each Restricted on their own. Each row links the salary range to an employee who can be named through the staff directory. This reveals individual remuneration, so the combined table is Confidential.</p></section>"
       }
     },
     "payment-transactions": {
@@ -2980,7 +2485,7 @@
       "rendered": {
         "assessment_mode": "illustrative_demo",
         "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
+        "ai_status": "authored_example",
         "ai_sample_status": "synthetic_examples",
         "classification": null,
         "suggested_classification": "Confidential",
@@ -2992,9 +2497,9 @@
           "profile_subject": "synthetic_demo",
           "column_only": false
         },
-        "dataset_rationale": "The known fields describe internal transactions. The payment-reference field has unconfirmed business meaning and mixes invoice-like references with a synthetic card test value. A format match does not prove real payment credentials. Use Confidential as a precautionary recommendation until the field's permitted contents are confirmed; this is an explicit uncertainty, not a fabricated definitive finding.",
+        "dataset_rationale": "Transaction IDs, dates and amounts are Restricted. The meaning of payment_reference is unresolved. Handle the table as Confidential until its owner confirms whether it can contain payment credentials or only invoice IDs.",
         "suggestion_reasons": [
-          "The known fields describe internal transactions. The payment-reference field has unconfirmed business meaning and mixes invoice-like references with a synthetic card test value. A format match does not prove real payment credentials. Use Confidential as a precautionary recommendation until the field's permitted contents are confirmed; this is an explicit uncertainty, not a fabricated definitive finding."
+          "Transaction IDs, dates and amounts are Restricted. The meaning of payment_reference is unresolved. Handle the table as Confidential until its owner confirms whether it can contain payment credentials or only invoice IDs."
         ],
         "columns": [
           {
@@ -3006,7 +2511,7 @@
             "category": "internal_financial_record",
             "rationale": "Internal transaction reference; no personal identity is established by this field alone.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "processed_date",
@@ -3017,7 +2522,7 @@
             "category": "internal_financial_record",
             "rationale": "Internal processing date; it adds transaction context but does not itself establish sensitive identity.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "amount",
@@ -3028,7 +2533,7 @@
             "category": "internal_financial_record",
             "rationale": "Internal transaction amount; no individual remuneration or personal account is established.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "payment_reference",
@@ -3039,7 +2544,7 @@
             "category": null,
             "rationale": "Precautionary Confidential handling: confirm whether this field may contain real payment credentials. A synthetic card test pattern is not proof.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           }
         ],
         "dataset_findings": [],
@@ -3154,13 +2659,13 @@
             "payment_reference"
           ]
         },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Confidential (precautionary)</h3><p>The known fields describe internal transactions. The payment-reference field has unconfirmed business meaning and mixes invoice-like references with a synthetic card test value. A format match does not prove real payment credentials. Use Confidential as a precautionary recommendation until the field&#x27;s permitted contents are confirmed; this is an explicit uncertainty, not a fabricated definitive finding.</p><ul><li>Does payment_reference permit real card or account credentials, or only non-sensitive invoice identifiers?</li></ul></section>"
+        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Teaching example</strong></p><h3>Example dataset classification: Confidential (precautionary)</h3><p>Transaction IDs, dates and amounts are Restricted. The meaning of payment_reference is unresolved. Handle the table as Confidential until its owner confirms whether it can contain payment credentials or only invoice IDs.</p><ul><li>Does payment_reference permit real card or account credentials, or only non-sensitive invoice identifiers?</li></ul></section>"
       },
-      "source_sha256": "a83f76f94f4c468d8013a169fc33fed31ae4bf17aba89b9030acb43f6197bb9f",
+      "source_sha256": "bbb414684a53c47921a6304642a231579673372d52eb30aae23154faa8416cd1",
       "assessment": {
         "assessment_mode": "illustrative_demo",
         "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
+        "ai_status": "authored_example",
         "ai_sample_status": "synthetic_examples",
         "classification": null,
         "suggested_classification": "Confidential",
@@ -3172,9 +2677,9 @@
           "profile_subject": "synthetic_demo",
           "column_only": false
         },
-        "dataset_rationale": "The known fields describe internal transactions. The payment-reference field has unconfirmed business meaning and mixes invoice-like references with a synthetic card test value. A format match does not prove real payment credentials. Use Confidential as a precautionary recommendation until the field's permitted contents are confirmed; this is an explicit uncertainty, not a fabricated definitive finding.",
+        "dataset_rationale": "Transaction IDs, dates and amounts are Restricted. The meaning of payment_reference is unresolved. Handle the table as Confidential until its owner confirms whether it can contain payment credentials or only invoice IDs.",
         "suggestion_reasons": [
-          "The known fields describe internal transactions. The payment-reference field has unconfirmed business meaning and mixes invoice-like references with a synthetic card test value. A format match does not prove real payment credentials. Use Confidential as a precautionary recommendation until the field's permitted contents are confirmed; this is an explicit uncertainty, not a fabricated definitive finding."
+          "Transaction IDs, dates and amounts are Restricted. The meaning of payment_reference is unresolved. Handle the table as Confidential until its owner confirms whether it can contain payment credentials or only invoice IDs."
         ],
         "columns": [
           {
@@ -3186,7 +2691,7 @@
             "category": "internal_financial_record",
             "rationale": "Internal transaction reference; no personal identity is established by this field alone.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "processed_date",
@@ -3197,7 +2702,7 @@
             "category": "internal_financial_record",
             "rationale": "Internal processing date; it adds transaction context but does not itself establish sensitive identity.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "amount",
@@ -3208,7 +2713,7 @@
             "category": "internal_financial_record",
             "rationale": "Internal transaction amount; no individual remuneration or personal account is established.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           },
           {
             "column_name": "payment_reference",
@@ -3219,7 +2724,7 @@
             "category": null,
             "rationale": "Precautionary Confidential handling: confirm whether this field may contain real payment credentials. A synthetic card test pattern is not proof.",
             "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
+            "assessment_method": "authored_teaching_example"
           }
         ],
         "dataset_findings": [],
@@ -3227,764 +2732,6 @@
         "unresolved_questions": [
           "Does payment_reference permit real card or account credentials, or only non-sensitive invoice identifiers?"
         ],
-        "governance_approval": false
-      }
-    },
-    "wellbeing-survey": {
-      "preview": {
-        "profile": {
-          "profile": [
-            {
-              "column_name": "response_id",
-              "data_type": "string",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 3,
-              "distinct_percent": 100.0,
-              "mean_value": null,
-              "stddev_value": null,
-              "min_value": "RESP001",
-              "percentile_25_value": null,
-              "median_value": null,
-              "percentile_75_value": null,
-              "max_value": "RESP003"
-            },
-            {
-              "column_name": "department",
-              "data_type": "string",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 2,
-              "distinct_percent": 66.667,
-              "mean_value": null,
-              "stddev_value": null,
-              "min_value": "Finance",
-              "percentile_25_value": null,
-              "median_value": null,
-              "percentile_75_value": null,
-              "max_value": "Operations"
-            },
-            {
-              "column_name": "age_band",
-              "data_type": "string",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 2,
-              "distinct_percent": 66.667,
-              "mean_value": null,
-              "stddev_value": null,
-              "min_value": "30–39",
-              "percentile_25_value": null,
-              "median_value": null,
-              "percentile_75_value": null,
-              "max_value": "40–49"
-            },
-            {
-              "column_name": "health_notes",
-              "data_type": "string",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 3,
-              "distinct_percent": 100.0,
-              "mean_value": null,
-              "stddev_value": null,
-              "min_value": "Reports recurring back pain",
-              "percentile_25_value": null,
-              "median_value": null,
-              "percentile_75_value": null,
-              "max_value": "Requests wellbeing follow-up"
-            }
-          ],
-          "profile_scope": "full_table"
-        },
-        "columns": [
-          {
-            "column_name": "response_id",
-            "data_type": "string",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 3
-          },
-          {
-            "column_name": "department",
-            "data_type": "string",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 2
-          },
-          {
-            "column_name": "age_band",
-            "data_type": "string",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 2
-          },
-          {
-            "column_name": "health_notes",
-            "data_type": "string",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 3
-          }
-        ],
-        "definitions": {},
-        "exampleRows": [
-          [
-            "RESP001",
-            "Operations",
-            "30–39",
-            "Requests ergonomic support"
-          ],
-          [
-            "RESP002",
-            "Finance",
-            "40–49",
-            "Reports recurring back pain"
-          ],
-          [
-            "RESP003",
-            "Operations",
-            "30–39",
-            "Requests wellbeing follow-up"
-          ]
-        ],
-        "columnOnly": false
-      },
-      "rendered": {
-        "assessment_mode": "illustrative_demo",
-        "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
-        "ai_sample_status": "synthetic_examples",
-        "classification": "Confidential",
-        "suggested_classification": "Confidential",
-        "minimum_handling_classification": "Confidential",
-        "approved_classification": null,
-        "human_review_required": true,
-        "scope": {
-          "kind": "full_table",
-          "profile_subject": "synthetic_demo",
-          "column_only": false
-        },
-        "dataset_rationale": "The descriptions establish individual health-related responses. Department and age band create plausible linkage opportunities, while population group sizes and reidentification risk remain unverified. Removing names does not establish anonymity. Confidential protects the health records without claiming that the small synthetic sample proves real-world identifiability.",
-        "suggestion_reasons": [
-          "The descriptions establish individual health-related responses. Department and age band create plausible linkage opportunities, while population group sizes and reidentification risk remain unverified. Removing names does not establish anonymity. Confidential protects the health records without claiming that the small synthetic sample proves real-world identifiability."
-        ],
-        "columns": [
-          {
-            "column_name": "response_id",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "institutional_identifier",
-            "rationale": "Response identifier may enable linkage; its existence does not establish anonymity.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "department",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "quasi_identifier",
-            "rationale": "Department is an indirect identifier that may narrow a respondent's identity in combination.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "age_band",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "quasi_identifier",
-            "rationale": "Age range is an indirect identifier; no safe population group size has been verified.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "health_notes",
-            "classification": "Confidential",
-            "suggested_classification": "Confidential",
-            "minimum_handling_classification": "Confidential",
-            "approved_classification": null,
-            "category": "health_record",
-            "rationale": "Explicitly an individual health-related response, even though direct names are absent.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          }
-        ],
-        "dataset_findings": [],
-        "limitations": [],
-        "unresolved_questions": [
-          "For any real release, confirm population group sizes, access to linkage information and intended audience."
-        ],
-        "governance_approval": false,
-        "profile_presentation": {
-          "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
-          "headers": [
-            "Column",
-            "Classification",
-            "Reason",
-            "Type",
-            "Rows",
-            "Non-null",
-            "Nulls",
-            "Null %",
-            "Distinct",
-            "Distinct % (all rows)",
-            "Mean",
-            "Std. deviation",
-            "Minimum",
-            "25th percentile",
-            "Median",
-            "75th percentile",
-            "Maximum"
-          ],
-          "rows": [
-            [
-              "response_id",
-              "Restricted",
-              "Response identifier may enable linkage; its existence does not establish anonymity.",
-              "string",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "3",
-              "100.00%",
-              "—",
-              "—",
-              "RESP001",
-              "—",
-              "—",
-              "—",
-              "RESP003"
-            ],
-            [
-              "department",
-              "Restricted",
-              "Department is an indirect identifier that may narrow a respondent's identity in combination.",
-              "string",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "2",
-              "66.67%",
-              "—",
-              "—",
-              "Finance",
-              "—",
-              "—",
-              "—",
-              "Operations"
-            ],
-            [
-              "age_band",
-              "Restricted",
-              "Age range is an indirect identifier; no safe population group size has been verified.",
-              "string",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "2",
-              "66.67%",
-              "—",
-              "—",
-              "30–39",
-              "—",
-              "—",
-              "—",
-              "40–49"
-            ],
-            [
-              "health_notes",
-              "Confidential",
-              "Explicitly an individual health-related response, even though direct names are absent.",
-              "string",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "3",
-              "100.00%",
-              "—",
-              "—",
-              "Reports recurring back pain",
-              "—",
-              "—",
-              "—",
-              "Requests wellbeing follow-up"
-            ]
-          ],
-          "column_names": [
-            "response_id",
-            "department",
-            "age_band",
-            "health_notes"
-          ]
-        },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Confidential</h3><p>The descriptions establish individual health-related responses. Department and age band create plausible linkage opportunities, while population group sizes and reidentification risk remain unverified. Removing names does not establish anonymity. Confidential protects the health records without claiming that the small synthetic sample proves real-world identifiability.</p><ul><li>For any real release, confirm population group sizes, access to linkage information and intended audience.</li></ul></section>"
-      },
-      "source_sha256": "da7d27b9fe9ce8e8155643ef2a836b47529c5bf54b4e1d9a9030922c234e62e1",
-      "assessment": {
-        "assessment_mode": "illustrative_demo",
-        "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
-        "ai_sample_status": "synthetic_examples",
-        "classification": "Confidential",
-        "suggested_classification": "Confidential",
-        "minimum_handling_classification": "Confidential",
-        "approved_classification": null,
-        "human_review_required": true,
-        "scope": {
-          "kind": "full_table",
-          "profile_subject": "synthetic_demo",
-          "column_only": false
-        },
-        "dataset_rationale": "The descriptions establish individual health-related responses. Department and age band create plausible linkage opportunities, while population group sizes and reidentification risk remain unverified. Removing names does not establish anonymity. Confidential protects the health records without claiming that the small synthetic sample proves real-world identifiability.",
-        "suggestion_reasons": [
-          "The descriptions establish individual health-related responses. Department and age band create plausible linkage opportunities, while population group sizes and reidentification risk remain unverified. Removing names does not establish anonymity. Confidential protects the health records without claiming that the small synthetic sample proves real-world identifiability."
-        ],
-        "columns": [
-          {
-            "column_name": "response_id",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "institutional_identifier",
-            "rationale": "Response identifier may enable linkage; its existence does not establish anonymity.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "department",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "quasi_identifier",
-            "rationale": "Department is an indirect identifier that may narrow a respondent's identity in combination.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "age_band",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "quasi_identifier",
-            "rationale": "Age range is an indirect identifier; no safe population group size has been verified.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "health_notes",
-            "classification": "Confidential",
-            "suggested_classification": "Confidential",
-            "minimum_handling_classification": "Confidential",
-            "approved_classification": null,
-            "category": "health_record",
-            "rationale": "Explicitly an individual health-related response, even though direct names are absent.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          }
-        ],
-        "dataset_findings": [],
-        "limitations": [],
-        "unresolved_questions": [
-          "For any real release, confirm population group sizes, access to linkage information and intended audience."
-        ],
-        "governance_approval": false
-      }
-    },
-    "warehouse-inventory": {
-      "preview": {
-        "profile": {
-          "profile": [
-            {
-              "column_name": "sku",
-              "data_type": "string",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 3,
-              "distinct_percent": 100.0,
-              "mean_value": null,
-              "stddev_value": null,
-              "min_value": "SKU001",
-              "percentile_25_value": null,
-              "median_value": null,
-              "percentile_75_value": null,
-              "max_value": "SKU003"
-            },
-            {
-              "column_name": "warehouse",
-              "data_type": "string",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 2,
-              "distinct_percent": 66.667,
-              "mean_value": null,
-              "stddev_value": null,
-              "min_value": "North",
-              "percentile_25_value": null,
-              "median_value": null,
-              "percentile_75_value": null,
-              "max_value": "South"
-            },
-            {
-              "column_name": "quantity_on_hand",
-              "data_type": "bigint",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 3,
-              "distinct_percent": 100.0,
-              "mean_value": 58.333333333333336,
-              "stddev_value": 56.19905100029122,
-              "min_value": "10",
-              "percentile_25_value": 27.5,
-              "median_value": 45.0,
-              "percentile_75_value": 82.5,
-              "max_value": "120"
-            },
-            {
-              "column_name": "reorder_point",
-              "data_type": "bigint",
-              "row_count": 3,
-              "non_null_count": 3,
-              "null_count": 0,
-              "null_percent": 0.0,
-              "distinct_count": 3,
-              "distinct_percent": 100.0,
-              "mean_value": 25,
-              "stddev_value": 5.0,
-              "min_value": "20",
-              "percentile_25_value": 22.5,
-              "median_value": 25.0,
-              "percentile_75_value": 27.5,
-              "max_value": "30"
-            }
-          ],
-          "profile_scope": "full_table"
-        },
-        "columns": [
-          {
-            "column_name": "sku",
-            "data_type": "string",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 3
-          },
-          {
-            "column_name": "warehouse",
-            "data_type": "string",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 2
-          },
-          {
-            "column_name": "quantity_on_hand",
-            "data_type": "bigint",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 3
-          },
-          {
-            "column_name": "reorder_point",
-            "data_type": "bigint",
-            "row_count": 3,
-            "null_count": 0,
-            "distinct_count": 3
-          }
-        ],
-        "definitions": {},
-        "exampleRows": [
-          [
-            "SKU001",
-            "North",
-            "120",
-            "30"
-          ],
-          [
-            "SKU002",
-            "South",
-            "45",
-            "20"
-          ],
-          [
-            "SKU003",
-            "North",
-            "10",
-            "25"
-          ]
-        ],
-        "columnOnly": false
-      },
-      "rendered": {
-        "assessment_mode": "illustrative_demo",
-        "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
-        "ai_sample_status": "synthetic_examples",
-        "classification": "Restricted",
-        "suggested_classification": "Restricted",
-        "minimum_handling_classification": "Restricted",
-        "approved_classification": null,
-        "human_review_required": true,
-        "scope": {
-          "kind": "full_table",
-          "profile_subject": "synthetic_demo",
-          "column_only": false
-        },
-        "dataset_rationale": "Stock quantities, storage-site references and reorder thresholds describe internal operational planning with no personal records. Restricted is appropriate for the stated internal audience. No supplied fact establishes a stronger security or confidentiality obligation, and absence of personal data does not authorize public release.",
-        "suggestion_reasons": [
-          "Stock quantities, storage-site references and reorder thresholds describe internal operational planning with no personal records. Restricted is appropriate for the stated internal audience. No supplied fact establishes a stronger security or confidentiality obligation, and absence of personal data does not authorize public release."
-        ],
-        "columns": [
-          {
-            "column_name": "sku",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "internal_programme_information",
-            "rationale": "Internal product reference within an operational stock record.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "warehouse",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "internal_programme_information",
-            "rationale": "Internal storage-site reference; no security-sensitive site detail is established.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "quantity_on_hand",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "internal_programme_information",
-            "rationale": "Internal stock position can reveal operational capacity and availability.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "reorder_point",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "internal_programme_information",
-            "rationale": "Internal replenishment setting reveals operational planning, rather than personal data.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          }
-        ],
-        "dataset_findings": [],
-        "limitations": [],
-        "unresolved_questions": [],
-        "governance_approval": false,
-        "profile_presentation": {
-          "title": "Statistical profile · Complete CSV input · Browser calculation (not persisted)",
-          "headers": [
-            "Column",
-            "Classification",
-            "Reason",
-            "Type",
-            "Rows",
-            "Non-null",
-            "Nulls",
-            "Null %",
-            "Distinct",
-            "Distinct % (all rows)",
-            "Mean",
-            "Std. deviation",
-            "Minimum",
-            "25th percentile",
-            "Median",
-            "75th percentile",
-            "Maximum"
-          ],
-          "rows": [
-            [
-              "sku",
-              "Restricted",
-              "Internal product reference within an operational stock record.",
-              "string",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "3",
-              "100.00%",
-              "—",
-              "—",
-              "SKU001",
-              "—",
-              "—",
-              "—",
-              "SKU003"
-            ],
-            [
-              "warehouse",
-              "Restricted",
-              "Internal storage-site reference; no security-sensitive site detail is established.",
-              "string",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "2",
-              "66.67%",
-              "—",
-              "—",
-              "North",
-              "—",
-              "—",
-              "—",
-              "South"
-            ],
-            [
-              "quantity_on_hand",
-              "Restricted",
-              "Internal stock position can reveal operational capacity and availability.",
-              "bigint",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "3",
-              "100.00%",
-              "58.33",
-              "56.2",
-              "10",
-              "27.5",
-              "45",
-              "82.5",
-              "120"
-            ],
-            [
-              "reorder_point",
-              "Restricted",
-              "Internal replenishment setting reveals operational planning, rather than personal data.",
-              "bigint",
-              "3",
-              "3",
-              "0",
-              "0.00%",
-              "3",
-              "100.00%",
-              "25",
-              "5",
-              "20",
-              "22.5",
-              "25",
-              "27.5",
-              "30"
-            ]
-          ],
-          "column_names": [
-            "sku",
-            "warehouse",
-            "quantity_on_hand",
-            "reorder_point"
-          ]
-        },
-        "sensitivity_presentation_html": "<section class=\"sensitivity-calculator__upload-ready\" aria-label=\"Saved demo assessment\"><p><strong>Saved example assessment</strong></p><h3>Example dataset classification: Restricted</h3><p>Stock quantities, storage-site references and reorder thresholds describe internal operational planning with no personal records. Restricted is appropriate for the stated internal audience. No supplied fact establishes a stronger security or confidentiality obligation, and absence of personal data does not authorize public release.</p></section>"
-      },
-      "source_sha256": "eacc98fa688d1106c73b9790359a9265aad4ec05a53e51d51bce2d36bad20a80",
-      "assessment": {
-        "assessment_mode": "illustrative_demo",
-        "assessment_status": "saved_demo",
-        "ai_status": "prepared_demo",
-        "ai_sample_status": "synthetic_examples",
-        "classification": "Restricted",
-        "suggested_classification": "Restricted",
-        "minimum_handling_classification": "Restricted",
-        "approved_classification": null,
-        "human_review_required": true,
-        "scope": {
-          "kind": "full_table",
-          "profile_subject": "synthetic_demo",
-          "column_only": false
-        },
-        "dataset_rationale": "Stock quantities, storage-site references and reorder thresholds describe internal operational planning with no personal records. Restricted is appropriate for the stated internal audience. No supplied fact establishes a stronger security or confidentiality obligation, and absence of personal data does not authorize public release.",
-        "suggestion_reasons": [
-          "Stock quantities, storage-site references and reorder thresholds describe internal operational planning with no personal records. Restricted is appropriate for the stated internal audience. No supplied fact establishes a stronger security or confidentiality obligation, and absence of personal data does not authorize public release."
-        ],
-        "columns": [
-          {
-            "column_name": "sku",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "internal_programme_information",
-            "rationale": "Internal product reference within an operational stock record.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "warehouse",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "internal_programme_information",
-            "rationale": "Internal storage-site reference; no security-sensitive site detail is established.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "quantity_on_hand",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "internal_programme_information",
-            "rationale": "Internal stock position can reveal operational capacity and availability.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          },
-          {
-            "column_name": "reorder_point",
-            "classification": "Restricted",
-            "suggested_classification": "Restricted",
-            "minimum_handling_classification": "Restricted",
-            "approved_classification": null,
-            "category": "internal_programme_information",
-            "rationale": "Internal replenishment setting reveals operational planning, rather than personal data.",
-            "human_review_required": true,
-            "assessment_method": "saved_illustrative_ai_review"
-          }
-        ],
-        "dataset_findings": [],
-        "limitations": [],
-        "unresolved_questions": [],
         "governance_approval": false
       }
     }
