@@ -31,7 +31,7 @@
 | [`read_lakehouse_table`](functions/read_lakehouse_table.md) | Read a configured Lakehouse Delta table as a lazy Spark DataFrame. |
 | [`read_warehouse_query`](functions/read_warehouse_query.md) | Execute a read-only Warehouse SQL query and return the query result. |
 | [`read_warehouse_table`](functions/read_warehouse_table.md) | Read every row and every column from a Microsoft Fabric Warehouse table. |
-| [`setup_metadata_tables`](functions/setup_metadata_tables.md) | Create, validate and safely evolve the 14 canonical metadata tables. |
+| [`setup_metadata_tables`](functions/setup_metadata_tables.md) | Create, validate and safely evolve the canonical metadata tables. |
 | [`setup_notebook`](functions/setup_notebook.md) | Validate notebook startup configuration and resolve required Fabric targets. |
 | [`setup_pipeline`](functions/setup_pipeline.md) | Start a pipeline using the current Fabric notebook identity and one execution mode. |
 | [`widget_data_agreement`](functions/widget_data_agreement.md) | Render a wide, single-flow data-agreement editor. |
@@ -42,7 +42,7 @@
 </details>
 
 <details class="fabricops-release-inventory" markdown>
-<summary>13 Live metadata tables</summary>
+<summary>Live metadata inventory</summary>
 
 | Metadata table | Purpose |
 | --- | --- |
