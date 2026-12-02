@@ -11,9 +11,13 @@ Classify data by **meaning and disclosure risk**, not just column names.
 Governance can add more classification levels.
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
+  <details class="sensitivity-calculator__examples">
+    <summary>Compare classification patterns</summary>
+    <div class="sensitivity-calculator__policy-scroll" data-dataset-lessons></div>
+  </details>
   <section class="sensitivity-calculator__try" aria-labelledby="sensitivity-try-title">
   <h2 id="sensitivity-try-title">Try an assessment</h2>
-  <p>Choose a classification pattern to see why the columns and table receive their labels. Or upload a CSV and copy its profile for assessment in your AI assistant.</p>
+  <p>Use “View example” in the comparison above to explore column and table classifications, or upload a CSV below. Review the profile, then copy the prompt for assessment in your AI assistant.</p>
   <form>
     <div class="sensitivity-calculator__source-options">
       <div class="sensitivity-calculator__source">
@@ -21,17 +25,6 @@ Governance can add more classification levels.
         <div>
           <input id="sensitivity-dataset-file" type="file" accept=".csv,text/csv" aria-describedby="sensitivity-file-help" data-dataset-file>
           <small id="sensitivity-file-help">UTF-8 CSV with headers, up to 2 MB and 500 columns.</small>
-        </div>
-      </div>
-      <div class="sensitivity-calculator__source">
-        <label for="sensitivity-dataset-select">Or choose a classification pattern</label>
-        <div>
-          <div class="sensitivity-calculator__dataset-picker">
-            <select id="sensitivity-dataset-select" data-dataset-select aria-describedby="sensitivity-dataset-select-help" disabled>
-              <option value="">Loading datasets…</option>
-            </select>
-          </div>
-          <small id="sensitivity-dataset-select-help">Each example illustrates a different relationship between column and table classifications.</small>
         </div>
       </div>
     </div>
@@ -47,8 +40,8 @@ Governance can add more classification levels.
           <p class="sensitivity-calculator__preview-note">Up to 10 rows are shown. The statistical profile covers the complete CSV.</p>
           <div class="sensitivity-calculator__sample-table" data-sample-rows></div>
         </section>
-        <div data-handling-summary hidden></div>
         <div data-results hidden></div>
+        <div data-handling-summary hidden></div>
       </div>
       <aside class="sensitivity-calculator__ai" data-ai-prompt>
         <div><strong>Assess with your AI assistant</strong><p>Copy the FabricOps assessment skill with this dataset's metadata and findings. Paste the prompt pack into GPT, ChatGPT, Copilot or another approved assistant.</p></div>
@@ -59,10 +52,6 @@ Governance can add more classification levels.
     </section>
   </form>
   </section>
-  <details class="sensitivity-calculator__examples">
-    <summary>Compare classification patterns</summary>
-    <div class="sensitivity-calculator__policy-scroll" data-dataset-lessons></div>
-  </details>
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
 
