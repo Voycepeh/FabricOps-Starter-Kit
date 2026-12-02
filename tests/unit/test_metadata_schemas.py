@@ -447,6 +447,9 @@ def test_migration_declarations_start_at_frozen_050():
     for table, columns in RETIRED_METADATA_COLUMNS.items():
         if not columns:  # New tables have no release-to-release retirement declarations.
             continue
+        if table == "METADATA_SENSITIVITY_FEEDBACK":
+            assert columns == {"domain": "review_json"}  # Explicit removal of the unreleased domain field.
+            continue
         assert set(columns) <= set(metadata_schema_050(table).fieldNames())
     for table, aliases in PHYSICAL_WORKSPACE_COLUMNS.items():
         assert set(aliases) <= set(metadata_schema_050(table).fieldNames())

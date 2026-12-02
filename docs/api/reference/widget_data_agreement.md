@@ -105,7 +105,7 @@ appends one complete agreement row only after final validation.
 
 `fabricops_kit/widgets/widget_data_agreement.py:49`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_agreement.py#L49-L468">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_agreement.py#L49-L466">View on GitHub</a>
 </div>
 
 
@@ -121,7 +121,7 @@ appends one complete agreement row only after final validation.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 100 |
+| Live-critical dependencies | 135 |
 
 ### Release history
 
@@ -133,6 +133,14 @@ appends one complete agreement row only after final validation.
 ### Live-critical dependencies
 
 <ul class="reference-compact-list">
+<li><code>fabricops_kit.activated_pipeline.shared.activation_operations</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.manifest_digest</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.metadata_path</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.mutate_metadata</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.normalized_destination</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.replace_metadata_transaction</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.validate_activations</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.validate_registry</code></li>
 <li><code>fabricops_kit.config.audit._audit_timestamp_value</code></li>
 <li><code>fabricops_kit.config.audit._context_get</code></li>
 <li><code>fabricops_kit.config.audit._require_audit_values</code></li>
@@ -153,6 +161,7 @@ appends one complete agreement row only after final validation.
 <li><code>fabricops_kit.config.metadata_schemas.metadata_table_physical_schema</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.metadata_table_schema_registry</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.migrate_asset_references</code></li>
+<li><code>fabricops_kit.config.metadata_schemas.operation_physical_binding</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.parse_metadata_json</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.validate_metadata_value</code></li>
 <li><code>fabricops_kit.config.shared._current_governance_settings</code></li>
@@ -173,6 +182,26 @@ appends one complete agreement row only after final validation.
 <li><code>fabricops_kit.config.shared.resolve_runtime_context</code></li>
 <li><code>fabricops_kit.config.shared.resolve_sensitivity_policy</code></li>
 <li><code>fabricops_kit.config.shared.sensitivity_policy_settings</code></li>
+<li><code>fabricops_kit.data_contract.shared._latest</code></li>
+<li><code>fabricops_kit.data_contract.shared.active_registered_stewards</code></li>
+<li><code>fabricops_kit.data_contract.shared.commit_stewardship_record</code></li>
+<li><code>fabricops_kit.data_contract.shared.current_catalogue_observations</code></li>
+<li><code>fabricops_kit.data_contract.shared.file_source_identity</code></li>
+<li><code>fabricops_kit.data_contract.shared.publish_stewardship_change</code></li>
+<li><code>fabricops_kit.data_contract.shared.require_stewardship_permission</code></li>
+<li><code>fabricops_kit.data_contract.shared.resolve_dataset_steward</code></li>
+<li><code>fabricops_kit.data_contract.shared.row_dicts</code></li>
+<li><code>fabricops_kit.data_contract.shared.save_steward_team</code></li>
+<li><code>fabricops_kit.data_contract.shared.steward_table_name</code></li>
+<li><code>fabricops_kit.data_contract.shared.steward_team_principals</code></li>
+<li><code>fabricops_kit.data_contract.shared.steward_team_roster</code></li>
+<li><code>fabricops_kit.data_contract.shared.stewardship_actor</code></li>
+<li><code>fabricops_kit.data_contract.shared.stewardship_asset_key</code></li>
+<li><code>fabricops_kit.data_contract.shared.stewardship_lineage</code></li>
+<li><code>fabricops_kit.data_contract.shared.stewardship_registry</code></li>
+<li><code>fabricops_kit.data_contract.shared.sync_dataset_steward_link</code></li>
+<li><code>fabricops_kit.data_contract.shared.validate_contract_source</code></li>
+<li><code>fabricops_kit.data_contract.shared.validate_ownership_decision</code></li>
 <li><code>fabricops_kit.io.shared._join_lakehouse_area_path</code></li>
 <li><code>fabricops_kit.io.shared._normalize_schema_name</code></li>
 <li><code>fabricops_kit.io.shared._normalize_table_name</code></li>
@@ -187,7 +216,13 @@ appends one complete agreement row only after final validation.
 <li><code>fabricops_kit.io.shared.retry_delta_metadata</code></li>
 <li><code>fabricops_kit.io.shared.validate_metadata_primary_key</code></li>
 <li><code>fabricops_kit.io.shared.write_delta_path</code></li>
-<li><code>fabricops_kit.io.shared.write_metadata_frame</code></li>
+<li><code>fabricops_kit.pipeline.shared.canonical_pipeline_json</code></li>
+<li><code>fabricops_kit.pipeline.shared.file_binding_source</code></li>
+<li><code>fabricops_kit.pipeline.shared.participant_id</code></li>
+<li><code>fabricops_kit.pipeline.shared.pipeline_record_content</code></li>
+<li><code>fabricops_kit.pipeline.shared.validate_pipeline_id</code></li>
+<li><code>fabricops_kit.pipeline.shared.validated_pipeline_processing</code></li>
+<li><code>fabricops_kit.pipeline.shared.validated_processing</code></li>
 <li><code>fabricops_kit.widgets.shared._audit_date</code></li>
 <li><code>fabricops_kit.widgets.shared._coerce_row_dicts</code></li>
 <li><code>fabricops_kit.widgets.shared._html_escape</code></li>

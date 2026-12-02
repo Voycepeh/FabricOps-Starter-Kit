@@ -21,8 +21,11 @@ def metadata(monkeypatch):
     state = {"actor": "governor", "lineage": [], "tables": {
         "METADATA_DATA_OWNERSHIP": [{**asset, "steward_id": initial["assignments"][shared.stewardship_asset_key(asset)]["steward_id"],
             "ownership_json": json.dumps(initial["assignments"][shared.stewardship_asset_key(asset)])} for asset in (A, B)],
+        "METADATA_DATA_STEWARD": [{"steward_id": key, "steward_name": team["name"], "is_active": True,
+            "team_json": json.dumps({name: value for name, value in team.items() if name != "name"})}
+            for key, team in initial["teams"].items()],
         "METADATA_DATA_AGREEMENT": [], "METADATA_DATA_CATALOGUE": [A, B, C]}}
-    state["settings"] = {key: value for key, value in initial.items() if key not in {"assignments", "agreements"}}
+    state["settings"] = {key: value for key, value in initial.items() if key not in {"assignments", "agreements", "teams", "memberships"}}
     monkeypatch.setattr(shared, "read_governance_settings", lambda *a, **k: {"revision": 1, "settings": state["settings"]})
     monkeypatch.setattr(shared, "resolve_fabric_context", lambda **_: ({}, "physical", {}))
     monkeypatch.setattr(shared, "read_lakehouse_table", lambda table, **_: deepcopy(state["tables"][table]))
@@ -62,14 +65,14 @@ def test_standard_same_steward_pipeline_needs_no_agreement(metadata):
     assert resolve(B)["status"] == "resolved"
     assert metadata["tables"]["METADATA_DATA_AGREEMENT"] == []
     with pytest.raises(ValueError, match="without an Agreement"):
-        change(metadata, "propose_agreement", asset=B, domain="HR", rationale="Same owner", responsibilities="No change")
+        change(metadata, "propose_agreement", asset=B, steward_id="hr", rationale="Same owner", responsibilities="No change")
 
 
 def test_source_steward_transfer_requires_both_parties_and_retains_versions(metadata):
     """A root ownership transfer cannot bypass consent via direct assignment."""
     with pytest.raises(ValueError, match="Data Agreement"):
-        change(metadata, "assign", asset=A, domain="IT", rationale="Transfer service")
-    result = change(metadata, "propose_agreement", asset=A, domain="IT", rationale="Transfer service", responsibilities="HR restrictions continue")
+        change(metadata, "assign", asset=A, steward_id="it", rationale="Transfer service")
+    result = change(metadata, "propose_agreement", asset=A, steward_id="it", rationale="Transfer service", responsibilities="HR restrictions continue")
     identity = result["agreement_id"]
     assert resolve(A)["steward_id"] == "hr"
     approve_all(metadata, identity, (("alice", "hr"),))
@@ -87,7 +90,7 @@ def test_multi_steward_conflict_resolves_to_it_then_inherits_downstream(metadata
     downstream = {**C, "table_id": "report"}
     metadata["lineage"] = [dependency(A), dependency(B), dependency(C, downstream)]
     assert resolve(C)["status"] == "conflict"
-    result = change(metadata, "propose_agreement", asset=C, domain="IT", rationale="IT runs reporting", responsibilities="Respect HR and Finance source restrictions")
+    result = change(metadata, "propose_agreement", asset=C, steward_id="it", rationale="IT runs reporting", responsibilities="Respect HR and Finance source restrictions")
     approve_all(metadata, result["agreement_id"])
     assert resolve(C)["status"] == "resolved" and resolve(C)["steward_id"] == "it"
     assert resolve(downstream)["status"] == "resolved" and resolve(downstream)["steward_id"] == "it"
@@ -98,8 +101,8 @@ def test_multi_steward_conflict_resolves_to_it_then_inherits_downstream(metadata
 
 def test_competing_transfer_cannot_approve_against_previous_owner(metadata):
     """Target ownership is bound even when a source dataset has no lineage."""
-    first = change(metadata, "propose_agreement", asset=A, domain="IT", rationale="IT service", responsibilities="HR restrictions")
-    other = change(metadata, "propose_agreement", asset=A, domain="Finance", rationale="Finance service", responsibilities="HR restrictions")
+    first = change(metadata, "propose_agreement", asset=A, steward_id="it", rationale="IT service", responsibilities="HR restrictions")
+    other = change(metadata, "propose_agreement", asset=A, steward_id="finance", rationale="Finance service", responsibilities="HR restrictions")
     approve_all(metadata, first["agreement_id"], (("alice", "hr"), ("carol", "it")))
     metadata["actor"] = "bob"
     with pytest.raises(ValueError, match="dataset steward changed"):
@@ -108,8 +111,8 @@ def test_competing_transfer_cannot_approve_against_previous_owner(metadata):
 
 def test_record_mutation_rechecks_competing_approval_from_pinned_rows(metadata, monkeypatch):
     """A retried Agreement append sees another decision that committed meanwhile."""
-    first = change(metadata, "propose_agreement", asset=A, domain="IT", rationale="IT service", responsibilities="HR restrictions")
-    change(metadata, "propose_agreement", asset=A, domain="Finance", rationale="Finance service", responsibilities="HR restrictions")
+    first = change(metadata, "propose_agreement", asset=A, steward_id="it", rationale="IT service", responsibilities="HR restrictions")
+    change(metadata, "propose_agreement", asset=A, steward_id="finance", rationale="Finance service", responsibilities="HR restrictions")
     other_row = deepcopy(metadata["tables"]["METADATA_DATA_AGREEMENT"][-1])
     approve_all(metadata, first["agreement_id"], (("alice", "hr"), ("carol", "it")))
     # Bypass the outer validation to exercise the conditional commit's retry boundary.
@@ -120,7 +123,7 @@ def test_record_mutation_rechecks_competing_approval_from_pinned_rows(metadata, 
 
 def test_first_source_link_is_separate_from_settings_and_agreements(metadata):
     """Register a previously unowned source through one small ownership record."""
-    change(metadata, "assign", asset=C, domain="IT", rationale="IT operates this source")
+    change(metadata, "assign", asset=C, steward_id="it", rationale="IT operates this source")
     assert resolve(C)["steward_id"] == "it"
     assert len(metadata["tables"]["METADATA_DATA_OWNERSHIP"]) == 3
     assert metadata["tables"]["METADATA_DATA_AGREEMENT"] == []
@@ -150,21 +153,29 @@ def test_native_agreement_controls_capture_three_separate_approvals(metadata, mo
     monkeypatch.setattr(ui.config_shared, "resolve_fabric_context", lambda **_: ({}, "physical", {}))
     monkeypatch.setattr(ui, "list_data_stewards", lambda *a, **k: [
         {"steward_id": party, "steward_name": party.upper()} for party in ("hr", "finance", "it")])
+    monkeypatch.setattr(ui, "read_lakehouse_table", lambda table, **kw: deepcopy(metadata["tables"][table]))
     metadata["lineage"] = [dependency(A), dependency(B)]
     editor = ui.stewardship_editor(widgets, context={"config": {}}, spark=Mock(), mode="agreements")
-    editor["domain"].value = "IT"
-    editor["asset_workspace_id"].value = C["asset_workspace_id"]
-    editor["table_id"].value = C["table_id"]
-    editor["rationale"].value = "IT operates reporting"
-    editor["responsibilities"].value = "HR and Finance retain source restrictions"
+    assert "steward" in editor, editor["status"].value
+    def walk(widget):
+        yield widget
+        for child in getattr(widget, "children", ()):
+            yield from walk(child)
+    models = list(walk(editor["container"]))
+    agreements = next(item for item in models if isinstance(item, widgets.Dropdown) and item.description == "Agreement")
+    confirmed = next(item for item in models if isinstance(item, widgets.Checkbox) and item.description == "I agree to this ownership decision")
+    editor["steward"].value = "it"
+    editor["controls"]["dataset"].value = shared.stewardship_asset_key(C)
+    editor["controls"]["rationale"].value = "IT operates reporting"
+    editor["controls"]["responsibilities"].value = "HR and Finance retain source restrictions"
     editor["controls"]["propose"].click()
     assert len(metadata["tables"]["METADATA_DATA_AGREEMENT"]) == 1
     identity = metadata["tables"]["METADATA_DATA_AGREEMENT"][0]["agreement_id"]
     for actor, steward in (("alice", "hr"), ("bob", "finance"), ("carol", "it")):
         metadata["actor"] = actor
-        editor["agreements"].value = identity
-        editor["approval_steward"].value = steward
-        editor["agreement_confirm"].value = True
+        agreements.value = identity
+        editor["controls"]["approval_steward"].value = steward
+        confirmed.value = True
         editor["controls"]["approve"].click()
     assert resolve(C)["status"] == "resolved" and resolve(C)["steward_id"] == "it"
 
@@ -174,7 +185,7 @@ def test_file_dataset_links_inherit_the_same_way_as_tables(metadata):
     source = {**A, "asset_type": "FILE", "table_id": "file:staff"}
     target = {**C, "asset_type": "FILE", "table_id": "file:report"}
     metadata["tables"]["METADATA_DATA_CATALOGUE"].extend([source, target])
-    change(metadata, "assign", asset=source, domain="HR", rationale="HR owns this extract")
+    change(metadata, "assign", asset=source, steward_id="hr", rationale="HR owns this extract")
     metadata["lineage"] = [dependency(source, target)]
     assert resolve(target)["status"] == "resolved" and resolve(target)["steward_id"] == "hr"
     assert not metadata["tables"]["METADATA_DATA_AGREEMENT"]
@@ -183,7 +194,7 @@ def test_file_dataset_links_inherit_the_same_way_as_tables(metadata):
 def test_approved_transfer_link_failure_is_closed_and_retry_does_not_repeat_consent(metadata, monkeypatch):
     """Two-table finalization keeps the old physical link blocked until repair succeeds."""
     metadata["lineage"] = [dependency(A, C)]
-    result = change(metadata, "propose_agreement", asset=A, domain="IT", rationale="IT operates source", responsibilities="HR restrictions continue")
+    result = change(metadata, "propose_agreement", asset=A, steward_id="it", rationale="IT operates source", responsibilities="HR restrictions continue")
     original = activation.mutate_metadata
     def fail_link(table, mutation, **kwargs):
         if table == "METADATA_DATA_OWNERSHIP":

@@ -32,8 +32,6 @@ def test_public_widget_displays_before_services_without_duplicate_reads(name, mo
         from fabricops_kit.config import shared as config_shared
         monkeypatch.setattr(contracts, "read_governance_settings", lambda *a, **k: None)
         monkeypatch.setattr(config_shared, "read_governance_settings", lambda *a, **k: None)
-    if name == "widget_data_steward":
-        monkeypatch.setattr(module, "stewardship_editor", lambda widgets, **_: {"container": widgets.HTML()})
 
     def read(label, result):
         def service(*args, **kwargs):

@@ -300,7 +300,7 @@ METADATA_TABLE_MODELS = {
 # per-column provenance; do not list read-only access resolution as a writer.
 METADATA_EXPLORER_WRITE_ENTRYPOINTS = {
     "METADATA_SENSITIVITY_FEEDBACK": ["widget_data_contract"],
-    "METADATA_DATA_OWNERSHIP": ["widget_data_steward", "widget_data_agreement"],
+    "METADATA_DATA_OWNERSHIP": ["widget_data_contract", "widget_data_agreement"],
     "METADATA_DATA_STEWARD": ["widget_data_steward"],
     "METADATA_DATA_AGREEMENT": ["widget_data_agreement"],
     "METADATA_DATA_CONTRACT": ["widget_data_contract"],
@@ -367,6 +367,7 @@ METADATA_COLUMN_OWNERS = {
             "fabricops_kit.widgets.widget_data_steward._create_or_update_data_steward",
             "fabricops_kit.widgets.widget_data_steward._generate_steward_id",
         ],
+        "team_json": ["fabricops_kit.widgets.widget_data_steward._create_or_update_data_steward", "fabricops_kit.data_contract.shared.save_steward_team"],
         "is_active": [
             "fabricops_kit.widgets.widget_data_steward._create_or_update_data_steward",
             "fabricops_kit.widgets.shared.active_steward",
@@ -909,14 +910,14 @@ PUBLIC_SYMBOL_DOCS = [
  {'kind': 'function',
   'module': 'widgets.widget_data_steward',
   'function_type': 'callable',
-  'summary_override': 'Manage Data Stewards, lineage ownership, dataset agreements and domain AI guidance.',
+  'summary_override': 'Maintain stewardship teams with one Data Steward (Lead) and Members.',
   'symbol_name': 'widget_data_steward',
   'template_notebook': '01_governance',
   'template_segment': 'Agreement intake',
-  'expanded_purpose': 'Renders the data steward intake widget so a notebook user can capture '
-                      'steward contact and ownership details for an agreement workflow.',
-  'when_to_use': 'Use in 01_governance when collecting or updating data steward details before '
-                 'creating a data agreement.',
+  'expanded_purpose': 'Renders the stewardship team editor so Governance or an accountable Lead can maintain '
+                      'Members and scoped access/sharing delegation without changing table ownership.',
+  'when_to_use': 'Use in 01_governance to register a Lead-led team before '
+                 'assigning sources or preparing a data agreement.',
   'glossary_terms': ['notebook template'],
   'returns': 'Notebook widget state or rendered widget result used to save steward details to METADATA_DATA_STEWARD.',
   'raises': 'Raises widget, validation, or metadata routing errors when required steward fields are missing or the metadata table cannot be written.',

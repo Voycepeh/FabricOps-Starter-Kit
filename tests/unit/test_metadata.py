@@ -20,7 +20,7 @@ from fabricops_kit.config.metadata_schemas import (
     encode_metadata_row,
     metadata_table_schema_registry,
 )
-from tests.helpers import FakeSpark, framework_config
+from tests.helpers import FakeSpark, framework_config, steward_row
 
 pytestmark = pytest.mark.unit
 
@@ -115,6 +115,12 @@ def test_data_steward_widget_save_preserves_configured_timezone(monkeypatch, fak
     def write_table(df, table, **kwargs):
         writes.append((table, df.rows, kwargs))
 
+    from fabricops_kit.data_contract import shared as contracts
+    def persist_team(row, *, expected, context, spark_session):
+        assert expected is None
+        write_table(spark_session.createDataFrame([row], schema=metadata_table_schema_registry()["METADATA_DATA_STEWARD"]),
+            "METADATA_DATA_STEWARD", store="Metadata", context=context)
+    monkeypatch.setattr(contracts, "save_steward_team", persist_team)
     monkeypatch.setattr(agreement, "write_lakehouse_table", write_table)
     monkeypatch.setattr(agreement, "write_metadata_frame", lambda df, path, table, **kw: write_table(
         df, table, store="Metadata", context={"config": framework_config(), "scope_workspace_id": "dev"}, **kw))
@@ -126,6 +132,7 @@ def test_data_steward_widget_save_preserves_configured_timezone(monkeypatch, fak
         ),
         active_workspace_id="dev",
         values={
+            "team_json": steward_row()["team_json"],
             "steward_name": "Timezone Steward",
             "steward_role": "Data Owner",
             "contact": "timezone@example.com",
@@ -183,6 +190,12 @@ def test_data_agreement_metadata_write_and_read_use_configured_metadata_route(mo
             return steward_rows
         return []
 
+    from fabricops_kit.data_contract import shared as contracts
+    def persist_team(row, *, expected, context, spark_session):
+        assert expected is None
+        write_table(spark_session.createDataFrame([row], schema=metadata_table_schema_registry()["METADATA_DATA_STEWARD"]),
+            "METADATA_DATA_STEWARD", store="Metadata", context=context)
+    monkeypatch.setattr(contracts, "save_steward_team", persist_team)
     monkeypatch.setattr(agreement, "write_lakehouse_table", write_table)
     monkeypatch.setattr(agreement, "write_metadata_frame", lambda df, path, table, **kw: write_table(
         df, table, store="Metadata", context={"config": framework_config(), "scope_workspace_id": "dev"}, **kw))
@@ -193,6 +206,7 @@ def test_data_agreement_metadata_write_and_read_use_configured_metadata_route(mo
         config=framework_config(),
         active_workspace_id="dev",
         values={
+            "team_json": steward_row()["team_json"],
             "steward_name": "Ops Steward",
             "steward_role": "Data Owner",
             "contact": "ops@example.com",

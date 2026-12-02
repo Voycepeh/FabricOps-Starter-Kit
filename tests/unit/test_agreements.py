@@ -183,7 +183,7 @@ def test_agreement_two_party_append_only_identity_and_no_change(monkeypatch):
     unchanged = agreement_widget._create_or_update_data_agreement(
         spark=object(), config=agreement_config(), active_workspace_id="dev", values=agreement_row(), selected_agreement=created
     )
-    changed_values = agreement_row(approved_usage=["internal single domain", "research"])
+    changed_values = agreement_row(approved_usage=["internal", "research"])
     updated = agreement_widget._create_or_update_data_agreement(
         spark=object(), config=agreement_config(), active_workspace_id="dev", values=changed_values, selected_agreement=created
     )
@@ -268,7 +268,7 @@ class _FakeWidget:
         self.description = kwargs.get("description", "")
         self.placeholder = kwargs.get("placeholder", "")
         self.layout = kwargs.get("layout")
-        self.selected_index = 0
+        self.selected_index = kwargs.get("selected_index", 0)
         self.titles = {}
 
     def set_title(self, index, title):
@@ -409,14 +409,14 @@ def test_public_agreement_and_steward_widgets_render_independent_workflows(monke
     assert agreement_controls["participant_selector"].options
     assert "recipient" not in agreement_controls["fields"]
     # The collapsed settings status sits above the primary agreement flow.
-    workflows = agreement_controls["container"].children[2]
-    assert workflows.titles[1] == "Steward change"
-    form_flow = workflows.children[0].children[0]
+    sharing_terms = agreement_controls["container"].children[-1]
+    assert sharing_terms.titles[0] == "Optional sharing terms"
+    assert sharing_terms.selected_index is None
+    form_flow = sharing_terms.children[0].children[0]
     assert len(form_flow.children) == 6
     agreement_header = agreement_controls["container"].children[0]
-    assert "Data Agreement Creation Widget" in agreement_header.value
-    assert "Governance-level agreement" in agreement_header.value
-    assert "Same-steward pipelines inherit ownership" in agreement_header.value
+    assert "Data Agreement" in agreement_header.value
+    assert "Resolve ownership conflicts" in agreement_header.value
     assert "schema versions" not in agreement_header.value
     assert "fabricops-page-header" in agreement_header.value
     assert "--form-tint:#f1edf8" in agreement_header.value
@@ -438,8 +438,9 @@ def test_public_agreement_and_steward_widgets_render_independent_workflows(monke
     assert agreement_controls["supporting_documents_container"] is documents_container
     assert agreement_controls["supporting_documents"][0]["label"].value == "Second"
     assert steward_controls["identity_context"] is None
-    assert steward_controls["fields"]["steward_role"].options
-    assert steward_controls["fields"]["steward_role"].value == "Data Owner"
+    assert "lead_name" in steward_controls["fields"]
+    assert "lead_principal_id" in steward_controls["fields"]
+    assert "steward_role" not in steward_controls["fields"]
     assert "effective_from" not in steward_controls["fields"]
     assert "effective_to" not in steward_controls["fields"]
     steward_header = steward_controls["container"].children[0]
@@ -469,45 +470,27 @@ def test_steward_widget_blocks_missing_required_fields_before_persistence(monkey
     controls["fields"]["contact"].value = None
     controls["save_button"].click_callbacks[0](None)
 
-    message = capsys.readouterr().out
-    assert "Cannot save data steward." in message
-    assert "Complete the following required fields:" in message
-    assert "• Steward name" in message
-    assert "• Contact" in message
+    assert "Team name is required" in controls["status"].value
 
 
-def test_widget_metadata_write_uses_canonical_explicit_steward_schema(monkeypatch):
-    """Create valid steward frames with the canonical schema, including custom table names."""
-    created = {}
-
-    class Spark:
-        def createDataFrame(self, rows, schema=None):  # noqa: N802
-            created.update(rows=rows, schema=schema)
-            return "frame"
-
-    monkeypatch.setattr(agreement, "write_lakehouse_table", lambda *args, **kwargs: created.update(table=args[1]))
-    monkeypatch.setattr(agreement, "write_metadata_frame", lambda frame, path, table, **kw: created.update(
-        table=path.rsplit("/", 1)[-1], canonical_table=table, mode=kw["mode"]))
-    config = agreement_config(metadata_tables={"data_steward": "CUSTOM_STEWARD", "data_agreement": "CUSTOM_AGREEMENT"})
-
-    agreement.write_widget_metadata_row(
-        spark=Spark(), config=config, active_workspace_id="dev", table="CUSTOM_STEWARD", row=steward_row()
-    )
-
-    assert created["schema"].fieldNames() == [
-        "steward_id", "steward_name", "steward_role", "contact", "is_active",
-        "custom_fields_json", *agreement.STANDARD_RUNTIME_AUDIT_COLUMNS,
-    ]
-    assert created["table"] == "CUSTOM_STEWARD"
-    assert created["canonical_table"] == "METADATA_DATA_STEWARD"
-    assert created["mode"] == "upsert"
+def test_widget_metadata_write_uses_guarded_team_mutation(monkeypatch):
+    """All team writes pass expected rows into the authority-checked service."""
+    from fabricops_kit.data_contract import shared as teams
+    captured = {}
+    monkeypatch.setattr(teams, "save_steward_team", lambda row, **kwargs: captured.update(row=row, **kwargs))
+    config = agreement_config(metadata_tables={"data_steward": "CUSTOM_STEWARD"})
+    prior = steward_row()
+    agreement.write_widget_metadata_row(spark=object(), config=config, active_workspace_id="dev", table="CUSTOM_STEWARD", row=prior, expected_row=prior)
+    assert captured["expected"] is prior
+    assert captured["context"]["config"] is config
+    assert captured["row"]["team_json"] == prior["team_json"]
 
 
 def test_agreement_widget_always_renders_mandatory_stewards(monkeypatch):
     """Render and require both steward roles when visible columns omit them."""
     config = agreement_config()
     config.data_agreement_config.data_agreement_widget["visible_columns"] = [
-        "agreement_name", "domain", "start_date", "expiry_date", "business_purpose"
+        "agreement_name", "start_date", "expiry_date", "business_purpose"
     ]
     monkeypatch.setattr(agreement_widget, "resolve_fabric_context", lambda context=None: (config, "dev", {}))
     monkeypatch.setitem(sys.modules, "IPython", SimpleNamespace(display=SimpleNamespace(display=lambda value: None)))
@@ -524,7 +507,7 @@ def test_agreement_widget_always_renders_mandatory_stewards(monkeypatch):
 
     assert controls["participant_selector"].options
     controls["participant_selector"].value = ()
-    controls["approved_usage_checkboxes"]["internal cross domain"].value = True
+    controls["approved_usage_checkboxes"]["internal"].value = True
     controls["save_button"].click_callbacks[0](None)
     assert "participants_json" in controls["status"].value
 
@@ -599,7 +582,7 @@ def test_widget_architecture_cleanup_contracts_hold():
     assert "def _render_data_steward_widget" not in steward_source
     assert "_create_or_update_data_steward" not in agreement_source
     assert "_create_or_update_data_agreement" not in steward_source
-    assert "%" not in steward_source
+    assert "Layout(gap=" not in steward_source
 
     for source in (agreement_source, steward_source):
         tree = ast.parse(source)
@@ -622,7 +605,7 @@ def test_canonical_agreement_schema_exact_order_and_nullability():
 
     schema = metadata_table_schema_registry()[agreement.DATA_AGREEMENT_TABLE]
     expected = [
-        "agreement_id", "agreement_version", "agreement_name", "domain",
+        "agreement_id", "agreement_version", "agreement_name",
         "participants_json", "ownership_json", "start_date",
         "expiry_date", "business_purpose", "supporting_documents_json",
         "approved_usage_json", "custom_fields_json", *agreement.STANDARD_RUNTIME_AUDIT_COLUMNS,
@@ -642,7 +625,7 @@ def test_canonical_steward_schema_identity_and_existing_order():
 
     schema = metadata_table_schema_registry()[agreement.DATA_STEWARD_TABLE]
     assert schema.fieldNames() == [
-        "steward_id", "steward_name", "steward_role", "contact", "is_active",
+        "steward_id", "steward_name", "steward_role", "contact", "team_json", "is_active",
         "custom_fields_json", *agreement.STANDARD_RUNTIME_AUDIT_COLUMNS,
     ]
     assert "effective_from" not in schema.fieldNames()
@@ -656,4 +639,4 @@ def test_canonical_steward_schema_identity_and_existing_order():
 @pytest.fixture(autouse=True)
 def isolate_stewardship_composer(monkeypatch):
     """Keep existing intake assertions focused; ownership controls have separate native-widget tests."""
-    monkeypatch.setattr(steward_widget, "stewardship_editor", lambda widgets, **_: {"container": widgets.HTML()})
+    monkeypatch.setattr(agreement_widget, "stewardship_editor", lambda widgets, **_: {"container": widgets.HTML()})

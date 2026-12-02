@@ -75,8 +75,9 @@ METADATA_FIELD_DESCRIPTIONS = {
     "recipient_steward_name": "Recipient steward name captured when this Data Agreement version was written; later steward renames do not change it.",
     "business_purpose": "Business purpose recorded for the agreement or access request.",
     "steward_id": "Stable identifier for the steward row.",
-    "steward_name": "Human-readable steward name.",
-    "steward_role": "Configured steward role captured for the row.",
+    "steward_name": "Human-readable stewardship team name; the stable steward_id retains table ownership.",
+    "steward_role": "Historical individual role retained for existing rows; team_json defines current authority.",
+    "team_json": "Versioned team roster with one Data Steward (Lead) and Members. Only the Lead approves Contracts, classifications and transfers; access_sharing_delegate grants only scoped access/sharing approval.",
     "contact": "Contact detail captured for the steward record.",
     "effective_from": "Date when the record becomes effective.",
     "effective_to": "Date when the record stops being effective.",
@@ -5042,9 +5043,13 @@ def generate_metadata_reference_pages() -> None:
                 "", "## Automatic column cleanup", "",
                 "`setup_metadata_tables()` removes only the explicitly retired columns below. "
                 "It preserves canonical rows, all eight audit columns and other extension columns. "
-                "If a populated value cannot be proved redundant, setup fails for this table with data preserved.",
+                + ("Domain values are archived as declared; conflicts block cleanup."
+                   if table_name in {"METADATA_DATA_AGREEMENT", "METADATA_SENSITIVITY_FEEDBACK"} else
+                   "If a populated value cannot be proved redundant, setup fails for this table with data preserved."),
                 "", "| Retired column | Removal condition |", "| --- | --- |",
-                *(f"| `{name}` | SQL NULL or equal to `{replacement}` |" if replacement else
+                *(f"| `{name}` | Preserved inside `{replacement}`; conflicts or malformed JSON block cleanup |"
+                  if name == "domain" and table_name in {"METADATA_DATA_AGREEMENT", "METADATA_SENSITIVITY_FEEDBACK"} else
+                  f"| `{name}` | SQL NULL or equal to `{replacement}` |" if replacement else
                   f"| `{name}` | Every value is SQL NULL |" for name, replacement in retirements.items()),
                 "", "See [`setup_metadata_tables`](../../api/reference/setup_metadata_tables.md) "
                 "for transaction results and the Delta recovery boundary.",

@@ -219,8 +219,7 @@ def lifecycle(monkeypatch, spark_session, tmp_path):
     ], "id long, email string, modified_at timestamp, day string")
     state.business["products"] = state.business["orders"]
     state.metadata["METADATA_DATA_AGREEMENT"] = [{"agreement_id": "agreement", "agreement_version": "1", "agreement_name": "Demo", "start_date": "2020-01-01", "expiry_date": "2099-01-01", **audit}]
-    ownership = {"administrators": [], "memberships": {"domain-steward": ["reviewer"]},
-        "domains": {"Demo": "domain-steward"}, "assignments": {}, "agreements": {}, "guidance": {}}
+    ownership = {"administrators": [], "_active_stewards": ["domain-steward"], "teams": {"domain-steward": {"name": "Demo", "lead": {"name": "Reviewer", "principal_id": "reviewer"}, "members": []}}, "assignments": {}, "agreements": {}, "guidance": {}}
     for asset in state.metadata["METADATA_DATA_CATALOGUE"]:
         fingerprint = contracts.resolve_dataset_steward(asset, registry=ownership, lineage=[])["lineage_fingerprint"]
         ownership["assignments"][contracts.stewardship_asset_key(asset)] = {

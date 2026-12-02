@@ -7,7 +7,7 @@
 
 > This function is part of the supported FabricOps public contract. Changes to its signature, behaviour, public export, or Live-critical dependencies require Live-contract review.
 
-Manage Data Stewards, lineage ownership, dataset agreements and domain AI guidance.
+Maintain stewardship teams with one Data Steward (Lead) and Members.
 
 <p class="reference-catalogue-item-meta reference-catalogue-item-badges">
 <span class="reference-chip">01_governance</span>
@@ -15,7 +15,7 @@ Manage Data Stewards, lineage ownership, dataset agreements and domain AI guidan
 
 ## Usage notes
 
-Use in 01_governance when collecting or updating data steward details before creating a data agreement.
+Use in 01_governance to register a Lead-led team before assigning sources or preparing a data agreement.
 
 
 ## Example usage
@@ -51,14 +51,14 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `context` | `dict[str, Any] \| None` | No | `None` | Advanced override for the active Fabric context. When omitted, the helper uses ``FABRIC_CONTEXT`` initialized by ``00_env_config``. |
+| `context` | `dict[str, Any] \| None` | No | `None` | Fabric context, defaulting to the active notebook configuration. |
 
 </div>
 
 ## Returns
 
 dict[str, Any]
-    Rendered widget controls keyed for notebook customization.
+    Root, team/Lead controls, member rows and save/discard actions.
 
 ### Return interpretation
 
@@ -66,12 +66,13 @@ The widget itself is the user interface; saved steward values are available to d
 
 ## Raises / Errors
 
-ValueError
-    If required authored fields are invalid. Complete the highlighted fields
-    before saving. Widget callbacks display validation failures.
 RuntimeError
-    If configured metadata routing or persistence fails; check the Metadata
-    store configuration and write permissions.
+    If no active Spark session exists or metadata cannot be persisted.
+ValueError
+    If a team or identity is incomplete, duplicated or stale. Callbacks show
+    validation failures in the form without changing stored data.
+PermissionError
+    If the signed-in user cannot maintain this team. Members cannot grant delegation or replace the Lead.
 
 ### Common failure causes
 
@@ -84,12 +85,11 @@ RuntimeError
 
 <div class="reference-docstring-intro" markdown="1">
 
-The top-right Settings control opens the settings editor. Defaults apply
-until explicitly customized; saved settings show their publisher and time.
-
-Spark is resolved automatically from the existing execution session.
-No session is created; Spark-dependent work raises
-``RuntimeError`` when no session is available.
+Members prepare Contracts and reviews. The Data Steward (Lead) gives final
+approval. Members act as Data Managers and may receive delegated access/sharing approval. The current Lead or
+Governance administrators maintain the team roster and delegation. Existing
+steward IDs retain all table links; historical individual records need an
+explicit Lead identity before new approvals. Settings remain collapsed.
 
 </div>
 
@@ -100,9 +100,9 @@ No session is created; Spark-dependent work raises
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_data_steward.py:41`
+`fabricops_kit/widgets/widget_data_steward.py:22`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_steward.py#L41-L281">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_steward.py#L22-L219">View on GitHub</a>
 </div>
 
 
@@ -118,7 +118,7 @@ No session is created; Spark-dependent work raises
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 85 |
+| Live-critical dependencies | 119 |
 
 ### Release history
 
@@ -130,6 +130,14 @@ No session is created; Spark-dependent work raises
 ### Live-critical dependencies
 
 <ul class="reference-compact-list">
+<li><code>fabricops_kit.activated_pipeline.shared.activation_operations</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.manifest_digest</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.metadata_path</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.mutate_metadata</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.normalized_destination</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.replace_metadata_transaction</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.validate_activations</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared.validate_registry</code></li>
 <li><code>fabricops_kit.config.audit._audit_timestamp_value</code></li>
 <li><code>fabricops_kit.config.audit._context_get</code></li>
 <li><code>fabricops_kit.config.audit._require_audit_values</code></li>
@@ -150,6 +158,7 @@ No session is created; Spark-dependent work raises
 <li><code>fabricops_kit.config.metadata_schemas.metadata_table_physical_schema</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.metadata_table_schema_registry</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.migrate_asset_references</code></li>
+<li><code>fabricops_kit.config.metadata_schemas.operation_physical_binding</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.parse_metadata_json</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.validate_metadata_value</code></li>
 <li><code>fabricops_kit.config.shared._current_governance_settings</code></li>
@@ -170,6 +179,26 @@ No session is created; Spark-dependent work raises
 <li><code>fabricops_kit.config.shared.resolve_runtime_context</code></li>
 <li><code>fabricops_kit.config.shared.resolve_sensitivity_policy</code></li>
 <li><code>fabricops_kit.config.shared.sensitivity_policy_settings</code></li>
+<li><code>fabricops_kit.data_contract.shared._latest</code></li>
+<li><code>fabricops_kit.data_contract.shared.active_registered_stewards</code></li>
+<li><code>fabricops_kit.data_contract.shared.commit_stewardship_record</code></li>
+<li><code>fabricops_kit.data_contract.shared.current_catalogue_observations</code></li>
+<li><code>fabricops_kit.data_contract.shared.file_source_identity</code></li>
+<li><code>fabricops_kit.data_contract.shared.publish_stewardship_change</code></li>
+<li><code>fabricops_kit.data_contract.shared.require_stewardship_permission</code></li>
+<li><code>fabricops_kit.data_contract.shared.resolve_dataset_steward</code></li>
+<li><code>fabricops_kit.data_contract.shared.row_dicts</code></li>
+<li><code>fabricops_kit.data_contract.shared.save_steward_team</code></li>
+<li><code>fabricops_kit.data_contract.shared.steward_table_name</code></li>
+<li><code>fabricops_kit.data_contract.shared.steward_team_principals</code></li>
+<li><code>fabricops_kit.data_contract.shared.steward_team_roster</code></li>
+<li><code>fabricops_kit.data_contract.shared.stewardship_actor</code></li>
+<li><code>fabricops_kit.data_contract.shared.stewardship_asset_key</code></li>
+<li><code>fabricops_kit.data_contract.shared.stewardship_lineage</code></li>
+<li><code>fabricops_kit.data_contract.shared.stewardship_registry</code></li>
+<li><code>fabricops_kit.data_contract.shared.sync_dataset_steward_link</code></li>
+<li><code>fabricops_kit.data_contract.shared.validate_contract_source</code></li>
+<li><code>fabricops_kit.data_contract.shared.validate_ownership_decision</code></li>
 <li><code>fabricops_kit.io.shared._join_lakehouse_area_path</code></li>
 <li><code>fabricops_kit.io.shared._normalize_schema_name</code></li>
 <li><code>fabricops_kit.io.shared._normalize_table_name</code></li>
@@ -184,7 +213,13 @@ No session is created; Spark-dependent work raises
 <li><code>fabricops_kit.io.shared.retry_delta_metadata</code></li>
 <li><code>fabricops_kit.io.shared.validate_metadata_primary_key</code></li>
 <li><code>fabricops_kit.io.shared.write_delta_path</code></li>
-<li><code>fabricops_kit.io.shared.write_metadata_frame</code></li>
+<li><code>fabricops_kit.pipeline.shared.canonical_pipeline_json</code></li>
+<li><code>fabricops_kit.pipeline.shared.file_binding_source</code></li>
+<li><code>fabricops_kit.pipeline.shared.participant_id</code></li>
+<li><code>fabricops_kit.pipeline.shared.pipeline_record_content</code></li>
+<li><code>fabricops_kit.pipeline.shared.validate_pipeline_id</code></li>
+<li><code>fabricops_kit.pipeline.shared.validated_pipeline_processing</code></li>
+<li><code>fabricops_kit.pipeline.shared.validated_processing</code></li>
 <li><code>fabricops_kit.widgets.shared._coerce_row_dicts</code></li>
 <li><code>fabricops_kit.widgets.shared._html_escape</code></li>
 <li><code>fabricops_kit.widgets.shared._is_table_not_found_error</code></li>
@@ -208,7 +243,6 @@ No session is created; Spark-dependent work raises
 <li><code>fabricops_kit.widgets.shared.serialize_custom_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.standard_widget</code></li>
 <li><code>fabricops_kit.widgets.shared.status_message</code></li>
-<li><code>fabricops_kit.widgets.shared.stewardship_editor</code></li>
 <li><code>fabricops_kit.widgets.shared.to_bool</code></li>
 <li><code>fabricops_kit.widgets.shared.to_iso_date</code></li>
 <li><code>fabricops_kit.widgets.shared.widget_common</code></li>

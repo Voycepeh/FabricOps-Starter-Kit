@@ -22,7 +22,7 @@ def authoring_delta(spark_session, tmp_path, monkeypatch):
     if "DeltaSparkSessionExtension" not in spark_session.conf.get("spark.sql.extensions", ""):
         pytest.skip("requires Delta Spark extensions")
     # Ownership permission has independent service coverage; these tests exercise Delta races.
-    monkeypatch.setattr(contracts, "require_dataset_steward", lambda *a, **k: {"steward_id": "reviewer", "domain": "Demo"})
+    monkeypatch.setattr(contracts, "require_dataset_steward", lambda *a, **k: {"steward_id": "reviewer"})
     table = contracts.DATA_CONTRACT_TABLE
     path = str(tmp_path / table)
     spark_session.createDataFrame([], metadata_table_schema_registry()[table]).write.format("delta").option(
@@ -96,4 +96,6 @@ def test_stale_freeze_preserves_newer_saved_revision(authoring_delta, change_pay
     assert stored["contract_payload_json"] == saved["contract_payload_json"]
     frozen = contracts.freeze_contract(draft=saved, **r.kwargs)
     assert frozen["contract"]["status"] == "frozen"
+    assert frozen["payload"]["stewardship"]["steward_id"] == "reviewer"
+    assert "domain" not in frozen["payload"]["stewardship"]
     assert frozen["payload"]["table"]["table_name"] == payload["table"]["table_name"]

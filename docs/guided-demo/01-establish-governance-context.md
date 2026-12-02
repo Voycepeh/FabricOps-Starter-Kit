@@ -63,10 +63,8 @@ At the end of Step 1 you should have:
 
 **Next:** [Plug-and-Play 02: Pipeline Template](02-build-and-run-etl.md)
 
-### Assign dataset stewardship and domain guidance
+### Assign dataset stewardship
 
-After Engineering has registered the datasets, reopen Data Steward in `01_governance`. Initialize Governance ownership once, register each domain and its authorised Fabric user IDs, then inspect a dataset using its physical workspace, Table ID and asset type. Assign source dataset owners explicitly. Complete published lineage carries the same steward through standard pipelines. Only a steward change or mixed-steward conflict requires a Data Agreement.
+After Engineering registers a dataset, open its Data Contract and select its Data Steward. Complete lineage from sources with the same steward inherits that steward automatically. No domain setup or Agreement is needed. In Data Steward, create a team with its accountable Lead and members. Enter exact Fabric user IDs for each person. There are two roles: **Data Steward (Lead)** and **Members**. Members act as Data Managers and prepare work; only the Lead gives final approval for Contracts, classifications and stewardship transfers. **Approve access / sharing** records a narrowly scoped delegation to a Member and does not grant those approvals. The current Lead or Governance maintains the roster. Supporting one team does not grant access to another; add shared support members to each applicable team. Table ownership stays on the same team ID when staff change.
 
-In **Data Agreement → Steward change**, propose IT as the accountable domain for an HR + Finance output, explain the benefit and record continuing contributor responsibilities. HR, Finance and IT each record their own approval. The accountable steward then reviews the output's Data Contract. Missing or stale ownership blocks freeze. Existing sharing agreements do not automatically establish dataset ownership.
-
-Use **Suggest guidance improvements** to review lessons from saved Data Contract assessments. Publish a consolidated domain prompt only after resolving conflicts and reviewing evaluation cases. See the [Data Steward reference](../api/reference/widget_data_steward.md) for ownership and prompt guidance settings.
+Open **Data Agreement** for an ownership transfer or mixed-steward conflict. Select the dataset and its new steward, explain the decision and record continuing responsibilities. Review lists all involved stewards and datasets. Each affected team is approved independently by its Data Steward (Lead) before ownership changes. Governance administrators cannot substitute for a team approval. Optional sharing terms stay collapsed unless needed.

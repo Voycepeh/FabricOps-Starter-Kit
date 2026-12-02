@@ -143,8 +143,7 @@ def test_agreement_form_has_meaningful_groups_and_fabric_safe_status(monkeypatch
     assert "Save result" not in text
     assert "Custom columns" in text
     assert {key: (box.description, box.value) for key, box in controls["approved_usage_checkboxes"].items()} == {
-        "internal cross domain": ("Internal Cross Domain", False),
-        "internal single domain": ("Internal Single Domain", False),
+        "internal": ("Internal", False),
         "research": ("Research", False),
         "external": ("External", False),
     }
@@ -162,9 +161,9 @@ def test_governance_save_sections_share_white_card_layout(monkeypatch):
     """Keep the Steward and Agreement save controls in matching white cards."""
     agreement = _render(monkeypatch)
     steward = _render_steward(monkeypatch)
-    for controls, heading in ((agreement, "Save agreement"), (steward, "Save steward")):
-        actions = (controls["container"].children[-2] if heading == "Save steward"
-            else controls["container"].children[2].children[0].children[1])
+    for controls, heading in ((agreement, "Save agreement"), (steward, "Save team")):
+        actions = (controls["container"].children[-1] if heading == "Save team"
+            else controls["container"].children[-1].children[0].children[1])
         assert actions.layout.kwargs["border"] == "1px solid #dce4ed"
         assert heading in actions.children[0].value
         assert controls["status"] is actions.children[-1]
@@ -191,7 +190,7 @@ def test_agreement_save_enables_only_after_required_inputs(monkeypatch):
         if field in controls["fields"]:
             controls["fields"][field].value = (tuple(party["steward_id"] for party in json.loads(value))
                 if field == "participants_json" else value)
-    controls["approved_usage_checkboxes"]["internal cross domain"].value = True
+    controls["approved_usage_checkboxes"]["internal"].value = True
     controls["fields"]["agreement_name"].callbacks[-1]({"new": "Orders Agreement"})
     assert not controls["save_button"].disabled
     controls["fields"]["agreement_name"].value = ""
@@ -232,7 +231,7 @@ def test_save_preserves_emitted_lakehouse_output_and_restores_button(monkeypatch
 
     monkeypatch.setattr(agreement_widget, "_create_or_update_data_agreement", save)
     controls = _render(monkeypatch)
-    controls["approved_usage_checkboxes"]["internal cross domain"].value = True
+    controls["approved_usage_checkboxes"]["internal"].value = True
     controls["save_button"].click_callbacks[0](None)
 
     assert message in capsys.readouterr().out
@@ -263,7 +262,7 @@ def test_agreement_save_validation_error_stays_in_status_and_later_success_recov
         original_refresh_rows(rows, selected)
 
     controls["existing_record"].refresh_rows = refresh_rows
-    controls["approved_usage_checkboxes"]["internal cross domain"].value = True
+    controls["approved_usage_checkboxes"]["internal"].value = True
 
     controls["save_button"].click_callbacks[0](None)
 
@@ -321,9 +320,9 @@ def test_steward_form_uses_simplified_visible_layout(monkeypatch):
     text = _visible_text(controls["container"])
 
     for label in (
-        "Data Steward", "Create or update data stewards", "Steward selection",
-        "Steward details", "Custom columns",
-        "Select or create steward", "Save and clear", "Discard and clear",
+        "Data Steward", "One accountable Lead", "Stewardship team",
+        "Data Steward (Lead)", "Members", "Custom columns",
+        "Select or create team", "Save and clear", "Discard and clear",
     ):
         assert label in text
     for removed in (
@@ -334,7 +333,7 @@ def test_steward_form_uses_simplified_visible_layout(monkeypatch):
     ):
         assert removed not in text
     assert "Optional" not in text
-    assert controls["existing_record_search"].placeholder == "Search stewards..."
+    assert controls["existing_record_search"].placeholder == "Search stewardship teams…"
     assert controls["save_button"].description == "Save and clear"
     assert controls["discard_button"].description == "Discard and clear"
     assert controls["save_button"].click_callbacks
@@ -380,6 +379,8 @@ def test_steward_refresh_failure_after_write_still_clears_form(monkeypatch):
     monkeypatch.setattr(steward_widget, "_create_or_update_data_steward", save)
     controls = _render_steward(monkeypatch)
     controls["fields"]["steward_name"].value = "New Steward"
+    controls["fields"]["lead_name"].value = "New Lead"
+    controls["fields"]["lead_principal_id"].value = "new-lead-user"
     controls["fields"]["contact"].value = "new@example.com"
     monkeypatch.setattr(
         steward_widget, "list_data_stewards", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("refresh unavailable"))
@@ -388,8 +389,8 @@ def test_steward_refresh_failure_after_write_still_clears_form(monkeypatch):
     controls["save_button"].click_callbacks[0](None)
 
     assert len(writes) == 1
-    assert "Data steward saved successfully: New Steward" in controls["status"].value
-    assert "steward list refresh failed" in controls["status"].value
+    assert "Stewardship team saved" in controls["status"].value
+    assert "Refresh warning" in controls["status"].value
     assert "Form cleared" in controls["status"].value
     assert controls["fields"]["steward_name"].value == ""
     assert controls["save_button"].disabled is True
@@ -435,10 +436,10 @@ def test_steward_selector_search_population_and_save_paths_remain_unchanged(monk
     controls = _render_steward(monkeypatch, stewards=rows)
 
     search = controls["existing_record_search"]
-    analytics_label = "Analytics Steward | Governance Reviewer | analytics@example.com"
+    analytics_label = "Analytics Steward"
     assert search.options == [
-        "Create new steward",
-        "Configured Steward | Data Steward | steward@example.com",
+        "Create new team",
+        "Configured Steward",
         analytics_label,
     ]
     search.value = analytics_label
@@ -450,31 +451,32 @@ def test_steward_selector_search_population_and_save_paths_remain_unchanged(monk
         "new": "22222222-2222-4222-8222-222222222222",
     })
     assert controls["fields"]["steward_name"].value == "Analytics Steward"
-    assert controls["fields"]["steward_role"].value == "Governance Reviewer"
+    assert controls["fields"]["lead_principal_id"].value == "lead-user"
     assert controls["fields"]["contact"].value == "analytics@example.com"
     assert controls["custom_fields"]["group"].value == "Analytics"
 
     controls["save_button"].click_callbacks[0](None)
     assert writes[-1]["steward_id"] == "22222222-2222-4222-8222-222222222222"
     assert writes[-1]["custom_fields"] == {"group": "Analytics"}
-    assert "Data steward saved successfully: Analytics Steward. Form cleared." in controls["status"].value
+    assert "Stewardship team saved. Form cleared." in controls["status"].value
     assert "22222222-2222-4222-8222-222222222222" not in controls["status"].value
     assert "Writing Lakehouse steward row" in capsys.readouterr().out
 
     controls["existing_record"].value = ""
     controls["existing_record"].callbacks[0]({"name": "value", "new": ""})
     controls["fields"]["steward_name"].value = "New Steward"
-    controls["fields"]["steward_role"].value = "Data Owner"
+    controls["fields"]["lead_name"].value = "New Lead"
+    controls["fields"]["lead_principal_id"].value = "new-lead-user"
     controls["fields"]["contact"].value = "new@example.com"
     controls["custom_fields"]["group"].value = "New group"
     controls["save_button"].click_callbacks[0](None)
 
     assert writes[-1]["steward_id"] == "33333333-3333-4333-8333-333333333333"
     assert writes[-1]["custom_fields"] == {"group": "New group"}
-    assert "Data steward saved successfully: New Steward. Form cleared." in controls["status"].value
+    assert "Stewardship team saved. Form cleared." in controls["status"].value
 
 
 @pytest.fixture(autouse=True)
 def isolate_stewardship_composer(monkeypatch):
     """Keep existing intake assertions focused; ownership controls have separate native-widget tests."""
-    monkeypatch.setattr(steward_widget, "stewardship_editor", lambda widgets, **_: {"container": widgets.HTML()})
+    monkeypatch.setattr(agreement_widget, "stewardship_editor", lambda widgets, **_: {"container": widgets.HTML()})

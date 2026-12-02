@@ -68,13 +68,12 @@ def agreement_config(*, metadata_tables: dict[str, str] | None = None) -> Simple
             data_agreement_widget={
                 "visible_columns": [
                     "agreement_name",
-                    "domain",
                     "participants_json",
                     "start_date",
                     "expiry_date",
                     "business_purpose",
                 ],
-                "approved_usage_options": ["internal cross domain", "internal single domain", "research", "external"],
+                "approved_usage_options": ["internal", "research", "external"],
                 "custom_fields": [
                     {"key": "consumer_group", "label": "Consumer group", "type": "select", "options": ["ODI"]}
                 ],
@@ -93,6 +92,7 @@ def steward_row(**overrides: Any) -> dict[str, Any]:
         "contact": "steward@example.com",
         "is_active": True,
     }
+    row["team_json"] = '{"format_version":1,"lead":{"name":"Accountable Lead","principal_id":"lead-user"},"members":[]}'
     row.update(overrides)
     return row
 
@@ -101,13 +101,12 @@ def agreement_row(**overrides: Any) -> dict[str, Any]:
     """Return agreement row."""
     row = {
         "agreement_name": "Orders Agreement",
-        "domain": "Operations",
         "participants_json": '[{"steward_id":"11111111-1111-4111-8111-111111111111","role":"participant"},{"steward_id":"22222222-2222-4222-8222-222222222222","role":"participant"}]',
         "start_date": "2026-01-01",
         "expiry_date": "2026-12-31",
         "business_purpose": "Governed reporting",
         "supporting_documents": [],
-        "approved_usage": ["internal cross domain"],
+        "approved_usage": ["internal"],
     }
     row.update(overrides)
     return row

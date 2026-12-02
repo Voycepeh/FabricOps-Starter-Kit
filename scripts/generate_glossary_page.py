@@ -84,6 +84,7 @@ GLOSSARY_GROUPS = [
         [
             "metadata",
             "data-steward",
+            "stewardship-team",
             "data-sensitivity",
             "sensitive-data",
             "pii",
@@ -160,6 +161,7 @@ DISPLAY_NAMES = {
     "medallion-architecture": "Medallion Architecture",
     "metadata": "Metadata",
     "data-steward": "Data Steward",
+    "stewardship-team": "Stewardship Team",
     "data-sensitivity": "Data Sensitivity",
     "pii": "PII",
     "data-access": "Data Access",

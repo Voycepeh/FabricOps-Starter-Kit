@@ -123,7 +123,9 @@ isolation are validated on repeat setup; existing rows are preserved.
 Setup never manufactures
 approvals, populates business metadata or replaces business targets. Governance definitions and activation are independent workflows.
 
-Compatible missing columns are added automatically. Only columns explicitly
+Compatible missing columns are added automatically. The nullable team_json
+column preserves existing individual records; explicitly assign a Lead and
+Fabric user ID before new team approvals. No identities are guessed. Only columns explicitly
 declared for retirement are removed, following their table-specific validation. Other extension
 columns are preserved where the table's identity contract permits them.
 Operational file source_id values are copied into the common table_id and
@@ -131,6 +133,8 @@ validated before source_id is retired. Conflicting identities block migration.
 v0.5.0 profile rows are TABLE observations; their workspace remains explicitly
 historical when physical scope cannot be established. Stop pipelines for this schema migration; recovery
 restores the returned pre-upgrade Delta version together with the prior code.
+Agreement and sensitivity-feedback domains are archived in existing JSON
+fields before column removal; conflicting archives fail before any write.
 Unproven populated retirements fail with data preserved. Cleanup and supported
 identity changes commit atomically, with the pre-upgrade Delta version
 returned for recovery before VACUUM or further writes. Setup never vacuums.
@@ -195,9 +199,9 @@ to roll back a supported upgrade.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/config/setup_metadata_tables.py:639`
+`fabricops_kit/config/setup_metadata_tables.py:663`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/config/setup_metadata_tables.py#L639-L977">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/config/setup_metadata_tables.py#L663-L1005">View on GitHub</a>
 </div>
 
 
@@ -213,7 +217,7 @@ to roll back a supported upgrade.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 69 |
+| Live-critical dependencies | 70 |
 
 ### Release history
 
@@ -253,6 +257,7 @@ to roll back a supported upgrade.
 <li><code>fabricops_kit.config.metadata_schemas.validate_metadata_value</code></li>
 <li><code>fabricops_kit.config.setup_metadata_tables._active_steward_presence</code></li>
 <li><code>fabricops_kit.config.setup_metadata_tables._add_missing_metadata_columns</code></li>
+<li><code>fabricops_kit.config.setup_metadata_tables._archive_retired_domain</code></li>
 <li><code>fabricops_kit.config.setup_metadata_tables._enforce_metadata_primary_key</code></li>
 <li><code>fabricops_kit.config.setup_metadata_tables._historical_table_warnings</code></li>
 <li><code>fabricops_kit.config.setup_metadata_tables._migrate_catalogue_rows</code></li>

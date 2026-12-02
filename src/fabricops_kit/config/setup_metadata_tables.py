@@ -302,6 +302,25 @@ def _migrate_catalogue_rows(rows, *, spark, convert, context):
         yield replacement
 
 
+def _archive_retired_domain(values, table_name):
+    """Preserve a retired domain in the row's existing JSON archive."""
+    import json
+    values = dict(values)
+    if "domain" not in values:
+        return values
+    field = "custom_fields_json" if table_name == "METADATA_DATA_AGREEMENT" else "review_json"
+    archive = parse_metadata_json(values.get(field) or "{}", field=field)
+    if not isinstance(archive, dict):
+        raise ValueError(f"{table_name}.{field} must be an object; existing data preserved.")
+    if "_retired_domain" in archive or "_retired_custom_fields_json" in archive:
+        raise ValueError(f"{table_name}: domain archive conflicts; existing data preserved.")
+    archive["_retired_domain"] = values["domain"]
+    if table_name == "METADATA_DATA_AGREEMENT":
+        archive["_retired_custom_fields_json"] = values.get("custom_fields_json")
+    values[field] = json.dumps(archive, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return values
+
+
 def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metadata_schema, context):
     """Upgrade v0.5.0 identities and Catalogue rows atomically.
 
@@ -354,6 +373,8 @@ def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metada
 
     def convert(row):
         values = row.asDict(recursive=True)
+        if table_name in {"METADATA_DATA_AGREEMENT", "METADATA_SENSITIVITY_FEEDBACK"}:
+            values = _archive_retired_domain(values, table_name)
         has_legacy_workspace = "workspace_id" in values
         if table_name in {"METADATA_DATA_CONTRACT", "METADATA_DATA_CONTRACT_ACTIVATION", "METADATA_GUARDRAIL_RESULTS"}:
             old_source = values.get("source_id")
@@ -388,7 +409,7 @@ def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metada
         return encode_metadata_row(table_name, values)
 
     def validate(frame):
-        if not logical_fields and not agreement_columns:
+        if not logical_fields and not agreement_columns and not retired:
             return
         has_rows = False
         catalogue_keys = set()
@@ -446,6 +467,9 @@ def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metada
             raise ValueError(f"{table_name}: retired columns require an unsupported partition, mapping or constraint migration; existing data preserved.")
         for name in sorted(retired - set(renames) - agreement_columns - (_LEGACY_CATALOGUE_FIELDS if legacy_catalogue else set())):
             replacement_name = retirements[name]
+            if name == "domain" and (table_name, replacement_name) in {
+                    ("METADATA_DATA_AGREEMENT", "custom_fields_json"), ("METADATA_SENSITIVITY_FEEDBACK", "review_json")}:
+                continue  # Every JSON archive was validated before staging.
             column = F.col('`' + name.replace('`', '``') + '`')
             safe = column.isNull()
             if replacement_name is not None:
@@ -692,7 +716,9 @@ def setup_metadata_tables(
     Setup never manufactures
     approvals, populates business metadata or replaces business targets. Governance definitions and activation are independent workflows.
 
-    Compatible missing columns are added automatically. Only columns explicitly
+    Compatible missing columns are added automatically. The nullable team_json
+    column preserves existing individual records; explicitly assign a Lead and
+    Fabric user ID before new team approvals. No identities are guessed. Only columns explicitly
     declared for retirement are removed, following their table-specific validation. Other extension
     columns are preserved where the table's identity contract permits them.
     Operational file source_id values are copied into the common table_id and
@@ -700,6 +726,8 @@ def setup_metadata_tables(
     v0.5.0 profile rows are TABLE observations; their workspace remains explicitly
     historical when physical scope cannot be established. Stop pipelines for this schema migration; recovery
     restores the returned pre-upgrade Delta version together with the prior code.
+    Agreement and sensitivity-feedback domains are archived in existing JSON
+    fields before column removal; conflicting archives fail before any write.
     Unproven populated retirements fail with data preserved. Cleanup and supported
     identity changes commit atomically, with the pre-upgrade Delta version
     returned for recovery before VACUUM or further writes. Setup never vacuums.

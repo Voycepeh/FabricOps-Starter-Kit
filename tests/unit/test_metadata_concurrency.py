@@ -193,9 +193,20 @@ def test_metadata_authoring_destinations_share_one_bounded_retry_budget(monkeypa
         canonical = "METADATA_DATA_STEWARD" if kind == "data_steward" else "METADATA_DATA_AGREEMENT"
         table = "CUSTOM_" + canonical if destination.startswith("custom_") else canonical
         config = {"metadata_tables": {kind: table}, "governance_metadata_schema": "custom_governance"}
+        if kind == "data_steward":
+            from fabricops_kit.activated_pipeline import shared as activation
+            from tests.helpers import steward_row
+            monkeypatch.setattr(contracts, "stewardship_registry", lambda **kw: ({"administrators": ["governor"]}, {"revision": 1}))
+            monkeypatch.setattr(contracts, "stewardship_actor", lambda: "governor")
+            monkeypatch.setattr(contracts, "resolve_fabric_context", lambda **kw: (config, "dev", {}))
+            def mutate_team(table_name, callback, **kwargs):
+                rows, result = callback([])
+                keyed_write(spark.createDataFrame(rows, schema=None), "configured-path", table_name, mode="upsert")
+                return result
+            monkeypatch.setattr(activation, "mutate_metadata", mutate_team)
         action = lambda: widgets.write_widget_metadata_row(  # noqa: E731
             spark=spark, config=config, active_workspace_id="dev", table=table,
-            row={"steward_id": "steward"} if kind == "data_steward" else {"agreement_id": "agreement"})
+            row=steward_row() if kind == "data_steward" else {"agreement_id": "agreement"})
 
     if failure == "transient":
         action()

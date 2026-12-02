@@ -182,7 +182,7 @@ Terms are grouped by where their meaning comes from: FabricOps, Microsoft Fabric
 
 <details id="data-sensitivity-assessment">
 <summary><strong>Data Sensitivity Assessment</strong> — AI-only advisory classification of column meaning and combined dataset disclosure risk from existing profile context.</summary>
-<p>Data Sensitivity Assessment uses one versioned AI skill across the explicit Engineering function and Data Contract widget. It reads existing Metadata profiles, applicable Contracts, permitted matching samples and scoped published domain guidance without scanning Engineering sources. Missing AI leaves assessment incomplete without deterministic fallback. Feedback is saved explicitly by authorised stewards in Data Contract; reviewed guidance is published in Data Steward. Approved classifications remain in Data Contracts, separate from provisional AI suggestions. Routine Read, Write and profile_table do not run advisory classification.</p>
+<p>Data Sensitivity Assessment uses one versioned AI skill across the explicit Engineering function and Data Contract widget. It reads existing Metadata profiles, applicable Contracts, permitted matching samples and scoped published steward guidance without scanning Engineering sources. Missing AI leaves assessment incomplete without deterministic fallback. Feedback is saved explicitly by authorised stewards in Data Contract; feedback does not change guidance automatically. Approved classifications remain in Data Contracts, separate from provisional AI suggestions. Routine Read, Write and profile_table do not run advisory classification.</p>
 </details>
 
 <details id="processing-state">
@@ -296,8 +296,14 @@ Terms are grouped by where their meaning comes from: FabricOps, Microsoft Fabric
 
 <details id="data-steward">
 <summary><strong>Data Steward</strong> — A person or role responsible for maintaining the meaning, quality expectations, governance rules, classification, and appropriate use of data.</summary>
-<p>Every dataset resolves to one accountable Data Steward independently of sharing. Explicit source links are stored in METADATA_DATA_OWNERSHIP; complete same-steward lineage carries ownership downstream. A Data Agreement resolves steward changes or mixed-steward conflicts. Authorised stewards review sensitivity in Data Contract and maintain domain prompt guidance in Data Steward.</p>
+<p>An accountable business lead responsible for governance, quality and management of data. FabricOps assigns datasets to a stable stewardship team ID led by a Data Steward (Lead). Members act as Data Managers and prepare work. Only the Lead approves Contracts, classifications and stewardship transfers; explicit Member delegation is restricted to access/sharing requests. The organisation remains the Data Owner.</p>
 <p><strong>Also known as:</strong> data stewards</p>
+</details>
+
+<details id="stewardship-team">
+<summary><strong>Stewardship Team</strong> — A stable team with one Data Steward (Lead) and supporting Members.</summary>
+<p>A stable steward_id links datasets to one accountable Data Steward (Lead) and Members acting as Data Managers. Membership permits preparation; only the Lead approves Contracts, classifications and stewardship transfers. Members may receive explicit access/sharing delegation. Roster changes keep dataset links intact and do not require a transfer Agreement. The current Lead or Governance maintains the roster. No domain setup is required.</p>
+<p><strong>Also known as:</strong> data steward team</p>
 </details>
 
 <details id="data-sensitivity">

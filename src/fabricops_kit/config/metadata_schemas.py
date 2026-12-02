@@ -62,6 +62,10 @@ RETIRED_METADATA_COLUMNS.update({
     )
 })
 
+# Domain values are archived by setup before the obsolete columns are removed.
+RETIRED_METADATA_COLUMNS["METADATA_DATA_AGREEMENT"] = {"domain": "custom_fields_json"}
+RETIRED_METADATA_COLUMNS["METADATA_SENSITIVITY_FEEDBACK"] = {"domain": "review_json"}
+
 RETIRED_METADATA_COLUMNS["METADATA_PIPELINE_RUN"] = {"approval_id": None, "activation_revision": None}
 
 
@@ -516,7 +520,7 @@ def metadata_table_schema_registry(*, logical: bool = False) -> dict[str, Any]:
             "METADATA_SENSITIVITY_FEEDBACK",
             [("review_id", "string", False), ("asset_workspace_id", "string", False),
              ("table_id", "string", False), ("asset_type", "string", False),
-             ("steward_id", "string", False), ("domain", "string", False),
+             ("steward_id", "string", False),
              ("reviewer_id", "string", False), ("registry_revision", "long", False),
              ("review_json", "string", False), *audit],
         ),
@@ -527,11 +531,11 @@ def metadata_table_schema_registry(*, logical: bool = False) -> dict[str, Any]:
         ),
         "METADATA_DATA_STEWARD": build_metadata_schema(
             "METADATA_DATA_STEWARD",
-            [("steward_id", "string", False), ("steward_name", "string"), ("steward_role", "string"), ("contact", "string"), ("is_active", "boolean"), ("custom_fields_json", "string"), *audit],
+            [("steward_id", "string", False), ("steward_name", "string"), ("steward_role", "string"), ("contact", "string"), ("team_json", "string"), ("is_active", "boolean"), ("custom_fields_json", "string"), *audit],
         ),
         "METADATA_DATA_AGREEMENT": build_metadata_schema(
             "METADATA_DATA_AGREEMENT",
-            [("agreement_id", "string", False), ("agreement_version", "string", False), ("agreement_name", "string", False), ("domain", "string", False), ("participants_json", "string", False), ("ownership_json", "string"), ("start_date", "date", False), ("expiry_date", "date", False), ("business_purpose", "string", False), ("supporting_documents_json", "string", True), ("approved_usage_json", "string", False), ("custom_fields_json", "string", True), *audit],
+            [("agreement_id", "string", False), ("agreement_version", "string", False), ("agreement_name", "string", False), ("participants_json", "string", False), ("ownership_json", "string"), ("start_date", "date", False), ("expiry_date", "date", False), ("business_purpose", "string", False), ("supporting_documents_json", "string", True), ("approved_usage_json", "string", False), ("custom_fields_json", "string", True), *audit],
         ),
         "METADATA_DATA_CONTRACT": build_metadata_schema(
             "METADATA_DATA_CONTRACT",
