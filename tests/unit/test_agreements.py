@@ -438,8 +438,9 @@ def test_public_agreement_and_steward_widgets_render_independent_workflows(monke
     assert agreement_controls["supporting_documents_container"] is documents_container
     assert agreement_controls["supporting_documents"][0]["label"].value == "Second"
     assert steward_controls["identity_context"] is None
-    assert steward_controls["fields"]["steward_role"].options
-    assert steward_controls["fields"]["steward_role"].value == "Data Owner"
+    assert "lead_name" in steward_controls["fields"]
+    assert "lead_principal_id" in steward_controls["fields"]
+    assert "steward_role" not in steward_controls["fields"]
     assert "effective_from" not in steward_controls["fields"]
     assert "effective_to" not in steward_controls["fields"]
     steward_header = steward_controls["container"].children[0]
@@ -469,38 +470,20 @@ def test_steward_widget_blocks_missing_required_fields_before_persistence(monkey
     controls["fields"]["contact"].value = None
     controls["save_button"].click_callbacks[0](None)
 
-    message = capsys.readouterr().out
-    assert "Cannot save data steward." in message
-    assert "Complete the following required fields:" in message
-    assert "• Steward name" in message
-    assert "• Contact" in message
+    assert "Team name is required" in controls["status"].value
 
 
-def test_widget_metadata_write_uses_canonical_explicit_steward_schema(monkeypatch):
-    """Create valid steward frames with the canonical schema, including custom table names."""
-    created = {}
-
-    class Spark:
-        def createDataFrame(self, rows, schema=None):  # noqa: N802
-            created.update(rows=rows, schema=schema)
-            return "frame"
-
-    monkeypatch.setattr(agreement, "write_lakehouse_table", lambda *args, **kwargs: created.update(table=args[1]))
-    monkeypatch.setattr(agreement, "write_metadata_frame", lambda frame, path, table, **kw: created.update(
-        table=path.rsplit("/", 1)[-1], canonical_table=table, mode=kw["mode"]))
-    config = agreement_config(metadata_tables={"data_steward": "CUSTOM_STEWARD", "data_agreement": "CUSTOM_AGREEMENT"})
-
-    agreement.write_widget_metadata_row(
-        spark=Spark(), config=config, active_workspace_id="dev", table="CUSTOM_STEWARD", row=steward_row()
-    )
-
-    assert created["schema"].fieldNames() == [
-        "steward_id", "steward_name", "steward_role", "contact", "is_active",
-        "custom_fields_json", *agreement.STANDARD_RUNTIME_AUDIT_COLUMNS,
-    ]
-    assert created["table"] == "CUSTOM_STEWARD"
-    assert created["canonical_table"] == "METADATA_DATA_STEWARD"
-    assert created["mode"] == "upsert"
+def test_widget_metadata_write_uses_guarded_team_mutation(monkeypatch):
+    """All team writes pass expected rows into the authority-checked service."""
+    from fabricops_kit.data_contract import shared as teams
+    captured = {}
+    monkeypatch.setattr(teams, "save_steward_team", lambda row, **kwargs: captured.update(row=row, **kwargs))
+    config = agreement_config(metadata_tables={"data_steward": "CUSTOM_STEWARD"})
+    prior = steward_row()
+    agreement.write_widget_metadata_row(spark=object(), config=config, active_workspace_id="dev", table="CUSTOM_STEWARD", row=prior, expected_row=prior)
+    assert captured["expected"] is prior
+    assert captured["context"]["config"] is config
+    assert captured["row"]["team_json"] == prior["team_json"]
 
 
 def test_agreement_widget_always_renders_mandatory_stewards(monkeypatch):
@@ -599,7 +582,7 @@ def test_widget_architecture_cleanup_contracts_hold():
     assert "def _render_data_steward_widget" not in steward_source
     assert "_create_or_update_data_steward" not in agreement_source
     assert "_create_or_update_data_agreement" not in steward_source
-    assert "%" not in steward_source
+    assert "Layout(gap=" not in steward_source
 
     for source in (agreement_source, steward_source):
         tree = ast.parse(source)
@@ -642,7 +625,7 @@ def test_canonical_steward_schema_identity_and_existing_order():
 
     schema = metadata_table_schema_registry()[agreement.DATA_STEWARD_TABLE]
     assert schema.fieldNames() == [
-        "steward_id", "steward_name", "steward_role", "contact", "is_active",
+        "steward_id", "steward_name", "steward_role", "contact", "team_json", "is_active",
         "custom_fields_json", *agreement.STANDARD_RUNTIME_AUDIT_COLUMNS,
     ]
     assert "effective_from" not in schema.fieldNames()

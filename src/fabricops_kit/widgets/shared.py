@@ -779,14 +779,14 @@ def standard_widget(field: str, value: Any = "", *, options: list[Any] | None = 
 DATA_AGREEMENT_TABLE = "METADATA_DATA_AGREEMENT"
 DATA_STEWARD_TABLE = "METADATA_DATA_STEWARD"
 STANDARD_RUNTIME_AUDIT_COLUMNS = ["_committed_by", "_committed_at", "_workspace_id", "_workspace_name", "_notebook_id", "_notebook_name", "_metadata_lakehouse_name", "_activity_id"]
-DATA_STEWARD_VISIBLE_FIELDS = ["steward_name", "steward_role", "contact"]
-DATA_STEWARD_BACKEND_FIELDS = ["steward_id", *DATA_STEWARD_VISIBLE_FIELDS, "is_active"]
+DATA_STEWARD_VISIBLE_FIELDS = ["steward_name", "contact"]
+DATA_STEWARD_BACKEND_FIELDS = ["steward_id", *DATA_STEWARD_VISIBLE_FIELDS, "steward_role", "team_json", "is_active"]
 DATA_AGREEMENT_VISIBLE_FIELDS = ["agreement_name", "participants_json", "start_date", "expiry_date", "business_purpose"]
 DATA_AGREEMENT_GENERATED_FIELDS = ["agreement_id", "agreement_version"]
 DATA_STEWARD_FIELDS = DATA_STEWARD_BACKEND_FIELDS + ["custom_fields_json"] + STANDARD_RUNTIME_AUDIT_COLUMNS
 DATA_AGREEMENT_FIELDS = DATA_AGREEMENT_GENERATED_FIELDS + DATA_AGREEMENT_VISIBLE_FIELDS + ["ownership_json", "supporting_documents_json", "approved_usage_json", "custom_fields_json"] + STANDARD_RUNTIME_AUDIT_COLUMNS
 WIDGET_CONFIG_DEFAULTS = {"data_steward_widget": {"visible_columns": DATA_STEWARD_VISIBLE_FIELDS, "custom_fields": []}, "data_agreement_widget": {"visible_columns": DATA_AGREEMENT_VISIBLE_FIELDS, "approved_usage_options": ["internal", "research", "external"], "custom_fields": []}}
-FIELD_LABELS = {"participants_json": "Participating Data Stewards","steward_id": "Steward ID", "steward_name": "Steward Name", "steward_role": "Steward Role", "contact": "Contact", "effective_from": "Effective From", "effective_to": "Effective To", "is_active": "Is Active", "agreement_name": "Agreement Name", "start_date": "Start Date", "expiry_date": "Expiry Date", "business_purpose": "Business Purpose"}
+FIELD_LABELS = {"participants_json": "Participating Data Stewards","steward_id": "Steward ID", "steward_name": "Team name", "steward_role": "Steward Role", "contact": "Team contact (optional)", "effective_from": "Effective From", "effective_to": "Effective To", "is_active": "Is Active", "agreement_name": "Agreement Name", "start_date": "Start Date", "expiry_date": "Expiry Date", "business_purpose": "Business Purpose"}
 CATALOGUE_TABLE = "METADATA_DATA_CATALOGUE"
 PROFILED_TABLE = "METADATA_DATA_PROFILED"
 GUARDRAIL_RESULTS_TABLE = "METADATA_GUARDRAIL_RESULTS"
@@ -978,7 +978,7 @@ def _audit_date(config: Any = None) -> date:
     return datetime.fromisoformat(config_shared.get_current_audit_timestamp(config=config)).date()
 
 def active_steward(row: dict[str, Any], config: Any = None) -> bool:
-    """Return whether a steward person record is active."""
+    """Return whether a stewardship team record is active."""
     is_active = row.get("is_active")
     return is_active in (None, "") or to_bool(is_active)
 
@@ -995,7 +995,7 @@ def list_data_stewards(config: Any, active_workspace_id: str, *, spark_session: 
     latest = _latest_by_key(rows, "steward_id")
     return [row for row in latest if active_steward(row, config)] if active_only else latest
 
-def write_widget_metadata_row(*, spark: Any, config: Any, active_workspace_id: str, table: str, row: dict[str, Any]) -> None:
+def write_widget_metadata_row(*, spark: Any, config: Any, active_workspace_id: str, table: str, row: dict[str, Any], expected_row=None) -> None:
     """Update one current Steward or insert one unique Agreement version."""
     metadata_tables = config_value(config, "metadata_tables", {}) or {}
     canonical_table = {
@@ -1004,14 +1004,14 @@ def write_widget_metadata_row(*, spark: Any, config: Any, active_workspace_id: s
     }.get(table, table)
     canonical_schema = metadata_table_schema_registry().get(canonical_table)
     typed_row = coerce_metadata_row_types(canonical_table, row)
-    frame = spark.createDataFrame([typed_row], schema=canonical_schema)
-    write_options = {"store": "Metadata", "schema": metadata_table_physical_schema(config, canonical_table),
-                     "context": {"config": config, "scope_workspace_id": active_workspace_id}, "mode": "append"}
     if canonical_table == DATA_STEWARD_TABLE:
-        _, _, _, path = resolve_configured_lakehouse_table("Metadata", table, write_options["schema"], context=write_options["context"])
-        write_metadata_frame(frame, path, canonical_table, mode="upsert")
-    else:
-        write_lakehouse_table(frame, table, **write_options)
+        from fabricops_kit.data_contract.shared import save_steward_team
+        save_steward_team(typed_row, expected=expected_row,
+            context={"config": config, "scope_workspace_id": active_workspace_id}, spark_session=spark)
+        return
+    frame = spark.createDataFrame([typed_row], schema=canonical_schema)
+    write_lakehouse_table(frame, table, store="Metadata", schema=metadata_table_physical_schema(config, canonical_table),
+        context={"config": config, "scope_workspace_id": active_workspace_id}, mode="append")
 
 def parse_iso_date(value: Any, field_name: str, *, required: bool = False) -> date | None:
     """Return a date object or raise a clear intake validation error."""
@@ -1526,15 +1526,6 @@ def agreement_widget_settings(widgets, *, config, context, spark, kind):
         publication = {"source": "default" if legacy == defaults else "notebook"}
     editor = governance_settings_editor(widgets, key=kind, context=context, spark=spark, defaults=defaults,
                                         current=current, publication=publication, validate=validate)
-    if kind == "data_steward_widget":
-        loaded = {"value": False}
-        def open_access(change):
-            if change["new"] and not loaded["value"]:
-                access = stewardship_editor(widgets, context={**context, "config": config}, spark=spark, mode="access")
-                body = editor.children[1]
-                body.children = (*body.children, form_section(widgets, title="Steward access", children=[access["container"]]))
-                loaded["value"] = True
-        editor.children[0].children[0].observe(open_access, names="value")
     return config, editor
 
 
@@ -1569,7 +1560,7 @@ def stewardship_editor(widgets, *, context, spark, mode="contract", stewards=Non
         config, workspace, runtime = config_shared.resolve_fabric_context(context=context)
         people = stewards if stewards is not None else list_data_stewards(config, workspace, spark_session=spark, missing_ok=True)
         names = {row["steward_id"]: row["steward_name"] for row in people}
-        steward = widgets.Dropdown(description="Data steward", options=[("Select steward", ""), *[(name, key) for key, name in names.items()]])
+        steward = widgets.Dropdown(description="Stewardship team", options=[("Select steward", ""), *[(name, key) for key, name in names.items()]])
         controls["steward"] = steward
 
         def refresh():
@@ -1597,15 +1588,6 @@ def stewardship_editor(widgets, *, context, spark, mode="contract", stewards=Non
             return result
 
         refresh()
-        if mode == "access":
-            principals = widgets.Textarea(description="Fabric user IDs", placeholder="One authorised Fabric principal ID per line")
-            def load(change):
-                principals.value = '\n'.join(state["registry"].get("memberships", {}).get(change["new"], []))
-            steward.observe(load, names="value")
-            body.children = (steward, principals, button("save_access", "Save steward access", lambda: change("membership", {
-                "steward_id": steward.value, "principals": principals.value.splitlines()})), button("refresh", "Refresh stewards", refresh))
-            return {"container": widgets.VBox([body, status]), "state": state, "controls": controls, "status": status}
-
         datasets = ([dict(asset)] if asset else contracts.current_catalogue_observations(read_lakehouse_table(
             "METADATA_DATA_CATALOGUE", store="Metadata", schema=metadata_table_physical_schema(config, "METADATA_DATA_CATALOGUE"),
             context={**runtime, "_spark_session": spark, "_fabricops_suppress_io_log": True})))
@@ -1630,7 +1612,7 @@ def stewardship_editor(widgets, *, context, spark, mode="contract", stewards=Non
             result = contracts.dataset_stewardship(selected_asset(), context=context, spark_session=spark)
             state["ownership"] = result
             owner = names.get(result.get("steward_id"), result.get("steward_id") or "Unassigned")
-            ownership.value = '<p><b>Data steward: ' + escape(owner) + '</b>' + (
+            ownership.value = '<p><b>Stewardship team: ' + escape(owner) + '</b>' + (
                 ' · Inherited from source tables' if result.get("source") == "inherited" else '') + '</p>'
             if result["status"] in {"conflict", "review_required"}:
                 ownership.value += '<p>Resolve the contributing stewards in Data Agreement.</p>'
@@ -1658,7 +1640,7 @@ def stewardship_editor(widgets, *, context, spark, mode="contract", stewards=Non
         else:
             agreements = widgets.Dropdown(description="Agreement")
             details = widgets.HTML()
-            approval_steward = widgets.Dropdown(description="Approving steward", options=steward.options)
+            approval_steward = widgets.Dropdown(description="Approving team", options=steward.options)
             controls["approval_steward"] = approval_steward
             confirmed = widgets.Checkbox(description="I agree to this ownership decision", value=False)
             def show(change_event):
@@ -1678,7 +1660,7 @@ def stewardship_editor(widgets, *, context, spark, mode="contract", stewards=Non
                     if all(source.values()):
                         table_rows[contracts.stewardship_asset_key(source)] = source
                 tables = ', '.join(dataset_name(assets.get(key, row)) for key, row in table_rows.items())
-                details.value = '<p><b>New steward: ' + escape(names.get(item["steward_id"], item["steward_id"])) + '</b></p><p>Stewards: ' + escape(parties) + '<br>Datasets: ' + escape(tables) + '<br>Approved: ' + escape(approved) + '</p><p>' + escape(item["rationale"]) + '</p><p>' + escape(item["responsibilities"]) + '</p>'
+                details.value = '<p><b>Accountable team: ' + escape(names.get(item["steward_id"], item["steward_id"])) + '</b></p><p>Stewards: ' + escape(parties) + '<br>Datasets: ' + escape(tables) + '<br>Approved: ' + escape(approved) + '</p><p>' + escape(item["rationale"]) + '</p><p>' + escape(item["responsibilities"]) + '</p>'
                 options = [(names.get(key, key), key) for key in item["required_stewards"]]
                 approval_steward.options = [("Select steward", ""), *options]
             agreements.observe(show, names="value")
@@ -1807,6 +1789,6 @@ def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
 .fabricops-assessment-review-row textarea {height:72px!important;min-height:72px!important}
 </style>""")
     table = widgets.VBox([header, *rows], tabbable=True, layout=widgets.Layout(width="100%", overflow="auto"))
-    message = widgets.HTML('<p>Accountable steward: ' + _html_escape(assessment.get("stewardship", {}).get("steward_id") or "Unassigned") + '. AI suggestions require human review. Only the authorised accountable steward can save feedback and stage classifications.</p>')
+    message = widgets.HTML('<p>Accountable steward: ' + _html_escape(assessment.get("stewardship", {}).get("team_name") or assessment.get("stewardship", {}).get("steward_id") or "Unassigned") + '. AI suggestions require human review. Supporting team members can prepare feedback and draft classifications. Final Contract approval requires the Lead or an explicit delegate.</p>')
     return {"container": widgets.VBox([style, message, *dataset_fields, table, action_row(widgets, [save, apply]), status]),
         "editors": editors, "save": save, "stage": apply, "status": status}

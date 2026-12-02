@@ -205,11 +205,11 @@ def validate_activation_contract_payload(row, activation):
     return migrate_asset_references(parse_metadata_json(row["contract_payload_json"], field="contract_payload_json"))
 
 
-def metadata_path(table, *, context):
+def metadata_path(table, *, context, physical_table=None):
     """Resolve canonical metadata independently of the execution workspace."""
     config, workspace, runtime = resolve_fabric_context(context=context)
     routed = {**runtime, "config": config, "scope_workspace_id": str(runtime.get("metadata_workspace_id") or workspace)}
-    return resolve_configured_lakehouse_table("Metadata", table,
+    return resolve_configured_lakehouse_table("Metadata", physical_table or table,
         metadata_table_physical_schema(config, table), context=routed)[3]
 
 
@@ -383,7 +383,7 @@ def replace_metadata_transaction(txn, source_files, rows, *, schema, spark_sessi
     return version
 
 
-def mutate_metadata(table, mutation, *, context, spark_session=None, operation_id=None):
+def mutate_metadata(table, mutation, *, context, spark_session=None, operation_id=None, physical_table=None):
     """Validate global Governance invariants while rewriting only files with changed rows.
 
     The whole-table read set intentionally retains phantom detection for global
@@ -391,7 +391,7 @@ def mutate_metadata(table, mutation, *, context, spark_session=None, operation_i
     remain in place; appending a decision or first promotion writes new files only.
     """
     spark = get_spark_session(spark_session, context=context)
-    path = metadata_path(table, context=context)
+    path = metadata_path(table, context=context, physical_table=physical_table) if physical_table else metadata_path(table, context=context)
     schema = metadata_table_schema_registry()[table]
     from fabricops_kit.io.shared import validate_metadata_primary_key
     from fabricops_kit.config.metadata_schemas import METADATA_PRIMARY_KEYS

@@ -393,9 +393,21 @@
     ],
     "category": "Data Governance concepts",
     "short_definition": "A person or role responsible for maintaining the meaning, quality expectations, governance rules, classification, and appropriate use of data.",
-    "long_definition": "Every dataset resolves to one accountable Data Steward independently of sharing. Explicit source links are stored in METADATA_DATA_OWNERSHIP; complete same-steward lineage carries ownership downstream. A Data Agreement resolves steward changes or mixed-steward conflicts. Source stewards are selected directly in Data Contract, where authorised stewards also review sensitivity. Data Steward maintains the directory and access settings without domains.",
+    "long_definition": "An accountable business lead responsible for governance, quality and management of data. FabricOps assigns datasets to a stable stewardship team ID led by a Data Steward (Lead). Members act as Data Managers and prepare work. Only the Lead approves Contracts, classifications and stewardship transfers; explicit Member delegation is restricted to access/sharing requests. The organisation remains the Data Owner.",
     "preferred_usage": "Name the dataset accountable steward. Use Data Agreement only for an ownership change or conflict, or applicable sharing terms.",
     "avoid_usage": "owner when stewardship is meant"
+  },
+  {
+    "id": "stewardship-team",
+    "term": "stewardship team",
+    "aliases": [
+      "data steward team"
+    ],
+    "category": "Data Governance concepts",
+    "short_definition": "A stable team with one Data Steward (Lead) and supporting Members.",
+    "long_definition": "A stable steward_id links datasets to one accountable Data Steward (Lead) and Members acting as Data Managers. Membership permits preparation; only the Lead approves Contracts, classifications and stewardship transfers. Members may receive explicit access/sharing delegation. Roster changes keep dataset links intact and do not require a transfer Agreement. The current Lead or Governance maintains the roster. No domain setup is required.",
+    "preferred_usage": "Use stewardship team for the stable table-owning group, Lead for its accountable approver, and member for authors without implicit approval authority.",
+    "avoid_usage": "domain as a prerequisite for team membership or data ownership"
   },
   {
     "id": "data-sensitivity",

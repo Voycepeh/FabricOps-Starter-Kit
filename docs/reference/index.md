@@ -35,8 +35,8 @@ Use the finder below to search 27 public functions. Config classes stay out of t
     Maintainer inventory metrics:
 
     - Source Python files count: 51
-    - Total callables: 930
-    - Supporting functions: 551
+    - Total callables: 934
+    - Supporting functions: 555
     - Private helpers to review: 345
 
     - [Function Call Graph](../function-call-graph.md): explanatory page for the v4 normalized public-function call-flow architecture contract.
@@ -96,9 +96,9 @@ Expand a group to browse its public functions. Engineering Functions is open by 
   <p class="reference-catalogue-item-purpose">Create missing FabricOps metadata tables, add compatible missing columns, and safely remove explicitly retired columns.</p>
   <p class="reference-catalogue-item-meta reference-catalogue-item-badges"><span class="reference-chip reference-lifecycle-chip reference-lifecycle-live reference-lifecycle-chip-prominent">Live</span><span class="reference-chip reference-lifecycle-chip reference-lifecycle-live">Live since 0.2.0</span><span class="reference-chip">00_env_config</span></p>
 </article>
-<article id="widgets.widget_data_steward-widget_data_steward" class="reference-catalogue-item" data-callable-row="true" data-callable-name="widget_data_steward" data-callable-module="widgets.widget_data_steward" data-callable-starter-path="01_governance" data-callable-usage-source="01_governance" data-function-type="public-starter-kit" data-callable-purpose="Maintain the Data Steward directory and steward access settings.">
+<article id="widgets.widget_data_steward-widget_data_steward" class="reference-catalogue-item" data-callable-row="true" data-callable-name="widget_data_steward" data-callable-module="widgets.widget_data_steward" data-callable-starter-path="01_governance" data-callable-usage-source="01_governance" data-function-type="public-starter-kit" data-callable-purpose="Maintain stewardship teams with one Data Steward (Lead) and Members.">
   <h3 class="reference-catalogue-item-name"><a class="reference-catalogue-item-title" href="../api/reference/widget_data_steward/"><code>widget_data_steward</code></a></h3>
-  <p class="reference-catalogue-item-purpose">Maintain the Data Steward directory and steward access settings.</p>
+  <p class="reference-catalogue-item-purpose">Maintain stewardship teams with one Data Steward (Lead) and Members.</p>
   <p class="reference-catalogue-item-meta reference-catalogue-item-badges"><span class="reference-chip reference-lifecycle-chip reference-lifecycle-live reference-lifecycle-chip-prominent">Live</span><span class="reference-chip reference-lifecycle-chip reference-lifecycle-live">Live since 0.2.0</span><span class="reference-chip">01_governance</span></p>
 </article>
 <article id="widgets.widget_data_agreement-widget_data_agreement" class="reference-catalogue-item" data-callable-row="true" data-callable-name="widget_data_agreement" data-callable-module="widgets.widget_data_agreement" data-callable-starter-path="01_governance" data-callable-usage-source="01_governance" data-function-type="public-starter-kit" data-callable-purpose="Render the standalone data-agreement intake widget.">

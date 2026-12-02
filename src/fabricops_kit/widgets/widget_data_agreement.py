@@ -546,8 +546,7 @@ def _business_agreement_snapshot(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _steward_label(row: dict[str, Any]) -> str:
-    parts = [str(row.get(field) or "").strip() for field in ("steward_name", "steward_role", "contact")]
-    return " | ".join(part for part in parts if part) or str(row.get("steward_id") or "Unnamed steward")
+    return str(row.get("steward_name") or row.get("steward_id") or "Unnamed team")
 
 
 def _agreement_label(row: dict[str, Any]) -> str:

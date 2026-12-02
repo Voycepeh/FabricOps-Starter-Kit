@@ -531,7 +531,7 @@ def metadata_table_schema_registry(*, logical: bool = False) -> dict[str, Any]:
         ),
         "METADATA_DATA_STEWARD": build_metadata_schema(
             "METADATA_DATA_STEWARD",
-            [("steward_id", "string", False), ("steward_name", "string"), ("steward_role", "string"), ("contact", "string"), ("is_active", "boolean"), ("custom_fields_json", "string"), *audit],
+            [("steward_id", "string", False), ("steward_name", "string"), ("steward_role", "string"), ("contact", "string"), ("team_json", "string"), ("is_active", "boolean"), ("custom_fields_json", "string"), *audit],
         ),
         "METADATA_DATA_AGREEMENT": build_metadata_schema(
             "METADATA_DATA_AGREEMENT",

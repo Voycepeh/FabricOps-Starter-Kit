@@ -123,7 +123,9 @@ isolation are validated on repeat setup; existing rows are preserved.
 Setup never manufactures
 approvals, populates business metadata or replaces business targets. Governance definitions and activation are independent workflows.
 
-Compatible missing columns are added automatically. Only columns explicitly
+Compatible missing columns are added automatically. The nullable team_json
+column preserves existing individual records; explicitly assign a Lead and
+Fabric user ID before new team approvals. No identities are guessed. Only columns explicitly
 declared for retirement are removed, following their table-specific validation. Other extension
 columns are preserved where the table's identity contract permits them.
 Operational file source_id values are copied into the common table_id and
@@ -199,7 +201,7 @@ to roll back a supported upgrade.
 
 `fabricops_kit/config/setup_metadata_tables.py:663`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/config/setup_metadata_tables.py#L663-L1003">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/config/setup_metadata_tables.py#L663-L1005">View on GitHub</a>
 </div>
 
 

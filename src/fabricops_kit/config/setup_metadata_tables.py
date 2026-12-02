@@ -716,7 +716,9 @@ def setup_metadata_tables(
     Setup never manufactures
     approvals, populates business metadata or replaces business targets. Governance definitions and activation are independent workflows.
 
-    Compatible missing columns are added automatically. Only columns explicitly
+    Compatible missing columns are added automatically. The nullable team_json
+    column preserves existing individual records; explicitly assign a Lead and
+    Fabric user ID before new team approvals. No identities are guessed. Only columns explicitly
     declared for retirement are removed, following their table-specific validation. Other extension
     columns are preserved where the table's identity contract permits them.
     Operational file source_id values are copied into the common table_id and

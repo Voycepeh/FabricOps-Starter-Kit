@@ -21,6 +21,9 @@ def registry():
     root = {"format_version": 2, "administrators": ["governor"],
         "memberships": {"hr": ["alice"], "finance": ["bob"], "it": ["carol"]},
         "assignments": {}, "agreements": {}, "guidance": {}}
+    root["teams"] = {key: {"name": key, "format_version": 1,
+        "lead": {"name": key + " Lead", "principal_id": principals[0]}, "members": []}
+        for key, principals in root["memberships"].items()}
     empty = shared.resolve_dataset_steward(A, registry=root, lineage=[])["lineage_fingerprint"]
     for asset, owner in ((A, "hr"), (B, "finance")):
         root["assignments"][shared.stewardship_asset_key(asset)] = {
@@ -108,7 +111,7 @@ def governed(monkeypatch):
         assert key == shared.STEWARDSHIP_SETTINGS_KEY and expected_revision == state["revision"]
         assert "assignments" not in values and "agreements" not in values
         state.update(registry={**deepcopy(values), "assignments": state["registry"]["assignments"],
-            "agreements": state["registry"]["agreements"]}, revision=state["revision"] + 1)
+            "agreements": state["registry"]["agreements"], "teams": state["registry"]["teams"]}, revision=state["revision"] + 1)
         return {"revision": state["revision"], "settings": values}
     def commit(table, row, *, expected, **_):
         if table == "METADATA_DATA_OWNERSHIP":
