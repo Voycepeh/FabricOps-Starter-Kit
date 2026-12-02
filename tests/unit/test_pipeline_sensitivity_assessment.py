@@ -146,3 +146,22 @@ def test_historical_advisory_metadata_remains_readable(version):
     advisory["result_json"] = "{}"
     with pytest.raises(ValueError, match="Invalid advisory"):
         encode_metadata_row("METADATA_PIPELINE_RUN", record)
+
+
+@pytest.mark.parametrize("classification", ["Confidential", None])
+def test_assessment_summary_shows_actual_reason_once_with_diagnostics_collapsed(classification):
+    """Retain useful AI reasoning, including specific unresolved facts, ahead of diagnostics."""
+    from fabricops_kit.pipeline.shared import sensitivity_presentation
+
+    reason = "Employee pay & identifiers disclose individual compensation."
+    result = {"assessment_mode": "ai_only", "assessment_status": "completed", "ai_status": "completed",
+              "classification": classification, "suggested_classification": classification,
+              "dataset_rationale": reason, "human_review_required": True,
+              "scope": {"kind": "full_table"}, "limitations": ["sample_unavailable"],
+              "dataset_findings": [{"code": "ai_disclosure_assessment", "rationale": reason}]}
+    html = sensitivity_presentation(result)
+    assert html.count("Employee pay &amp; identifiers disclose individual compensation.") == 1
+    assert html.index("Employee pay &amp;") < html.index("<details>")
+    assert "<details><summary>Assessment details</summary>" in html
+    assert "sample unavailable" in html and "Review required." not in html
+    assert "Needs review" in html if classification is None else "Dataset classification: Confidential" in html

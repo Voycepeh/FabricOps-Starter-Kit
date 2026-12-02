@@ -290,6 +290,6 @@ The saved draft is available for Engineering to test in Step 04.
 
 ### Review sensitivity with the accountable steward
 
-Resolve the dataset's accountable steward in Data Steward before freezing. Run **Assess sensitivity** in Data Contract to compare the AI's column suggestions and rationale with approved classifications. Only the authorised steward or central Governance can save a review. Explain every override, save the review explicitly, then stage its classifications and continue through Contract save/freeze. Assessment alone saves no review or approved classification. AI failure remains incomplete; no deterministic substitute is applied.
+Resolve the dataset's accountable steward in Data Steward before freezing. Run **Data Sensitivity Assessment** in Data Contract, then keep each classification or override it with a reason. The authorised steward or central Governance selects **Save review → Apply to draft**, then saves and freezes the Contract to approve.
 
-[Stewardship and prompt guidance](../reference/data-sensitivity-assessment.md#stewardship-review-and-prompt-guidance) explains inherited ownership, multi-steward agreements and reviewed prompt improvement.
+[Assign dataset stewardship and domain guidance](01-establish-governance-context.md#assign-dataset-stewardship-and-domain-guidance) covers inherited ownership, steward changes and prompt improvements.

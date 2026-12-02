@@ -1165,7 +1165,7 @@ def test_clear_dataset_summary_is_one_classification_and_one_reason():
         "columns": [{"column_name": name, "classification": "Unclassified"}
                     for name in ("code", "name", "hours", "notes")]}
     rendered = presentation.sensitivity_presentation(evidence)
-    assert "Suggested dataset classification: Unclassified" in rendered
+    assert "Dataset classification: Unclassified" in rendered
     assert "All 4 profiled columns are Unclassified." in rendered
     for redundant in ("<dl>", "Approved classification", "Minimum handling", "No review flags", "Not assigned"):
         assert redundant not in rendered
@@ -1179,9 +1179,9 @@ def test_compact_summary_keeps_conflicting_assessment_and_limited_coverage():
         "human_review_required": True, "scope": {"kind": "bounded_selection"},
         "columns": [{"column_name": "amount", "classification": "Restricted"}]}
     rendered = presentation.sensitivity_presentation(evidence)
-    assert "Suggested dataset classification: Confidential" in rendered
+    assert "Dataset classification: Confidential" in rendered
     assert "Assessed classification" in rendered and "Restricted" in rendered
-    assert "Bounded selection" in rendered and "Review required" in rendered
+    assert "Bounded selection" in rendered and "<summary>Assessment details</summary>" in rendered
     assert "Approved classification" not in rendered and "Minimum handling" not in rendered
     assert evidence["approved_classification"] == "Restricted"
 

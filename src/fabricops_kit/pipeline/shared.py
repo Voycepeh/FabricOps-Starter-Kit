@@ -7704,7 +7704,7 @@ def _sensitivity_reasons(assessment):
         shown = ", ".join(names[:6])
         return shown + (f" and {len(names) - 6} more" if len(names) > 6 else "")
 
-    if assessment.get("assessment_mode") == "illustrative_demo" and assessment.get("dataset_rationale"):
+    if assessment.get("dataset_rationale"):
         return [assessment["dataset_rationale"]]
     columns = assessment.get("columns") or []
     level = assessment.get("classification")
@@ -7747,8 +7747,6 @@ def annotate_profile_sensitivity(presentations, assessment):
         for name, row in zip(presentation["column_names"], presentation["rows"], strict=True):
             column = columns.get(name, {})
             reason = column.get("rationale") or "No assessment is available for this column."
-            if column.get("human_review_required") and not illustrative:
-                reason += " Review required."
             suggested = (column.get("suggested_classification") or column.get("minimum_handling_classification")
                          or column.get("classification") or "Unresolved")
             unresolved = column.get("classification") is None
@@ -7801,8 +7799,6 @@ def sensitivity_presentation(assessment):
         fields.append(("Assessed classification", assessed))
     if scope.get("kind") != "full_table" or "historical_profile" in assessment.get("limitations", []):
         fields.append(("Coverage", coverage))
-    status = ("Saved AI-assisted illustration; real data still requires Governance review." if mode == "illustrative_demo"
-              else "Review required." if assessment.get("human_review_required") else "")
     summary = "".join(f"<dt>{text(label)}</dt><dd>{text(value)}</dd>" for label, value in fields)
     reason_text = _sensitivity_reasons(assessment)
     if (columns and not assessment.get("human_review_required") and not assessment.get("limitations")
@@ -7815,7 +7811,7 @@ def sensitivity_presentation(assessment):
         else:
             reason_text = [f"All {len(columns)} profiled columns are {suggested}."]
     reasons = "".join(f"<p>{text(reason)}</p>" for reason in reason_text)
-    if assessed is None and mode != "illustrative_demo":
+    if assessed is None and mode != "illustrative_demo" and not assessment.get("dataset_rationale"):
         reasons = (f"<p><strong>Use at least {text(assessment.get('minimum_handling_classification'))} until reviewed.</strong></p>" if assessment.get("minimum_handling_classification") else "")
         unknown = [column["column_name"] for column in columns if column.get("classification") is None]
         if unknown:
@@ -7827,6 +7823,8 @@ def sensitivity_presentation(assessment):
             reasons += "<p>The available information does not yet establish the dataset classification.</p>"
     notes = [str(item).replace("_", " ") for item in assessment.get("limitations") or []]
     for finding in assessment.get("dataset_findings") or []:
+        if assessment.get("dataset_rationale") and finding.get("rationale") == assessment["dataset_rationale"]:
+            continue
         notes.append(str(finding.get("rationale") or finding.get("reason") or finding.get("code")
                          or "Dataset finding requires review").replace("_", " "))
     if mode == "illustrative_demo":
@@ -7846,9 +7844,9 @@ def sensitivity_presentation(assessment):
         + ((f"<h3>Example dataset classification: {text(suggested)}"
             + (" (precautionary)" if assessed is None else "") + "</h3>") if mode == "illustrative_demo" else
            "<h3>Dataset classification: <strong>Needs review</strong></h3>" if assessed is None
-           else f"<h3>Suggested dataset classification: {text(suggested)}</h3>") + reasons
-        + (f"<p><strong>{text(status)}</strong></p>" if status and assessed is not None else "")
-        + (f"<dl>{summary}</dl>" if summary else "") + f"{notes_html}</section>"
+           else f"<h3>Dataset classification: {text(suggested)}</h3>") + reasons
+        + ("<details><summary>Assessment details</summary>" + (f"<dl>{summary}</dl>" if summary else "")
+           + notes_html + "</details>" if summary or notes_html else "") + "</section>"
     )
 
 
