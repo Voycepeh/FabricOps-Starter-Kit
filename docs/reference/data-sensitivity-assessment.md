@@ -61,7 +61,6 @@ Governance can add more classification levels.
   </section>
   <details class="sensitivity-calculator__examples">
     <summary>Explore the 8 example datasets</summary>
-    <p>Each story matches a dataset in the calculator. Select one to inspect its columns and saved assessment.</p>
     <div class="sensitivity-calculator__dataset-stories" data-dataset-stories></div>
   </details>
   <noscript>Enable JavaScript to run the calculator.</noscript>
