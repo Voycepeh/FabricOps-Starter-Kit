@@ -5,9 +5,9 @@
 - Activate one frozen Production Data Contract linked to an exact Data Agreement version.
 - Identify the consumer user or group and the specific Production tables or folders they need.
 - Have a Workspace Admin or Member available to configure OneLake Security and run the access inventory.
-- Ensure the scanner runner can read the shared Catalogue and has the scoped write permission needed to publish to \`METADATA_DATA_ACCESS\`.
+- Ensure the scanner runner can read the shared Catalogue and has the scoped write permission needed to publish to `METADATA_DATA_ACCESS`.
 
-FabricOps acquires the Fabric API token from \`notebookutils\`; do not paste or persist bearer tokens.
+FabricOps acquires the Fabric API token from `notebookutils`; do not paste or persist bearer tokens.
 
 <div class="fabricops-section-banner" markdown="1">
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-pointing.png" alt="" loading="lazy">
@@ -25,7 +25,7 @@ Configure the data access the consumer needs, then verify it using a separate co
 1. Open the Production Lakehouse in Fabric and select **Manage OneLake security**.
 2. Create a **Grant** role with **Read** permission. Choose **Selected data** and select only the tables or folders the consumer needs. Configure row-level or column-level restrictions on a table when required.
 3. Add the consumer's Microsoft Entra user or security group as a member, then create the role.
-4. Review the Lakehouse's \`DefaultReader\` role. Its automatic membership can grant broader read access than a custom role; adjust or remove it when that broader access is not intended.
+4. Review the Lakehouse's `DefaultReader` role. Its automatic membership can grant broader read access than a custom role; adjust or remove it when that broader access is not intended.
 5. Give the consumer the necessary base item access. For a narrowly scoped consumer, use the Viewer workspace role or share only the Lakehouse item with Read permission. Add the compute-specific permissions required for the chosen access path, such as **Read all with Apache Spark** for Spark/OneLake API access or the appropriate SQL analytics endpoint access for T-SQL.
 
 !!! warning "Workspace roles can bypass the intended data restriction"
@@ -49,11 +49,11 @@ Run the standard Access Scan helper as a Workspace Admin to inventory observable
 
 ### Run the Access Scan helper
 
-1. Import [\`03_access_scan.ipynb\`](https://raw.githubusercontent.com/Voycepeh/FabricOps-Starter-Kit/main/templates/notebooks/03_access_scan.ipynb) into the Engineering workspace and attach its configured Fabric Environment.
-2. Confirm that \`00_env_config\` includes the current workspace and the shared Metadata Lakehouse. The notebook scans all configured Lakehouse targets by default; set \`SCAN_TARGETS\` to narrow the scan.
-3. Set \`PORTAL_BASE_URL\` to the exact HTTPS WABI origin observed in the browser Network panel for the \`metadata/access/artifacts\` request. Do not copy a bearer token. Optional \`GROUP_MEMBERSHIPS\` values are caller-supplied and unverified.
+1. Import [`03_access_scan.ipynb`](https://raw.githubusercontent.com/Voycepeh/FabricOps-Starter-Kit/main/templates/notebooks/03_access_scan.ipynb) into the Engineering workspace and attach its configured Fabric Environment.
+2. Confirm that `00_env_config` includes the current workspace and the shared Metadata Lakehouse. The notebook scans all configured Lakehouse targets by default; set `SCAN_TARGETS` to narrow the scan.
+3. Set `PORTAL_BASE_URL` to the exact HTTPS WABI origin observed in the browser Network panel for the `metadata/access/artifacts` request. Do not copy a bearer token. Optional `GROUP_MEMBERSHIPS` values are caller-supplied and unverified.
 4. Run all cells. Repeat in each Engineering workspace that needs an inventory.
-5. Review source \`coverage\`, mapped \`access\`, and \`unmatched\` observations. Each run appends a new snapshot to \`METADATA_DATA_ACCESS\`; it does not change permissions.
+5. Review source `coverage`, mapped `access`, and `unmatched` observations. Each run appends a new snapshot to `METADATA_DATA_ACCESS`; it does not change permissions.
 
 The scanner is Preview and does not establish effective access. A failed source or missing row is not evidence of no access. See the [OneLake access inventory reference](../solutions/effective-data-access.md) for prerequisites, limitations, and interpretation.
 
