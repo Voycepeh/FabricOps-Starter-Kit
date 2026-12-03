@@ -57,7 +57,7 @@ The lifecycle is a hand-off, not a one-way checklist. Steps 3 and 4 repeat until
 3. **Author and save Data Contracts.** Governance uses the saved 02A profiles to author table and column Enrichment and Guardrails, assess sensitivity, and add Data Quality rules.
 4. **Preview the saved versions.** Engineering reruns the same 02A notebook in Dry Run with the saved Contracts for its three Reads and two table Writes.
 5. **Activate, approve and deploy.** Governance activates each physical table Contract, independently approves the saved Dry Run submission, and Engineering deploys that exact snapshot as a separate Governed notebook.
-6. **Run the persistent path and grant access.** Governed execution remains fail-closed pending signed-in Fabric acceptance; use the supported runnable paths and native Fabric permissions without treating Preview promotion as Production enforcement.
+6. **Run the governed pipeline.** Execute the reviewed workflow in its approved Engineering workspace and publish the governed outputs. Governed execution remains fail-closed pending signed-in Fabric acceptance.
 7. **Grant, inspect and consume.** Engineering configures OneLake Security for consumers, a Workspace Admin runs the Access Scan helper to publish observed assignments to `METADATA_DATA_ACCESS`, and consumers use native Fabric interfaces or project-specific accelerators.
 
 ??? info "Under the Hood — why Steps 3 and 4 iterate"
@@ -81,7 +81,7 @@ The lifecycle is a hand-off, not a one-way checklist. Steps 3 and 4 repeat until
 | [3. Author the Data Contracts](guided-demo/03-author-and-freeze-data-contract.md) | `01_governance` | Author table and column Guardrails, sensitivity classifications, and Data Quality rules for the 02A datasets. |
 | [4. Validate the saved Data Contracts in Dry Run](guided-demo/04-validate-frozen-data-contract.md) | Same `02A_full_refresh_demo` | Test the saved Contracts and inspect the prepared results before activation. |
 | [5. Activate Data Contracts and deploy](guided-demo/05-activate-contracts-and-deploy.md) | `01_governance` + Engineering notebook | Activate exact Contract versions for physical tables, approve the exact pipeline submission, then deploy the reviewed notebook. |
-| [6. Run the governed pipeline and grant access](guided-demo/06-run-governed-pipeline.md) | Governed pipeline + native Fabric access | Run the approved workflow in its configured Engineering workspace, publish governed outputs, then grant consumer access through native Fabric permissions. |
+| [6. Run the governed pipeline](guided-demo/06-run-governed-pipeline.md) | Governed pipeline | Run the approved workflow in its configured Engineering workspace and publish governed outputs. |
 | [7. Grant, inspect and consume governed data](guided-demo/07-consume-governed-data.md) | OneLake Security + `03_access_scan` + native Fabric interfaces | Configure consumer data access, inventory observed assignments into `METADATA_DATA_ACCESS`, then review governed context and consume the approved data. |
 
 ### Choose Read Mode and Write Mode
