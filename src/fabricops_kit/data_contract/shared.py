@@ -2970,8 +2970,7 @@ def assess_sensitivity_profile(
     steward = owner.get("steward_id") if owner.get("status") == "resolved" else None
     if owner.get("status") != "resolved":
         limitations.append("stewardship_unresolved")
-    memory = assessment_review_memory(asset, columns, owner, runtime,
-        allow_descriptions=policy["ai_allow_descriptions"]) if governed else {"status": "not_requested", "records": []}
+    memory = assessment_review_memory(asset, columns, owner, runtime) if governed else {"status": "not_requested", "records": []}
     guidance = registry.get("guidance", {}).get(steward, {})
     guidance_context = [{"steward_id": steward, "scope": "output_dataset", "items": guidance.get("items", [])}] if steward else []
     for source_steward in owner.get("contributors", []):
@@ -3829,15 +3828,13 @@ def review_sensitivity_assessment(assessment, decisions, *, context, spark_sessi
             if assessment["assessment_method"] == "external_ai" else None}
 
 
-def assessment_review_memory(asset, columns, owner, runtime, *, allow_descriptions):
+def assessment_review_memory(asset, columns, owner, runtime):
     """Select bounded, sample-free frozen reviews within current team authority.
 
     Dataset history survives a transfer; reusable examples require both the
     original review and the dataset's current owner to match the current team.
     History is context only, never an additional classification authority.
     """
-    if not allow_descriptions:
-        return {"status": "withheld_by_policy", "records": [], "sources": []}
     from pyspark.sql import functions as F
 
     spark = runtime.get("_spark_session")

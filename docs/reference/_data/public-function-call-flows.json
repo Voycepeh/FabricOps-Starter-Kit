@@ -5368,9 +5368,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.active_registered_stewards",
-      "source_end_line": 3559,
+      "source_end_line": 3558,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3553,
+      "source_start_line": 3552,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -5459,7 +5459,7 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.assess_sensitivity_profile",
-      "source_end_line": 3054,
+      "source_end_line": 3053,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
       "source_start_line": 2885,
       "usage": "public_flow_reachable"
@@ -5540,9 +5540,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.assessment_review_memory",
-      "source_end_line": 3903,
+      "source_end_line": 3900,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3832,
+      "source_start_line": 3831,
       "usage": "public_flow_reachable"
     },
     {
@@ -5639,9 +5639,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.data_contract.shared.classification_levels_in_use",
-      "source_end_line": 3176,
+      "source_end_line": 3175,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3149,
+      "source_start_line": 3148,
       "usage": "unused"
     },
     {
@@ -5656,9 +5656,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.commit_stewardship_record",
-      "source_end_line": 3424,
+      "source_end_line": 3423,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3376,
+      "source_start_line": 3375,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -5808,9 +5808,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.dataset_stewardship",
-      "source_end_line": 3582,
+      "source_end_line": 3581,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3576,
+      "source_start_line": 3575,
       "usage": "public_flow_reachable"
     },
     {
@@ -6065,9 +6065,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.load_profile_sample",
-      "source_end_line": 3146,
+      "source_end_line": 3145,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3057,
+      "source_start_line": 3056,
       "usage": "public_flow_reachable"
     },
     {
@@ -6180,9 +6180,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.publish_stewardship_change",
-      "source_end_line": 3770,
+      "source_end_line": 3769,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3606,
+      "source_start_line": 3605,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6205,9 +6205,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.require_dataset_steward",
-      "source_end_line": 3603,
+      "source_end_line": 3602,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3585,
+      "source_start_line": 3584,
       "usage": "public_flow_reachable"
     },
     {
@@ -6223,9 +6223,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.require_stewardship_permission",
-      "source_end_line": 3573,
+      "source_end_line": 3572,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3562,
+      "source_start_line": 3561,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6247,9 +6247,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.resolve_dataset_steward",
-      "source_end_line": 3550,
+      "source_end_line": 3549,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3447,
+      "source_start_line": 3446,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6269,9 +6269,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.data_contract.shared.review_sensitivity_assessment",
-      "source_end_line": 3829,
+      "source_end_line": 3828,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3773,
+      "source_start_line": 3772,
       "usage": "unused"
     },
     {
@@ -6343,9 +6343,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.save_steward_team",
-      "source_end_line": 3262,
+      "source_end_line": 3261,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3239,
+      "source_start_line": 3238,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6418,9 +6418,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.steward_table_name",
-      "source_end_line": 3188,
+      "source_end_line": 3187,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3184,
+      "source_start_line": 3183,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6441,9 +6441,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.steward_team_principals",
-      "source_end_line": 3236,
+      "source_end_line": 3235,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3228,
+      "source_start_line": 3227,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6469,9 +6469,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.steward_team_roster",
-      "source_end_line": 3225,
+      "source_end_line": 3224,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3191,
+      "source_start_line": 3190,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement"
@@ -6493,9 +6493,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.stewardship_actor",
-      "source_end_line": 3276,
+      "source_end_line": 3275,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3265,
+      "source_start_line": 3264,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6519,9 +6519,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.stewardship_asset_key",
-      "source_end_line": 3434,
+      "source_end_line": 3433,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3427,
+      "source_start_line": 3426,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -6548,9 +6548,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.stewardship_lineage",
-      "source_end_line": 3444,
+      "source_end_line": 3443,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3437,
+      "source_start_line": 3436,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6577,9 +6577,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.stewardship_registry",
-      "source_end_line": 3340,
+      "source_end_line": 3339,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3279,
+      "source_start_line": 3278,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6599,9 +6599,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.data_contract.shared.suggest_steward_guidance",
-      "source_end_line": 3971,
+      "source_end_line": 3968,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3906,
+      "source_start_line": 3903,
       "usage": "unused"
     },
     {
@@ -6615,9 +6615,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.sync_dataset_steward_link",
-      "source_end_line": 3360,
+      "source_end_line": 3359,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3343,
+      "source_start_line": 3342,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6657,9 +6657,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.data_contract.shared.validate_contract_assessment",
-      "source_end_line": 4053,
+      "source_end_line": 4050,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3974,
+      "source_start_line": 3971,
       "usage": "public_flow_reachable"
     },
     {
@@ -6787,9 +6787,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.validate_ownership_decision",
-      "source_end_line": 3373,
+      "source_end_line": 3372,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3363,
+      "source_start_line": 3362,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",

@@ -47,7 +47,8 @@ def setup_memory(monkeypatch, spark_session, rows):
     return {"config": {}, "scope_workspace_id": "workspace", "_spark_session": spark_session}
 
 
-def test_memory_scopes_transfers_relevance_frozen_status_and_dedup(review_runtime, monkeypatch, spark_session):
+@pytest.mark.parametrize("descriptions", [True, False])
+def test_memory_scopes_transfers_relevance_frozen_status_and_dedup(review_runtime, monkeypatch, spark_session, descriptions):
     """Keep dataset history across transfers while excluding unrelated or unauthorised examples."""
     entry = history_entry(review_runtime)
     old = deepcopy(entry)
@@ -69,7 +70,9 @@ def test_memory_scopes_transfers_relevance_frozen_status_and_dedup(review_runtim
             payload["sensitivity_assessment"]["history"][0]["assessment_id"] = row["table_id"]
             row["contract_payload_json"] = json.dumps(payload)
     runtime_context = setup_memory(monkeypatch, spark_session, rows)
-    memory = service.assessment_review_memory(ASSET, {"identifier": {}}, OWNER, runtime_context, allow_descriptions=True)
+    runtime_context["config"] = runtime(descriptions=descriptions)["config"]
+    memory = service.assessment_review_memory(ASSET, {"identifier": {}}, OWNER, runtime_context)
+    assert memory["records"][0]["recommendations"][0]["rationale"] == old["recommendations"]["columns"][0]["rationale"]
     assert [source["assessment_id"] for source in memory["sources"]] == ["assessment", "legacy", "similar"]
     assert memory["sources"][0]["contract_version"] == 2
     assert memory["records"][0]["scope"] == "same_dataset"
@@ -77,7 +80,7 @@ def test_memory_scopes_transfers_relevance_frozen_status_and_dedup(review_runtim
     assert memory["records"][1]["reviewed_classifications"] == {}
     assert "RAW_SENTINEL" not in json.dumps(memory)
     assert "operator" not in json.dumps(memory) and "reviewer_id" not in json.dumps(memory)
-    assert memory == service.assessment_review_memory(ASSET, {"identifier": {}}, OWNER, runtime_context, allow_descriptions=True)
+    assert memory == service.assessment_review_memory(ASSET, {"identifier": {}}, OWNER, runtime_context)
 
 
 def test_memory_accepts_relevant_current_team_examples_and_bounds_context(review_runtime, monkeypatch, spark_session):
@@ -88,7 +91,7 @@ def test_memory_accepts_relevant_current_team_examples_and_bounds_context(review
         entry["recommendations"]["columns"][0]["rationale"] = "Reason " * 200
         rows.append(frozen(entry, table=f"similar-{number:02}"))
     runtime_context = setup_memory(monkeypatch, spark_session, rows)
-    memory = service.assessment_review_memory(ASSET, {"identifier": {}}, OWNER, runtime_context, allow_descriptions=True)
+    memory = service.assessment_review_memory(ASSET, {"identifier": {}}, OWNER, runtime_context)
     assert len(memory["records"]) == len(memory["sources"]) == 12
     assert all(record["scope"] == "current_team_example" for record in memory["records"])
     assert all("dataset_recommendation" not in record for record in memory["records"])
@@ -96,11 +99,14 @@ def test_memory_accepts_relevant_current_team_examples_and_bounds_context(review
     assert all(len(record["recommendations"][0]["rationale"]) == 500 for record in memory["records"])
 
 
-def test_memory_withheld_without_reading_history(monkeypatch):
-    """Do not retrieve text when Governance prohibits description sharing."""
-    monkeypatch.setattr(service, "_assessment_frame", lambda *a: pytest.fail("No history reads when descriptions are withheld"))
-    memory = service.assessment_review_memory(ASSET, {}, OWNER, {}, allow_descriptions=False)
-    assert memory == {"status": "withheld_by_policy", "records": [], "sources": []}
+def test_memory_authorization_precedes_history_reads(monkeypatch):
+    """Removing the sharing gate never bypasses the operator's access check."""
+    def denied(*a, **k):
+        raise PermissionError("No access to the accountable team")
+    monkeypatch.setattr(service, "require_dataset_steward", denied)
+    monkeypatch.setattr(service, "_assessment_frame", lambda *a: pytest.fail("No history reads before authorization"))
+    with pytest.raises(PermissionError, match="accountable team"):
+        service.assessment_review_memory(ASSET, {}, OWNER, {})
 
 
 @pytest.mark.parametrize("method", ["embedded_ai", "external_ai"])
@@ -116,7 +122,8 @@ def test_governed_assessment_requires_owner_before_ai_samples_or_prompt(monkeypa
         service.assess_sensitivity_profile(value, context={**runtime(), "_assessment_method": method, "_assessment_governed_review": True})
 
 
-def test_governed_prompt_parity_operator_and_memory_freshness(monkeypatch):
+@pytest.mark.parametrize("descriptions", [True, False])
+def test_governed_prompt_parity_operator_and_memory_freshness(monkeypatch, descriptions):
     """Both transports bind identical memory and reject changed frozen history."""
     memory = {"status": "available", "records": [{"scope": "same_dataset", "lesson": "Context changed"}], "sources": []}
     monkeypatch.setattr(service, "require_dataset_steward", lambda *a, **k: OWNER)
@@ -131,7 +138,7 @@ def test_governed_prompt_parity_operator_and_memory_freshness(monkeypatch):
         return json.dumps(response({"assessment_id": supplied["assessment_id"], "references": {item["ref"]: None for item in supplied["columns"]}}))
     monkeypatch.setattr(service, "invoke_fabric_ai", provider)
     value = {**profile(), "assessment_reference": ASSET}
-    context = {**runtime(external=False), "_assessment_governed_review": True}
+    context = {**runtime(external=False, descriptions=descriptions), "_assessment_governed_review": True}
     embedded = service.assess_sensitivity_profile(value, context=context)
     external = service.assess_sensitivity_profile(value, context={**context, "_assessment_method": "external_ai"})
     assert embedded["ai_status"] == "completed"
