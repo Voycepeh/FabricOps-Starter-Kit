@@ -46,13 +46,13 @@ def test_assessment_is_public_separate_entrypoint():
 
 
 @pytest.mark.parametrize("enabled,approved", [(False, True), (True, False), (False, False)])
-def test_standalone_requires_enabled_and_approved_ai(monkeypatch, enabled, approved):
-    """An unavailable endpoint cannot masquerade as completed semantic assessment."""
+def test_legacy_enablement_flags_do_not_suppress_ai(monkeypatch, enabled, approved):
+    """Retired saved switches cannot suppress an actual runtime attempt."""
     from types import SimpleNamespace
     from fabricops_kit import GovernanceConfig
     from fabricops_kit.data_contract import shared as engine
 
-    provider = Mock(side_effect=AssertionError("Unapproved AI request"))
+    provider = Mock(side_effect=engine.AIExecutionError("unavailable"))
     monkeypatch.setattr(engine, "invoke_fabric_ai", provider)
     result = assess_data_sensitivity({"profile_scope": "full_table", "profile": [
         {"COLUMN_NAME": "amount", "DATA_TYPE": "double"}]},
@@ -60,10 +60,11 @@ def test_standalone_requires_enabled_and_approved_ai(monkeypatch, enabled, appro
             ai_enrichment={"enabled": enabled}, sensitivity_assessment={"ai_endpoint_approved": approved}))})
     assert result["assessment_mode"] == "ai_only"
     assert result["assessment_status"] == "incomplete"
-    assert result["ai_status"] == "unavailable"
+    assert result["ai_status"] == "execution_failed"
+    assert result["assessment_id"] == result["assessment_request"]["assessment_id"]
     assert result["human_review_required"]
     assert any(f["code"] == "ai_assessment_incomplete" for f in result["dataset_findings"])
-    provider.assert_not_called()
+    provider.assert_called_once()
 
 
 def test_standalone_reuses_aggregates_and_respects_sharing_and_approved_labels(monkeypatch):

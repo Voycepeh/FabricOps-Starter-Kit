@@ -2,6 +2,7 @@
 
 import json
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -47,11 +48,11 @@ def test_grouped_skill_preserves_all_58_cases_without_an_executable_answer_key()
 @pytest.mark.parametrize("meaning", ["Published public totals", "Internal planning budget", "Individual employee pay"])
 def test_names_and_descriptions_alone_do_not_establish_a_classification(name, meaning, monkeypatch):
     """Identical names can mean different things and renaming changes no authority."""
-    monkeypatch.setattr(shared, "invoke_fabric_ai", lambda *_, **__: pytest.fail("AI must be explicit"))
+    monkeypatch.setattr(shared, "invoke_fabric_ai", Mock(side_effect=shared.AIExecutionError("unavailable")))
     result = shared.assess_sensitivity_profile(evidence(name), column_definitions={name: {
         "description": meaning, "category": "new business meaning"}})
     assert result["classification"] is None and result["columns"][0]["classification"] is None
-    assert result["human_review_required"] and result["ai_status"] == "unavailable"
+    assert result["human_review_required"] and result["ai_status"] == "execution_failed"
     assert result["suggested_classification"] is None
 
 
@@ -147,7 +148,7 @@ def test_provider_failure_leaves_classification_unknown_and_preserves_handling(m
         raise RuntimeError("unavailable")
     monkeypatch.setattr(shared, "invoke_fabric_ai", provider)
     result = shared.assess_sensitivity_profile(evidence("opaque"), context=context())
-    assert result["ai_status"] == "provider_unavailable" and result["classification"] is None
+    assert result["ai_status"] == "execution_failed" and result["classification"] is None
     assert result["minimum_handling_classification"] is None and result["human_review_required"]
 
 

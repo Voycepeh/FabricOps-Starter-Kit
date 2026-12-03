@@ -1408,9 +1408,6 @@ def governance_settings_editor(widgets, *, key, context, spark, defaults, curren
         control = entries[name][0]
         control.layout = widgets.Layout(width="100%", min_width="0")
         control.style = {"description_width": "initial"}
-        if name == "enabled":
-            control.description = "Enable AI-assisted contract drafting"
-            control.tooltip = "Allow optional drafting requests to the configured Fabric AI endpoint."
         base_label = control.description
 
         def mark_change(_change=None, *, name=name, control=control, base_label=base_label):

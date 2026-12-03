@@ -4,17 +4,17 @@
 
 Complete [Step 2A](02A-full-refresh-demo.md) before authoring and freezing the contracts. For Orders, select the CSV dataset by its configured store and relative Files path in the existing editor; Products, Order History and both destinations retain their table contract workflow.
 
-!!! warning "Enable Fabric AI Functions for the AI-assisted DQ exercise"
-    All nine deterministic Data Quality rule types can be authored manually. This walkthrough also exercises natural-language generation, so enable AI to follow that assisted path; AI is not required for ordinary rule creation or enforcement.
+!!! note "Fabric AI Functions for the AI-assisted DQ exercise"
+    All nine deterministic Data Quality rule types can be authored manually. This walkthrough also exercises natural-language generation, so the Fabric runtime needs AI Functions for that assisted path; AI is not required for ordinary rule creation or enforcement.
 
-    Meet the [AI Functions prerequisites](https://learn.microsoft.com/en-us/fabric/data-science/ai-functions/overview) and set `GOVERNANCE_CONFIG.ai_enrichment.enabled = True` in `00_env_config`.
+    Meet the [AI Functions prerequisites](https://learn.microsoft.com/en-us/fabric/data-science/ai-functions/overview) in the Fabric runtime. FabricOps attempts AI automatically when you request a suggestion or assessment.
 
     Learn more: [Data Sensitivity and Classification](../reference/data-sensitivity-assessment.md).
 
 ### Choose the AI settings or author manually
 
 The default is **GPT-5-mini with low reasoning** and provider-default verbosity.
-Open **Settings** in the Data Contract widget to enable optional AI authoring and choose a model, reasoning effort, verbosity, and project prompts. Publish the settings and reopen the widget to apply them.
+Open **Settings** in the Data Contract widget to customise project prompts. Use the widget arguments below to override model, reasoning effort and verbosity. Publish the settings and reopen the widget to apply them.
 
 For a complex governance exercise, override the settings for one widget instance:
 
@@ -33,7 +33,7 @@ Stronger models and higher reasoning can increase consumption and latency; see
 
 Choose **Open Data Contract** to open the manual-first editor. Opening, switching
 sections or columns, and lifecycle actions make zero AI requests and do not initialize
-AI Functions. To disable all AI actions, set `ai_enrichment.enabled=False`. Author Description, Grain and Row Key, Sensitive Data
+AI Functions. To work manually, author Description, Grain and Row Key, Sensitive Data
 and all nine Data Quality rule types manually, then use the same Save, Dry Run and
 activation steps. Each contextual **Generate**, **Suggest** or **Re-run** requests only
 that suggestion and consumes Fabric AI capacity. Suggestions remain in the authoring
@@ -148,7 +148,7 @@ Use the saved profiles from the initial [02A Ungoverned run](02A-full-refresh-de
 
 | Dataset | Assess | Expected result |
 | --- | --- | --- |
-| Silver `demo.curated_orders` | In **Columns**, describe `customer_personal_email` as a customer's personal email address. Assess it; optionally enable approved AI assistance. The addresses use the synthetic `example.test` domain. | Review the email-format observation and, with permitted AI descriptions, the reason for **Confidential** handling. |
+| Silver `demo.curated_orders` | In **Columns**, describe `customer_personal_email` as a customer's personal email address. Assess it using Fabric AI. The addresses use the synthetic `example.test` domain. | Review the email-format observation and, with permitted AI descriptions, the reason for **Confidential** handling. |
 | Gold `demo.customer_summary` | In **Columns**, describe `customer_id` as a customer identifier and `historical_net_amount` as the customer's historical purchase total. Assess each separately. | Review each column's classification and reasons. Automatic assessment may leave unfamiliar meaning unresolved. |
 | Gold `demo.customer_summary` | In **Table**, describe how the customer identifier links the purchase totals to individual customers in detailed orders. Assess the dataset, optionally with approved AI assistance. | Review whether the combined information requires stronger handling than either column alone. Unconfirmed relationships remain unresolved; a description is not proof of linkage. |
 

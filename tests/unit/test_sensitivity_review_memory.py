@@ -110,13 +110,16 @@ def test_memory_authorization_precedes_history_reads(monkeypatch):
 
 
 @pytest.mark.parametrize("method", ["embedded_ai", "external_ai"])
-def test_governed_assessment_requires_owner_before_ai_samples_or_prompt(monkeypatch, method):
+def test_resolved_owner_requires_authority_before_ai_samples_or_prompt(monkeypatch, method):
     """Reject unauthorised operators before preparing either assessment method."""
     def denied(*a, **k):
         raise PermissionError("Not an authorised stewardship team member")
     monkeypatch.setattr(service, "require_dataset_steward", denied)
     monkeypatch.setattr(service, "load_profile_sample", lambda **k: pytest.fail("No samples before authority"))
     monkeypatch.setattr(service, "invoke_fabric_ai", lambda *a, **k: pytest.fail("No AI before authority"))
+    monkeypatch.setattr(service, "stewardship_actor", lambda: "actual-operator")
+    monkeypatch.setattr(service, "dataset_stewardship", lambda *a, **k: OWNER)
+    monkeypatch.setattr(service, "stewardship_registry", lambda **k: ({}, {"revision": 1}))
     value = {**profile(), "assessment_reference": ASSET}
     with pytest.raises(PermissionError, match="team member"):
         service.assess_sensitivity_profile(value, context={**runtime(), "_assessment_method": method, "_assessment_governed_review": True})

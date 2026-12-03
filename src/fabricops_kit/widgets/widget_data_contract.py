@@ -931,7 +931,7 @@ def widget_data_contract(
     rules. These summaries do not execute validation or navigate authoring controls.
     The Data Quality section is the single DQ authoring surface. Governance can add
     any supported deterministic rule manually, or generate transient proposals
-    from business language when AI is enabled. Proposals require explicit review
+    from business language using Fabric AI. Proposals require explicit review
     and addition. Both paths create the same editable Guardrail records; the
     Columns section contains column metadata and non-DQ settings only.
     Open Data Contract loads a manual-first editor without AI inference or AI-only
@@ -963,8 +963,9 @@ def widget_data_contract(
     Prohibited-value lists remain strict. Required/Schema, Grain, Sensitive
     Data and Freshness do not gain a DQ row-percentage setting.
     Actual violation counts remain visible even when within the authored limit.
-    Missing AI configuration disables AI actions for the widget session while
-    manual authoring remains available. Execution and provider failures show a
+    Embedded Fabric AI is attempted on request without an enablement or endpoint
+    approval switch. Invalid model preferences disable AI actions while manual
+    authoring remains available. Execution and provider failures show a
     retryable message. Technical failure details are retained in the returned
     state rather than shown in the editor.
     Data Sensitivity Assessment follows the active Table or Columns tab and uses
@@ -1069,7 +1070,7 @@ def widget_data_contract(
         ai_enrichment = validate_ai_enrichment(configured_ai)
     except (TypeError, ValueError) as exc:
         ai_configuration_error = str(exc)
-        ai_enrichment = validate_ai_enrichment({"enabled": False})
+        ai_enrichment = validate_ai_enrichment()
     classification_definitions = dict(getattr(governance_config, "classification_levels", None) or DEFAULT_CLASSIFICATION_LEVELS)
     classification_levels = list(classification_definitions)
     classification_options = ("", *classification_levels)
@@ -1591,7 +1592,7 @@ def widget_data_contract(
     )
     def ai_available() -> bool:
         """Allow AI actions only while configuration and the notebook runtime permit them."""
-        return bool(ai_enrichment.get("enabled")) and not state["_ai_unavailable"]
+        return not state["_ai_unavailable"]
 
     def ai_failure_message(exc: Exception, operation: Any) -> str:
         """Show an actionable AI error and retain its diagnostic for debugging."""
@@ -1913,7 +1914,6 @@ def widget_data_contract(
             if profile_key_candidates and discovery.get("profile_scope") != "bounded_selection" else []
         )
         checkbox_row_layout = widgets.Layout(gap="20px", align_items="center", flex_flow="row wrap")
-        ai_visible = bool(ai_enrichment.get("enabled"))
         top_nav.options = tuple(("File" if tab == "Table" else tab, tab) for tab in _TABS) if dataset_label == "File" else _TABS
         if str(top_nav.value) not in _TABS:
             top_nav.value = "Table"
@@ -2128,8 +2128,6 @@ def widget_data_contract(
         def render_table_ai() -> None:
             if state["_ai_unavailable"]:
                 table_description_ai.value = f"<p>{state['_ai_unavailable']}</p>"
-            elif not ai_enrichment.get("enabled"):
-                table_description_ai.value = "<p>Disabled in 00_env_config.</p>"
             elif not editable:
                 table_description_ai.value = "<p>Not run for review-only versions.</p>"
             elif not ai_state["table"].get("description") and str(table_description.value or "").strip():
@@ -2907,36 +2905,22 @@ def widget_data_contract(
             accept_button: Any,
             rerun_button: Any,
         ) -> Any:
-            if ai_visible:
-                suggestion_box = widgets.VBox(
-                    [suggestion, shared.action_row(widgets, [accept_button, rerun_button])],
-                    layout=widgets.Layout(width="100%", min_width="0", gap="4px"),
-                )
-                content = widgets.GridBox(
-                    [
-                        widgets.HTML("<b>Classification</b>"), classification, widgets.HTML(""),
-                        widgets.HTML("<b>Description</b>"), description, suggestion_box,
-                    ],
-                    layout=widgets.Layout(
-                        width="100%",
-                        grid_template_columns="120px minmax(240px, 1fr) minmax(240px, 1fr)",
-                        grid_gap="10px 16px",
-                        align_items="flex-start",
-                    ),
-                )
-            else:
-                content = widgets.GridBox(
-                    [
-                        widgets.HTML("<b>Classification</b>"), classification,
-                        widgets.HTML("<b>Description</b>"), description,
-                    ],
-                    layout=widgets.Layout(
-                        width="100%",
-                        grid_template_columns="120px minmax(240px, 1fr)",
-                        grid_gap="10px 16px",
-                        align_items="flex-start",
-                    ),
-                )
+            suggestion_box = widgets.VBox(
+                [suggestion, shared.action_row(widgets, [accept_button, rerun_button])],
+                layout=widgets.Layout(width="100%", min_width="0", gap="4px"),
+            )
+            content = widgets.GridBox(
+                [
+                    widgets.HTML("<b>Classification</b>"), classification, widgets.HTML(""),
+                    widgets.HTML("<b>Description</b>"), description, suggestion_box,
+                ],
+                layout=widgets.Layout(
+                    width="100%",
+                    grid_template_columns="120px minmax(240px, 1fr) minmax(240px, 1fr)",
+                    grid_gap="10px 16px",
+                    align_items="flex-start",
+                ),
+            )
             content.add_class("fabricops-contract-labeled-grid")
             return shared.form_section(widgets, title=title, children=[content])
 
@@ -2970,7 +2954,7 @@ def widget_data_contract(
                 ],
                 layout=widgets.Layout(width="100%", min_width="0", gap="8px"),
             )
-            if ai_visible and ai_children:
+            if ai_children:
                 assistant = widgets.VBox(
                     list(ai_children),
                     layout=widgets.Layout(
@@ -3006,7 +2990,7 @@ def widget_data_contract(
                     )
                 )
                 section_children[-1].add_class("fabricops-contract-options")
-            if ai_visible and ai_children:
+            if ai_children:
                 content.add_class("fabricops-contract-assistant-grid")
             section_children.append(content)
             return shared.form_section(widgets, title=title, children=section_children)
@@ -3028,34 +3012,30 @@ def widget_data_contract(
             ],
             layout=widgets.Layout(width="100%", min_width="0", gap="8px"),
         )
-        if ai_visible:
-            table_definition_assistant = widgets.VBox(
-                [
-                    widgets.HTML("<b>AI suggestion</b>"),
-                    table_description_ai,
-                    shared.action_row(
-                        widgets, [accept_table_description, rerun_table_description]
-                    ),
-                ],
-                layout=widgets.Layout(
-                    width="100%", min_width="0", gap="8px",
-                    padding="0 0 0 16px",
-                    border_left="1px solid #e1e6eb",
+        table_definition_assistant = widgets.VBox(
+            [
+                widgets.HTML("<b>AI suggestion</b>"),
+                table_description_ai,
+                shared.action_row(
+                    widgets, [accept_table_description, rerun_table_description]
                 ),
-            )
-            table_definition_content = widgets.GridBox(
-                [table_definition_primary, table_definition_assistant],
-                layout=widgets.Layout(
-                    width="100%",
-                    grid_template_columns="minmax(0, 68fr) minmax(240px, 32fr)",
-                    grid_gap="16px",
-                    align_items="flex-start",
-                ),
-            )
-        else:
-            table_definition_content = table_definition_primary
-        if ai_visible:
-            table_definition_content.add_class("fabricops-contract-assistant-grid")
+            ],
+            layout=widgets.Layout(
+                width="100%", min_width="0", gap="8px",
+                padding="0 0 0 16px",
+                border_left="1px solid #e1e6eb",
+            ),
+        )
+        table_definition_content = widgets.GridBox(
+            [table_definition_primary, table_definition_assistant],
+            layout=widgets.Layout(
+                width="100%",
+                grid_template_columns="minmax(0, 68fr) minmax(240px, 32fr)",
+                grid_gap="16px",
+                align_items="flex-start",
+            ),
+        )
+        table_definition_content.add_class("fabricops-contract-assistant-grid")
         table_definition = shared.form_section(
             widgets, title=f"{dataset_label} definition", children=[table_definition_content]
         )
@@ -3107,14 +3087,12 @@ def widget_data_contract(
                                         ),
                                     )
                                 ]
-                                if ai_visible else []
                             ),
                         ],
                         layout=widgets.Layout(
                             width="100%",
                             grid_template_columns=(
                                 "minmax(0, 68fr) minmax(240px, 32fr)"
-                                if ai_visible else "minmax(0, 1fr)"
                             ),
                             grid_gap="16px",
                             align_items="flex-start",
@@ -3387,7 +3365,7 @@ def widget_data_contract(
             return owner.get("status") == "resolved" and owner.get("steward_id") in active
 
         assessment_owner_status = widgets.HTML()
-        run_assessment = widgets.Button(description="Assess sensitivity", disabled=not editable or not assessment_owner_ready(), button_style="primary")
+        run_assessment = widgets.Button(description="Assess sensitivity", disabled=not editable, button_style="primary")
         apply_treatment = widgets.Button(description="Stage selected column treatment", disabled=True)
         apply_treatment.layout.width = "auto"
         assessment_state = {"result": None, "pending": None}
@@ -3400,7 +3378,7 @@ def widget_data_contract(
             layout=widgets.Layout(width="100%", height="180px"))
         external_import = widgets.Button(description="Validate and import", disabled=True)
         external_controls = widgets.VBox([widgets.HTML("<p>Use only organisation-approved external assistants. "
-            "Fabric endpoint approval does not authorise third-party sharing. Prompts exclude raw rows and values; "
+            "Fabric AI access does not authorise third-party sharing. Prompts exclude raw rows and values; "
             "names and descriptions follow Governance sharing settings.</p>"), external_prompt,
             external_download, external_copy, external_response, external_import])
         external_controls.add_class("fabricops-external-assessment")
@@ -3997,8 +3975,6 @@ def widget_data_contract(
             suggestions = ai_state["columns"].get(column_id, {})
             if state["_ai_unavailable"]:
                 column_description_ai.value = f"<p>{state['_ai_unavailable']}</p>"
-            elif not ai_enrichment.get("enabled"):
-                column_description_ai.value = "<p>Disabled in 00_env_config.</p>"
             elif not editable:
                 column_description_ai.value = "<p>Not run for review-only versions.</p>"
             else:
@@ -4122,8 +4098,7 @@ def widget_data_contract(
                 {"assessment_reference": reference},
                 description=next(iter(definitions.values()))["description"] if single else table_description.value,
                 column_definitions=definitions,
-                ai_sample_values=method == "embedded_ai" and sensitivity_assist.value and assessment_policy.get("ai_allow_value_samples", False)
-                    and assessment_policy.get("ai_endpoint_approved", False),
+                ai_sample_values=method == "embedded_ai" and sensitivity_assist.value and assessment_policy.get("ai_allow_value_samples", False),
                 context={**ai_runtime_context(selected_id if single else None),
                          "scope_workspace_id": resolved.get("scope_workspace_id") or routing_workspace_id,
                          "metadata_workspace_id": routing_workspace_id, "_spark_session": spark,
@@ -4163,7 +4138,7 @@ def widget_data_contract(
             sensitivity_review.children = (review["container"],)
             state["_controls"]["sensitivity_review"] = review
             apply_treatment.disabled = top_nav.value != "Columns" or selected_treatment() is None
-            sensitivity_output.value = "<p>Assessment " + html.escape(assessment["ai_status"]) + ". Review suggestions before applying to draft.</p>"
+            sensitivity_output.value = "<p>Assessment " + html.escape(assessment["ai_status"]) + ". " + html.escape(assessment.get("ai_error_message") or "Review suggestions before applying to draft.") + "</p>"
 
         @busy_action("Assessing data sensitivity…")
         def assess_current(_button):
@@ -4197,7 +4172,7 @@ def widget_data_contract(
             except (ValueError, RuntimeError, TypeError, PermissionError) as exc:
                 sensitivity_output.value = f"<p role='alert'>{html.escape(str(exc))}</p>"
             finally:
-                run_assessment.disabled = not editable or not assessment_owner_ready()
+                run_assessment.disabled = not editable
 
         def import_external(_button):
             if not editable or not assessment_state["pending"]:
@@ -4224,9 +4199,9 @@ def widget_data_contract(
         def refresh_assessment_owner(_change=None):
             invalidate_assessment()
             ready = assessment_owner_ready()
-            run_assessment.disabled = not editable or not ready
+            run_assessment.disabled = not editable
             assessment_owner_status.value = "" if ready else (
-                "<p role='status'>Select an active Data Steward for this dataset before assessing sensitivity. "
+                "<p role='status'>Stewardship is unresolved. Assessment can proceed; select an active Data Steward before applying recommendations. "
                 "Resolve shared ownership in Data Agreement.</p>")
 
         if stewardship.get("steward") is not None:
@@ -4860,14 +4835,12 @@ def widget_data_contract(
                                     ),
                                 )
                             ]
-                            if ai_visible else []
                         ),
                     ],
                     layout=widgets.Layout(
                         width="100%",
                         grid_template_columns=(
                             "120px minmax(240px, 1fr) minmax(240px, 1fr)"
-                            if ai_visible else "120px minmax(240px, 1fr)"
                         ),
                         grid_gap="10px 16px",
                         align_items="flex-start",
@@ -6638,7 +6611,7 @@ def widget_data_contract(
         )
         ai_rule_editor.add_class("fabricops-dq-ai-create")
         creation_method = widgets.ToggleButtons(
-            options=["Manual", "AI-assisted"] if ai_visible and ai_available() else ["Manual"], value="Manual",
+            options=["Manual", "AI-assisted"] if ai_available() else ["Manual"], value="Manual",
         )
         creation_body = widgets.VBox([manual_rule_editor], layout=widgets.Layout(width="100%", min_width="0"))
 
@@ -7106,7 +7079,7 @@ def widget_data_contract(
 
     refresh_ai_usage()
     settings_defaults = {key: value for key, value in DEFAULT_AI_ENRICHMENT.items()
-                         if key == "enabled" or key.endswith("_prompt")}
+                         if key.endswith("_prompt")}
     authoring_preferences = shared.governance_settings_editor(
         widgets, key="data_contract_widget", context=settings_context, spark=spark,
         defaults=settings_defaults, current={key: (authored_ai or {}).get(key, value)
@@ -7131,8 +7104,7 @@ def widget_data_contract(
         operation_progress.value = open_progress.value
 
     ai_availability = widgets.HTML(
-        html.escape(ai_configuration_error) if ai_configuration_error else "" if ai_enrichment.get("enabled") else
-        "<span style='color:#666;font-size:12px;'>AI drafting is off. Open Settings to enable it.</span>"
+        html.escape(ai_configuration_error)
     )
     change_table_button = widgets.Button(
         description="Back to datasets",

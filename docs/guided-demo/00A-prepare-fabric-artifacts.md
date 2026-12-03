@@ -146,7 +146,7 @@ After you are done publishing you can share this environment with anyone in your
     [available regions and cross-geo settings](https://learn.microsoft.com/en-us/fabric/fundamentals/copilot-fabric-overview#available-regions-for-azure-openai-service)
     with your administrator. A trial used for the manual demo does not establish eligibility for AI Functions.
 
-    You will enable or disable the FabricOps authoring integration itself through `GOVERNANCE_CONFIG.ai_enrichment.enabled` in `00_env_config`.
+    FabricOps attempts embedded AI when you request a suggestion or assessment. No FabricOps enablement or endpoint approval setting is required. If the runtime or tenant cannot execute the request, the assessment reports the failure and remains incomplete.
 
 ### Expected result
 

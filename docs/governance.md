@@ -109,8 +109,7 @@ or **Re-run** to request one suggestion explicitly; each requested inference con
 Fabric AI capacity. Successful suggestions remain available during navigation until
 reviewed and accepted.
 Description, Grain and Row Key, Sensitive Data, Data Quality and all deterministic lifecycle
-and Guardrail controls remain available. Use **Settings** in the Data Contract widget to enable or
-disable AI authoring. Published preferences are applied when the widget opens. See the
+and Guardrail controls remain available. Use **Settings** in the Data Contract widget to customise AI prompts. Published preferences are applied when the widget opens. See the
 [configuration exercise](guided-demo/03-author-and-freeze-data-contract.md#choose-the-ai-settings-or-author-manually).
 
 ??? info "Built-in models, reasoning, billing and usage monitoring"
@@ -262,4 +261,6 @@ The Data Contract widget reads `METADATA_DATA_SAMPLE` from the configured Metada
 
 A sample must match the latest profile's physical asset, snapshot, Run and observed schema. Failed, partial, stale, mismatched or inaccessible captures show as unavailable. There is no fallback to an older sample or to an Engineering source. An eight-row preview cannot establish frequency, uniqueness, population coverage or the absence of sensitive information.
 
-Routine Engineering profiling collects statistical metrics without advisory sensitivity assessment. Approved Contract validation and sensitive-data treatments remain active. Use `assess_data_sensitivity(profile_result)` explicitly, or assess and approve through the Data Contract widget. There is no deterministic assessment fallback. AI sensitivity assessment and business-category suggestions reuse the matching Metadata sample when the approved endpoint and value-use policy permit it. AI output remains provisional; the Data Steward approves classification through the existing Contract lifecycle. Sample access does not grant access to Engineering sources.
+FabricOps attempts embedded Fabric AI automatically. If AI Functions are unavailable in the current Fabric runtime, the assessment reports the failure and remains incomplete. No fallback classification is generated. Sample-value sharing still requires `ai_allow_value_samples`; description sharing retains its own Governance permission. Existing saved `enabled` and `ai_endpoint_approved` preferences are ignored.
+
+Routine Engineering profiling collects statistical metrics without advisory sensitivity assessment. Approved Contract validation and sensitive-data treatments remain active. Use `assess_data_sensitivity(profile_result)` explicitly, or assess and approve through the Data Contract widget. There is no deterministic assessment fallback. AI sensitivity assessment and business-category suggestions reuse the matching Metadata sample when the value-use policy permits it. AI output remains provisional; the Data Steward approves classification through the existing Contract lifecycle. Sample access does not grant access to Engineering sources.

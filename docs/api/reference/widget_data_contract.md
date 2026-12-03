@@ -117,7 +117,7 @@ Review includes collapsible read-only summaries of configured Read and Write
 rules. These summaries do not execute validation or navigate authoring controls.
 The Data Quality section is the single DQ authoring surface. Governance can add
 any supported deterministic rule manually, or generate transient proposals
-from business language when AI is enabled. Proposals require explicit review
+from business language using Fabric AI. Proposals require explicit review
 and addition. Both paths create the same editable Guardrail records; the
 Columns section contains column metadata and non-DQ settings only.
 Open Data Contract loads a manual-first editor without AI inference or AI-only
@@ -149,8 +149,9 @@ null values ignored by value checks are not counted as passing rows.
 Prohibited-value lists remain strict. Required/Schema, Grain, Sensitive
 Data and Freshness do not gain a DQ row-percentage setting.
 Actual violation counts remain visible even when within the authored limit.
-Missing AI configuration disables AI actions for the widget session while
-manual authoring remains available. Execution and provider failures show a
+Embedded Fabric AI is attempted on request without an enablement or endpoint
+approval switch. Invalid model preferences disable AI actions while manual
+authoring remains available. Execution and provider failures show a
 retryable message. Technical failure details are retained in the returned
 state rather than shown in the editor.
 Data Sensitivity Assessment follows the active Table or Columns tab and uses
@@ -200,7 +201,7 @@ No related guides documented.
 
 `fabricops_kit/widgets/widget_data_contract.py:869`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L869-L7401">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L869-L7373">View on GitHub</a>
 </div>
 
 

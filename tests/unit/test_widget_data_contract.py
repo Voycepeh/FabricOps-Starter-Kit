@@ -6,6 +6,7 @@ import importlib
 import json
 import sys
 import types
+from unittest.mock import Mock
 
 import pytest
 
@@ -590,25 +591,28 @@ def test_unregistered_workspace_uses_central_metadata_without_taking_ownership(
     assert state["current"]["workspace_id"] == "engineering-prod"
 
 
-@pytest.mark.parametrize("saved_settings,expected", [(None, True), ({"enabled": False}, False)])
-def test_contract_ai_defaults_on_and_respects_saved_disable(widget_runtime, monkeypatch, saved_settings, expected):
-    """Missing preferences enable drafting while an explicit saved opt-out survives."""
+@pytest.mark.parametrize("saved_settings", [None, {"enabled": False}])
+def test_contract_ai_defaults_on_and_ignores_saved_disable(widget_runtime, monkeypatch, saved_settings):
+    """Published legacy settings never hide drafting or create an enablement control."""
     widget_runtime["ai_enrichment"].clear()
     monkeypatch.setattr(module, "read_governance_settings", lambda *a, **k: (
         {"settings": saved_settings, "revision": 1} if saved_settings is not None else None
     ))
-    panel = widget_runtime["start"]()["_controls"]["authoring_preferences"]
+    state = widget_runtime["start"]()
+    panel = state["_controls"]["authoring_preferences"]
     assert panel.children[0].children[0].description == "Settings"
-    assert panel.children[1].children[1].children[0].value is expected
+    assert "enabled" not in state["ai_settings"]
+    fields = panel.children[1].children[1].children
+    assert not any("Enable AI" in field.description for field in fields)
 
 
 def test_contract_settings_omit_model_parameters_already_supplied_to_the_callable(widget_runtime):
-    """Keep published preferences focused on AI enablement and drafting prompts."""
+    """Keep published preferences focused on drafting prompts."""
     controls = widget_runtime["start"]()["_controls"]
     panel = controls["page"].children[1]
     fields = panel.children[1].children[1].children
     labels = [field.description.split(" *", 1)[0] for field in fields]
-    assert "Enable AI-assisted contract drafting" in labels
+    assert "Enable AI-assisted contract drafting" not in labels
     assert not {"Model deployment name", "Reasoning effort", "Verbosity"}.intersection(labels)
     assert "Table description prompt" in labels
 
@@ -1049,7 +1053,7 @@ def test_sidebar_navigation_switches_content_and_retains_identity(widget_runtime
     page_style = controls["page"].children[0].value
     assert ".fabricops-grain-controls > .fabricops-grain-policy" in page_style
     assert "width:220px !important" in page_style
-    assert len(grain_section.children[3].children) == 1
+    assert len(grain_section.children[3].children) == 2
     assert controls["table_grain"].layout.max_width == "560px"
 
     controls["top_nav"].value = "Columns"
@@ -3061,8 +3065,8 @@ def test_layout_avoids_blank_spacers_and_collapsed_columns(widget_runtime):
     assert freshness["parameters"][0].disabled is True
 
     column_definition = controls["column_definition"].children[1]
-    assert column_definition.layout.grid_template_columns == "120px minmax(240px, 1fr)"
-    assert len(column_definition.children) == 2
+    assert column_definition.layout.grid_template_columns == "120px minmax(240px, 1fr) minmax(240px, 1fr)"
+    assert len(column_definition.children) == 3
 
 
 def test_table_classification_stays_in_the_authoring_control_without_context_duplication(widget_runtime):
@@ -3982,9 +3986,6 @@ def test_manual_path_never_initializes_or_invokes_ai_even_when_callbacks_clicked
     monkeypatch.setattr(enrichment, "invoke_fabric_ai", lambda *a, **k: pytest.fail("Unexpected AI request"))
     state = widget_runtime["open"]()
     controls = state["_controls"]
-    if not enabled:
-        for key in ("rerun_table_description", "rerun_column_description", "suggest_grain", "resolve_business_rule"):
-            controls[key].click()
     for section in module._TABS:
         controls["top_nav"].value = section
     controls["column_select"].value = "col-1"
@@ -4707,7 +4708,8 @@ def test_logs_timing_widget_survives_reopening_editor(widget_runtime, monkeypatc
         assert timings.comm is not None
 
 
-def test_sensitivity_assessment_uses_the_current_tab_and_existing_descriptions(widget_runtime, monkeypatch):
+@pytest.mark.parametrize("failure", [False, True])
+def test_sensitivity_assessment_uses_the_current_tab_and_existing_descriptions(widget_runtime, monkeypatch, failure):
     """Table and column actions share one panel without redundant scope/meaning inputs."""
     state = widget_runtime["open"]()
     c = state["_controls"]
@@ -4717,7 +4719,8 @@ def test_sensitivity_assessment_uses_the_current_tab_and_existing_descriptions(w
     calls = []
     def assess(reference, **request):
         calls.append((reference, request))
-        return {"ai_status": "completed", "classification": None, "minimum_handling_classification": "Restricted",
+        return {"ai_status": "provider_error" if failure else "completed",
+            "ai_error_message": "Check tenant access & capacity." if failure else None, "classification": None, "minimum_handling_classification": "Restricted",
             "scope": {"kind": "full_table"}, "human_review_required": True,
             "columns": [{"column_name": name, "classification": None, "assessment_method": "inconclusive",
                          "human_review_required": True, "evidence": [], "rationale": "Needs review."}
@@ -4726,6 +4729,7 @@ def test_sensitivity_assessment_uses_the_current_tab_and_existing_descriptions(w
     monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
     monkeypatch.setattr(module.shared, "sensitivity_review_editor", lambda widgets, *a, **k: {"container": widgets.HTML()})
     c["run_assessment"].click()
+    assert ("Check tenant access &amp; capacity." in c["sensitivity_output"].value) is failure
     assert "column_id" not in calls[-1][0]["assessment_reference"]
     assert calls[-1][1]["description"] == "Unsaved dataset purpose"
     assert set(calls[-1][1]["column_definitions"]) == {"column_0", "column_1"}
@@ -4827,16 +4831,19 @@ def test_embedded_review_rechecks_current_protection_before_staging(widget_runti
 
 
 @pytest.mark.parametrize("ownership", [{"status": "unresolved", "reason": "no_owner"}, {"status": "conflict"}, {"status": "resolved", "steward_id": "inactive"}])
-def test_assessment_disabled_until_dataset_steward_resolved(widget_runtime, monkeypatch, ownership):
-    """Both assessment methods explain the missing assignment and prevent generation."""
+def test_assessment_attempted_with_unresolved_dataset_steward(widget_runtime, monkeypatch, ownership):
+    """Ownership limits approval separately from either AI request path."""
     monkeypatch.setattr(module.contracts, "dataset_stewardship", lambda *a, **k: ownership)
-    monkeypatch.setattr(module, "assess_sensitivity_profile", lambda *a, **k: pytest.fail("No assessment without owner"))
+    provider = Mock(side_effect=RuntimeError("Assessment transport reached"))
+    monkeypatch.setattr(module, "assess_sensitivity_profile", provider)
     controls = widget_runtime["open"]()["_controls"]
-    assert controls["run_assessment"].disabled
-    controls["assessment_method"].value = "external_ai"
-    assert controls["run_assessment"].disabled
+    assert not controls["run_assessment"].disabled
     controls["run_assessment"].click()
-    assert "Select an active Data Steward" in controls["assessment_owner_status"].value
+    controls["assessment_method"].value = "external_ai"
+    assert not controls["run_assessment"].disabled
+    controls["run_assessment"].click()
+    assert provider.call_count == 2
+    assert "Stewardship is unresolved" in controls["assessment_owner_status"].value
 
 
 def test_assessment_reports_permission_failure(widget_runtime, monkeypatch):
@@ -4852,8 +4859,8 @@ def test_assessment_reports_permission_failure(widget_runtime, monkeypatch):
     assert not controls["run_assessment"].disabled
 
 
-def test_assigning_steward_enables_assessment_without_reopening(widget_runtime, monkeypatch):
-    """The existing ownership selector immediately releases the assessment gate."""
+def test_assigning_steward_clears_assessment_limitation_without_reopening(widget_runtime, monkeypatch):
+    """The ownership selector clears its limitation without changing AI availability."""
     owner = {"status": "unresolved", "reason": "no_owner"}
     monkeypatch.setattr(module.contracts, "dataset_stewardship", lambda *a, **k: dict(owner))
     def publish(action, values, **kwargs):
@@ -4862,7 +4869,7 @@ def test_assigning_steward_enables_assessment_without_reopening(widget_runtime, 
         return {"revision": 1}
     monkeypatch.setattr(module.contracts, "publish_stewardship_change", publish)
     controls = widget_runtime["open"]()["_controls"]
-    assert controls["run_assessment"].disabled
+    assert not controls["run_assessment"].disabled
     controls["stewardship"]["steward"].value = "steward"
     assert not controls["run_assessment"].disabled
     assert controls["assessment_owner_status"].value == ""

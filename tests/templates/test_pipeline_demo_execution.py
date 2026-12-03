@@ -48,7 +48,8 @@ def test_full_refresh_demo_preserves_sensitivity_uncertainty_without_ai(spark_se
     linked = assess_sensitivity_profile(profile, column_definitions=definitions, sensitive_linkage=True)
     assert unverified["classification"] is None
     assert linked["classification"] is None
-    assert linked["ai_status"] == "unavailable"
+    assert linked["ai_status"] == "runtime_unavailable"
+    assert linked["ai_error_code"] == "ai_functions_unavailable"
     assert {column["classification"] for column in linked["columns"] if column["column_name"] in definitions} == {None}
 
 
