@@ -26,7 +26,9 @@ def assess_data_sensitivity(
     Reuse a profile to display one dataset classification and a classification
     with a reason for each column. This Preview workflow uses the shared
     Governance AI engine and reads existing Metadata profiles and permitted
-    samples. Results stay in-session. In the Data Contract, a steward can keep
+    samples. Results stay in-session. Manual assessment does not require the
+    setup_pipeline sensitivity toggle. Opt-in orchestration uses this same engine
+    after newly completed Standard profiles. In the Data Contract, a steward can keep
     the assessment or override it with a rationale, then save and freeze.
     AI settings follow published authoring settings or notebook configuration,
     with the validated per-call overrides below. FabricOps attempts embedded

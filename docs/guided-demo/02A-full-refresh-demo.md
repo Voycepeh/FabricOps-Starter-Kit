@@ -1,5 +1,9 @@
 # Step 2A. Run the Full Refresh Demo
 
+!!! note "Automatic profiling and sensitivity teaching flow"
+
+    This teaching notebook enables `data_sample_enabled=True` and `sensitivity_assessment_enabled=True` in every pipeline session. When Standard profiling is due and completes, it publishes up to eight sample rows where supported and automatically adds AI sensitivity recommendations to the statistical display. Organisation permission is still required before sample values can be sent to AI. Missing samples or unavailable AI do not block Read/Write; no fallback classifications are generated. Review and approval remain in the Data Contract with the Data Steward. The generic 02 pipeline template keeps both features disabled by default.
+
 ### Before you begin
 
 1. Complete [Step 00C. Prepare the demo data](00C-prepare-demo-data-with-fabricops-io.md).

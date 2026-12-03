@@ -1,4 +1,4 @@
-"""Routine pipeline profiling is evidence-only; sensitivity is an explicit review."""
+"""Opt-in pipeline assessment reuses completed statistical profiles without approving classifications."""
 
 import inspect
 from unittest.mock import Mock
@@ -12,12 +12,11 @@ from fabricops_kit.pipeline import shared
 
 
 @pytest.mark.parametrize("func", [
-    shared.schedule_table_profiling,
-    shared.schedule_file_profiling,
+    shared.build_profile_dataframe,
     shared.execute_table_profile,
 ])
-def test_scheduled_profiling_has_no_automatic_classification(func):
-    """Prevent reintroducing advisory sensitivity processing during Read/Write."""
+def test_profiling_kernels_remain_deterministic(func):
+    """Keep profiling calculations independent of the opt-in assessment workflow."""
     code = inspect.getsource(func)
     assert "assess_pipeline_profile(" not in code
     assert "annotate_profile_sensitivity(" not in code
@@ -168,3 +167,99 @@ def test_assessment_summary_shows_actual_reason_once_with_diagnostics_collapsed(
     assert "<details><summary>Assessment details</summary>" in html
     assert "sample unavailable" in html and "Review required." not in html
     assert "Needs review" in html if classification is None else "Dataset classification: Confidential" in html
+
+
+@pytest.mark.parametrize("activities", [
+    {}, {"standard": {"status": "skipped", "reason": "interval_not_elapsed"}},
+    {"standard": {"status": "failed"}}, {"grain": {"status": "passed"}}, ["grain", "frequency"],
+])
+def test_pipeline_does_not_assess_skipped_failed_or_nonstandard_profiles(monkeypatch, activities):
+    """Historical reuse and independent profiling activities cannot incur AI requests."""
+    from types import SimpleNamespace
+    from fabricops_kit.data_contract import shared as engine
+    provider = Mock()
+    monkeypatch.setattr(engine, "assess_sensitivity_profile", provider)
+    plan = SimpleNamespace(evidence={"profiling_configuration": {"sensitivity_assessment_enabled": True}})
+    profile = {"profile": [{"COLUMN_NAME": "value"}], "activities": activities, "status": "completed"}
+    shared.assess_pipeline_profile(profile, context={"execution_plan": plan}, presentations=[])
+    provider.assert_not_called()
+    assert "sensitivity_assessment" not in profile
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+@pytest.mark.parametrize("failure", [False, True])
+@pytest.mark.parametrize("sharing", [False, True])
+@pytest.mark.parametrize("asset_type", ["TABLE", "FILE"])
+def test_pipeline_uses_real_assessment_engine_and_combined_statistics(monkeypatch, enabled, failure, sharing, asset_type):
+    """Exercise permissions, request validation, safe failures and snapshot deduplication together."""
+    from types import SimpleNamespace
+    from fabricops_kit import GovernanceConfig
+    from fabricops_kit.data_contract import shared as engine
+    rows = [{"COLUMN_NAME": "amount", "DATA_TYPE": "double", "ROW_COUNT": 12, "NULL_COUNT": 1}]
+    profile = {"profile": rows, "profile_scope": "full_table", "status": "passed",
+        "activities": {"standard": {"status": "passed", "profile_snapshot_id": "snapshot"}},
+        "assessment_reference": {"asset_workspace_id": "data", "table_id": "orders", "asset_type": "TABLE"}}
+    if asset_type == "FILE":
+        profile.update(status="completed", activities=["standard"], profile_snapshot_id="snapshot")
+        profile["assessment_reference"].update(table_id="file:orders", asset_type="FILE")
+    plan = SimpleNamespace(evidence={"profiling_configuration": {"sensitivity_assessment_enabled": enabled, "data_sample_enabled": True}})
+    context = {"execution_plan": plan, "scope_workspace_id": "metadata",
+        "config": SimpleNamespace(governance_config=GovernanceConfig(sensitivity_assessment={"ai_allow_value_samples": sharing}))}
+    def provider(prompt, **kwargs):
+        assert kwargs["persist_usage"] is False
+        assert "sample_rows" not in prompt
+        if failure:
+            raise engine.AIProviderError("PRIVATE_VALUE_TOKEN_PROMPT")
+        return assessment_response(prompt, {"columns": [{"ref": "c0", "classification": "Restricted", "personal": None,
+            "sensitive": None, "rationale": "Review the business context."}],
+            "dataset_classification": "Restricted", "dataset_rationale": "Confirm the purpose."})
+    transport = Mock(side_effect=provider)
+    monkeypatch.setattr(engine, "invoke_fabric_ai", transport)
+    monkeypatch.setattr(engine, "assessment_contract_evidence", lambda *_: {})
+    monkeypatch.setattr(engine, "assess_lineage_protection", lambda *_: {})
+    loader = Mock(return_value={"capture_status": "unavailable", "reason": "sample_not_published", "rows": []})
+    monkeypatch.setattr(engine, "load_profile_sample", loader)
+    calculate = Mock(side_effect=AssertionError("Assessment cannot profile again"))
+    monkeypatch.setattr(shared, "build_profile_dataframe", calculate)
+    presentation = shared.build_profile_presentation_rows(rows, title="Existing statistics")
+    shared.assess_pipeline_profile(profile, context=context, presentations=[presentation])
+    if enabled:
+        assessment = profile["sensitivity_assessment"]
+        assert assessment["ai_status"] == ("provider_error" if failure else "completed")
+        assert assessment["human_review_required"]
+        assert assessment["scope"]["profile_snapshot_id"] == "snapshot"
+        assert assessment["classification"] == (None if failure else "Restricted")
+        assert presentation["sensitivity_assessment"] is assessment
+        assert presentation["headers"].count("Suggested classification") == 1
+        assert "12" in presentation["rows"][0]
+        assert "PRIVATE_VALUE_TOKEN_PROMPT" not in str(presentation)
+        assert profile["profile"] is rows
+        # A second view or repeated caller cannot re-invoke AI for this snapshot.
+        duplicate = dict(profile)
+        shared.assess_pipeline_profile(duplicate, context=context, presentations=[presentation])
+        transport.assert_called_once()
+    else:
+        transport.assert_not_called()
+        assert "sensitivity_assessment" not in profile
+        assert "Suggested classification" not in presentation["headers"]
+    if sharing and enabled:
+        loader.assert_called_once()
+        assert loader.call_args.kwargs["profile_snapshot_id"] == "snapshot"
+        assert profile["sensitivity_assessment"]["ai_sample_reason"] == "sample_not_published"
+    else:
+        loader.assert_not_called()
+    calculate.assert_not_called()
+
+
+def test_assessment_preparation_failure_is_nonfatal_and_value_free(monkeypatch):
+    """Failures outside the provider boundary preserve statistics and cannot fail IO."""
+    from types import SimpleNamespace
+    from fabricops_kit.data_contract import shared as engine
+    monkeypatch.setattr(engine, "assess_sensitivity_profile", Mock(side_effect=PermissionError("SECRET_PROMPT")))
+    result = {"profile": object(), "activities": {"standard": {"status": "passed"}}}
+    plan = SimpleNamespace(evidence={"profiling_configuration": {"sensitivity_assessment_enabled": True}})
+    shared.assess_pipeline_profile(result, context={"execution_plan": plan}, presentations=[])
+    assessment = result["sensitivity_assessment"]
+    assert assessment["assessment_status"] == "incomplete" and assessment["classification"] is None
+    assert assessment["ai_error_code"] == "assessment_preparation_failed"
+    assert "SECRET_PROMPT" not in str(assessment)

@@ -29,6 +29,8 @@ def test_setup_stores_pipeline_configuration(monkeypatch, overrides):
     ('profiling_enabled', [None, 0, 1, 'true']),
     ('grain_discovery_enabled', [None, 0, 1, 'true']),
     ('frequency_enabled', [None, 0, 1, 'true']),
+    ('data_sample_enabled', [None, 0, 1, 'true']),
+    ('sensitivity_assessment_enabled', [None, 0, 1, 'true']),
     ('profiling_interval_days', [None, True, False, 0, -1, 1.5, '1']),
     ('profiling_max_rows', [True, False, 0, -1, 1.5, '1']),
 ])
@@ -67,3 +69,21 @@ def test_authoring_labels_sampled_column_counts():
     rendered = widget._profile_html({'kind': 'profile', 'profile': {'profile_scope': 'bounded_selection',
         'profiling_max_rows': 10, 'row_count': 10, 'distinct_count': 10, 'distinct_percent': 100}})
     assert 'Sampled evidence' in rendered and 'full-table facts are unknown' in rendered
+
+
+def test_assessment_requires_standard_before_start(monkeypatch):
+    """Reject an ineffective pipeline toggle before creating an execution."""
+    start = Mock()
+    monkeypatch.setattr(shared, "start_pipeline_session", start)
+    with pytest.raises(ValueError, match="requires profiling_enabled=True"):
+        setup.setup_pipeline(profiling_enabled=False, sensitivity_assessment_enabled=True)
+    start.assert_not_called()
+
+
+def test_promotion_retains_independent_sample_and_assessment_opt_ins():
+    """Signed-off notebook parameters include both toggles without granting sharing permission."""
+    notebook = {"cells": [{"cell_type": "code", "source": 'pipeline = setup_pipeline(pipeline_mode="Dry Run", data_sample_enabled=True, sensitivity_assessment_enabled=True)'}]}
+    _, parameters = activation.promoted_notebook(json.dumps(notebook))
+    assert parameters["data_sample_enabled"] is True
+    assert parameters["sensitivity_assessment_enabled"] is True
+    assert "ai_allow_value_samples" not in parameters

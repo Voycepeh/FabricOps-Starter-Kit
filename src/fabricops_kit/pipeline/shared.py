@@ -5838,9 +5838,10 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                        "candidate_count": 0, "sample_count": 0, "rows_json": None, "columns_json": None})
         # Materialize only bounded per-column aggregates, never business rows.
         # File overwrite may replace a lazy source before operation completion.
-        if plan.permits_persistence:
+        if plan.permits_persistence or ("standard" in due and settings["sensitivity_assessment_enabled"]):
             spark = dataframe.sparkSession
             captured = spark.createDataFrame(profile.collect(), profile.schema)
+        if plan.permits_persistence:
             captured_frequency = (spark.createDataFrame(frequency.collect(), frequency.schema)
                                   if frequency is not None else None)
             plan.evidence.setdefault("pending_file_profiles", {})[(source_id, operation)] = {
@@ -5848,7 +5849,7 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                 "grain_candidates": candidates, "scope": scope, "executed_at": executed_at, "data_sample": sample,
             }
         result = {"status": "completed", "table_id": source_id,
-                "profile": captured if plan.permits_persistence else profile, "row_count": row_count,
+                "profile": captured if plan.permits_persistence or ("standard" in due and settings["sensitivity_assessment_enabled"]) else profile, "row_count": row_count,
                 "results_persisted": False, **scope, "grain_candidates": candidates,
                 "frequency_profile": captured_frequency if plan.permits_persistence else frequency,
                 "assessment_reference": _file_assessment_reference(plan, source_id, operation),
@@ -7543,14 +7544,17 @@ PROFILING_ACTIVITIES = ("standard", "grain", "frequency")
 def validate_pipeline_profiling(configuration=None):
     """Validate Engineering-owned profiling settings without bool-as-int coercion."""
     result = {"profiling_enabled": True, "profiling_interval_days": 1,
-              "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False, "data_sample_enabled": False}
+              "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False, "data_sample_enabled": False,
+              "sensitivity_assessment_enabled": False}
     if configuration is not None:
         if not isinstance(configuration, dict) or set(configuration) - set(result):
             raise ValueError("Invalid pipeline profiling configuration.")
         result.update(configuration)
-    for name in ("profiling_enabled", "grain_discovery_enabled", "frequency_enabled", "data_sample_enabled"):
+    for name in ("profiling_enabled", "grain_discovery_enabled", "frequency_enabled", "data_sample_enabled", "sensitivity_assessment_enabled"):
         if not isinstance(result[name], bool):
             raise ValueError(f"{name} must be a boolean.")
+    if result["sensitivity_assessment_enabled"] and not result["profiling_enabled"]:
+        raise ValueError("sensitivity_assessment_enabled=True requires profiling_enabled=True.")
     for name in ("profiling_interval_days", "profiling_max_rows"):
         value = result[name]
         if name == "profiling_max_rows" and value is None:
@@ -7966,6 +7970,9 @@ def display_profile_presentations(presentations):
         if presentation is None:
             continue
         try:
+            if presentation.get("sensitivity_assessment") is not None:
+                from IPython import display as ip
+                ip.display(ip.HTML(sensitivity_presentation(presentation["sensitivity_assessment"])))
             print(presentation["title"])
             if not presentation["rows"]:
                 print("No statistical profile rows.")
@@ -8025,6 +8032,55 @@ def display_profile_presentations(presentations):
                 print(f"Statistical profile display unavailable: {type(exc).__name__}: {exc}")
             except Exception:
                 pass
+
+
+def assess_pipeline_profile(profile_result, *, context, presentations, spark_session=None):
+    """Assess one newly completed Standard profile, retaining only in-session results.
+
+    Scheduling and successful completion remain owned by profiling. This helper
+    never profiles, captures values, persists usage or writes recommendations.
+    """
+    plan = context["execution_plan"]
+    if not validate_pipeline_profiling(getattr(plan, "evidence", {}).get("profiling_configuration"))["sensitivity_assessment_enabled"]:
+        return
+    activities = profile_result.get("activities") or {}
+    standard = activities.get("standard", {}) if isinstance(activities, Mapping) else {}
+    completed = standard.get("status") == "passed" if isinstance(activities, Mapping) else (
+        "standard" in activities and profile_result.get("status") == "completed")
+    if not completed or profile_result.get("profile") is None:
+        return
+    reference = profile_result.get("assessment_reference") or {}
+    snapshot = standard.get("profile_snapshot_id") or profile_result.get("profile_snapshot_id")
+    key = (reference.get("asset_workspace_id"), reference.get("table_id"), reference.get("asset_type"),
+           snapshot or id(profile_result["profile"]))
+    assessments = plan.evidence.setdefault("_sensitivity_assessments", {})
+    if key not in assessments:
+        try:
+            from fabricops_kit.data_contract.shared import assess_sensitivity_profile
+
+            assessments[key] = assess_sensitivity_profile(profile_result,
+                context={**context, "_spark_session": spark_session or context.get("_spark_session")},
+                persist_ai_usage=False)
+        except Exception:
+            # Preparation failures must not invalidate successful physical IO or
+            # expose provider details, prompts or source values in diagnostics.
+            assessments[key] = {"assessment_mode": "ai_only", "assessment_status": "incomplete",
+                "ai_status": "execution_failed", "ai_error_code": "assessment_preparation_failed",
+                "ai_error_message": "Sensitivity assessment could not be prepared. Check Governance settings and Metadata access, then reassess the returned profile.",
+                "classification": None, "suggested_classification": None, "columns": [],
+                "human_review_required": True, "limitations": ["assessment_preparation_failed"],
+                "ai_sample_status": "unavailable", "ai_sample_reason": "No approved matching sample was supplied."}
+    assessment = assessments[key]
+    profile_result["sensitivity_assessment"] = assessment
+    for presentation in presentations or []:
+        if presentation is None or "sensitivity_assessment" in presentation:
+            continue
+        try:
+            annotate_profile_sensitivity([presentation], assessment)
+        except Exception:
+            # Keep the unannotated statistics if optional presentation fails.
+            pass
+        presentation["sensitivity_assessment"] = assessment
 
 
 def display_sensitivity_assessment(assessment, profile_result):
@@ -8142,6 +8198,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
         if scope == "supplied_dataframe" else "complete physical table when due; may scan all physical source rows, including rows outside the SQL query.")
     scope_reported = False
     outcomes = {}
+    standard_profile = None
     if not persistence_permitted(context):
         # Dry Run can inspect due work, but never consumes successful intervals.
         policy = pipeline_profiling_policy(context=context)
@@ -8156,7 +8213,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
             verbose=False, activities=due, presentations=presentations) if due else {})
         for activity in PROFILING_ACTIVITIES:
             if activity in due:
-                outcomes[activity] = dict(profile)
+                outcomes[activity] = {**profile, "status": "passed"}
                 if activity != "frequency" and "frequency_profile" in profile:
                     outcomes[activity]["frequency_profile"] = None
                 if activity != "grain" and "grain_candidates" in profile:
@@ -8215,6 +8272,8 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
                                "_profile_snapshot_id": profile_snapshot_id, "_profile_scope": profile_scope}
             outcome = execute_table_profile(table_id=table_id, dataframe=dataframe, context=profile_context,
                 spark_session=spark_session, verbose=False, activities={activity}, presentations=presentations)
+            if activity == "standard":
+                standard_profile = outcome.get("profile")
             completed_at = datetime.now(UTC).isoformat()
             outcomes[activity] = {"status": "passed", "profile_snapshot_id": profile_snapshot_id if activity != "grain" and not outcome.get("empty_result") else None,
                                    "executed_at": base["executed_at"],
@@ -8240,6 +8299,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
                 profile.unpersist()
     counts = [outcome.get("row_count") for outcome in outcomes.values() if outcome.get("row_count") is not None]
     return {"status": "passed", "activities": outcomes,
+            **({"profile": standard_profile} if configuration["sensitivity_assessment_enabled"] and standard_profile is not None else {}),
             "row_count": counts[0] if counts and scope == "full_table" else None, **profile_scope,
             "profiled_row_count": counts[0] if counts else None,
             "assessment_reference": _table_assessment_reference(descriptor, context, operation)}

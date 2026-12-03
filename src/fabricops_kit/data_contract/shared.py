@@ -1887,7 +1887,7 @@ def assessment_profile_evidence(value, runtime):
     row_roles = {row["pipeline_role"] for row in canonical if row.get("pipeline_role")}
     inferred_operation = {"source": "read", "target": "write"}.get(next(iter(row_roles), None))
     scope = {"kind": kind, "column_only": one, "profile_subject": reference.get("profile_subject"),
-             "profile_snapshot_id": next(iter(snapshots), standard.get("profile_snapshot_id")),
+             "profile_snapshot_id": next(iter(snapshots), standard.get("profile_snapshot_id") or value.get("profile_snapshot_id")),
              "run_id": reference.get("run_id") or (next(iter(row_runs)) if len(row_runs) == 1 else None),
              "operation": reference.get("operation") or (inferred_operation if len(row_roles) == 1 else None),
              "started_at": reference.get("started_at") or standard.get("executed_at"),

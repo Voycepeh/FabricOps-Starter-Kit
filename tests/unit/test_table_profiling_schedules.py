@@ -84,7 +84,7 @@ def metadata(monkeypatch):
 def test_independent_defaults_and_validation():
     configuration = shared.validate_pipeline_profiling()
     assert configuration == {"profiling_enabled": True, "profiling_interval_days": 1,
-        "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False, "data_sample_enabled": False}
+        "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False, "data_sample_enabled": False, "sensitivity_assessment_enabled": False}
     for name in ('profiling_interval_days', 'profiling_max_rows'):
         for value in (0, -1, True, 1.2, '1'):
             with pytest.raises(ValueError, match='positive integer'):
@@ -599,3 +599,26 @@ def test_table_profile_passes_run_and_role_and_typed_asset_fields(metadata, oper
     passed = [event for event in metadata.context["execution_plan"].evidence["profiling"]
               if event["status"] == "passed"]
     assert passed and all(event["asset_type"] == "TABLE" and event["asset_workspace_id"] == "workspace" for event in passed)
+
+
+def test_opt_in_assessment_reuses_new_snapshot_and_skips_retained_history(metadata, monkeypatch):
+    """The shared scheduler controls AI cadence; no new calculation or historical AI replay."""
+    from fabricops_kit.data_contract import shared as engine
+    metadata.context['execution_plan'].evidence['profiling_configuration'] = {'sensitivity_assessment_enabled': True}
+    aggregates = [{'COLUMN_NAME': 'amount', 'ROW_COUNT': 100}]
+    execute = metadata.profiler.side_effect
+    metadata.profiler.side_effect = lambda **kwargs: {**execute(**kwargs), 'profile': aggregates}
+    ai = Mock(return_value={'ai_status': 'completed', 'columns': [], 'human_review_required': True})
+    monkeypatch.setattr(engine, 'assess_sensitivity_profile', ai)
+    first = shared.schedule_table_profiling('orders', 'read', context=metadata.context)
+    shared.assess_pipeline_profile(first, context=metadata.context, presentations=[])
+    second = shared.schedule_table_profiling('orders', 'read', context=metadata.context)
+    shared.assess_pipeline_profile(second, context=metadata.context, presentations=[])
+    assert first['profile'] is aggregates
+    assert first['activities']['standard']['status'] == 'passed'
+    assert second['activities']['standard']['reason'] == 'interval_not_elapsed'
+    metadata.profiler.assert_called_once()
+    ai.assert_called_once()
+    assert ai.call_args.args[0] is first
+    assert all('sensitivity_assessment' not in event
+               for event in metadata.context['execution_plan'].evidence['profiling'])

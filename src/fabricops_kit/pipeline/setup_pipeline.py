@@ -123,7 +123,8 @@ def _inspector(row, roles, results=()):
 def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
                    profiling_enabled: bool = True, profiling_interval_days: int = 1,
                    profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False,
-                   frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False,
+                   frequency_enabled: bool = False, data_sample_enabled: bool = False,
+                   sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False,
                    source_drift_interval_days: int = 1, source_drift_block: bool = True):
     """Start a pipeline using the current Fabric notebook identity and one execution mode.
 
@@ -162,6 +163,13 @@ def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
         Publish up to eight complete sample rows with due Standard profiles.
         Opt in only after validating Metadata access and workload overhead.
         Unsupported snapshots record an omission without blocking execution.
+
+    sensitivity_assessment_enabled : bool, default=False
+        True automatically assesses newly completed Standard profiles using embedded
+        AI. Reuses existing profile evidence. Requires profiling_enabled=True.
+        Recommendations and AI usage remain in-session and never approve or update
+        a Data Contract. Sample-value sharing requires organisation permission
+        independently of data_sample_enabled. AI failure does not fail Read/Write.
 
     source_drift_enabled : bool, default=False
         Observe complete physical sources automatically during Read, independently
@@ -224,6 +232,7 @@ def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
         "profiling_enabled": profiling_enabled, "profiling_interval_days": profiling_interval_days,
         "profiling_max_rows": profiling_max_rows, "grain_discovery_enabled": grain_discovery_enabled,
         "frequency_enabled": frequency_enabled, "data_sample_enabled": data_sample_enabled,
+        "sensitivity_assessment_enabled": sensitivity_assessment_enabled,
     }
     from fabricops_kit.pipeline.shared import validate_pipeline_profiling, validate_source_drift_configuration
 

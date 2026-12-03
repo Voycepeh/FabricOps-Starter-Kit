@@ -10,10 +10,21 @@ from tests.unit.test_pipeline_session import runtime  # noqa: F401
 
 
 @pytest.mark.parametrize("max_rows", [None, 1])
-def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(runtime, spark_session, monkeypatch, max_rows):
+@pytest.mark.parametrize("assessment_state", ["disabled", "completed", "failed"])
+def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(runtime, spark_session, monkeypatch, max_rows, assessment_state):
     """Use real aggregates and distributions; only runtime and metadata transport are mocked."""
+    rendered = []
+    monkeypatch.setattr("IPython.display.display", lambda view: rendered.append(view.data))
     from fabricops_kit.data_contract import shared as assessment
-    advisory = Mock(side_effect=AssertionError("Routine Engineering must never assess sensitivity"))
+    def assess(value, **kwargs):
+        assert kwargs["persist_ai_usage"] is False
+        if assessment_state == "failed":
+            raise RuntimeError("PRIVATE_SAMPLE")
+        return {"assessment_mode": "ai_only", "assessment_status": "completed", "ai_status": "completed",
+            "classification": "Restricted", "human_review_required": True,
+            "columns": [{"column_name": "id", "classification": "Restricted", "rationale": "Review purpose."}],
+            "scope": {"kind": value["profile_scope"]}}
+    advisory = Mock(side_effect=assess if assessment_state != "disabled" else AssertionError("Default assessment must remain disabled"))
     monkeypatch.setattr(assessment, 'assess_sensitivity_profile', advisory)
     monkeypatch.setattr(assessment, 'invoke_assessment_ai', advisory)
     source = spark_session.createDataFrame([(1, 'private'), (2, 'private'), (3, 'private')], ['id', 'secret'])
@@ -33,7 +44,7 @@ def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(r
     monkeypatch.setattr(shared, 'execute_table_profile', calculate)
     published = []
     monkeypatch.setattr(shared, '_merge_pipeline_run_row', lambda plan, row, **kw: published.append(row))
-    session = setup_pipeline(pipeline_mode="Dry Run", grain_discovery_enabled=True, frequency_enabled=True, profiling_max_rows=max_rows)
+    session = setup_pipeline(pipeline_mode="Dry Run", grain_discovery_enabled=True, frequency_enabled=True, profiling_max_rows=max_rows, sensitivity_assessment_enabled=assessment_state != "disabled")
     read = orchestrate_read(store='Bronze', schema='demo', table_name='source')
     write = orchestrate_write(source, store='Silver', schema='demo', table_name='target', write_mode='overwrite')
     assert not write['published'] and write['dataframe'] is prepared
@@ -42,9 +53,14 @@ def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(r
     assert calculate.call_args_list[1].kwargs['dataframe'] is prepared
     assert all(call.kwargs['activities'] == {'standard', 'grain', 'frequency'} for call in calculate.call_args_list)
     assert not published
+    assert sum("<table" in view for view in rendered) == 2
+    assert sum("Dataset classification" in view for view in rendered) == (0 if assessment_state == "disabled" else 2)
+    assert "PRIVATE_SAMPLE" not in "".join(rendered)
     for result, count in ((read, 3), (write, 2)):
         profile = result['profile_result']
-        assert 'sensitivity_assessment' not in profile
+        assert ('sensitivity_assessment' in profile) is (assessment_state != 'disabled')
+        if assessment_state != 'disabled':
+            assert profile['sensitivity_assessment']['assessment_status'] == ('completed' if assessment_state == 'completed' else 'incomplete')
         assert all('sensitivity_assessment' not in event for event in profile['activities'].values())
         assert {'profile', 'frequency_profile', 'activities', 'row_count'} <= profile.keys()
         assert profile['row_count'] == (count if max_rows is None else None)
@@ -63,7 +79,12 @@ def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(r
     monkeypatch.setattr(shared, '_persist_profile_observation', save)
     result = finalize_pipeline(session)
     assert result['status'] == 'dry_run_completed'
-    advisory.assert_not_called()
+    if assessment_state == "disabled":
+        advisory.assert_not_called()
+    else:
+        assert advisory.call_count == 2
+        assert advisory.call_args_list[0].args[0] is read["profile_result"]
+        assert advisory.call_args_list[1].args[0] is write["profile_result"]
     assert save.call_count == 0 and calculate.call_count == 2 and not published
     assert all(not event['results_persisted'] for event in result['profiling'])
     assert 'profile_observations' not in session.plan.evidence
@@ -136,3 +157,16 @@ def test_disabled_bounded_profiling_does_not_disable_or_sample_guardrails(runtim
     for check in checks:
         assert check.call_args.args[0] is runtime.frame
     calculate.assert_not_called()
+
+
+def test_failed_standard_profile_never_reaches_assessment(runtime, monkeypatch):
+    """Failed profiling remains an operation failure and cannot incur an AI request."""
+    from fabricops_kit.data_contract import shared as engine
+    session = setup_pipeline(pipeline_mode="Dry Run", sensitivity_assessment_enabled=True)
+    provider = Mock()
+    monkeypatch.setattr(engine, "assess_sensitivity_profile", provider)
+    monkeypatch.setattr(runtime.read, "schedule_table_profiling", Mock(side_effect=RuntimeError("Profiling failed")))
+    with pytest.raises(RuntimeError, match="Profiling failed"):
+        orchestrate_read(store="Bronze", schema="demo", table_name="source")
+    provider.assert_not_called()
+    session.close(failed=True)

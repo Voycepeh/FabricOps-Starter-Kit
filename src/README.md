@@ -203,9 +203,9 @@ backup rename failures, lost acknowledgements, rollback, cleanup, recovery and
 serialized writer/reader coordination. No further metadata tables or columns are
 needed for this validation.
 
-### Explicit sensitivity assessment
+### Pipeline and manual sensitivity assessment
 
-Routine Read/Write and `profile_table()` gather statistical profiles and continue to enforce approved Contracts. Sensitivity assessment is a separate Preview API:
+Routine Read/Write and `profile_table()` gather statistical profiles and continue to enforce approved Contracts. Opt in to automatic assessment with `setup_pipeline(sensitivity_assessment_enabled=True)` after newly completed Standard profiles. It reuses the exact aggregate profile and combines statistics with provisional recommendations in one display. Not-due and historical profiles are not reassessed; AI failures do not fail IO. Both sample publication and automatic assessment default to False. Standard profiling must stay enabled. Manual assessment remains a separate Preview API:
 
 ```python
 from fabricops_kit import profile_table, assess_data_sensitivity
