@@ -8,7 +8,7 @@ Records observed OneLake roles, workspace assignments, item access and supplied 
 
 ## Used in Workflow Template
 
-* [`ad hoc Fabric notebook`](https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks) — OneLake membership inspection
+* [`03_access_scan`](https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks) — Scan configured Lakehouses and publish access observations
 
 ## Model
 
