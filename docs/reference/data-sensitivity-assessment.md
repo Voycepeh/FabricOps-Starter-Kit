@@ -24,7 +24,7 @@ The Data Steward reviews each suggestion, accepting it or overriding it with a r
 
 **Past Reviews** retain review decisions and reasons. They inform future AI suggestions; Steward Rules remain separate guidance alongside the policy.
 
-## Standalone demonstration
+## Try it on your own data
 
 Upload a CSV, review its profile and metadata, copy the assessment prompt, then use ChatGPT, Claude, Copilot or another organisation-approved assistant. Paste the returned JSON below to validate and display provisional dataset and column results. Prompt generation supports up to 80 columns per assessment. The JSON transports AI recommendations for review; it is not an approved classification. The public calculator makes no AI provider API calls.
 
