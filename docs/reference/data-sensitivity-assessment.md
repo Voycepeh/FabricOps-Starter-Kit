@@ -65,6 +65,7 @@ Explore a precomputed scenario or upload a CSV. The calculator prepares an asses
       <section aria-labelledby="sensitivity-import-title">
         <h4 id="sensitivity-import-title">Validate the AI response</h4>
         <label for="sensitivity-ai-response">Paste external AI JSON</label>
+        <small>Paste one raw JSON object only — no Markdown fences, explanations or surrounding text. The response must match the prompt generated for this dataset.</small>
         <textarea id="sensitivity-ai-response" name="assessment-response" rows="8" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box" data-ai-response></textarea>
         <button type="button" class="md-button md-button--primary" data-import-ai-response disabled>Validate and import</button>
         <button type="button" class="md-button" data-download-ai-response disabled>Download resulting JSON</button>
