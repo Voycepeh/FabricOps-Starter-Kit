@@ -1,6 +1,6 @@
 ---
 name: sensitivity-assessment
-version: 5
+version: 4
 purpose: Assess standalone column meaning and combined disclosure risk for Data Steward review.
 ---
 
@@ -15,20 +15,6 @@ FabricOps defaults use National University of Singapore (NUS) Data Management Po
 ## Response contract
 
 Use the supplied version 1 JSON response schema. Echo schema_version and assessment_id exactly. Return exactly one result for each supplied column reference; never invent references. Use only configured labels or null and Boolean or null indicators. Null means unknown; Unclassified is a configured label. Include dataset_classification and dataset_rationale only when assess_dataset is true. A known dataset label must retain the highest included column protection. Never return sample values. The same response contract applies to embedded Fabric AI and manual external AI.
-
-
-
-## Mandatory JSON output and self-check
-
-The response is consumed directly by a strict JSON parser and schema validator. Formatting is part of the task, not presentation.
-
-- Return exactly one JSON object and nothing else. Do not add an introduction, explanation, conclusion, Markdown code fence, language tag, comments, headings or surrounding quotation marks.
-- Use strict JSON syntax: double quotes for every property name and string; lowercase `true`, `false` and `null`; no trailing commas; no single-quoted strings; no JavaScript-only values, markdown, or YAML.
-- Escape characters only where JSON requires them inside a string. A backslash is valid only as part of a JSON escape sequence inside a quoted string (for example `\\\\`, `\\\"`, `\\n`, or `\\t`). Never place a backslash before or after the JSON object, between structural tokens, or after the final closing brace.
-- Do not serialize the JSON object as a quoted string. The first non-whitespace character must be `{` and the last non-whitespace character must be `}`.
-- Before responding, check the complete object against the supplied response schema: all required top-level and column fields are present; no additional properties are present; each value has the required type; every supplied column ref appears exactly once; no unknown refs appear; labels, schema_version and assessment_id match exactly; and dataset fields are present only when required.
-- Check JSON syntax separately from assessment reasoning. In particular, inspect every quote, backslash, comma and the final character. If the response cannot be made valid, do not emit a partial object or explanatory prose; correct it before returning.
-- Do not include sample values in rationales or anywhere else in the response.
 
 ## Evidence and authority
 
