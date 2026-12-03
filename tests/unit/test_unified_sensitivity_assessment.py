@@ -186,6 +186,7 @@ def test_calculator_generates_a_readable_external_assessment_and_json_file_promp
     context = json.loads(prompt.rsplit("\\n", 1)[1])
     assert context["response_schema"] == request["response_schema"]
     assert "readable Markdown table" in prompt
+    assert "include business_category in the JSON when evidence supports it" in prompt
     assert "dataset classification summary" in prompt
     assert "downloadable file named sensitivity-assessment-response.json" in prompt
     assert "Do not ask the user to paste the JSON back into this calculator" in prompt
