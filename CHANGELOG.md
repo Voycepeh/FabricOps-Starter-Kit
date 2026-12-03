@@ -8,12 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Add independent domain/dataset stewardship, published-lineage inheritance and multi-steward dataset agreements in Data Steward. Data Contract captures explicit, scoped sensitivity reviews in `METADATA_SENSITIVITY_FEEDBACK`; reviewed domain prompt improvements publish as retained Governance settings revisions.
+- Unify embedded Fabric AI and manual external AI assessment with a versioned response schema, assessment IDs, prompt download/copy and JSON validation. Both methods use one Data Contract review editor. Apply to draft stages provenance; Save draft and Freeze retain it alongside authoritative Enrichment. Retain all 58 teaching examples and document NUS Policy v4.0 as the design basis with organisation policy precedence.
+
+- Add independent domain/dataset stewardship, published-lineage inheritance and multi-steward dataset agreements in Data Steward. Data Contract retains reviewed sensitivity assessment history in its versioned payload; reviewed steward prompt improvements publish as retained Governance settings revisions.
 
 - Add Preview `assess_data_sensitivity(profile_result)` to reuse an existing profile and the canonical sensitivity skill. Results display a dataset summary and column recommendations with supplied statistics, AI/sample status and review flags; Assessment is AI-only and incomplete AI never invokes a heuristic fallback. The `ai_model`, `ai_reasoning_effort` and `ai_verbosity` options match Data Contract authoring. Approved matching Metadata samples are included automatically unless opted out. Assessment results and AI usage remain in-session without FabricOps Metadata writes; maintained 02 pipeline variants include optional review cells.
 - Simplify the sensitivity guide and calculator, with eight selectable dataset stories and a portable AI prompt that excludes raw CSV rows and values. Preserve all 58 maintained assessment cases.
 
 ### Breaking changes
+
+- Retire `METADATA_SENSITIVITY_FEEDBACK` from active setup, reads and writes. Existing physical historical data remains untouched and is not linked speculatively to Contract versions. Supplemental guidance now uses owned frozen Contract history. AI providers must return response schema version 1 and echo the current assessment ID; older response JSON must be regenerated.
 
 - Remove the assessment `use_ai` switch and standalone `widget_sensitivity_settings`; manage reviewed sensitivity prompt guidance in Data Steward. Contract classification changes and freeze require resolved ownership and an authorised Governance reviewer. Existing sharing parties do not automatically establish dataset ownership.
 

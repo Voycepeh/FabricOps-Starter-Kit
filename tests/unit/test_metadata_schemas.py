@@ -20,7 +20,6 @@ pytestmark = pytest.mark.unit
 def test_canonical_tables_have_one_authoritative_writer_class():
     """Every canonical table belongs to exactly one ownership class."""
     expected_owners = {
-        "METADATA_SENSITIVITY_FEEDBACK": "governance",
         "METADATA_DATA_STEWARD": "governance",
         "METADATA_DATA_AGREEMENT": "governance",
         "METADATA_DATA_OWNERSHIP": "governance",
@@ -446,9 +445,6 @@ def test_migration_declarations_start_at_frozen_050():
 
     for table, columns in RETIRED_METADATA_COLUMNS.items():
         if not columns:  # New tables have no release-to-release retirement declarations.
-            continue
-        if table == "METADATA_SENSITIVITY_FEEDBACK":
-            assert columns == {"domain": "review_json"}  # Explicit removal of the unreleased domain field.
             continue
         assert set(columns) <= set(metadata_schema_050(table).fieldNames())
     for table, aliases in PHYSICAL_WORKSPACE_COLUMNS.items():

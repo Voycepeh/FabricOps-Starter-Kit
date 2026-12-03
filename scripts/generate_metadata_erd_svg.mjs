@@ -28,7 +28,6 @@ function renderMetadataSvg(layout, models) {
     ["DATA_CATALOGUE","PIPELINE_RUN","N-N","nested","M725 745H815",[725,745],[815,745],"Run asset participation via operations: asset_workspace_id + table_id + asset_type; participation does not prove transformation dependencies"],
     ["PIPELINE_RUN","DATA_LINEAGE","1-N","physical","M1080 828V917Q1080 925 1088 925H1637Q1645 925 1645 933V965",[1080,828],[1645,965],"Finalized Run to scalar output/source dependency facts; detailed graph retained in Run"],
     ["DATA_CATALOGUE","DATA_SAMPLE","1-N","physical","M715 828V860Q715 868 723 868H1068Q1080 886 1092 868H1347Q1355 868 1355 876V913Q1373 925 1355 937V965",[715,828],[1355,965],"Catalogue asset to bounded profile sample; exact profile snapshot and Run identity required"],
-    ["DATA_STEWARD","SENSITIVITY_FEEDBACK","1-N","physical","M1355 253V308",[1355,253],[1355,308],"Accountable steward to saved sensitivity reviews"],
   ];
   const esc = value => String(value).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const source = layout.indexOf("<a ");
@@ -114,7 +113,7 @@ function renderMetadataSvg(layout, models) {
     return block;
   });
   const named=Object.keys(models);
-  if(named.length!==16||found.size!==named.length)throw Error("Canonical model / visual layout changed. Review placements for "+named.filter(n=>!found.has(n)).join(", "));
+  if(named.length!==15||found.size!==named.length)throw Error("Canonical model / visual layout changed. Review placements for "+named.filter(n=>!found.has(n)).join(", "));
   for(const row of routes){if(!found.has(row[0])||!found.has(row[1]))throw Error("Unknown relationship table");if(row[0]===row[1])throw Error("Self-referential 1-N connector would be misleading: "+row[0]);}
   // Every direct scalar key reference in this overview needs one connector.
   // Optional promotion provenance and nested references remain in the full schema.
@@ -174,7 +173,6 @@ function renderMetadataSvg(layout, models) {
       // Clamped badge offset stays outside the table, close to its connector.
       end=horiz?[end[0]+side*25,end[1]]:[end[0],end[1]+side*25];
     }
-    if (from === "DATA_STEWARD" && to === "SENSITIVITY_FEEDBACK") { start[0] -= 20; end[0] += 20; }
     const [one,many]=card ? card.split("-") : ["", ""];
     const crossingBridge = to === "DATA_SAMPLE"
       ? '<path d="M1068 868Q1080 886 1092 868M1355 913Q1373 925 1355 937" fill="none" stroke="#EFF6FF" stroke-width="8"/>' : "";

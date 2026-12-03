@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from tests.helpers import assessment_response
 from fabricops_kit import GovernanceConfig, assess_data_sensitivity
 from fabricops_kit.data_contract import shared as engine
 from fabricops_kit.pipeline import shared as presentation
@@ -34,7 +35,7 @@ def assessment_runtime(monkeypatch):
     calls = []
     def provider(prompt, **kwargs):
         calls.append((json.loads(prompt.rsplit("\n", 1)[1]), kwargs))
-        return json.dumps({"columns": [
+        return assessment_response(prompt, {"columns": [
             {"ref": "c0", "classification": "Confidential", "personal": True, "sensitive": True,
              "rationale": "The supplied sample indicates personal information requiring review."},
             {"ref": "c1", "classification": "Restricted", "personal": False, "sensitive": None,
@@ -63,7 +64,11 @@ def test_default_ai_reuses_approved_matching_samples_and_widget_engine(assessmen
     assert result["columns"] == governance["columns"]
     assert result["dataset_findings"] == governance["dataset_findings"]
     assert result["classification"] == governance["classification"]
-    assert state.calls[0][0] == state.calls[1][0]
+    first, second = [json.loads(json.dumps(call[0])) for call in state.calls]
+    assert first.pop("assessment_id") != second.pop("assessment_id")
+    first["response_schema"]["properties"]["assessment_id"].pop("const")
+    second["response_schema"]["properties"]["assessment_id"].pop("const")
+    assert first == second
 
 
 def test_ai_overrides_match_widget_names_and_preserve_configuration(assessment_runtime):

@@ -225,7 +225,6 @@ PHYSICAL_ASSET_WORKSPACE_ID = "ID of the Fabric workspace that contains the phys
 
 ASSET_WORKSPACE_DESCRIPTIONS = {
     "METADATA_DATA_OWNERSHIP": PHYSICAL_ASSET_WORKSPACE_ID + " Identifies the dataset linked to one accountable steward.",
-    "METADATA_SENSITIVITY_FEEDBACK": PHYSICAL_ASSET_WORKSPACE_ID + " Identifies the dataset reviewed by its accountable steward.",
     "METADATA_DATA_CATALOGUE": PHYSICAL_ASSET_WORKSPACE_ID,
     "METADATA_DATA_CONTRACT": PHYSICAL_ASSET_WORKSPACE_ID + " Part of the required Catalogue reference for this Contract version.",
     **dict.fromkeys(
@@ -5044,11 +5043,11 @@ def generate_metadata_reference_pages() -> None:
                 "`setup_metadata_tables()` removes only the explicitly retired columns below. "
                 "It preserves canonical rows, all eight audit columns and other extension columns. "
                 + ("Domain values are archived as declared; conflicts block cleanup."
-                   if table_name in {"METADATA_DATA_AGREEMENT", "METADATA_SENSITIVITY_FEEDBACK"} else
+                   if table_name in {"METADATA_DATA_AGREEMENT"} else
                    "If a populated value cannot be proved redundant, setup fails for this table with data preserved."),
                 "", "| Retired column | Removal condition |", "| --- | --- |",
                 *(f"| `{name}` | Preserved inside `{replacement}`; conflicts or malformed JSON block cleanup |"
-                  if name == "domain" and table_name in {"METADATA_DATA_AGREEMENT", "METADATA_SENSITIVITY_FEEDBACK"} else
+                  if name == "domain" and table_name in {"METADATA_DATA_AGREEMENT"} else
                   f"| `{name}` | SQL NULL or equal to `{replacement}` |" if replacement else
                   f"| `{name}` | Every value is SQL NULL |" for name, replacement in retirements.items()),
                 "", "See [`setup_metadata_tables`](../../api/reference/setup_metadata_tables.md) "

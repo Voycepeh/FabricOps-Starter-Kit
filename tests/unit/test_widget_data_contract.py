@@ -4738,3 +4738,56 @@ def test_sensitivity_assessment_uses_the_current_tab_and_existing_descriptions(w
     assert "apply_assessed_classification" not in c
     assert "Run the assessment again" in c["sensitivity_output"].value
     assert widget_runtime["calls"]["draft"] == []
+
+
+def test_external_assessment_import_uses_shared_review_and_stages_history(widget_runtime, monkeypatch):
+    """External JSON enters the existing editor and Apply stages without a Metadata write."""
+    from copy import deepcopy
+    from fabricops_kit.data_contract import shared as contracts
+    from tests.unit.test_unified_sensitivity_assessment import prepared, response
+    pending = prepared()
+    pending["columns"][0]["column_name"] = "column_0"
+    pending["columns"][1]["column_name"] = "column_1"
+    pending["assessment_request"]["references"] = {"c0": "column_0", "c1": "column_1"}
+    pending.pop("policy_version", None)
+    calls, reviews = [], []
+    def assess(reference, **kwargs):
+        calls.append(kwargs)
+        return deepcopy(pending)
+    def review(widgets, assessment, **kwargs):
+        reviews.append((assessment, kwargs["stage"]))
+        return {"container": widgets.HTML("Shared review")}
+    monkeypatch.setattr(module, "assess_sensitivity_profile", assess)
+    monkeypatch.setattr(module.shared, "sensitivity_review_editor", review)
+    state = widget_runtime["open"]()
+    controls = state["_controls"]
+    controls["assessment_method"].value = "external_ai"
+    controls["run_assessment"].click()
+    assert not reviews
+    assert "response_schema" in controls["external_prompt"].value
+    assert calls[-1]["context"]["_assessment_method"] == "external_ai"
+    assert calls[-1]["ai_sample_values"] is False
+    controls["external_response"].value = json.dumps(response(pending["assessment_request"]))
+    controls["external_import"].click()
+    assert len(reviews) == 1 and reviews[0][0]["assessment_method"] == "external_ai"
+    assert reviews[0][0]["ai_status"] == "completed"
+    assert widget_runtime["calls"]["draft"] == []
+    # Review service validation has separate real-control tests; exercise the owner staging callback here.
+    from tests.unit.test_dataset_stewardship import review_runtime as fixture
+    with pytest.MonkeyPatch.context() as review_patch:
+        reviewed = fixture.__wrapped__(review_patch)
+        provenance = contracts.review_sensitivity_assessment(reviewed["assessment"], reviewed["decisions"], context={"config": {}}, spark_session=None)
+    decisions = {"dataset": {"classification": "Confidential", "rationale": ""},
+        "column:column_0": {"classification": "Restricted", "rationale": ""},
+        "column:column_1": {"classification": "Restricted", "rationale": ""}}
+    saved_revision = state["current"]["contract"]["contract_payload_json"]
+    reviews[0][1](decisions, provenance)
+    assert state["current"]["contract"]["contract_payload_json"] == saved_revision
+    assert state["dirty"]
+    assert state["manifest"]["sensitivity_assessment"]["history"] == [provenance]
+    assert widget_runtime["calls"]["draft"] == []
+    # Changing method invalidates the old exchange rather than reusing a different dataset's response.
+    state["_controls"]["assessment_method"].value = "external_ai"
+    state["_controls"]["run_assessment"].click()
+    state["_controls"]["table_description"].value = "Changed business context"
+    assert state["_controls"]["external_import"].disabled

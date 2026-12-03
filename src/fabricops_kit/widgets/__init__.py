@@ -27,11 +27,11 @@ def __getattr__(name: str):
 # Form styling belongs to shared.form_page, not a second injected stylesheet.
 _FABRIC_NOTEBOOK_UX_JAVASCRIPT = r"""
 (() => {
-  if (window.__fabricopsNotebookUXVersion === 5) {
+  if (window.__fabricopsNotebookUXVersion === 6) {
     return;
   }
   window.__fabricopsFocusReleaseInstalled = true;
-  window.__fabricopsNotebookUXVersion = 5;
+  window.__fabricopsNotebookUXVersion = 6;
 
   // A single-line input cannot wrap its selected value. A grid overlay supplies
   // the readable resting label and sizes the field; focus reveals native search.
@@ -295,6 +295,7 @@ _FABRIC_NOTEBOOK_UX_JAVASCRIPT = r"""
     window.setTimeout(() => {
       if (!pointerAction) return;
       const active = document.activeElement;
+      if (active?.matches(".fabricops-external-assessment textarea[readonly]")) return;
       if (active && activeSelector?.input !== active && form.contains(active) && typeof active.blur === "function") {
         active.blur();
       }
@@ -318,11 +319,29 @@ _FABRIC_NOTEBOOK_UX_JAVASCRIPT = r"""
       return;
     }
     const button = target.closest("button");
+    if (button?.hasAttribute("data-fabricops-copy-assessment")) return;
     const form = button ? button.closest(".fabricops-form") : null;
     if (form) {
       releaseFocus(form, 100);
     }
   }, true);
+  document.addEventListener("click", async (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-fabricops-copy-assessment]") : null;
+    if (!button) return;
+    const region = button.closest(".fabricops-external-assessment");
+    const prompt = region?.querySelector("textarea[readonly]");
+    const status = region?.querySelector("[data-fabricops-copy-status]");
+    if (!prompt || !status) return;
+    try {
+      await navigator.clipboard.writeText(prompt.value);
+      status.textContent = " Prompt copied. Use an organisation-approved assistant.";
+    } catch {
+      prompt.focus();
+      prompt.select();
+      status.textContent = " Prompt selected. Copy the text or download the prompt.";
+    }
+  });
+
 })();
 """
 

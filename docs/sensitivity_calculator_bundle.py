@@ -14,6 +14,9 @@ def on_post_build(config):
     output.parent.mkdir(parents=True, exist_ok=True)
     browser_source = root / "docs" / "_tools" / "sensitivity_calculator.py"
     defaults = run_path(str(browser_source))["default_policy_payload"]()
+    skill_root = package / "data_contract" / "skills" / "sensitivity_assessment"
+    output.with_name("sensitivity-assessment-skill.txt").write_text((skill_root / "SKILL.md").read_text(), encoding="utf-8")
+    output.with_name("sensitivity-assessment-response.schema.json").write_text((skill_root / "response.schema.json").read_text(), encoding="utf-8")
     output.with_name("sensitivity-policy.json").write_text(json.dumps(defaults), encoding="utf-8")
     with ZipFile(output, "w", ZIP_DEFLATED) as bundle:
         for source in sorted(path for path in package.rglob("*") if path.suffix in {".py", ".md", ".json"}):

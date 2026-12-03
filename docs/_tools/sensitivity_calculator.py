@@ -10,7 +10,9 @@ from types import SimpleNamespace
 
 from fabricops_kit import GovernanceConfig
 from fabricops_kit.config.shared import sensitivity_policy_guide
-from fabricops_kit.data_contract.shared import load_sensitivity_assessment_skill
+from fabricops_kit.data_contract.shared import (
+    load_sensitivity_assessment_skill, build_assessment_request, validate_assessment_response,
+)
 from fabricops_kit.pipeline.shared import (
     build_profile_presentation_rows, resolve_profiled_columns,
 )
@@ -146,6 +148,48 @@ def handle_message(request_json):
             "columnOnly": column_only,
             "defaultPolicy": default_policy_payload(),
         })
+
+    if action == "prepare_assessment":
+        from dataclasses import replace
+        rows = request["profile"]["profile"]
+        rows = [rows] if isinstance(rows, dict) else rows
+        columns = {}
+        for row in rows:
+            name = row["column_name"]
+            definition = request.get("definitions", {}).get(name, {})
+            columns[name] = {"evidence": [], "classification": None, "minimum_handling_classification": None,
+                "approved_classification": None, "inherited_classification": None, "is_personal_data": None,
+                "data_type": row["data_type"], "observations": {key: row[key] for key in
+                    ("row_count", "non_null_count", "distinct_count", "null_count") if key in row},
+                "category": definition.get("category"), "description": definition.get("description")}
+        policy = replace(DEFAULT, sensitivity_assessment={**DEFAULT.sensitivity_assessment, "ai_allow_descriptions": True})
+        exchange = build_assessment_request(columns, [], request.get("description"),
+            {"column_only": request["profile"].get("kind") == "column", "kind": request["profile"].get("profile_scope", "full_table")},
+            policy, {"_assessment_asset": {"demonstration": request.get("dataset")}},
+            sensitive_linkage=request.get("sensitive_linkage"))
+        if exchange is None:
+            raise ValueError("No columns to assess.")
+        return json.dumps(exchange)
+
+    if action == "import_assessment":
+        from html import escape
+        exchange = request["assessment_request"]
+        value = validate_assessment_response(request["response"], exchange)
+        rows = request["profile"]["profile"]
+        rows = [rows] if isinstance(rows, dict) else rows
+        if [row["column_name"] for row in rows] != list(exchange["references"].values()):
+            raise ValueError("Dataset changed; generate a fresh prompt.")
+        presentation = build_profile_presentation_rows(rows, title="Profile and provisional external AI assessment")
+        mapped = {exchange["references"][item["ref"]]: item for item in value["columns"]}
+        presentation["headers"][1:1] = ["Classification", "Reason"]
+        presentation["rows"] = [(row[0], mapped[name]["classification"] or "Unknown", mapped[name]["rationale"], *row[1:])
+            for name, row in zip(presentation["column_names"], presentation["rows"], strict=True)]
+        return json.dumps({"assessment_mode": "external_demo", "governance_approval": False, "response": value,
+            "profile_presentation": presentation,
+            "sensitivity_presentation_html": '<section><h3>Provisional dataset classification: '
+                + escape(value.get("dataset_classification") or "Unknown") + '</h3><p>'
+                + escape(value.get("dataset_rationale", "Column assessment only."))
+                + '</p><p>This standalone demonstration does not create or approve a Data Contract.</p></section>'})
 
     if action not in {"prepare_prompt", "demo_assessment"}:
         raise ValueError("Unsupported calculator action.")

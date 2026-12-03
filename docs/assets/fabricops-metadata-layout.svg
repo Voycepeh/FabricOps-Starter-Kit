@@ -91,12 +91,6 @@
 <title>Open metadata documentation: DATA_SAMPLE</title>
 </a>
 <text x="35" y="1262" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">PK: primary key · FK: foreign key · Ref: Catalogue reference · Brackets group fields · Dotted: asset reference · Dashed: operation participation · Key references are application-level · Delta tables commit independently</text>
-<a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_sensitivity_feedback/" target="_blank">
-<rect x="1205" y="308" width="300" height="175" rx="4" fill="white" stroke="#7C3AED" stroke-width="1.65"/>
-<path d="M1209 308H1501Q1505 308 1505 312V345H1205V312Q1205 308 1209 308Z" fill="#7C3AED"/>
-<text x="1355" y="332" text-anchor="middle" font-size="15" font-weight="700" font-family="Segoe UI, Arial, sans-serif" fill="white">SENSITIVITY_FEEDBACK</text>
-<title>Open metadata documentation: SENSITIVITY_FEEDBACK</title>
-</a>
 <a xlink:href="https://voycepeh.github.io/FabricOps-Starter-Kit/reference/metadata/metadata_data_ownership/" target="_blank">
 <rect x="815" y="308" width="300" height="175" rx="4" fill="white" stroke="#7C3AED" stroke-width="1.65"/>
 <path d="M819 308H1111Q1115 308 1115 312V345H815V312Q815 308 819 308Z" fill="#7C3AED"/>

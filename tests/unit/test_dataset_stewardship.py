@@ -294,15 +294,15 @@ def review_runtime(monkeypatch):
     monkeypatch.setattr(shared, "resolve_fabric_context", lambda **_: ({}, "gov", {}))
     monkeypatch.setattr("fabricops_kit.config.audit.build_runtime_audit_fields", lambda **_: {})
     def append(table, mutation, **_):
-        assert table == "METADATA_SENSITIVITY_FEEDBACK"
+        pytest.fail("Staging must not write metadata: " + table)
         state["rows"], result = mutation(state["rows"])
         return result
     monkeypatch.setattr(activation, "mutate_metadata", append)
-    state["assessment"] = {"ai_status": "completed", "asset": A, "stewardship_revision": 1,
+    state["assessment"] = {"assessment_id": "review-fixture", "assessment_method": "embedded_ai", "assessment_timestamp": "2026-12-03T00:00:00+00:00", "ai_status": "completed", "asset": A, "stewardship_revision": 1,
         "policy_fingerprint": shared.sensitivity_policy_fingerprint(policy), "scope": {"kind": "full_table"},
         "columns": [{"column_name": "identifier", "ai_suggested_classification": "Restricted", "rationale": "Context matters."}],
         "ai_dataset_classification": "Confidential", "dataset_rationale": "Review the combination.",
-        "prompt_identity": {"sha256": "prompt-hash", "version": 2}, "guidance_version": 3, "model": "gpt-5.1",
+        "prompt_identity": {"name": "sensitivity-assessment", "sha256": "prompt-hash", "version": 3}, "guidance_version": 3, "model": "gpt-5.1",
         "raw_sample_rows": [{"identifier": "DO_NOT_PERSIST_SAMPLE"}]}
     state["decisions"] = {"dataset": {"classification": "Confidential", "rationale": ""},
         "column:identifier": {"classification": "Restricted", "rationale": ""}}
@@ -313,18 +313,16 @@ def test_review_requires_override_rationale_and_preserves_provenance(review_runt
     """Explicit feedback stores decisions, version provenance and no raw sample dictionaries."""
     state = review_runtime
     state["decisions"]["column:identifier"]["classification"] = "Confidential"
-    arguments = {"context": {"config": {}}, "spark_session": Mock(), "review_id": "00000000-0000-0000-0000-000000000001"}
+    arguments = {"context": {"config": {}}, "spark_session": Mock()}
     with pytest.raises(ValueError, match="rationale"):
-        shared.save_sensitivity_review(state["assessment"], state["decisions"], **arguments)
+        shared.review_sensitivity_assessment(state["assessment"], state["decisions"], **arguments)
     assert state["rows"] == []
     state["decisions"]["column:identifier"]["rationale"] = "These identifiers link directly to named individuals."
-    shared.save_sensitivity_review(state["assessment"], state["decisions"], **arguments)
-    shared.save_sensitivity_review(state["assessment"], state["decisions"], **arguments)
-    assert len(state["rows"]) == 1
-    saved = json.loads(state["rows"][0]["review_json"])
-    assert saved["prompt"]["sha256"] == "prompt-hash" and saved["guidance_version"] == 3
-    assert "DO_NOT_PERSIST_SAMPLE" not in json.dumps(state["rows"])
-    assert saved["decisions"] == state["decisions"]
+    saved = shared.review_sensitivity_assessment(state["assessment"], state["decisions"], **arguments)
+    assert not state["rows"]
+    assert saved["skill"]["sha256"] == "prompt-hash"
+    assert "DO_NOT_PERSIST_SAMPLE" not in json.dumps(saved)
+    assert saved["review"]["override_rationales"]["column:identifier"]
 
 
 def test_changed_policy_or_incomplete_ai_cannot_save_a_review(review_runtime):
@@ -332,38 +330,28 @@ def test_changed_policy_or_incomplete_ai_cannot_save_a_review(review_runtime):
     state = review_runtime
     for updates in ({"ai_status": "provider_unavailable"}, {"stewardship_revision": 0}, {"policy_fingerprint": "old"}):
         with pytest.raises(ValueError):
-            shared.save_sensitivity_review({**state["assessment"], **updates}, state["decisions"],
-                context={"config": {}}, spark_session=Mock(), review_id="00000000-0000-0000-0000-000000000001")
+            shared.review_sensitivity_assessment({**state["assessment"], **updates}, state["decisions"],
+                context={"config": {}}, spark_session=Mock())
     assert not state["rows"]
 
 
-def test_data_contract_review_controls_save_before_staging_and_invalidate_edits(review_runtime, monkeypatch):
-    """Exercise native widget callbacks while keeping Governance persistence separate from staging."""
+def test_data_contract_review_controls_stage_without_metadata_writes(review_runtime, monkeypatch):
+    """Native review controls validate overrides and stage provenance in one action."""
     import ipywidgets as widgets
     from fabricops_kit.widgets import shared as ui
     state = review_runtime
     staged = []
-    editor = ui.sensitivity_review_editor(widgets, state["assessment"], context={"config": {}}, spark=Mock(), stage=staged.append)
-    assert not state["rows"] and not staged and editor["stage"].disabled
+    editor = ui.sensitivity_review_editor(widgets, state["assessment"], context={"config": {}}, spark=Mock(),
+        stage=lambda decisions, provenance: staged.append((decisions, provenance)))
+    assert "save" not in editor and not editor["stage"].disabled
     control = editor["editors"]["column:identifier"]
-    assert control["classification"].value == "Restricted"
-    assert control["rationale"].layout.display == "none"
     control["classification"].value = "Confidential"
-    assert control["rationale"].layout.display == ""
-    editor["save"].click()
-    assert not state["rows"] and "rationale" in editor["status"].value
-    control["rationale"].value = "The identifier links to named individuals."
-    editor["save"].click()
-    assert len(state["rows"]) == 1 and not staged and not editor["stage"].disabled
-    editor["save"].click()
-    assert len(state["rows"]) == 1  # Repeated unchanged saves reuse the same review identity.
     editor["stage"].click()
-    assert staged[0]["column:identifier"]["classification"] == "Confidential"
-    control["rationale"].value = "Updated context"
-    assert editor["stage"].disabled
-    control["classification"].value = "Restricted"
-    assert control["rationale"].layout.display == "none"
-    assert control["rationale"].value == "Updated context"
+    assert not staged and "rationale" in editor["status"].value
+    control["rationale"].value = "The identifier links to named individuals."
+    editor["stage"].click()
+    assert not state["rows"] and staged[0][0]["column:identifier"]["classification"] == "Confidential"
+    assert staged[0][1]["review"]["reviewer_id"] == "alice"
 
 
 def test_review_controls_are_read_only_for_engineering_identity(review_runtime, monkeypatch):
@@ -372,7 +360,7 @@ def test_review_controls_are_read_only_for_engineering_identity(review_runtime, 
     from fabricops_kit.widgets import shared as ui
     monkeypatch.setattr(shared, "require_dataset_steward", Mock(side_effect=PermissionError("Wrong scope")))
     editor = ui.sensitivity_review_editor(widgets, review_runtime["assessment"], context={"config": {}}, spark=Mock(), stage=Mock())
-    assert editor["save"].disabled and editor["stage"].disabled
+    assert editor["stage"].disabled
     assert all(control.disabled for row in editor["editors"].values() for control in row.values())
 
 
@@ -396,13 +384,13 @@ def test_review_cannot_discard_inherited_or_included_protection(review_runtime):
     """AI-only suggestions do not bypass mandatory handling or compilation requirements."""
     state = review_runtime
     state["assessment"]["columns"][0]["inherited_handling_classification"] = "Confidential"
-    arguments = {"context": {"config": {}}, "spark_session": Mock(), "review_id": "00000000-0000-0000-0000-000000000001"}
+    arguments = {"context": {"config": {}}, "spark_session": Mock()}
     with pytest.raises(ValueError, match="inherited"):
-        shared.save_sensitivity_review(state["assessment"], state["decisions"], **arguments)
+        shared.review_sensitivity_assessment(state["assessment"], state["decisions"], **arguments)
     state["decisions"]["column:identifier"] = {"classification": "Confidential", "rationale": "Retain upstream protection."}
     state["decisions"]["dataset"] = {"classification": "Unclassified", "rationale": "Release requested."}
     with pytest.raises(ValueError, match="highest included"):
-        shared.save_sensitivity_review(state["assessment"], state["decisions"], **arguments)
+        shared.review_sensitivity_assessment(state["assessment"], state["decisions"], **arguments)
     assert not state["rows"]
 
 
@@ -420,11 +408,19 @@ def test_ai_guidance_uses_only_saved_steward_feedback_and_does_not_publish(monke
     monkeypatch.setattr(shared, "resolve_fabric_context", lambda **_: ({}, "gov", {}))
     monkeypatch.setattr(shared, "resolve_sensitivity_policy", lambda *a, **k: (policy, {"source": "published"}))
     monkeypatch.setattr(shared, "read_governance_settings", lambda *a, **k: None)
-    reviews = spark_session.createDataFrame([
-        ("hr", "hr-review", json.dumps({"decisions": {"identifier": "Restricted"}}), datetime(2026, 12, 1)),
-        ("finance", "finance-review", json.dumps({"rationale": "OTHER_DOMAIN_SENTINEL"}), datetime(2026, 12, 1)),
-    ], "steward_id string, review_id string, review_json string, _committed_at timestamp")
-    monkeypatch.setattr(shared, "read_lakehouse_table", lambda name, **k: [{"steward_id": "hr", "is_active": True}] if name == "METADATA_DATA_STEWARD" else reviews)
+    reviewed = {"assessment_id": "hr-review", "schema_version": 1, "method": "embedded_ai", "provider": "fabric_ai", "model": "gpt-5.1",
+        "skill": {"name": "sensitivity-assessment", "version": 3, "sha256": "hash"}, "assessed_at": "2026-12-03", "policy_fingerprint": "hash", "policy_revision": 1, "context_hash": "hash",
+        "scope": {"kind": "full_table", "profile_snapshot_id": None, "run_id": None}, "ownership": {"steward_id": "hr", "agreement_id": None, "lineage_fingerprint": None}, "recommendations": {"columns": [], "dataset_classification": None, "dataset_rationale": None},
+        "review": {"reviewer_id": "alice", "reviewed_at": "2026-12-03", "override_rationales": {}}, "external_provenance": None}
+    rows = [("hr", "frozen", "contract", 1, "ws", "orders", "TABLE", json.dumps({"stewardship": {"steward_id": "hr"}, "sensitivity_assessment": {"schema_version": 1, "history": [reviewed]}}), datetime(2026, 12, 1)),
+        ("finance", "frozen", "other", 1, "ws", "other", "TABLE", json.dumps({"sentinel": "OTHER_DOMAIN_SENTINEL"}), datetime(2026, 12, 1)),
+        ("hr", "draft", "draft", 2, "ws", "orders", "TABLE", json.dumps({"sentinel": "DRAFT_SENTINEL"}), datetime(2026, 12, 1))]
+    history = spark_session.createDataFrame(rows, "steward_id string, status string, contract_id string, contract_version int, asset_workspace_id string, table_id string, asset_type string, contract_payload_json string, _committed_at timestamp")
+    monkeypatch.setattr(shared, "dataset_stewardship", lambda *a, **k: {"status": "resolved", "steward_id": "hr"})
+    def read(name, **kwargs):
+        assert name in {"METADATA_DATA_STEWARD", "METADATA_DATA_CONTRACT"}
+        return [{"steward_id": "hr", "is_active": True}] if name == "METADATA_DATA_STEWARD" else history
+    monkeypatch.setattr(shared, "read_lakehouse_table", read)
     provider = Mock(return_value=json.dumps({"items": root["guidance"]["hr"]["items"], "conflicts": [],
         "summary": "Existing guidance covers this correction; avoid a duplicate lesson."}))
     publication = Mock()
@@ -433,6 +429,7 @@ def test_ai_guidance_uses_only_saved_steward_feedback_and_does_not_publish(monke
     proposal = shared.suggest_steward_guidance("hr", "Consider this correction", context={}, spark_session=spark_session)
     assert proposal["review_ids"] == ["hr-review"] and proposal["registry_revision"] == 1
     assert "OTHER_DOMAIN_SENTINEL" not in provider.call_args.args[0]
+    assert "DRAFT_SENTINEL" not in provider.call_args.args[0]
     assert "Check linkage." in provider.call_args.args[0]
     assert root == before
     publication.assert_not_called()
@@ -474,6 +471,6 @@ def test_review_rejects_changed_ownership_without_a_settings_revision(review_run
     state = review_runtime
     state["assessment"]["stewardship"] = {"steward_id": "it"}
     with pytest.raises(ValueError, match="ownership or lineage changed"):
-        shared.save_sensitivity_review(state["assessment"], state["decisions"], context={"config": {}},
-            spark_session=Mock(), review_id="00000000-0000-0000-0000-000000000001")
+        shared.review_sensitivity_assessment(state["assessment"], state["decisions"], context={"config": {}},
+            spark_session=Mock())
     assert not state["rows"]

@@ -13,7 +13,6 @@ METADATA_PRIMARY_KEYS = {
     "METADATA_PIPELINE_REGISTRY": ('execution_workspace_id', 'pipeline_id', 'pipeline_version'),
     "METADATA_DATA_LINEAGE": ('lineage_id',),
     "METADATA_PIPELINE_RUN": ('run_id',),
-    "METADATA_SENSITIVITY_FEEDBACK": ('review_id',),
     "METADATA_DATA_STEWARD": ('steward_id',),
     "METADATA_DATA_OWNERSHIP": ('asset_workspace_id', 'table_id', 'asset_type'),
     "METADATA_DATA_AGREEMENT": ('agreement_id', 'agreement_version'),
@@ -42,7 +41,6 @@ CANONICAL_METADATA_TABLES = [
     "METADATA_PIPELINE_REGISTRY",
     "METADATA_PIPELINE_RUN",
     "METADATA_GUARDRAIL_RESULTS",
-    "METADATA_SENSITIVITY_FEEDBACK",
 ]
 
 # Explicit column retirements, never inferred from a schema difference. Values
@@ -64,7 +62,6 @@ RETIRED_METADATA_COLUMNS.update({
 
 # Domain values are archived by setup before the obsolete columns are removed.
 RETIRED_METADATA_COLUMNS["METADATA_DATA_AGREEMENT"] = {"domain": "custom_fields_json"}
-RETIRED_METADATA_COLUMNS["METADATA_SENSITIVITY_FEEDBACK"] = {"domain": "review_json"}
 
 RETIRED_METADATA_COLUMNS["METADATA_PIPELINE_RUN"] = {"approval_id": None, "activation_revision": None}
 
@@ -252,7 +249,6 @@ RETIRED_PREVIEW_METADATA_TABLES = {
 }
 
 GOVERNANCE_METADATA_TABLES = (
-    "METADATA_SENSITIVITY_FEEDBACK",
     "METADATA_DATA_STEWARD",
     "METADATA_DATA_OWNERSHIP",
     "METADATA_DATA_AGREEMENT",
@@ -516,14 +512,6 @@ def metadata_table_schema_registry(*, logical: bool = False) -> dict[str, Any]:
     """Return physical schemas, or typed logical contracts for JSON metadata."""
     audit = audit_schema_fields()
     schemas = {
-        "METADATA_SENSITIVITY_FEEDBACK": build_metadata_schema(
-            "METADATA_SENSITIVITY_FEEDBACK",
-            [("review_id", "string", False), ("asset_workspace_id", "string", False),
-             ("table_id", "string", False), ("asset_type", "string", False),
-             ("steward_id", "string", False),
-             ("reviewer_id", "string", False), ("registry_revision", "long", False),
-             ("review_json", "string", False), *audit],
-        ),
         "METADATA_DATA_OWNERSHIP": build_metadata_schema(
             "METADATA_DATA_OWNERSHIP",
             [("asset_workspace_id", "string", False), ("table_id", "string", False), ("asset_type", "string", False),

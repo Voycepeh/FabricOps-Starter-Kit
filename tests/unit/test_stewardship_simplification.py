@@ -26,8 +26,7 @@ def test_domain_removal_preserves_exact_existing_agreement_hash(custom, domain):
     assert original['custom_fields_json'] == custom
 
 
-@pytest.mark.parametrize('table,field', [('METADATA_DATA_AGREEMENT', 'custom_fields_json'),
-    ('METADATA_SENSITIVITY_FEEDBACK', 'review_json')])
+@pytest.mark.parametrize('table,field', [('METADATA_DATA_AGREEMENT', 'custom_fields_json')])
 @pytest.mark.parametrize('invalid', ['[]', '{bad', '{"_retired_domain":"other"}'])
 def test_domain_migration_rejects_unverifiable_archives(table, field, invalid):
     """No malformed or colliding historical JSON is overwritten."""
@@ -38,7 +37,7 @@ def test_domain_migration_rejects_unverifiable_archives(table, field, invalid):
 def test_canonical_columns_have_no_domain():
     """Neither Agreements nor sensitivity feedback require an artificial domain."""
     schemas = metadata_table_schema_registry()
-    for table in ('METADATA_DATA_AGREEMENT', 'METADATA_SENSITIVITY_FEEDBACK'):
+    for table in ('METADATA_DATA_AGREEMENT',):
         assert 'domain' not in schemas[table].fieldNames()
 
 

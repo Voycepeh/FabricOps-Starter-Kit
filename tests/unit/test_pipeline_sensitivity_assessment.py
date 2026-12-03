@@ -5,6 +5,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from tests.helpers import assessment_response
+
 from fabricops_kit import assess_data_sensitivity, profile_table
 from fabricops_kit.pipeline import shared
 
@@ -82,7 +84,7 @@ def test_standalone_reuses_aggregates_and_respects_sharing_and_approved_labels(m
     prompts = []
     def provider(prompt, **_):
         prompts.append(prompt)
-        return json.dumps({"columns": [{"ref": "c0", "classification": "Confidential", "personal": None,
+        return assessment_response(prompt, {"columns": [{"ref": "c0", "classification": "Confidential", "personal": None,
             "sensitive": None, "rationale": "The supplied observations require review."}],
             "dataset_classification": "Confidential", "dataset_rationale": "Review the disclosed business context."})
     monkeypatch.setattr(engine, "invoke_fabric_ai", provider)

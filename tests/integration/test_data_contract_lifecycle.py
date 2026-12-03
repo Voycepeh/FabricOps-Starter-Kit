@@ -362,3 +362,34 @@ def assert_ordinary_metadata_unchanged(current, before):
     for name, rows in before.items():
         if name not in {"METADATA_PIPELINE_RUN", "METADATA_GUARDRAIL_RESULTS"}:
             assert current[name] == rows
+
+
+def test_sensitivity_history_survives_real_save_reload_and_freeze(lifecycle):
+    """Use the actual authoring lifecycle with only physical transport substituted."""
+    state = lifecycle
+    kwargs = dict(config=state.config, active_workspace_id="dev", spark_session=state.spark)
+    draft = contracts.create_contract_draft(table_id=state.source_id, **kwargs)
+    payload = json.loads(draft["contract_payload_json"])
+    provenance = {"assessment_id": "contract-assessment", "schema_version": 1, "method": "external_ai",
+        "provider": "external_manual", "model": None,
+        "skill": {"name": "sensitivity-assessment", "version": 3, "sha256": "skill-hash"},
+        "assessed_at": "2026-12-03T00:00:00+00:00", "policy_fingerprint": "policy-hash", "policy_revision": 1,
+        "context_hash": "context-hash", "scope": {"kind": "full_table", "profile_snapshot_id": "profile-1", "run_id": "run-1"},
+        "ownership": {"steward_id": "domain-steward", "agreement_id": None, "lineage_fingerprint": None},
+        "recommendations": {"dataset_classification": "Restricted", "dataset_rationale": "Internal contact dataset.", "columns": [
+            {"column_name": "email", "ai_suggested_classification": "Restricted", "rationale": "Internal business contact.",
+             "is_personal_data": True, "is_sensitive_data": False}]},
+        "review": {"reviewer_id": "reviewer", "reviewed_at": "2026-12-03T00:01:00+00:00",
+                   "override_rationales": {"column:email": "Retain existing approved protection."}},
+        "external_provenance": {"transport": "manual_prompt_json", "assessment_id": "contract-assessment"}}
+    section = {"schema_version": 1, "history": [provenance]}
+    payload["sensitivity_assessment"] = section
+    saved = contracts.save_contract_draft(draft=draft, payload=payload, **kwargs)
+    loaded = contracts.get_contract_authoring_state(contract_id=draft["contract_id"], contract_version=1, **kwargs)
+    assert loaded["payload"]["sensitivity_assessment"] == section
+    frozen = contracts.freeze_contract(draft=saved, **kwargs)
+    reloaded = contracts.get_contract_authoring_state(contract_id=draft["contract_id"], contract_version=1, **kwargs)
+    assert reloaded["payload"]["sensitivity_assessment"] == section
+    assert reloaded["contract"]["status"] == frozen["contract"]["status"] == "frozen"
+    assert "METADATA_SENSITIVITY_FEEDBACK" not in state.reads
+    assert set(state.metadata) == set(metadata_table_schema_registry())

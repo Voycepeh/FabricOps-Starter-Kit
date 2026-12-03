@@ -290,6 +290,10 @@ The saved draft is available for Engineering to test in Step 04.
 
 ### Review sensitivity with the accountable steward
 
-Resolve the dataset's accountable steward in Data Steward before freezing. Run **Data Sensitivity Assessment** in Data Contract, then keep each classification or override it with a reason. The authorised steward or central Governance selects **Save review → Apply to draft**, then saves and freezes the Contract to approve.
+Resolve the dataset's accountable steward in Data Steward before freezing. Run **Data Sensitivity Assessment** in Data Contract, then keep each classification or override it with a reason. Choose **Embedded AI** to use the approved Fabric AI settings, or **External AI** to generate a prompt from the current Table or Columns context. For External AI, download/copy the prompt, use an organisation-approved assistant, paste the returned JSON and select **Validate and import**. Raw sample values are excluded from exports. Both methods open the same review editor; an assessment ID prevents importing another dataset's or an outdated response.
+
+Select **Apply to draft**, then **Save draft** to persist classifications and assessment provenance. **Freeze** requires the owning team's Data Steward (Lead) and preserves that version's reasoning. Applying is neither saving nor approval. Final labels remain Contract Enrichment; the optional assessment history lives alongside it in `METADATA_DATA_CONTRACT.contract_payload_json`. Existing frozen versions without history remain readable. The former sensitivity feedback table is retired; existing historical data is preserved without guessed Contract associations.
+
+The default assessment examples use NUS Data Management Policy v4.0 as their design basis. The adopting organisation's configured policy and approval authority take precedence; FabricOps is independently developed without NUS certification or endorsement. See [Data Sensitivity and Classification](../reference/data-sensitivity-assessment.md) for policy boundaries and the standalone calculator.
 
 [Assign dataset stewardship and domain guidance](01-establish-governance-context.md#assign-dataset-stewardship) covers inherited ownership, steward changes and prompt improvements.

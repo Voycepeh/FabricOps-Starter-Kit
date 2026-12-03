@@ -10,6 +10,14 @@ Classify data by **meaning and disclosure risk**, not just column names.
 
 Governance can add more classification levels.
 
+## Policy basis
+
+FabricOps defaults use **National University of Singapore (NUS) Data Management Policy v4.0** as their design and policy reference basis. NUS classification principles inform the independently authored synthetic teaching examples, including student-data scenarios. For NUS deployments, apply relevant NUS policy requirements. Other organisations' configured policies, regulatory obligations and approval authority take precedence. FabricOps is independently developed and is not NUS-certified or officially endorsed. No restricted policy PDF or extensive policy extracts are distributed.
+
+## Standalone demonstration
+
+Upload a CSV, review its profile and metadata, copy or download the assessment prompt, then use ChatGPT, Claude, Copilot or another organisation-approved assistant. Paste the returned JSON below to validate and display provisional dataset and column results. Prompt generation supports up to 80 columns per assessment. The JSON transports AI recommendations for review; it is not an approved classification. The public calculator makes no AI provider API calls.
+
 <div class="sensitivity-calculator" data-sensitivity-calculator>
   <details class="sensitivity-calculator__examples">
     <summary>Compare classification patterns</summary>
@@ -44,11 +52,20 @@ Governance can add more classification levels.
         <div data-handling-summary hidden></div>
       </div>
       <aside class="sensitivity-calculator__ai" data-ai-prompt>
-        <div><strong>Assess with your AI assistant</strong><p>Copy the FabricOps assessment skill with this dataset's metadata and findings. Paste the prompt pack into GPT, ChatGPT, Copilot or another approved assistant.</p></div>
+        <div><strong>Assess with your AI assistant</strong><p>Copy the FabricOps assessment skill with this dataset's metadata and findings. Paste the prompt pack into ChatGPT, Claude, Copilot or another organisation-approved assistant.</p></div>
         <button type="button" class="md-button md-button--primary" data-copy-ai-prompt disabled>Copy AI assessment prompt</button>
+        <button type="button" class="md-button" data-download-ai-prompt disabled>Download assessment prompt</button>
         <small data-ai-copy-status role="status" aria-live="polite">The prompt includes column names and statistics; raw rows and values stay in your browser.</small>
       </aside>
-      <p class="sensitivity-calculator__approval">Keep the assessment or override its classification with a reason in the <a href="../../guided-demo/03-author-and-freeze-data-contract/">Data Contract widget in 01 Governance</a>.</p>
+      <section aria-labelledby="sensitivity-import-title">
+        <h4 id="sensitivity-import-title">Validate the AI response</h4>
+        <label for="sensitivity-ai-response">Paste external AI JSON</label>
+        <textarea id="sensitivity-ai-response" name="assessment-response" rows="8" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box" data-ai-response></textarea>
+        <button type="button" class="md-button md-button--primary" data-import-ai-response disabled>Validate and import</button>
+        <button type="button" class="md-button" data-download-ai-response disabled>Download resulting JSON</button>
+        <p role="status" aria-live="polite" data-ai-import-status></p>
+      </section>
+      <p class="sensitivity-calculator__approval">This is a standalone demonstration. It does not create or approve a Data Contract. For a governed dataset, generate a fresh prompt in the <a href="../../guided-demo/03-author-and-freeze-data-contract/">Data Contract widget</a>; this CSV assessment cannot be imported into an unrelated Contract assessment.</p>
     </section>
   </form>
   </section>
@@ -72,7 +89,7 @@ In **01 Governance → Data Contract**:
 
 1. Run **Data Sensitivity Assessment** from **Table** for all columns or **Columns** for the selected column.
 2. Keep the assessed classification or override the same field with a reason.
-3. Select **Save review → Apply to draft**, then save and freeze the Contract to approve.
+3. Select **Apply to draft**, then **Save draft** to persist and **Freeze** for Data Steward (Lead) approval.
 
 After applying a [sensitive data treatment](sensitive-data-treatments.md), reassess the transformed output.
 
@@ -100,6 +117,18 @@ Each approval appends a new immutable Data Agreement version. Final approval upd
 
 `setup_metadata_tables()` automatically converts released v0.5.0 provider/recipient columns into two participants, preserving names, roles, dates, authored JSON, audit history and existing frozen Agreement hashes. Mixed old/new layouts fail without changing the source table. Repeated setup is safe. Before new-format agreements are authored, restore the pre-upgrade Delta version to roll back; after new writes, retain and use the new schema. Existing sharing parties are not automatically treated as dataset owners: explicitly register source stewardship when adopting ownership enforcement.
 
-In **Data Contract → Assess sensitivity**, review dataset-level reasoning separately from the column table. The table compares AI suggestions, explanations, existing approved labels and reviewer decisions. Authorised team members or central Governance can **Save review**; overrides require rationale. Saving appends to `METADATA_SENSITIVITY_FEEDBACK`, without raw sample rows and without changing the Contract. **Apply to draft**, then save and freeze through the existing Contract lifecycle. Freezing requires resolved ownership and the owning team's Data Steward (Lead). Members can prepare reviews and drafts. Approved classifications remain in `METADATA_DATA_CONTRACT`.
+## One review and Contract history
 
-Sensitivity feedback remains retained and does not change prompts automatically. Optional contextual guidance is scoped directly to a steward. Old domain settings remain archived and are no longer applied to new assessments. Organisation-wide requirements and exact Contract classifications continue to take precedence. AI endpoint, description and sample-sharing permissions remain centrally controlled through sensitivity policy settings.
+In **Data Contract → Data Sensitivity Assessment**, choose **Embedded AI** to use the configured Fabric AI, or **External AI** to generate a prompt from the current Table or Columns assessment. External AI needs no API key or provider integration. Download or copy the prompt, use an organisation-approved assistant, then paste its JSON and select **Validate and import**. Endpoint approval for Fabric AI does not authorise third-party sharing. Governance description-sharing restrictions also apply to names and contextual descriptions in the exported prompt. No raw sample rows or values are exported.
+
+Both methods use the same versioned response schema and review editor. The assessment ID binds the response to the current context; changed profiles, policy, descriptions or scope require a fresh prompt. Every supplied column reference must appear exactly once. Unknown remains null, distinct from Unclassified. A known dataset classification must retain the highest included column classification. Existing approved and inherited protections cannot be silently lowered.
+
+Review dataset reasoning separately from the column table. The table shows actual column names, suggestions, rationales and existing approved labels. Keep a suggestion or override it with a reason. **Apply to draft** stages classifications and assessment provenance only. **Save draft** persists them in `METADATA_DATA_CONTRACT.contract_payload_json`; **Freeze** approves that immutable version and requires the owning team's Data Steward (Lead). Members may prepare the review but cannot give final approval.
+
+Final approved classifications remain in Contract Enrichment. The optional versioned `sensitivity_assessment` history retains recommendations, column and dataset reasoning, skill version/hash, provider/model where known, policy fingerprint/revision, Profile snapshot and Run references, review identity/time and override rationales. It excludes raw samples. Frozen versions without this optional section remain readable.
+
+## Retired sensitivity feedback table
+
+`METADATA_SENSITIVITY_FEEDBACK` is retired. Active assessment, review, guidance and fresh metadata setup no longer read, write or create it. Existing physical tables and historical rows remain intact; setup does not drop them. Historical rows lack reliable Contract ID/version references, so FabricOps does not guess associations or migrate them into Contract history.
+
+Optional steward guidance draws only on reviewed frozen Contract history for datasets still owned by that steward, and is published separately after human review. Unapproved drafts and legacy feedback are excluded. Organisation requirements remain authoritative.

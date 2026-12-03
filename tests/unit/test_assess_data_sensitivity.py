@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.helpers import assessment_response
 from fabricops_kit import GovernanceConfig
 from tests.helpers import explicit_sensitivity_policy
 from fabricops_kit.data_contract.shared import assess_sensitivity_profile
@@ -40,7 +41,7 @@ def test_ai_is_one_sanitised_validated_request(monkeypatch):
 
     def invoke(prompt, **_):
         calls.append(prompt)
-        return ('{"columns": [{"ref": "c0", "classification": "Unclassified", "personal": null, "rationale": "Review the business meaning of this column.", "sensitive": null}, {"ref": "c1", "classification": null, "personal": null, "sensitive": null, "rationale": "Business meaning is not established."}], "dataset_classification": null, "dataset_rationale": "Review the supplied evidence and unresolved business meaning."}')
+        return (assessment_response(prompt, '{"columns": [{"ref": "c0", "classification": "Unclassified", "personal": null, "rationale": "Review the business meaning of this column.", "sensitive": null}, {"ref": "c1", "classification": null, "personal": null, "sensitive": null, "rationale": "Business meaning is not established."}], "dataset_classification": null, "dataset_rationale": "Review the supplied evidence and unresolved business meaning."}'))
 
     monkeypatch.setattr(shared, "invoke_fabric_ai", invoke)
     context = _context(ai_enrichment={"enabled": True, "sensitive_data_prompt": "Generic policy"},
@@ -62,7 +63,7 @@ def test_explicit_ai_reviews_resolved_columns_for_combined_disclosure(monkeypatc
     calls = []
     def invoke(prompt, **_):
         calls.append(prompt)
-        return json.dumps({"columns": [{"ref": f"c{i}", "classification": "Restricted", "personal": None,
+        return assessment_response(prompt, {"columns": [{"ref": f"c{i}", "classification": "Restricted", "personal": None,
             "sensitive": None, "rationale": "Apply the explicit requirement."} for i in range(2)],
             "dataset_classification": "Confidential", "dataset_rationale": "Combining c0 and c1 needs additional review."})
     monkeypatch.setattr(shared, "invoke_fabric_ai", invoke)
@@ -305,7 +306,7 @@ def test_ai_reuses_metadata_rows_without_source_collection(monkeypatch):
     monkeypatch.setattr(shared, "assess_lineage_protection", lambda *_: {})
     def model(prompt, **_kwargs):
         prompts.append(json.loads(prompt.rsplit("\n", 1)[-1]))
-        return '{"columns": [{"ref": "c0", "classification": "Confidential", "personal": null, "business_category": "payroll", "rationale": "Review the business meaning of this column.", "sensitive": null}, {"ref": "c1", "classification": null, "personal": null, "sensitive": null, "rationale": "Business meaning is not established."}], "dataset_classification": null, "dataset_rationale": "Review the supplied evidence and unresolved business meaning."}'
+        return assessment_response(prompt, '{"columns": [{"ref": "c0", "classification": "Confidential", "personal": null, "business_category": "payroll", "rationale": "Review the business meaning of this column.", "sensitive": null}, {"ref": "c1", "classification": null, "personal": null, "sensitive": null, "rationale": "Business meaning is not established."}], "dataset_classification": null, "dataset_rationale": "Review the supplied evidence and unresolved business meaning."}')
     monkeypatch.setattr(shared, "invoke_fabric_ai", model)
     result = assess_sensitivity_profile(_profile("sal_z", "notes"), ai_sample_values=True,
         context=_context(ai_enrichment={"enabled": True}, sensitivity_assessment={

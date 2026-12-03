@@ -3,8 +3,8 @@
   "purpose": "Authored teaching examples of distinct column-to-table classification patterns, using the canonical assessment skill.",
   "prepared_by": "Codex (AI assistant), curated from the canonical teaching cases and synthetic scenarios",
   "prepared_on": "2026-12-02",
-  "canonical_skill_sha256": "d022f8ad5b1446013581c76286c9a2b0e7acf58f0590df0586a27201cde12361",
-  "canonical_skill_version": 2,
+  "canonical_skill_sha256": "2ae692a188a027a4384661c54c797a89bbc9ce9fc8ae1ab3994e63136d18348a",
+  "canonical_skill_version": 3,
   "teaching_examples": [
     {
       "id": "public_release",

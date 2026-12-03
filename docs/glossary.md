@@ -182,7 +182,7 @@ Terms are grouped by where their meaning comes from: FabricOps, Microsoft Fabric
 
 <details id="data-sensitivity-assessment">
 <summary><strong>Data Sensitivity Assessment</strong> — AI-only advisory classification of column meaning and combined dataset disclosure risk from existing profile context.</summary>
-<p>Data Sensitivity Assessment uses one versioned AI skill across the explicit Engineering function and Data Contract widget. It reads existing Metadata profiles, applicable Contracts, permitted matching samples and scoped published steward guidance without scanning Engineering sources. Missing AI leaves assessment incomplete without deterministic fallback. Feedback is saved explicitly by authorised stewards in Data Contract; feedback does not change guidance automatically. Approved classifications remain in Data Contracts, separate from provisional AI suggestions. Routine Read, Write and profile_table do not run advisory classification.</p>
+<p>Data Sensitivity Assessment uses one versioned AI skill and response schema for embedded Fabric AI and manual external prompt/JSON assessment. It reuses existing profiles and permitted context without scanning Engineering sources. The same Data Contract editor reviews both methods; assessment identity binds external results to the current review. Apply to draft stages final descriptive Enrichment and sample-free assessment provenance; Save draft persists both inside the Contract payload and Freeze requires its accountable Data Steward (Lead). Only reviewed frozen Contract history supports supplemental steward guidance. Missing AI remains incomplete; routine Read, Write and profile_table do not run advisory classification.</p>
 </details>
 
 <details id="processing-state">

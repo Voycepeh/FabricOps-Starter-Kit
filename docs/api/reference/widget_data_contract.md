@@ -157,6 +157,11 @@ Data Sensitivity Assessment follows the active Table or Columns tab and uses
 the existing table or selected-column description with governed Metadata evidence. Governance can stage a reviewed column or table classification from
 this assessment, including a table result raised by combined evidence. Draft
 labels and treatments follow the existing save, freeze, and activation workflow.
+Embedded Fabric AI and manual external AI share a versioned schema and review
+editor. External prompts exclude sample values and respect description sharing.
+Apply to draft stages classifications and provenance without writing Metadata;
+Save draft persists optional sensitivity_assessment history inside the payload,
+and Freeze requires the owning Data Steward (Lead).
 Sensitive Data offers Mask for categorical/text columns, Bucket for numeric
 columns, and Tokenize/Remove for either. Dates offer Tokenize/Remove; complex
 types offer Remove. Text defaults to full masking; partial preservation is optional.
@@ -195,7 +200,7 @@ No related guides documented.
 
 `fabricops_kit/widgets/widget_data_contract.py:869`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L869-L7286">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L869-L7381">View on GitHub</a>
 </div>
 
 
