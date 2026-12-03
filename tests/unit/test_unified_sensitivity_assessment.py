@@ -191,3 +191,35 @@ def test_calculator_uses_canonical_exchange_and_rejects_governed_response():
     answer["assessment_id"] = prepared()["assessment_id"]
     with pytest.raises(ValueError):
         message(action="import_assessment", assessment_request=request, profile=data["profile"], response=json.dumps(answer))
+
+
+def test_external_summary_matches_imported_personal_and_sensitive_indicators():
+    """Imported dataset summaries must describe their validated column findings."""
+    pending = prepared()
+    request = pending["assessment_request"]
+    answer = response(request)
+    answer["columns"][0].update(personal=True, sensitive=True)
+    imported = service.import_sensitivity_assessment(json.dumps(answer), pending, current_request=request)
+    assert imported["contains_personal_data"] is True
+    assert imported["contains_sensitive_data"] is True
+    assert imported["suggestion_reasons"] == [answer["dataset_rationale"]]
+
+
+def test_metadata_freshness_hash_is_sample_independent_and_preserves_approved_floors(monkeypatch):
+    """Embedded staging can detect changed approvals without loading samples again."""
+    policy = GovernanceConfig(ai_enrichment={"enabled": True}, sensitivity_assessment={
+        "ai_endpoint_approved": True, "ai_allow_value_samples": True})
+    context = {**runtime(external=False), "config": SimpleNamespace(governance_config=policy)}
+    monkeypatch.setattr(service, "load_profile_sample", lambda **_: {"capture_status": "captured", "rows": [{"student_ref": "PRIVATE_SAMPLE_SENTINEL"}]})
+    def provider(prompt, **_):
+        supplied = json.loads(prompt.rsplit("\n", 1)[1])
+        return assessment_response(prompt, response({"assessment_id": supplied["assessment_id"], "references": {c["ref"]: None for c in supplied["columns"]}}))
+    monkeypatch.setattr(service, "invoke_fabric_ai", provider)
+    completed = service.assess_sensitivity_profile(profile(), context=context)
+    assert completed["ai_status"] == "completed"
+    fresh = service.assess_sensitivity_profile(profile(), ai_sample_values=False, context={**context, "_assessment_method": "external_ai"})
+    assert fresh["assessment_request"]["context_hash"] == completed["assessment_request"]["context_hash"]
+    monkeypatch.setattr(service, "assessment_contract_evidence", lambda *_: {"classification": "Confidential", "columns": {"student_ref": {"classification": "Confidential"}}})
+    changed = service.assess_sensitivity_profile(profile(), ai_sample_values=False, context={**context, "_assessment_method": "external_ai"})
+    assert changed["scope"] == completed["scope"]
+    assert changed["assessment_request"]["context_hash"] != completed["assessment_request"]["context_hash"]

@@ -4130,8 +4130,8 @@ def widget_data_contract(
             assessment_state["result"] = assessment
             def stage_reviewed(decisions, provenance):
                 fresh, _, _ = prepare_current_assessment("external_ai")
-                # Embedded samples are transient and intentionally absent from this comparison.
-                if assessment["assessment_method"] == "external_ai" and fresh["assessment_request"]["context_hash"] != assessment["assessment_request"]["context_hash"]:
+                if (not fresh.get("assessment_request") or not assessment.get("assessment_request")
+                        or fresh["assessment_request"]["context_hash"] != assessment["assessment_request"]["context_hash"]):
                     raise ValueError("Assessment inputs changed. Generate a fresh prompt and reassess.")
                 if fresh["scope"] != assessment["scope"]:
                     raise ValueError("Profile snapshot changed. Reassess before applying.")

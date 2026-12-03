@@ -4791,3 +4791,32 @@ def test_external_assessment_import_uses_shared_review_and_stages_history(widget
     state["_controls"]["run_assessment"].click()
     state["_controls"]["table_description"].value = "Changed business context"
     assert state["_controls"]["external_import"].disabled
+
+
+@pytest.mark.parametrize("fresh_request", [None, {"context_hash": "new-approval"}])
+def test_embedded_review_rechecks_current_protection_before_staging(widget_runtime, monkeypatch, fresh_request):
+    """A new Contract approval or unavailable context invalidates an embedded review."""
+    from copy import deepcopy
+    from tests.unit.test_unified_sensitivity_assessment import prepared
+    baseline = prepared()
+    baseline.update(ai_status="completed", assessment_method="embedded_ai")
+    baseline.pop("policy_version", None)
+    baseline["columns"][0]["column_name"] = "column_0"
+    baseline["columns"][1]["column_name"] = "column_1"
+    changed = {**deepcopy(baseline), "assessment_request": fresh_request}
+    results = iter([baseline, changed])
+    reviews = []
+    monkeypatch.setattr(module, "assess_sensitivity_profile", lambda *a, **k: deepcopy(next(results)))
+    def editor(widgets, assessment, **kwargs):
+        reviews.append(kwargs["stage"])
+        return {"container": widgets.HTML()}
+    monkeypatch.setattr(module.shared, "sensitivity_review_editor", editor)
+    state = widget_runtime["open"]()
+    saved = state["current"]["contract"]["contract_payload_json"]
+    state["_controls"]["run_assessment"].click()
+    assert len(reviews) == 1
+    with pytest.raises(ValueError, match="inputs changed"):
+        reviews[0]({}, {})
+    assert state["current"]["contract"]["contract_payload_json"] == saved
+    assert not state["_pending_assessments"]
+    assert not widget_runtime["calls"]["draft"]

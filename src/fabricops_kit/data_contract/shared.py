@@ -2367,6 +2367,9 @@ def build_assessment_request(columns, findings, description, scope, governance, 
         review_authority=(runtime or {}).get("_assessment_authority", {}))
     hashed_context = json.loads(json.dumps(context, default=str))
     hashed_context.pop("assessment_id")
+    # Recheck current metadata without reloading or exporting transient samples.
+    hashed_context.pop("sample_rows", None)
+    hashed_context.pop("sample_status", None)
     hashed_context["references"] = ids
     hashed_context["prompt_settings"] = hashlib.sha256((settings or governance.ai_enrichment)["sensitive_data_prompt"].encode()).hexdigest()
     hashed_context["response_schema"]["properties"]["assessment_id"].pop("const")
@@ -2496,11 +2499,15 @@ def import_sensitivity_assessment(raw, assessment, *, current_request):
     result.update(columns=list(columns.values()), dataset_findings=findings, ai_status="completed",
         assessment_status="completed", assessment_method="external_ai", provider="external_manual", model=None,
         ai_dataset_classification=dataset, classification=dataset, suggested_classification=dataset,
-        dataset_rationale=value.get("dataset_rationale"), assessment_timestamp=datetime.now(UTC).isoformat())
+        dataset_rationale=value.get("dataset_rationale"),
+        suggestion_reasons=[value["dataset_rationale"]] if value.get("dataset_rationale") else [],
+        assessment_timestamp=datetime.now(UTC).isoformat())
     ranks = {label: i for i, label in enumerate(request["classification_levels"])}
     for column in columns.values():
         column.update(classification=column["ai_suggested_classification"], suggested_classification=column["ai_suggested_classification"],
             assessment_method="ai_assisted", suggestion_reasons=[column["rationale"]])
+    result["contains_personal_data"] = True if any(c["is_personal_data"] for c in columns.values()) else None
+    result["contains_sensitive_data"] = True if any(c["is_sensitive_data"] for c in columns.values()) else None
     result["highest_included_classification"] = highest_sensitivity_classification((c["classification"] for c in columns.values()), ranks)
     result["minimum_handling_classification"] = highest_sensitivity_classification(
         [result.get("minimum_handling_classification"), result.get("approved_classification"), dataset, *(c["minimum_handling_classification"] for c in columns.values())], ranks)
