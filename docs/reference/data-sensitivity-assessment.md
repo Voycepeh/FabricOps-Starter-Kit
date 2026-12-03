@@ -30,12 +30,12 @@ Upload a CSV, review its profile and metadata, copy the assessment prompt, then 
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
   <details class="sensitivity-calculator__examples">
-    <summary>Compare classification patterns</summary>
+    <summary>Compare classification patterns or pick a seeded scenario</summary>
     <div class="sensitivity-calculator__policy-scroll" data-dataset-lessons></div>
   </details>
   <section class="sensitivity-calculator__try" aria-labelledby="sensitivity-try-title">
   <h2 id="sensitivity-try-title">Try an assessment</h2>
-  <p>Use “View example” in the comparison above to explore column and table classifications, or upload a CSV below. Review the profile, then copy the prompt for assessment in your AI assistant.</p>
+  <p>Choose a seeded scenario above to explore column and table classifications, or upload your own CSV below. Review the profile, then copy the prompt for assessment in your AI assistant.</p>
   <form>
     <div class="sensitivity-calculator__source-options">
       <div class="sensitivity-calculator__source">
