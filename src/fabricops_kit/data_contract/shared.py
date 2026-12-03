@@ -39,6 +39,7 @@ from fabricops_kit.config.shared import (
 )
 from fabricops_kit.config.metadata_schemas import (
     audit_schema_fields,
+    STANDARD_AUDIT_COLUMNS,
     build_metadata_schema,
     coerce_metadata_row_types,
     decode_metadata_row,
@@ -240,7 +241,33 @@ def contract_lifecycle_id(table_id: str) -> str:
 
 
 def _clean_authored_payload(payload):
-    """Remove retired execution fields from a newly authored mutable payload in place."""
+    """Remove execution fields and standard audit columns from mutable authoring."""
+    table = payload.get("table", {})
+    columns = table.get("columns", [])
+    audit_ids = {str(column.get("column_id") or "") for column in columns
+                 if str(column.get("column_name") or "").casefold() in STANDARD_AUDIT_COLUMNS}
+    audit_ids.discard("")
+    table["columns"] = [column for column in columns
+                        if str(column.get("column_name") or "").casefold() not in STANDARD_AUDIT_COLUMNS]
+    enrichment = payload.get("enrichment", {})
+    if "columns" in enrichment:
+        enrichment["columns"] = [row for row in enrichment["columns"]
+                                 if str(row.get("column_id") or "") not in audit_ids]
+    rules = []
+    for rule in payload.get("guardrails", []):
+        if str(rule.get("column_id") or "") in audit_ids:
+            continue
+        params = rule.get("rule_parameters") or {}
+        # Skip composite rules as a whole; removing a component changes their meaning.
+        if any(str(name) in audit_ids or str(name).casefold() in STANDARD_AUDIT_COLUMNS
+               for name in params.get("columns", [])):
+            continue
+        if "required_columns" in params:
+            params["required_columns"] = [name for name in params["required_columns"]
+                                          if str(name) not in audit_ids
+                                          and str(name).casefold() not in STANDARD_AUDIT_COLUMNS]
+        rules.append(rule)
+    payload["guardrails"] = rules
     payload.pop("profiling", None)
     for name in ("processing", "processing_source", "scheduled_refresh"):
         payload.get("table", {}).pop(name, None)
@@ -1056,7 +1083,8 @@ def get_contract_authoring_state(
         "guardrails": guardrail_rows,
         "payload": payload,
     }
-    state["available_columns"] = [dict(column) for column in payload.get("table", {}).get("columns", [])]
+    state["available_columns"] = [dict(column) for column in payload.get("table", {}).get("columns", [])
+                                  if str(column.get("column_name") or "").casefold() not in STANDARD_AUDIT_COLUMNS]
     return state
 
 def list_contract_governance_state(
@@ -1128,7 +1156,9 @@ def get_contract_review_state(
     return {
         "contract": contract, "contract_id": identity, "contract_version": version,
         "table_id": str(contract.get("table_id") or ""), "workspace_id": active_workspace_id,
-        "payload": payload, "catalogue_rows": [], "available_columns": payload.get("table", {}).get("columns", []),
+        "payload": payload, "catalogue_rows": [],
+        "available_columns": [column for column in payload.get("table", {}).get("columns", [])
+                              if str(column.get("column_name") or "").casefold() not in STANDARD_AUDIT_COLUMNS],
         "enrichment": [*payload.get("enrichment", {}).get("table", []), *payload.get("enrichment", {}).get("columns", [])],
         "guardrails": payload.get("guardrails", []),
     }
@@ -1664,7 +1694,7 @@ def assemble_contract_payload(
     if not any(row.get("enrichment_type") == "Description" and not row.get("column_id") for row in enrichment_docs):
         warnings.append("Table description is missing.")
     described = {str(row.get("column_id")) for row in enrichment_docs if row.get("enrichment_type") == "Description"}
-    if any(str(row.get("column_id")) not in described for row in column_docs):
+    if any(str(row.get("column_id")) not in described for row in payload["table"]["columns"]):
         warnings.append("One or more column descriptions are missing.")
     if not any(row.get("is_active", True) for row in guardrail_docs):
         warnings.append("No active Guardrails are configured.")
@@ -2924,6 +2954,9 @@ def assess_sensitivity_profile(
     if not isinstance(definitions, Mapping):
         raise ValueError("column_definitions must be a mapping.")
     profile, scope, asset, single, limitations = assessment_profile_evidence(profile_result, runtime)
+    profile = {name: row for name, row in profile.items() if name.casefold() not in STANDARD_AUDIT_COLUMNS}
+    definitions = {name: row for name, row in definitions.items()
+                   if not isinstance(name, str) or name.casefold() not in STANDARD_AUDIT_COLUMNS}
     governed = bool((runtime or {}).get("_assessment_governed_review"))
     operator = None
     if governed:

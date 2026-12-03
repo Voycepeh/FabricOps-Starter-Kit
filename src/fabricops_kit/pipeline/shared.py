@@ -270,6 +270,7 @@ from ..config.shared import build_column_id, build_table_id, get_store, resolve_
 from ..config.metadata_schemas import (
     _require_catalogue_assets,
     audit_schema_fields,
+    STANDARD_AUDIT_COLUMNS,
     build_metadata_schema,
     coerce_schema_row_types,
     metadata_schema_type_name,
@@ -641,7 +642,8 @@ def resolve_profiled_columns(df, exclude_columns: list[str] | set[str] | None = 
     return [
         name
         for name, _dtype in df.dtypes
-        if name not in excluded and not any(str(name).startswith(prefix) for prefix in _DEFAULT_PROFILE_EXCLUDE_PREFIXES)
+        if name not in excluded and str(name).casefold() not in STANDARD_AUDIT_COLUMNS
+        and not any(str(name).startswith(prefix) for prefix in _DEFAULT_PROFILE_EXCLUDE_PREFIXES)
     ]
 
 
@@ -3296,6 +3298,7 @@ def contract_guardrail_rows(contract: dict[str, Any], *, workspace_id: str, tabl
     columns = table["columns"]
     if not isinstance(columns, list):
         raise ValueError("Active Data Contract table.columns must be a list.")
+    audit_ids = set()
     expected_schema: dict[str, str] = {}
     column_names_by_id: dict[str, str] = {}
     for index, column in enumerate(columns):
@@ -3308,11 +3311,15 @@ def contract_guardrail_rows(contract: dict[str, Any], *, workspace_id: str, tabl
             raise ValueError(
                 f"Active Data Contract table.columns[{index}] must define non-blank column_id, column_name, and data_type."
             )
+        if column_name.casefold() in STANDARD_AUDIT_COLUMNS:
+            audit_ids.add(column_id)
+            continue
         if column_name in expected_schema:
             raise ValueError(f"Active Data Contract table.columns contains duplicate column_name {column_name!r}.")
         expected_schema[column_name] = data_type
         column_names_by_id[column_id] = column_name
-    required_columns = [str(column["column_name"]) for column in columns if column.get("presence", "required") == "required"]
+    required_columns = [str(column["column_name"]) for column in columns if column.get("presence", "required") == "required"
+                        and str(column["column_name"]).casefold() not in STANDARD_AUDIT_COLUMNS]
     rules = payload.get("guardrails")
     if not isinstance(rules, list):
         raise ValueError("Active Data Contract guardrails must be a list.")
@@ -3332,6 +3339,11 @@ def contract_guardrail_rows(contract: dict[str, Any], *, workspace_id: str, tabl
         params = raw.get("rule_parameters") or {}
         if not isinstance(params, dict):
             raise ValueError("Active Data Contract Guardrail rule_parameters must be an object.")
+        if str(raw.get("column_id") or "") in audit_ids:
+            continue
+        if any(str(name) in audit_ids or str(name).casefold() in STANDARD_AUDIT_COLUMNS
+               for name in params.get("columns", [])):
+            continue
         if str(raw.get("guardrail_type") or "").strip().lower() == "schema":
             params = {
                 **{
@@ -3888,6 +3900,9 @@ def _guardrail_schema_check_base(
         raise ValueError("severity must be one of: blocking, warning")
 
     actual_columns, actual_types = _actual_schema(dataframe)
+    actual_columns = [name for name in actual_columns if name.casefold() not in STANDARD_AUDIT_COLUMNS]
+    expected_schema = {name: dtype for name, dtype in expected_schema.items()
+                       if str(name).casefold() not in STANDARD_AUDIT_COLUMNS}
     actual_set = set(actual_columns)
     expected_names = [str(column) for column in expected_schema]
     expected_set = set(expected_names)
