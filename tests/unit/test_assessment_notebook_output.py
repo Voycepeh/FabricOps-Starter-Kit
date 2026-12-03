@@ -81,7 +81,7 @@ def test_ai_overrides_match_widget_names_and_preserve_configuration(assessment_r
     supplied = state.calls[0][1]["ai_config"]
     assert (supplied["model_deployment_name"], supplied["reasoning_effort"], supplied["verbosity"]) == (
         "gpt-5.1", "high", "low")
-    assert supplied["enabled"] is True and result["ai_sample_status"] == "captured"
+    assert "enabled" not in supplied and result["ai_sample_status"] == "captured"
     assert context["config"].governance_config.ai_enrichment == before
 
 
@@ -98,20 +98,21 @@ def test_invalid_ai_overrides_fail_before_sample_or_ai_work(assessment_runtime, 
 
 
 @pytest.mark.parametrize("settings,status", [
-    ({"samples": False}, "not_permitted"), ({"endpoint": False}, "not_permitted"),
-    ({"enabled": False}, "ai_unavailable"),
+    ({"samples": False}, "not_permitted"), ({"endpoint": False}, "captured"),
+    ({"enabled": False}, "captured"),
 ])
-def test_auto_samples_never_override_governance_or_enabled_settings(assessment_runtime, settings, status):
-    """Selecting a model cannot enable AI or grant value-sharing permission."""
+def test_auto_samples_depend_only_on_value_sharing_permission(assessment_runtime, settings, status):
+    """Legacy switches do not affect AI or separately approved sample sharing."""
     state = assessment_runtime
     result = assess_data_sensitivity(state.profile, context=state.context(**settings), ai_model="gpt-5.1")
-    state.loader.assert_not_called()
     assert result["ai_sample_status"] == status
-    assert result["ai_sample_reason"]
-    if state.calls:
+    assert result["ai_status"] == "completed" and len(state.calls) == 1
+    if status == "not_permitted":
+        state.loader.assert_not_called()
         assert "sample_rows" not in state.calls[0][0]
     else:
-        assert result["assessment_status"] == "incomplete"
+        state.loader.assert_called_once()
+        assert state.calls[0][0]["sample_rows"]
 
 
 def test_sample_opt_out_and_diagnostics_do_not_load_values(assessment_runtime):
@@ -175,7 +176,7 @@ def test_display_failure_returns_assessment_without_repeating_ai(assessment_runt
 def test_standalone_inherits_published_widget_ai_settings(assessment_runtime, monkeypatch):
     """Both entrypoints follow the same published model settings before per-call overrides."""
     state = assessment_runtime
-    settings = {"enabled": True, "model_deployment_name": "gpt-5.1",
+    settings = {"enabled": False, "model_deployment_name": "gpt-5.1",
                 "reasoning_effort": "medium", "verbosity": "high"}
     published = Mock(side_effect=lambda key, **_: {"settings": settings} if key == "data_contract_widget" else None)
     monkeypatch.setattr(engine, "read_governance_settings", published)
@@ -186,3 +187,55 @@ def test_standalone_inherits_published_widget_ai_settings(assessment_runtime, mo
         "gpt-5.1", "medium", "low")
     assert result["ai_status"] == "completed" and result["ai_sample_status"] == "captured"
     assert settings["verbosity"] == "high"
+
+
+@pytest.mark.parametrize("failure,status,code", [
+    (engine.AIConfigurationError("PRIVATE_SENTINEL", code="ai_functions_unavailable"),
+     "runtime_unavailable", "ai_functions_unavailable"),
+    (engine.AIConfigurationError("PRIVATE_SENTINEL"), "configuration_error", "runtime_configuration_error"),
+    (engine.AIExecutionError("PRIVATE_SENTINEL"), "execution_failed", "execution_failed"),
+    (engine.AIProviderError("PRIVATE_SENTINEL"), "provider_error", "provider_error"),
+    (engine.AIProviderError("PRIVATE_SENTINEL", code="empty_response"), "empty_response", "empty_response"),
+    (RuntimeError("PRIVATE_SENTINEL"), "execution_failed", "execution_failed"),
+    (None, "invalid_response", "invalid_response"),
+])
+def test_failure_preserves_request_profile_and_safe_diagnostics(assessment_runtime, monkeypatch, failure, status, code):
+    """Failures keep profile identity and approved floors without leaking provider contents."""
+    state = assessment_runtime
+    provider = Mock(side_effect=failure, return_value="PRIVATE_SENTINEL")
+    monkeypatch.setattr(engine, "invoke_fabric_ai", provider)
+    monkeypatch.setattr(engine, "assessment_contract_evidence", lambda *_: {
+        "classification": "Confidential", "columns": {"opaque": {"classification": "Confidential"}}})
+    before = deepcopy(state.profile)
+    result = assess_data_sensitivity(state.profile, context=state.context(samples=False, enabled=False, endpoint=False))
+    provider.assert_called_once()
+    assert state.profile == before
+    assert result["ai_status"] == status and result["ai_error_code"] == code
+    assert result["assessment_status"] == "incomplete"
+    assert result["assessment_id"] == result["assessment_request"]["assessment_id"]
+    assert result["assessment_request"]["references"] == {"c0": "opaque", "c1": "amount"}
+    assert "prompt" not in result["assessment_request"]
+    assert "PRIVATE_SENTINEL" not in json.dumps(result)
+    assert "PRIVATE_SENTINEL" not in "".join(state.rendered)
+    assert result["ai_error_message"] in state.rendered[0]
+    assert [column["column_name"] for column in result["columns"]] == ["opaque", "amount"]
+    assert result["columns"][0]["observations"]["row_count"] == 8
+    assert result["classification"] is None
+    assert all(column["classification"] is None for column in result["columns"])
+    assert result["minimum_handling_classification"] == "Confidential"
+    assert result["human_review_required"]
+    assert result["ai_sample_status"] == "not_permitted"
+    state.loader.assert_not_called()
+
+
+def test_unresolved_widget_stewardship_does_not_block_metadata_assessment(assessment_runtime, monkeypatch):
+    """Missing ownership limits review memory, while AI can assess permitted profile statistics."""
+    state = assessment_runtime
+    context = {**state.context(samples=False), "_assessment_governed_review": True}
+    monkeypatch.setattr(engine, "stewardship_actor", lambda: "reviewer")
+    monkeypatch.setattr(engine, "require_dataset_steward", Mock(side_effect=AssertionError("review authority required too soon")))
+    monkeypatch.setattr(engine, "assessment_review_memory", Mock(side_effect=AssertionError("unresolved review memory")))
+    result = engine.assess_sensitivity_profile(state.profile, context=context, persist_ai_usage=False)
+    assert len(state.calls) == 1 and result["ai_status"] == "completed"
+    assert "stewardship_unresolved" in result["limitations"]
+    assert result["human_review_required"] and result["memory_sources"] == []

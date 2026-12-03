@@ -29,7 +29,7 @@ def test_supported_settings(model, reasoning, verbosity):
 @pytest.mark.parametrize("settings", [
     {"model_deployment_name": "gpt-6.1"}, {"model_deployment_name": None},
     {"model_deployment_name": ""}, {"reasoning_effort": "extreme"},
-    {"verbosity": "minimal"}, {"enabled": "False"}, {"enabled": 1},
+    {"verbosity": "minimal"},
     {"model_deployment_name": []}, {"table_description_prompt": None},
     {"column_description_prompt": ""}, {"custom_endpoint": "https://example.test"},
 ])
@@ -40,9 +40,9 @@ def test_invalid_configuration_is_rejected(settings):
 
 
 def test_defaults():
-    """Default settings enable AI with the smaller built-in model."""
+    """Default settings contain model preferences without an enablement switch."""
     settings = GovernanceConfig().ai_enrichment
-    assert settings["enabled"] is True
+    assert "enabled" not in settings
     assert settings["model_deployment_name"] == "gpt-5-mini"
     assert settings["reasoning_effort"] == "low"
     assert settings["verbosity"] is None
@@ -285,7 +285,8 @@ def test_runtime_only_ai_requests_do_not_persist_usage(monkeypatch, outcome):
     result.collect.assert_called_once()
 
 
-@pytest.mark.parametrize("outcome", ["succeeded", "provider_error", "execution_error"])
+@pytest.mark.parametrize("outcome", ["succeeded", "provider_error", "execution_error",
+    "unavailable", "configuration_error", "empty_response", "invalid_response"])
 def test_standalone_assessment_keeps_real_shared_provider_read_only(monkeypatch, outcome):
     """Exercise the complete assessment/provider path and forbid every Metadata writer."""
     from fabricops_kit import assess_data_sensitivity
@@ -295,9 +296,18 @@ def test_standalone_assessment_keeps_real_shared_provider_read_only(monkeypatch,
     response = json.dumps({"schema_version": 1, "assessment_id": "assessment-fixture", "columns": [{"ref": "c0", "classification": "Restricted", "personal": None,
         "sensitive": None, "rationale": "Review the supplied business context."}],
         "dataset_classification": "Restricted", "dataset_rationale": "Confirm the intended business use."})
-    _, spark, result = _runtime(monkeypatch, response=response,
+    conf, spark, result = _runtime(monkeypatch, response="" if outcome == "empty_response" else "bad JSON" if outcome == "invalid_response" else response,
         error="provider detail" if outcome == "provider_error" else None,
         failure=RuntimeError("execution detail") if outcome == "execution_error" else None)
+    if outcome == "unavailable":
+        original_import = module.importlib.import_module
+        def missing(name, *args, **kwargs):
+            if name == "synapse.ml.spark.aifunc":
+                raise ModuleNotFoundError("PRIVATE_SENTINEL")
+            return original_import(name, *args, **kwargs)
+        monkeypatch.setattr(module.importlib, "import_module", missing)
+    elif outcome == "configuration_error":
+        conf.reset_temperature.side_effect = RuntimeError("PRIVATE_SENTINEL")
     write, audit = Mock(), Mock()
     monkeypatch.setattr(module, "write_lakehouse_table", write)
     monkeypatch.setattr(module, "_persist_ai_usage", audit)
@@ -308,9 +318,20 @@ def test_standalone_assessment_keeps_real_shared_provider_read_only(monkeypatch,
         {"COLUMN_NAME": "value", "DATA_TYPE": "string"}]},
         context={"scope_workspace_id": "test", "_spark_session": spark, "_assessment_ai_usage": usage,
                  "config": SimpleNamespace(governance_config=GovernanceConfig(
-                     ai_enrichment={"enabled": True}, sensitivity_assessment={"ai_endpoint_approved": True}))})
+                     ai_enrichment={"enabled": False}, sensitivity_assessment={"ai_endpoint_approved": False}))})
     write.assert_not_called()
     audit.assert_not_called()
-    assert usage[0]["persistence_status"] == "in_session"
+    if usage:
+        assert usage[0]["persistence_status"] == "in_session"
     assert assessment["assessment_status"] == ("completed" if outcome == "succeeded" else "incomplete")
-    result.collect.assert_called_once()
+    if outcome in {"unavailable", "configuration_error"}:
+        spark.createDataFrame.assert_not_called()
+    else:
+        result.collect.assert_called_once()
+    expected = {"succeeded": "completed", "execution_error": "execution_failed", "unavailable": "runtime_unavailable"}.get(outcome, outcome)
+    assert assessment["ai_status"] == expected
+    assert assessment["assessment_id"] == assessment["assessment_request"]["assessment_id"]
+    assert "PRIVATE_SENTINEL" not in json.dumps(assessment)
+    if outcome != "succeeded":
+        assert assessment["ai_error_message"] and assessment["ai_error_code"]
+        assert assessment["classification"] is None

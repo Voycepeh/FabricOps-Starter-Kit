@@ -1988,9 +1988,19 @@ def assessment_contract_evidence(asset, runtime):
 class AIConfigurationError(RuntimeError):
     """Report an unavailable or incomplete Fabric AI Functions configuration."""
 
+    def __init__(self, message, *, code="runtime_configuration_error"):
+        """Retain a stable failure code independently of exception details."""
+        super().__init__(message)
+        self.code = code
+
 
 class AIProviderError(RuntimeError):
     """Report a response failure returned by the configured AI provider."""
+
+    def __init__(self, message, *, code="provider_error"):
+        """Distinguish empty responses without parsing provider payloads."""
+        super().__init__(message)
+        self.code = code
 
 
 class AIExecutionError(RuntimeError):
@@ -2172,7 +2182,8 @@ def invoke_fabric_ai(
             aifunc = importlib.import_module("synapse.ml.spark.aifunc")
         except (ImportError, ModuleNotFoundError) as exc:
             raise AIConfigurationError(
-                "Microsoft Fabric PySpark AI Functions are unavailable in this runtime."
+                "Microsoft Fabric PySpark AI Functions are unavailable in this runtime.",
+                code="ai_functions_unavailable"
             ) from exc
     try:
         # Reapply before every request: other notebook cells can mutate defaults.
@@ -2201,7 +2212,8 @@ def invoke_fabric_ai(
     ai = getattr(frame, "ai", None)
     if ai is None or not hasattr(ai, "generate_response"):
         raise AIConfigurationError(
-            "Microsoft Fabric PySpark AI Functions are unavailable. Run in an enabled Fabric runtime or disable AI Enrichment."
+            "Microsoft Fabric PySpark AI Functions are unavailable. Use a supported Fabric runtime.",
+            code="ai_functions_unavailable"
         )
     # Persist the one-row result before reading response and stats, so statistics
     # cannot trigger another billable model execution through Spark lazy evaluation.
@@ -2244,14 +2256,14 @@ def invoke_fabric_ai(
                 except Exception:
                     pass
         if row is None:
-            raise AIProviderError("Fabric AI Functions returned no result row.")
+            raise AIProviderError("Fabric AI Functions returned no result row.", code="empty_response")
         error = row["fabricops_ai_error"]
         if error:
             message = "Fabric AI Functions returned a provider error." if operation == "sensitivity_assessment" else str(error)
             raise AIProviderError(message)
         response = str(row["fabricops_response"] or "").strip()
         if not response:
-            raise AIProviderError("Fabric AI Functions returned an empty response.")
+            raise AIProviderError("Fabric AI Functions returned an empty response.", code="empty_response")
         record["status"] = "succeeded"
         return response
     except AIProviderError as exc:
@@ -2490,12 +2502,14 @@ def invoke_assessment_ai(columns, findings, description, scope, governance, runt
     overrides = settings_override if settings_override is not None else (runtime or {}).get("_assessment_ai_settings")
     settings = validate_ai_enrichment(overrides) if overrides is not None else governance.ai_enrichment
     external = (runtime or {}).get("_assessment_method") == "external_ai"
-    if not external and (not settings["enabled"] or not governance.sensitivity_assessment["ai_endpoint_approved"]):
-        return "unavailable", None
     try:
         request = build_assessment_request(columns, findings, description, scope, governance, runtime,
             sample_rows=None if external else sample_rows, sensitive_linkage=sensitive_linkage, settings=settings)
     except ValueError:
+        exchange = (runtime or {}).get("_assessment_exchange")
+        if exchange is not None:
+            exchange.update(ai_error_code="request_limit",
+                ai_error_message="The assessment request exceeds supported limits. Select fewer columns or reduce supplied context.")
         return "request_limit", None
     if request is None:
         return "not_needed", None
@@ -2508,11 +2522,31 @@ def invoke_assessment_ai(columns, findings, description, scope, governance, runt
         raw = invoke_fabric_ai(request["prompt"], ai_config=settings, runtime_context=runtime,
             operation="sensitivity_assessment", spark_session=(runtime or {}).get("_spark_session"),
             usage=(runtime or {}).get("_assessment_ai_usage"), **({"persist_usage": False} if not persist_usage else {}))
+    except AIConfigurationError as exc:
+        unavailable = exc.code == "ai_functions_unavailable"
+        if exchange is not None:
+            exchange.update(ai_error_code="ai_functions_unavailable" if unavailable else "runtime_configuration_error",
+                ai_error_message="Microsoft Fabric AI Functions are unavailable. Use a supported Fabric runtime with AI Functions installed."
+                if unavailable else "Could not configure Fabric AI Functions. Verify Runtime 2.0 support and the active Spark session.")
+        return "runtime_unavailable" if unavailable else "configuration_error", None
+    except AIProviderError as exc:
+        empty = exc.code == "empty_response"
+        if exchange is not None:
+            exchange.update(ai_error_code="empty_response" if empty else "provider_error",
+                ai_error_message="Fabric AI Functions returned an empty response. Retry the assessment."
+                if empty else "Fabric AI Functions returned a provider error. Check tenant access, region and capacity, then retry.")
+        return "empty_response" if empty else "provider_error", None
     except Exception:
-        return "provider_unavailable", None
+        if exchange is not None:
+            exchange.update(ai_error_code="execution_failed",
+                ai_error_message="Fabric AI Functions execution failed. Check the Spark session and Fabric service, then retry.")
+        return "execution_failed", None
     try:
         value = validate_assessment_response(raw, request, sample_rows=sample_rows)
     except (ValueError, TypeError):
+        if exchange is not None:
+            exchange.update(ai_error_code="invalid_response",
+                ai_error_message="Fabric AI returned invalid JSON or an invalid assessment schema. Retry and review the response contract.")
         return "invalid_response", None
     return "completed", apply_assessment_response(value, request, columns, findings)
 
@@ -2529,6 +2563,7 @@ def import_sensitivity_assessment(raw, assessment, *, current_request):
     dataset = apply_assessment_response(value, request, columns, findings)
     result.update(columns=list(columns.values()), dataset_findings=findings, ai_status="completed",
         assessment_status="completed", assessment_method="external_ai", provider="external_manual", model=None,
+        ai_error_code=None, ai_error_message=None,
         ai_dataset_classification=dataset, classification=dataset, suggested_classification=dataset,
         dataset_rationale=value.get("dataset_rationale"),
         suggestion_reasons=[value["dataset_rationale"]] if value.get("dataset_rationale") else [],
@@ -2946,10 +2981,9 @@ def assess_sensitivity_profile(
         ("verbosity", ai_verbosity)) if v is not None}})
     automatic = ai_sample_values is None
     if automatic:
-        ai_sample_values = bool(settings["enabled"] and policy["ai_endpoint_approved"] and policy["ai_allow_value_samples"])
-    if type(ai_sample_values) is not bool or ai_sample_values and not (
-            policy["ai_endpoint_approved"] and policy["ai_allow_value_samples"]):
-        raise ValueError("ai_sample_values requires Governance approval for the endpoint and value sharing.")
+        ai_sample_values = policy["ai_allow_value_samples"]
+    if type(ai_sample_values) is not bool or ai_sample_values and not policy["ai_allow_value_samples"]:
+        raise ValueError("ai_sample_values requires Governance approval for value sharing.")
     definitions = column_definitions or {}
     if not isinstance(definitions, Mapping):
         raise ValueError("column_definitions must be a mapping.")
@@ -2962,7 +2996,6 @@ def assess_sensitivity_profile(
     if governed:
         if not asset:
             raise ValueError("Select a physical dataset with an accountable Data Steward before assessment.")
-        require_dataset_steward(asset, context=runtime, spark_session=runtime.get("_spark_session"))
         operator = stewardship_actor()
     if single and sensitive_linkage is not None:
         raise ValueError("sensitive_linkage applies to dataset assessments only.")
@@ -3003,7 +3036,7 @@ def assess_sensitivity_profile(
     steward = owner.get("steward_id") if owner.get("status") == "resolved" else None
     if owner.get("status") != "resolved":
         limitations.append("stewardship_unresolved")
-    memory = assessment_review_memory(asset, columns, owner, runtime) if governed else {"status": "not_requested", "records": []}
+    memory = assessment_review_memory(asset, columns, owner, runtime) if governed and steward else {"status": "not_requested", "records": []}
     guidance = registry.get("guidance", {}).get(steward, {})
     guidance_context = [{"steward_id": steward, "scope": "output_dataset", "items": guidance.get("items", [])}] if steward else []
     for source_steward in owner.get("contributors", []):
@@ -3077,11 +3110,12 @@ def assess_sensitivity_profile(
         "target_classification": target_classification, "human_review_required": True,
         "columns": list(columns.values()), "dataset_findings": findings, "limitations": list(dict.fromkeys(limitations)),
         "recommended_treatments": treatments, "residual_risks": ["Reassess transformed output; suggested treatments do not establish a lower classification."] if treatments else [], "ai_status": ai_status,
+        "ai_error_code": exchange.get("ai_error_code"), "ai_error_message": exchange.get("ai_error_message"),
         "contains_personal_data": True if any(c["is_personal_data"] for c in columns.values()) else None,
         "contains_sensitive_data": True if any(c["is_sensitive_data"] for c in columns.values()) else None,
         "dataset_risk": {"identifiability": "requires_review", "sensitive_inference": "requires_review",
             "group_size_evidence": "unverified", "human_review_required": True},
-        "ai_sample_status": sample["capture_status"] if sample else "ai_unavailable" if automatic and not settings["enabled"] else "not_permitted" if automatic and not ai_sample_values else "disabled",
+        "ai_sample_status": sample["capture_status"] if sample else "not_permitted" if automatic and not ai_sample_values else "disabled",
         "ai_sample_reason": sample.get("reason") if sample else "No approved matching sample was supplied.",
         "assessment_mode": "ai_only", "assessment_status": "completed" if ai_status == "completed" else "incomplete"}
 
@@ -3766,9 +3800,9 @@ def publish_stewardship_change(action, values, *, expected_revision, context, sp
         config, _, _ = resolve_fabric_context(context=context)
         current_policy, policy_publication = resolve_sensitivity_policy(config, context=context, spark=spark_session)
         updates = values["permissions"]
-        names = {"ai_endpoint_approved", "ai_allow_value_samples", "ai_allow_descriptions"}
+        names = {"ai_allow_value_samples", "ai_allow_descriptions"}
         if set(updates) != names or any(type(value) is not bool for value in updates.values()):
-            raise ValueError("Supply the three explicit AI sharing permissions.")
+            raise ValueError("Supply the two explicit AI sharing permissions.")
         candidate = replace(current_policy, sensitivity_assessment={**current_policy.sensitivity_assessment, **updates})
         return publish_governance_settings("sensitivity", sensitivity_policy_settings(candidate),
             expected_revision=values["policy_revision"], context=context, spark=spark_session)
@@ -3970,8 +4004,6 @@ def suggest_steward_guidance(steward, requirement, *, context, spark_session):
     records = records[:30]
     authoring = read_governance_settings("data_contract_widget", context=runtime, spark=spark_session)
     settings = validate_ai_enrichment(authoring["settings"] if authoring and authoring["settings"] else policy.ai_enrichment)
-    if not settings["enabled"] or not policy.sensitivity_assessment["ai_endpoint_approved"]:
-        raise ValueError("Governance must approve and enable AI before suggesting guidance.")
     if not policy.sensitivity_assessment["ai_allow_descriptions"]:
         raise ValueError("Governance must approve description sharing before sending review rationales to AI.")
     prompt = (load_sensitivity_assessment_skill()["instructions"] +

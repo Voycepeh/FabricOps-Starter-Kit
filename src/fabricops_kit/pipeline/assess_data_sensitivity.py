@@ -29,7 +29,8 @@ def assess_data_sensitivity(
     samples. Results stay in-session. In the Data Contract, a steward can keep
     the assessment or override it with a rationale, then save and freeze.
     AI settings follow published authoring settings or notebook configuration,
-    with the validated per-call overrides below.
+    with the validated per-call overrides below. FabricOps attempts embedded
+    Fabric AI automatically, without an enablement or endpoint approval switch.
 
     Parameters
     ----------
@@ -54,7 +55,7 @@ def assess_data_sensitivity(
         Whether columns describe the same identifiable people. None leaves this
         business fact unverified. Applies to dataset assessments only.
     ai_sample_values : bool or None, default=None
-        Automatically include an existing matching Metadata sample when Governance approves endpoint and value sharing. True requires
+        Automatically include an existing matching Metadata sample when Governance permits value sharing. True requires
         that permission explicitly; False opts out. Missing or stale samples are
         reported through ai_sample_status and ai_sample_reason. Samples are never
         collected from Engineering sources by this function. Names and descriptions
@@ -67,7 +68,7 @@ def assess_data_sensitivity(
         None keeps the configured setting, as in widget_data_contract.
     ai_verbosity : str, optional
         Per-call verbosity override: ``low``, ``medium`` or ``high``. None keeps
-        the configured setting. These options never enable AI or grant endpoint,
+        the configured setting. These options do not grant
         description or sample-sharing permission.
     context : dict, optional
         Existing FabricOps context and approved AI configuration. Uses the active
@@ -82,7 +83,9 @@ def assess_data_sensitivity(
         to this request. Recommendations remain provisional until Contract approval.
         ``assessment_mode`` is ``ai_only``. ``assessment_status`` is ``completed``
         when AI finishes or ``incomplete`` otherwise; ``ai_status`` identifies
-        failures and ``limitations`` records missing context.
+        failures and ``limitations`` records missing context. ``ai_error_code`` and
+        ``ai_error_message`` give a sanitised failure reason. Provider failures retain
+        the assessment request and identity; no fallback classification is generated.
         ``ai_sample_status`` and ``ai_sample_reason`` report whether matching
         Metadata samples were used. The existing approved labels remain in
         the returned dictionary for Contract review.

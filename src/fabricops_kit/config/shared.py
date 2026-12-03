@@ -431,7 +431,6 @@ DEFAULT_CLASSIFICATION_LEVELS = {
 
 
 DEFAULT_AI_ENRICHMENT = {
-    "enabled": True,
     "model_deployment_name": "gpt-5-mini",
     "reasoning_effort": "low",
     "verbosity": None,
@@ -488,11 +487,11 @@ def validate_ai_enrichment(settings: dict[str, Any] | None = None) -> dict[str, 
     if settings is not None and not isinstance(settings, dict):
         raise ValueError("ai_enrichment must be a dictionary.")
     values = {**DEFAULT_AI_ENRICHMENT, **(settings or {})}
+    # Retired saved preferences must never suppress an embedded request.
+    values.pop("enabled", None)
     unknown = set(values) - set(DEFAULT_AI_ENRICHMENT)
     if unknown:
         raise ValueError("Unsupported ai_enrichment settings: " + ", ".join(sorted(unknown)))
-    if not isinstance(values["enabled"], bool):
-        raise ValueError("ai_enrichment.enabled must be True or False.")
     choices = {
         "model_deployment_name": ("gpt-5-mini", "gpt-5.1"),
         "reasoning_effort": (None, "minimal", "low", "medium", "high"),
@@ -769,14 +768,13 @@ def _validate_sensitivity_assessment(settings, levels, sensitivity_rules):
     group_minimum = settings.get("small_group_minimum", 5)
     if type(group_minimum) is not int or group_minimum < 2:
         raise ValueError("small_group_minimum must be an integer greater than one.")
-    for key in ("ai_endpoint_approved", "ai_allow_descriptions", "ai_allow_value_samples"):
+    for key in ("ai_allow_descriptions", "ai_allow_value_samples"):
         if type(settings.get(key, False)) is not bool:
             raise ValueError(f"{key} must be a Boolean.")
     rules = validate_sensitivity_rulebook(settings.get("rules", []), levels)
     return {"rulebook_version": 1, "rules": rules, "categories": deepcopy(categories), "detectors": list(detectors),
             "combinations": list(normalized_combinations.values()),
             "unresolved_handling": unresolved, "suspected_handling": suspected, "small_group_minimum": group_minimum,
-            "ai_endpoint_approved": settings.get("ai_endpoint_approved", False),
             "ai_allow_descriptions": settings.get("ai_allow_descriptions", False),
             "ai_allow_value_samples": settings.get("ai_allow_value_samples", False)}
 
@@ -811,8 +809,8 @@ class GovernanceConfig:
         explanations, ranked from lowest to highest. Labels are stored as
         Enrichment; explanations guide authors and AI output suggestions.
     ai_enrichment : dict[str, Any]
-        AI Enrichment authoring settings, enabled by default. ``enabled`` controls the
-        assistant and the prompt fields provide project instructions. Built-in models
+        Optional AI model preferences and project prompt instructions. Embedded AI
+        is attempted automatically; retired ``enabled`` settings are ignored. Built-in models
         are ``gpt-5-mini`` (default) and ``gpt-5.1``; reasoning defaults to ``low``
         and verbosity to None (provider default).
     sensitivity_assessment : dict[str, Any], optional

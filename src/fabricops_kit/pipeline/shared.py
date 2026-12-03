@@ -7807,6 +7807,8 @@ def sensitivity_presentation(assessment):
         ])
         if mode in {"ai_assisted", "ai_only"}:
             fields.append(("AI status", str(assessment.get("ai_status") or "unavailable").replace("_", " ")))
+            if assessment.get("ai_error_message"):
+                fields.append(("AI failure", assessment["ai_error_message"]))
             fields.append(("Value sample", str(assessment.get("ai_sample_status") or "unavailable").replace("_", " ")))
             if assessment.get("ai_sample_status") != "captured" and assessment.get("ai_sample_reason"):
                 fields.append(("Sample detail", str(assessment["ai_sample_reason"]).replace("_", " ")))

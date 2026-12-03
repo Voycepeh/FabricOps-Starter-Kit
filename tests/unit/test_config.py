@@ -1756,7 +1756,6 @@ def test_governance_config_normalizes_ai_enrichment_without_coupling_labels():
     with pytest.raises(ValueError, match="unique ranked values"):
         GovernanceConfig(classification_levels={"Public": "External", " Public ": "Duplicate"})
     assert config.ai_enrichment == {
-        "enabled": True,
         "model_deployment_name": "gpt-5-mini", "reasoning_effort": "low", "verbosity": None,
         "table_description_prompt": "describe table",
         "column_description_prompt": "describe column",
@@ -1764,8 +1763,8 @@ def test_governance_config_normalizes_ai_enrichment_without_coupling_labels():
         "grain_prompt": GovernanceConfig().ai_enrichment["grain_prompt"],
         "business_rule_prompt": GovernanceConfig().ai_enrichment["business_rule_prompt"],
     }
-    assert GovernanceConfig().ai_enrichment["enabled"] is True
-    assert GovernanceConfig(ai_enrichment={"enabled": False}).ai_enrichment["enabled"] is False
+    assert "enabled" not in GovernanceConfig().ai_enrichment
+    assert GovernanceConfig(ai_enrichment={"enabled": False}).ai_enrichment == GovernanceConfig().ai_enrichment
     default_prompt = GovernanceConfig().ai_enrichment["sensitive_data_prompt"]
     assert "non-personal sensitivity" in default_prompt
     assert "inconclusive" in default_prompt
