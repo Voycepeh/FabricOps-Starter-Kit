@@ -26,7 +26,7 @@ Configure the data access the consumer needs, then verify it using a separate co
 2. Create a **Grant** role with **Read** permission. Choose **Selected data** and select only the tables or folders the consumer needs. Configure row-level or column-level restrictions on a table when required.
 3. Add the consumer's Microsoft Entra user or security group as a member, then create the role.
 4. Review the Lakehouse's `DefaultReader` role. Its automatic membership can grant broader read access than a custom role; adjust or remove it when that broader access is not intended.
-5. Give the consumer the necessary base item access. For a narrowly scoped consumer, use the Viewer workspace role or share only the Lakehouse item with Read permission. Add the compute-specific permissions required for the chosen access path, such as **Read all with Apache Spark** for Spark/OneLake API access or the appropriate SQL analytics endpoint access for T-SQL.
+5. Give the consumer the necessary base item access. For a narrowly scoped consumer, use the Viewer workspace role or share only the Lakehouse item with Read permission. Add any additional item or SQL permissions required by the chosen access path. SQL analytics endpoint access depends on its security mode; OneLake Security roles govern data-plane access, not every endpoint's connection permissions.
 
 !!! warning "Workspace roles can bypass the intended data restriction"
 
