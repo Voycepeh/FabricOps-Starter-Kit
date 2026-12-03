@@ -2295,7 +2295,7 @@ def parse_ai_json(raw: str, label: str) -> Any:
     try:
         return json.loads(text)
     except json.JSONDecodeError as exc:
-        raise ValueError(f"{label} was not valid JSON (line {exc.lineno}, column {exc.colno}). Remove any surrounding text or Markdown and check quotes, commas and backslashes.") from exc
+        raise ValueError(f"{label} was not valid JSON.") from exc
 
 
 def load_sensitivity_assessment_skill():
