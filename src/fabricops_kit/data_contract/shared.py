@@ -2342,6 +2342,7 @@ def build_assessment_request(columns, findings, description, scope, governance, 
     context["explicit_governance_combinations"] = policy["combinations"]
     context["mandatory_governance_requirements"] = policy["rules"]
     context["published_steward_guidance"] = (runtime or {}).get("_published_steward_guidance", [])
+    context["frozen_review_memory"] = (runtime or {}).get("_assessment_memory", {"status": "not_requested", "records": []})
     if policy["ai_allow_descriptions"]:
         context["steward_contributions"] = (runtime or {}).get("_published_steward_contributions", [])
     context["teaching_examples"] = skill["groups"]
@@ -2923,6 +2924,13 @@ def assess_sensitivity_profile(
     if not isinstance(definitions, Mapping):
         raise ValueError("column_definitions must be a mapping.")
     profile, scope, asset, single, limitations = assessment_profile_evidence(profile_result, runtime)
+    governed = bool((runtime or {}).get("_assessment_governed_review"))
+    operator = None
+    if governed:
+        if not asset:
+            raise ValueError("Select a physical dataset with an accountable Data Steward before assessment.")
+        require_dataset_steward(asset, context=runtime, spark_session=runtime.get("_spark_session"))
+        operator = stewardship_actor()
     if single and sensitive_linkage is not None:
         raise ValueError("sensitive_linkage applies to dataset assessments only.")
     approved = assessment_contract_evidence(asset, runtime)
@@ -2962,6 +2970,7 @@ def assess_sensitivity_profile(
     steward = owner.get("steward_id") if owner.get("status") == "resolved" else None
     if owner.get("status") != "resolved":
         limitations.append("stewardship_unresolved")
+    memory = assessment_review_memory(asset, columns, owner, runtime) if governed else {"status": "not_requested", "records": []}
     guidance = registry.get("guidance", {}).get(steward, {})
     guidance_context = [{"steward_id": steward, "scope": "output_dataset", "items": guidance.get("items", [])}] if steward else []
     for source_steward in owner.get("contributors", []):
@@ -2970,6 +2979,7 @@ def assess_sensitivity_profile(
                 "items": registry.get("guidance", {}).get(source_steward, {}).get("items", [])})
     exchange = {}
     ai_runtime = {**(runtime or {}), "_assessment_exchange": exchange, "_assessment_asset": asset,
+        "_assessment_memory": memory,
         "_assessment_authority": {"stewardship_revision": registry_publication["revision"] if registry_publication else 0,
             **{key: owner.get(key) for key in ("steward_id", "agreement_id", "lineage_fingerprint")}},
         "_published_steward_guidance": guidance_context,
@@ -3020,6 +3030,7 @@ def assess_sensitivity_profile(
     return {"assessment_request": ({key: value for key, value in exchange["request"].items() if key != "prompt"} if exchange.get("request") and (runtime or {}).get("_assessment_method") != "external_ai" else exchange.get("request")),
         "assessment_id": exchange.get("request", {}).get("assessment_id"), "schema_version": 1,
         "assessment_timestamp": datetime.now(UTC).isoformat(),
+        "operator_id": operator, "memory_sources": memory.get("sources", []),
         "assessment_method": "external_ai" if (runtime or {}).get("_assessment_method") == "external_ai" else "embedded_ai",
         "provider": "fabric_ai", "table_id": asset.get("table_id"), "asset": asset, "scope": scope,
         "policy_fingerprint": sensitivity_policy_fingerprint(governance), "policy_source": publication["source"],
@@ -3803,6 +3814,8 @@ def review_sensitivity_assessment(assessment, decisions, *, context, spark_sessi
         "skill": assessment.get("prompt_identity"), "assessed_at": assessment["assessment_timestamp"],
         "policy_fingerprint": assessment["policy_fingerprint"], "policy_revision": assessment.get("policy_version"),
         "context_hash": (assessment.get("assessment_request") or {}).get("context_hash"),
+        "operator_id": assessment.get("operator_id"), "memory_sources": assessment.get("memory_sources", []),
+        "decisions": {key: item["classification"] for key, item in clean.items()},
         "scope": {key: assessment["scope"].get(key) for key in ("kind", "profile_snapshot_id", "run_id")},
         "ownership": {key: owner.get(key) for key in ("steward_id", "agreement_id", "lineage_fingerprint")},
         "recommendations": {"dataset_classification": assessment.get("ai_dataset_classification"),
@@ -3813,6 +3826,78 @@ def review_sensitivity_assessment(assessment, decisions, *, context, spark_sessi
             "override_rationales": {key: item["rationale"] for key, item in clean.items() if item["rationale"]}},
         "external_provenance": {"transport": "manual_prompt_json", "assessment_id": assessment["assessment_id"]}
             if assessment["assessment_method"] == "external_ai" else None}
+
+
+def assessment_review_memory(asset, columns, owner, runtime):
+    """Select bounded, sample-free frozen reviews within current team authority.
+
+    Dataset history survives a transfer; reusable examples require both the
+    original review and the dataset's current owner to match the current team.
+    History is context only, never an additional classification authority.
+    """
+    from pyspark.sql import functions as F
+
+    spark = runtime.get("_spark_session")
+    current = require_dataset_steward(asset, context=runtime, spark_session=spark)
+    if current.get("steward_id") != owner.get("steward_id"):
+        raise ValueError("Dataset stewardship changed; refresh before assessment.")
+    frozen = _assessment_frame(DATA_CONTRACT_TABLE, runtime).where(F.col("status") == "frozen")
+    order = [F.col("_committed_at").desc(), F.col("contract_id"), F.col("contract_version").desc()]
+    same_asset = _assessment_asset_filter(asset)
+    own = row_dicts(frozen.where(same_asset).orderBy(*order).limit(20))
+    team = row_dicts(frozen.where(~same_asset & (F.get_json_object(F.col("contract_payload_json"),
+        "$.stewardship.steward_id") == current["steward_id"])).orderBy(*order).limit(80))
+    records, sources, seen, owners = [], [], set(), {}
+    size = 0
+    for row in [*own, *team]:
+        source_asset = {key: row.get(key) for key in ("asset_workspace_id", "table_id", "asset_type")}
+        key = _assessment_key(source_asset)
+        same = key == _assessment_key(asset)
+        if not same:
+            if key not in owners:
+                owners[key] = dataset_stewardship(source_asset, context=runtime, spark_session=spark)
+            resolved = owners[key]
+            if resolved.get("status") != "resolved" or resolved.get("steward_id") != current["steward_id"]:
+                continue
+        payload = parse_metadata_json(row["contract_payload_json"], field="contract_payload_json")
+        section = payload.get("sensitivity_assessment")
+        if section is None:
+            continue
+        validate_contract_assessment(section)
+        # Newest review in the newest frozen version wins when history is carried forward.
+        for review in reversed(section["history"]):
+            if review["assessment_id"] in seen:
+                continue
+            if not same and review["ownership"].get("steward_id") != current["steward_id"]:
+                continue
+            relevant = [item for item in review["recommendations"]["columns"] if item["column_name"] in columns][:12]
+            if not relevant:
+                continue
+            names = {"column:" + item["column_name"] for item in relevant}
+            if same:
+                names.add("dataset")
+            record = {"scope": "same_dataset" if same else "current_team_example",
+                "original_steward_id": review["ownership"]["steward_id"],
+                "policy_fingerprint": review["policy_fingerprint"],
+                "recommendations": [{key: (value[:500] if isinstance(value, str) else value)
+                    for key, value in item.items()} for item in relevant],
+                "override_rationales": {key: value[:500] for key, value in review["review"]["override_rationales"].items() if key in names},
+                "reviewed_classifications": {key: value for key, value in review.get("decisions", {}).items() if key in names}}
+            if same:
+                record["dataset_recommendation"] = review["recommendations"]["dataset_classification"]
+                record["dataset_rationale"] = (review["recommendations"]["dataset_rationale"] or "")[:500]
+            encoded = json.dumps(record, sort_keys=True)
+            if size + len(encoded) > 24000:
+                continue
+            source = {"contract_id": str(row["contract_id"]), "contract_version": int(row["contract_version"]),
+                "assessment_id": review["assessment_id"], "sha256": hashlib.sha256(encoded.encode()).hexdigest()}
+            records.append(record)
+            sources.append(source)
+            seen.add(review["assessment_id"])
+            size += len(encoded)
+            if len(records) == 12:
+                return {"status": "available", "records": records, "sources": sources}
+    return {"status": "available" if records else "no_relevant_history", "records": records, "sources": sources}
 
 
 def suggest_steward_guidance(steward, requirement, *, context, spark_session):
@@ -3899,8 +3984,22 @@ def validate_contract_assessment(section):
         return (value is None and optional) or (isinstance(value, str) and bool(value.strip()) and len(value) <= limit)
     seen = set()
     for item in section["history"]:
-        if not isinstance(item, dict) or set(item) != allowed or type(item["schema_version"]) is not int or item["schema_version"] != 1 or item["method"] not in {"embedded_ai", "external_ai"}:
+        optional = {"operator_id", "memory_sources", "decisions"}
+        if not isinstance(item, dict) or not allowed <= set(item) or set(item) - allowed - optional or type(item["schema_version"]) is not int or item["schema_version"] != 1 or item["method"] not in {"embedded_ai", "external_ai"}:
             raise ValueError("Invalid assessment provenance fields.")
+        if not text(item.get("operator_id"), optional=True):
+            raise ValueError("Invalid assessment operator identity.")
+        memory_sources = item.get("memory_sources", [])
+        if not isinstance(memory_sources, list) or len(memory_sources) > 12:
+            raise ValueError("Invalid assessment memory sources.")
+        for source in memory_sources:
+            if (not isinstance(source, dict) or set(source) != {"contract_id", "contract_version", "assessment_id", "sha256"}
+                    or type(source["contract_version"]) is not int or source["contract_version"] < 1
+                    or not all(text(source[key], limit=128) for key in ("contract_id", "assessment_id", "sha256"))):
+                raise ValueError("Invalid assessment memory source.")
+        decisions = item.get("decisions", {})
+        if not isinstance(decisions, dict) or not all(text(key) and text(value) for key, value in decisions.items()):
+            raise ValueError("Invalid reviewed classifications.")
         if not text(item["assessment_id"], limit=128) or item["assessment_id"] in seen:
             raise ValueError("Invalid or duplicate assessment history identity.")
         seen.add(item["assessment_id"])
@@ -3937,6 +4036,11 @@ def validate_contract_assessment(section):
             if any(column[key] is not None and type(column[key]) is not bool for key in ("is_personal_data", "is_sensitive_data")):
                 raise ValueError("Invalid assessment personal/sensitive indicators.")
         review = item["review"]
+        expected = {"column:" + name for name in names}
+        if recommendations["dataset_classification"] is not None:
+            expected.add("dataset")
+        if "decisions" in item and (not expected <= set(decisions) or set(decisions) - expected - {"dataset"}):
+            raise ValueError("Reviewed classifications must match the assessment scope.")
         if not text(review["reviewer_id"]) or not text(review["reviewed_at"]) or not isinstance(review["override_rationales"], dict):
             raise ValueError("Assessment reviewer identity and time are required.")
         if not all(text(key) and text(value) for key, value in review["override_rationales"].items()):
