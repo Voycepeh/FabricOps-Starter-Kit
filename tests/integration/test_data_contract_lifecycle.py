@@ -374,6 +374,8 @@ def test_sensitivity_history_survives_real_save_reload_and_freeze(lifecycle):
         "provider": "external_manual", "model": None,
         "skill": {"name": "sensitivity-assessment", "version": 3, "sha256": "skill-hash"},
         "assessed_at": "2026-12-03T00:00:00+00:00", "policy_fingerprint": "policy-hash", "policy_revision": 1,
+        "operator_id": "assessment-operator", "decisions": {"dataset": "Restricted", "column:email": "Restricted"},
+        "memory_sources": [{"contract_id": "older-contract", "contract_version": 1, "assessment_id": "earlier-review", "sha256": "memory-hash"}],
         "context_hash": "context-hash", "scope": {"kind": "full_table", "profile_snapshot_id": "profile-1", "run_id": "run-1"},
         "ownership": {"steward_id": "domain-steward", "agreement_id": None, "lineage_fingerprint": None},
         "recommendations": {"dataset_classification": "Restricted", "dataset_rationale": "Internal contact dataset.", "columns": [

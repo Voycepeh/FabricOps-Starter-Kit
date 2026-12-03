@@ -335,6 +335,10 @@ def widget_runtime(monkeypatch):
         ),
     )
     monkeypatch.setattr(module, "resolve_fabric_context", lambda **_kwargs: (config, "dev", {}))
+    monkeypatch.setattr(module.shared.config_shared, "resolve_fabric_context", lambda **_: (config, "dev", {}))
+    monkeypatch.setattr(module.shared, "list_data_stewards", lambda *a, **k: [{"steward_id": "steward", "steward_name": "Data Steward"}])
+    monkeypatch.setattr(module.contracts, "stewardship_registry", lambda **_: ({"teams": {}, "assignments": [], "agreements": [], "_active_stewards": ["steward"]}, {"revision": 1}))
+    monkeypatch.setattr(module.contracts, "dataset_stewardship", lambda *a, **k: {"status": "resolved", "steward_id": "steward"})
     from fabricops_kit.config import shared as config_shared
     monkeypatch.setattr(config_shared, "read_governance_settings", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(module, "read_governance_settings", lambda *_args, **_kwargs: None)
@@ -4820,3 +4824,45 @@ def test_embedded_review_rechecks_current_protection_before_staging(widget_runti
     assert state["current"]["contract"]["contract_payload_json"] == saved
     assert not state["_pending_assessments"]
     assert not widget_runtime["calls"]["draft"]
+
+
+@pytest.mark.parametrize("ownership", [{"status": "unresolved", "reason": "no_owner"}, {"status": "conflict"}, {"status": "resolved", "steward_id": "inactive"}])
+def test_assessment_disabled_until_dataset_steward_resolved(widget_runtime, monkeypatch, ownership):
+    """Both assessment methods explain the missing assignment and prevent generation."""
+    monkeypatch.setattr(module.contracts, "dataset_stewardship", lambda *a, **k: ownership)
+    monkeypatch.setattr(module, "assess_sensitivity_profile", lambda *a, **k: pytest.fail("No assessment without owner"))
+    controls = widget_runtime["open"]()["_controls"]
+    assert controls["run_assessment"].disabled
+    controls["assessment_method"].value = "external_ai"
+    assert controls["run_assessment"].disabled
+    controls["run_assessment"].click()
+    assert "Select an active Data Steward" in controls["assessment_owner_status"].value
+
+
+def test_assessment_reports_permission_failure(widget_runtime, monkeypatch):
+    """A lost team membership produces an actionable error without leaking a prompt."""
+    def denied(*a, **k):
+        assert k["context"]["_assessment_governed_review"] is True
+        raise PermissionError("Only the stewardship team's members can prepare this assessment.")
+    monkeypatch.setattr(module, "assess_sensitivity_profile", denied)
+    controls = widget_runtime["open"]()["_controls"]
+    controls["run_assessment"].click()
+    assert "team&#x27;s members" in controls["sensitivity_output"].value
+    assert controls["external_prompt"].value == ""
+    assert not controls["run_assessment"].disabled
+
+
+def test_assigning_steward_enables_assessment_without_reopening(widget_runtime, monkeypatch):
+    """The existing ownership selector immediately releases the assessment gate."""
+    owner = {"status": "unresolved", "reason": "no_owner"}
+    monkeypatch.setattr(module.contracts, "dataset_stewardship", lambda *a, **k: dict(owner))
+    def publish(action, values, **kwargs):
+        assert action == "assign"
+        owner.update(status="resolved", steward_id=values["steward_id"])
+        return {"revision": 1}
+    monkeypatch.setattr(module.contracts, "publish_stewardship_change", publish)
+    controls = widget_runtime["open"]()["_controls"]
+    assert controls["run_assessment"].disabled
+    controls["stewardship"]["steward"].value = "steward"
+    assert not controls["run_assessment"].disabled
+    assert controls["assessment_owner_status"].value == ""

@@ -1,6 +1,6 @@
 ---
 name: sensitivity-assessment
-version: 3
+version: 4
 purpose: Assess standalone column meaning and combined disclosure risk for Data Steward review.
 ---
 
@@ -27,6 +27,10 @@ Distinguish three kinds of information:
 - **Unknown:** unsupported conclusions remain null where the response schema permits. Unclassified is an actual classification, not a synonym for unknown.
 
 If provenance does not distinguish a mandatory minimum from precautionary fallback handling, retain the stated handling floor and flag that uncertainty. Do not silently lower it or turn it into proof that every column independently has that sensitivity.
+
+## Frozen review memory
+
+Use supplied frozen Contract reviews as contextual examples, subject to current organisation policy and published guidance. Same-dataset history may predate a stewardship transfer; original ownership is attribution, not the current team’s preference. Other-dataset examples apply only where their business meaning is relevant. Do not copy classifications based on matching column names alone. Historical AI recommendations and override rationales are not mandatory rules. Only `reviewed_classifications`, when supplied, record the human decisions for that historical assessment; do not infer a missing final decision from its rationale. Reassess changed purpose, context and policy. Never treat absent or withheld memory as evidence of low sensitivity.
 
 ## Reasoning process
 

@@ -34,7 +34,7 @@ def test_saved_demo_matches_dataset_and_updated_prompt_pack(dataset):
     """Each teaching example identifies the exact synthetic source and canonical prompt."""
     skill = load_sensitivity_assessment_skill()
     assert SAVED["canonical_skill_sha256"] == skill["sha256"]
-    assert SAVED["canonical_skill_version"] == skill["version"] == 3
+    assert SAVED["canonical_skill_version"] == skill["version"] == 4
     item = SAVED["datasets"][dataset["id"]]
     fingerprint = hashlib.sha256(json.dumps(dataset, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     assert item["source_sha256"] == fingerprint

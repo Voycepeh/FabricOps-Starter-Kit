@@ -3381,7 +3381,13 @@ def widget_data_contract(
             value=True, description="AI-only sensitivity assessment",
             disabled=True,
         )
-        run_assessment = widgets.Button(description="Assess sensitivity", disabled=not editable, button_style="primary")
+        def assessment_owner_ready():
+            owner = stewardship["state"]["ownership"]
+            active = stewardship["state"]["registry"].get("_active_stewards", [])
+            return owner.get("status") == "resolved" and owner.get("steward_id") in active
+
+        assessment_owner_status = widgets.HTML()
+        run_assessment = widgets.Button(description="Assess sensitivity", disabled=not editable or not assessment_owner_ready(), button_style="primary")
         apply_treatment = widgets.Button(description="Stage selected column treatment", disabled=True)
         apply_treatment.layout.width = "auto"
         assessment_state = {"result": None, "pending": None}
@@ -4121,6 +4127,7 @@ def widget_data_contract(
                 context={**ai_runtime_context(selected_id if single else None),
                          "scope_workspace_id": resolved.get("scope_workspace_id") or routing_workspace_id,
                          "metadata_workspace_id": routing_workspace_id, "_spark_session": spark,
+                         "_assessment_governed_review": True,
                          "_assessment_method": method, "_assessment_ai_settings": ai_enrichment, "_assessment_ai_usage": state["ai_usage"],
                          "_sample_expected_columns": [column["column_name"] for column in columns]},
             )
@@ -4187,10 +4194,10 @@ def widget_data_contract(
                 else:
                     show_sensitivity_review(assessment, selection, single)
                 refresh_ai_usage()
-            except (ValueError, RuntimeError, TypeError) as exc:
+            except (ValueError, RuntimeError, TypeError, PermissionError) as exc:
                 sensitivity_output.value = f"<p role='alert'>{html.escape(str(exc))}</p>"
             finally:
-                run_assessment.disabled = not editable
+                run_assessment.disabled = not editable or not assessment_owner_ready()
 
         def import_external(_button):
             if not editable or not assessment_state["pending"]:
@@ -4202,7 +4209,7 @@ def widget_data_contract(
                 assessment = contracts.import_sensitivity_assessment(external_response.value, pending,
                     current_request=fresh["assessment_request"])
                 show_sensitivity_review(assessment, selection, single)
-            except (ValueError, RuntimeError, TypeError) as exc:
+            except (ValueError, RuntimeError, TypeError, PermissionError) as exc:
                 sensitivity_review.children = ()
                 sensitivity_output.value = f"<p role='alert'>{html.escape(str(exc))}</p>"
             finally:
@@ -4213,6 +4220,18 @@ def widget_data_contract(
             external_controls.layout.display = "" if assessment_method.value == "external_ai" else "none"
             run_assessment.description = "Generate assessment prompt" if assessment_method.value == "external_ai" else "Assess sensitivity"
         assessment_method.observe(change_assessment_method, names="value")
+
+        def refresh_assessment_owner(_change=None):
+            invalidate_assessment()
+            ready = assessment_owner_ready()
+            run_assessment.disabled = not editable or not ready
+            assessment_owner_status.value = "" if ready else (
+                "<p role='status'>Select an active Data Steward for this dataset before assessing sensitivity. "
+                "Resolve shared ownership in Data Agreement.</p>")
+
+        if stewardship.get("steward") is not None:
+            stewardship["steward"].observe(refresh_assessment_owner, names="value")
+        refresh_assessment_owner()
         external_import.on_click(import_external)
 
         def accept_description_clicked(_button: Any) -> None:
@@ -4887,7 +4906,7 @@ def widget_data_contract(
                 if sensitivity_publication["source"] == "notebook"
                 else "Using FabricOps sensitivity defaults"
             ) + "</p>"),
-                      assessment_method, run_assessment, external_controls, sensitivity_output, sensitivity_review, apply_treatment],
+                      assessment_owner_status, assessment_method, run_assessment, external_controls, sensitivity_output, sensitivity_review, apply_treatment],
         )
         table_right = (*table_right[:2], sensitivity_panel, *table_right[2:])
         view_content["Table"] = (table_left, table_right)
@@ -6940,6 +6959,7 @@ def widget_data_contract(
             "sensitivity_output": sensitivity_output, "apply_treatment": apply_treatment,
             "run_assessment": run_assessment,
             "assessment_method": assessment_method,
+            "assessment_owner_status": assessment_owner_status,
             "external_prompt": external_prompt,
             "external_response": external_response,
             "external_import": external_import,
