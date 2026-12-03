@@ -19,15 +19,15 @@ function renderMetadataSvg(layout, models) {
     ["DATA_CONTRACT_ACTIVATION","DATA_CONTRACT","N-1","physical","M425 170H335",[425,170],[335,170],"Each physical workspace/Table ID activation references one exact frozen Contract version independently of Pipeline Promotion"],
     ["PIPELINE_RUN","GUARDRAIL_RESULTS","1-N","physical","M1115 745H1205",[1115,745],[1205,745],"Pipeline run to recorded guardrail outcomes"],
     ["DATA_CATALOGUE","DATA_PROFILED","1-N","physical","M475 828V872Q475 880 467 880H193Q185 880 185 888V965",[475,828],[185,965],"Catalogue asset to column statistics"],
-    ["DATA_CATALOGUE","DATA_PROFILED_FREQUENCY","1-N","physical","M575 828V965",[575,828],[575,965],"Catalogue asset to frequency observations"],
+    ["DATA_CATALOGUE","DATA_PROFILED_FREQUENCY","1-N","physical","M550 828V965",[550,828],[550,965],"Catalogue asset to frequency observations"],
     ["DATA_CATALOGUE","GUARDRAIL_RESULTS","1-N","reference","M650 653V628Q650 620 658 620H1272Q1280 620 1280 628V653",[650,653],[1280,653],"Guardrail asset reference when resolved: asset_workspace_id + table_id + asset_type; not a separate Catalogue parent check"],
-    ["DATA_CATALOGUE","DATA_LINEAGE","1-N","reference","M625 828V932Q625 940 633 940H767Q775 940 775 948V1197Q775 1205 783 1205H1812Q1820 1205 1820 1197V1189",[625,828],[1820,1189],"Each source or target asset reference is 1:N separately: join source_asset_workspace_id + source_table_id + source_asset_type and target_asset_workspace_id + target_table_id + target_asset_type separately to the Catalogue asset key; null sources represent constants or gaps"],
-    ["DATA_CATALOGUE","DATA_ACCESS","1-N","physical","M675 828V872Q675 880 683 880H957Q965 880 965 888V965",[675,828],[965,965],"Catalogue table to observed permissions"],
+    ["DATA_CATALOGUE","DATA_LINEAGE","1-N","reference","M700 828V876Q700 884 708 884H892Q900 884 900 892V965",[700,828],[900,965],"Each source or target asset reference is 1:N separately: join source_asset_workspace_id + source_table_id + source_asset_type and target_asset_workspace_id + target_table_id + target_asset_type separately to the Catalogue asset key; null sources represent constants or gaps"],
+    ["DATA_CATALOGUE","DATA_ACCESS","1-N","physical","M600 828V924Q600 932 608 932H742Q750 932 750 940V1242Q750 1250 758 1250H1737Q1745 1250 1745 1242V1140",[600,828],[1745,1140],"Catalogue table to observed permissions"],
     ["DATA_PROFILED","DATA_PROFILED_FREQUENCY","1-N","physical","M335 1051H425",[335,1051],[425,1051],"Optional statistical profile reference on frequency rows"],
-    ["DATA_CONTRACT","GUARDRAIL_RESULTS","1-N","physical","M335 194H395V582Q395 590 403 590H1347Q1355 590 1355 598V653",[335,194],[1355,653],"Contract versions to their Guardrail results"],
+    ["DATA_CONTRACT","GUARDRAIL_RESULTS","1-N","physical","M335 120H377Q385 120 385 112V73Q385 65 393 65H1542Q1550 65 1550 73V582Q1550 590 1542 590H1363Q1355 590 1355 598V653",[335,120],[1355,653],"Contract versions to their Guardrail results"],
     ["DATA_CATALOGUE","PIPELINE_RUN","N-N","nested","M725 745H815",[725,745],[815,745],"Run asset participation via operations: asset_workspace_id + table_id + asset_type; participation does not prove transformation dependencies"],
-    ["PIPELINE_RUN","DATA_LINEAGE","1-N","physical","M1080 828V917Q1080 925 1088 925H1637Q1645 925 1645 933V965",[1080,828],[1645,965],"Finalized Run to scalar output/source dependency facts; detailed graph retained in Run"],
-    ["DATA_CATALOGUE","DATA_SAMPLE","1-N","physical","M715 828V860Q715 868 723 868H1068Q1080 886 1092 868H1347Q1355 868 1355 876V913Q1373 925 1355 937V965",[715,828],[1355,965],"Catalogue asset to bounded profile sample; exact profile snapshot and Run identity required"],
+    ["PIPELINE_RUN","DATA_LINEAGE","1-N","physical","M1000 828V965",[1000,828],[1000,965],"Finalized Run to scalar output/source dependency facts; detailed graph retained in Run"],
+    ["DATA_CATALOGUE","DATA_SAMPLE","1-N","physical","M650 828V900Q650 908 658 908H772Q780 908 780 916V1204Q780 1212 788 1212H1347Q1355 1212 1355 1204V1140",[650,828],[1355,1140],"Catalogue asset to bounded profile sample; exact profile snapshot and Run identity required"],
   ];
   const esc = value => String(value).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const source = layout.indexOf("<a ");
@@ -174,16 +174,14 @@ function renderMetadataSvg(layout, models) {
       end=horiz?[end[0]+side*25,end[1]]:[end[0],end[1]+side*25];
     }
     const [one,many]=card ? card.split("-") : ["", ""];
-    const crossingBridge = to === "DATA_SAMPLE"
-      ? '<path d="M1068 868Q1080 886 1092 868M1355 913Q1373 925 1355 937" fill="none" stroke="#EFF6FF" stroke-width="8"/>' : "";
     const relationshipLabel = from === "DATA_CATALOGUE" && to === "PIPELINE_RUN"
       ? '<text x="770" y="712" text-anchor="middle" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">via</text><text x="770" y="727" text-anchor="middle" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">operations</text>'
       : from === "DATA_CATALOGUE" && to === "DATA_CONTRACT"
       ? '<text x="203" y="337" font-size="13" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">Catalogue asset</text>'
       : from === "DATA_CATALOGUE" && to === "DATA_LINEAGE"
-      ? '<text x="793" y="1179" font-size="13" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">Source / target</text>'
+      ? '<text x="793" y="915" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#52627A">Source / target</text>'
       : "";
-    return `<g class="metadata-er-relationship" data-from="${from}" data-to="${to}" data-cardinality="${card}" data-kind="${kind}">\n<title>${esc(label + referenceLabel)} (${card ? esc(card) + "; " : ""}${kind === "nested" ? "nested asset participation; join by identity" : kind === "logical" ? "logical identity reference" : kind === "reference" ? "asset reference; join by physical identity" : kind === "optional" ? "optional physical asset reference" : "keyed reference; application-enforced"})</title>\n${crossingBridge}<path d="${d}" fill="none" stroke="${color}" stroke-width="${kind==="logical"?"1.9":"2.2"}" stroke-linecap="round" stroke-linejoin="round" ${kind === "reference" ? 'stroke-dasharray="1 6"' : ["logical", "nested", "optional"].includes(kind)?'stroke-dasharray="5 4"':""}/>\n${badge(start[0],start[1],one,color)}${badge(end[0],end[1],many,color)}${relationshipLabel}\n</g>`;
+    return `<g class="metadata-er-relationship" data-from="${from}" data-to="${to}" data-cardinality="${card}" data-kind="${kind}">\n<title>${esc(label + referenceLabel)} (${card ? esc(card) + "; " : ""}${kind === "nested" ? "nested asset participation; join by identity" : kind === "logical" ? "logical identity reference" : kind === "reference" ? "asset reference; join by physical identity" : kind === "optional" ? "optional physical asset reference" : "keyed reference; application-enforced"})</title>\n<path d="${d}" fill="none" stroke="${color}" stroke-width="${kind==="logical"?"1.9":"2.2"}" stroke-linecap="round" stroke-linejoin="round" ${kind === "reference" ? 'stroke-dasharray="1 6"' : ["logical", "nested", "optional"].includes(kind)?'stroke-dasharray="5 4"':""}/>\n${badge(start[0],start[1],one,color)}${badge(end[0],end[1],many,color)}${relationshipLabel}\n</g>`;
   }).join("\n");
   return prefix+`<g id="metadata-er-relationships" aria-label="Metadata table relationships">\n${rendered}\n</g>\n`+body;
 }

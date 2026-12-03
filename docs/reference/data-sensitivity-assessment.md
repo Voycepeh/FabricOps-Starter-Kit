@@ -14,9 +14,15 @@ Governance can add more classification levels.
 
 FabricOps defaults use **National University of Singapore (NUS) Data Management Policy v4.0** as their design and policy reference basis. NUS classification principles inform the independently authored synthetic teaching examples, including student-data scenarios. For NUS deployments, apply relevant NUS policy requirements. Other organisations' configured policies, regulatory obligations and approval authority take precedence. FabricOps is independently developed and is not NUS-certified or officially endorsed. No restricted policy PDF or extensive policy extracts are distributed.
 
+## The review loop in FabricOps
+
+AI suggests a classification for each column and for the table as a whole. The Data Steward accepts or overrides the suggestions, giving a reason for overrides. **Apply to draft → Save draft → Freeze** retains the final classifications and assessment reasoning in the Data Contract; Freeze requires the Data Steward (Lead).
+
+Past frozen Contract reviews can inform improved steward guidance, which is reviewed and published separately. This is a human-governed improvement loop. Organisation requirements take precedence over supplemental guidance. The calculator below demonstrates the AI assessment step; it does not save or approve a Contract.
+
 ## Standalone demonstration
 
-Upload a CSV, review its profile and metadata, copy or download the assessment prompt, then use ChatGPT, Claude, Copilot or another organisation-approved assistant. Paste the returned JSON below to validate and display provisional dataset and column results. Prompt generation supports up to 80 columns per assessment. The JSON transports AI recommendations for review; it is not an approved classification. The public calculator makes no AI provider API calls.
+Upload a CSV, review its profile and metadata, copy the assessment prompt, then use ChatGPT, Claude, Copilot or another organisation-approved assistant. Paste the returned JSON below to validate and display provisional dataset and column results. Prompt generation supports up to 80 columns per assessment. The JSON transports AI recommendations for review; it is not an approved classification. The public calculator makes no AI provider API calls.
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
   <details class="sensitivity-calculator__examples">
@@ -54,7 +60,6 @@ Upload a CSV, review its profile and metadata, copy or download the assessment p
       <aside class="sensitivity-calculator__ai" data-ai-prompt>
         <div><strong>Assess with your AI assistant</strong><p>Copy the FabricOps assessment skill with this dataset's metadata and findings. Paste the prompt pack into ChatGPT, Claude, Copilot or another organisation-approved assistant.</p></div>
         <button type="button" class="md-button md-button--primary" data-copy-ai-prompt disabled>Copy AI assessment prompt</button>
-        <button type="button" class="md-button" data-download-ai-prompt disabled>Download assessment prompt</button>
         <small data-ai-copy-status role="status" aria-live="polite">The prompt includes column names and statistics; raw rows and values stay in your browser.</small>
       </aside>
       <section aria-labelledby="sensitivity-import-title">

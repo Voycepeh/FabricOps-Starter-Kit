@@ -141,7 +141,6 @@
     let demoPolicy;
     const copyButton = root.querySelector("[data-copy-ai-prompt]");
     const copyStatus = root.querySelector("[data-ai-copy-status]");
-    const downloadPrompt = root.querySelector("[data-download-ai-prompt]");
     const responseInput = root.querySelector("[data-ai-response]");
     const importButton = root.querySelector("[data-import-ai-response]");
     const importStatus = root.querySelector("[data-ai-import-status]");
@@ -167,26 +166,10 @@
       return assessmentRequest.prompt;
     }
 
-    downloadPrompt.addEventListener("click", async () => {
-      if (!lastResult || loading) return;
-      downloadPrompt.disabled = true;
-      try {
-        const prompt = await buildPrompt();
-        const url = URL.createObjectURL(new Blob([prompt], {type: "text/plain;charset=utf-8"}));
-        const link = element("a");
-        link.href = url;
-        link.download = "sensitivity-assessment.txt";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        copyStatus.textContent = "Prompt downloaded. Use an organisation-approved assistant, then paste its JSON below.";
-      } catch (error) { copyStatus.textContent = error.message; }
-      finally { downloadPrompt.disabled = loading || !lastResult; }
-    });
-
     importButton.addEventListener("click", async () => {
       if (loading || !lastResult) return;
       if (!assessmentRequest) {
-        importStatus.textContent = "Copy or download a fresh prompt for this dataset first.";
+        importStatus.textContent = "Copy a fresh prompt for this dataset first.";
         responseInput.focus();
         return;
       }
@@ -285,7 +268,6 @@
       const result = dataset ? saved : await send({ action: "prepare_prompt", profile });
       lastResult = result;
       copyButton.disabled = false;
-      downloadPrompt.disabled = false;
       importButton.disabled = false;
       renderResults(result, summary, results);
       status.textContent = dataset ? `Example assessment ready for ${profileName.textContent}.` : "Profile ready. Copy the prompt pack for AI assessment.";
@@ -303,7 +285,6 @@
       loading = true;
       assessmentRequest = null;
       importedResponse = null;
-      downloadPrompt.disabled = true;
       importButton.disabled = true;
       downloadResponse.disabled = true;
       responseInput.value = "";

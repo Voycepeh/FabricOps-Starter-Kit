@@ -553,7 +553,7 @@ def test_generated_svg_preserves_layout_and_has_explicit_cardinality_for_all_rel
     expected_rows = [
         ["DATA_CONTRACT", "DATA_CONTRACT_ACTIVATION", "DATA_AGREEMENT", "DATA_STEWARD", "PIPELINE_ACTIVATION"],
         [None, "DATA_CATALOGUE", "PIPELINE_RUN", "GUARDRAIL_RESULTS", "PIPELINE_REGISTRY"],
-        ["DATA_PROFILED", "DATA_PROFILED_FREQUENCY", "DATA_ACCESS"],
+        ["DATA_PROFILED", "DATA_PROFILED_FREQUENCY", "DATA_LINEAGE", "DATA_SAMPLE", "DATA_ACCESS"],
     ]
     for names in expected_rows:
         for column, name in enumerate(names):
