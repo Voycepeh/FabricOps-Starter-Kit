@@ -134,9 +134,6 @@ def test_external_prompt_contains_canonical_skill_schema_examples_and_no_samples
     supplied = json.loads(prompt.rsplit("\n", 1)[1])
     assert service.load_sensitivity_assessment_skill()["instructions"] in prompt
     assert request["response_schema"] == supplied["response_schema"]
-    assert "## Mandatory JSON output and self-check" in prompt
-    assert "first non-whitespace character must be" in prompt
-    assert "Never place a backslash" in prompt
     assert sum(len(group["examples"]) for group in supplied["teaching_examples"]) == 58
     assert supplied["columns"][0]["column_name"] == "student_ref"
     assert "sample_rows" not in supplied and "sample_values" not in prompt
@@ -181,21 +178,25 @@ def test_metadata_retirement_removes_registration_without_any_physical_mutation(
     assert "METADATA_SENSITIVITY_FEEDBACK" not in metadata_table_schema_registry()
 
 
-def test_calculator_uses_canonical_exchange_and_rejects_governed_response():
-    """The browser worker shares the validator; an unrelated Contract ID cannot enter the demonstration."""
+def test_calculator_generates_a_readable_external_assessment_and_json_file_prompt():
+    """The standalone calculator is a prompt generator; the AI returns the table and JSON artifact."""
     def message(**request):
         return json.loads(handle_message(json.dumps(request)))
     data = message(action="dataset", text="student_ref,faculty\nref-one,Science\nref-two,Arts\n")
     request = message(action="prepare_assessment", profile=data["profile"], dataset="Synthetic CSV")
-    answer = response(request)
-    result = message(action="import_assessment", assessment_request=request, profile=data["profile"], response=json.dumps(answer))
-    assert result["governance_approval"] is False
-    assert "student_ref" in result["profile_presentation"]["column_names"]
-    assert "ref-one" not in request["prompt"]
-    assert "does not create or approve" in result["sensitivity_presentation_html"]
-    answer["assessment_id"] = prepared()["assessment_id"]
-    with pytest.raises(ValueError):
-        message(action="import_assessment", assessment_request=request, profile=data["profile"], response=json.dumps(answer))
+    prompt = request["prompt"]
+    context = json.loads(prompt.rsplit("\\n", 1)[1])
+    assert context["response_schema"] == request["response_schema"]
+    assert "readable Markdown table" in prompt
+    assert "dataset classification summary" in prompt
+    assert "downloadable file named sensitivity-assessment-response.json" in prompt
+    assert "Do not ask the user to paste the JSON back into this calculator" in prompt
+    assert "Return JSON only matching response_schema" not in prompt
+    assert "ref-one" not in prompt
+    result = message(action="prepare_prompt", profile=data["profile"])
+    assert result["assessment_mode"] == "unassessed_upload"
+    with pytest.raises(ValueError, match="Unsupported calculator action"):
+        message(action="import_assessment", assessment_request=request, profile=data["profile"], response=json.dumps(response(request)))
 
 
 def test_external_summary_matches_imported_personal_and_sensitive_indicators():
