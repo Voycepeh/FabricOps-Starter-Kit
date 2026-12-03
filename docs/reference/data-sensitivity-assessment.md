@@ -10,6 +10,10 @@ Classify data by **meaning and disclosure risk**, not just column names.
 
 Governance can configure additional classification levels.
 
+## Policy basis
+
+FabricOps defaults use **National University of Singapore (NUS) Data Management Policy v4.0** as their design and policy reference basis. NUS classification principles inform the independently authored synthetic teaching examples, including student-data scenarios.
+
 ## How the review works
 
 ![FabricOps Sensitivity Assessment Review Loop](../assets/FabricOps%20Sensitivity%20Assessment%20Loop.png)
@@ -66,7 +70,7 @@ Explore a precomputed scenario or upload a CSV. The calculator prepares an asses
         <button type="button" class="md-button" data-download-ai-response disabled>Download resulting JSON</button>
         <p role="status" aria-live="polite" data-ai-import-status></p>
       </section>
-      <p class="sensitivity-calculator__approval">This is a standalone demonstration. It does not create or approve a Data Contract. For a governed dataset, generate a fresh prompt in the <a href="../../guided-demo/03-author-and-freeze-data-contract/">Data Contract widget</a>; this CSV assessment cannot be imported into an unrelated Contract assessment.</p>
+      <p class="sensitivity-calculator__approval">This calculator is for exploration only; it does not create or approve a Data Contract. Assess governed datasets in **01 Governance → Data Contract**.</p>
     </section>
   </form>
   </section>
