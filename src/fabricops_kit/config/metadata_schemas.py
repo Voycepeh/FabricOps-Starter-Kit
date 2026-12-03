@@ -326,6 +326,8 @@ AUDIT_SCHEMA_FIELDS = [
     ("_metadata_lakehouse_name", "string", False),
     ("_activity_id", "string", False),
 ]
+STANDARD_AUDIT_COLUMNS = frozenset(name for name, *_ in AUDIT_SCHEMA_FIELDS)
+
 
 
 
