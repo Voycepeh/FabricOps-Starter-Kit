@@ -10,15 +10,6 @@
     return node;
   }
 
-  function downloadJSON(filename, data) {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }));
-    const link = element("a");
-    link.href = url;
-    link.download = filename;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   function renderDatasetLessons(container, datasets, selectDataset) {
     container.replaceChildren();
     container.tabIndex = 0;
@@ -128,32 +119,15 @@
     let worker;
     let loading = false;
     let profile;
-    let defaultPolicy;
     let definitions = {};
     let sensitiveLinkage = null;
     let lastResult = null;
     let currentDescription = "";
-    let skillInstructions;
     let assessmentRequest;
-    let importedResponse;
     let workerQueue = Promise.resolve();
     let demoAssessments = {};
-    let demoPolicy;
     const copyButton = root.querySelector("[data-copy-ai-prompt]");
     const copyStatus = root.querySelector("[data-ai-copy-status]");
-    const responseInput = root.querySelector("[data-ai-response]");
-    const importButton = root.querySelector("[data-import-ai-response]");
-    const importStatus = root.querySelector("[data-ai-import-status]");
-    const downloadResponse = root.querySelector("[data-download-ai-response]");
-
-    async function loadSkill() {
-      if (skillInstructions) return skillInstructions;
-      const response = await fetch(new URL("../assets/sensitivity-assessment-skill.txt", workerURL));
-      if (!response.ok) throw new Error("Assessment instructions are unavailable.");
-      skillInstructions = await response.text();
-      return skillInstructions;
-    }
-
     async function buildPrompt() {
       if (!assessmentRequest) {
         const selectedProfile = profile;
@@ -166,43 +140,11 @@
       return assessmentRequest.prompt;
     }
 
-    importButton.addEventListener("click", async () => {
-      if (loading || !lastResult) return;
-      if (!assessmentRequest) {
-        importStatus.textContent = "Copy a fresh prompt for this dataset first.";
-        responseInput.focus();
-        return;
-      }
-      importButton.disabled = true;
-      importedResponse = null;
-      downloadResponse.disabled = true;
-      const selectedProfile = profile;
-      try {
-        const result = await send({action: "import_assessment", assessment_request: assessmentRequest,
-          profile, response: responseInput.value});
-        if (profile !== selectedProfile) return;
-        importedResponse = result.response;
-        lastResult = result;
-        renderResults(result, summary, results);
-        downloadResponse.disabled = false;
-        importStatus.textContent = "JSON validated. Results are provisional; no Data Contract was created or approved.";
-      } catch (error) {
-        if (profile === selectedProfile) {
-          importStatus.textContent = error.message;
-          responseInput.focus();
-        }
-      } finally { importButton.disabled = loading || !lastResult; }
-    });
-    downloadResponse.addEventListener("click", () => {
-      if (importedResponse) downloadJSON("sensitivity-assessment-response.json", importedResponse);
-    });
-
     copyButton.addEventListener("click", async () => {
       if (!lastResult) return;
       copyButton.disabled = true;
       try {
         const selectedProfile = profile;
-        await loadSkill();
         if (profile !== selectedProfile || !lastResult || loading) return;
         const prompt = await buildPrompt();
         if (profile !== selectedProfile || loading) return;
@@ -268,7 +210,6 @@
       const result = dataset ? saved : await send({ action: "prepare_prompt", profile });
       lastResult = result;
       copyButton.disabled = false;
-      importButton.disabled = false;
       renderResults(result, summary, results);
       status.textContent = dataset ? `Example assessment ready for ${profileName.textContent}.` : "Profile ready. Copy the prompt pack for AI assessment.";
       status.classList.add("sensitivity-calculator__sr-only");
@@ -284,11 +225,6 @@
       if (loading) return;
       loading = true;
       assessmentRequest = null;
-      importedResponse = null;
-      importButton.disabled = true;
-      downloadResponse.disabled = true;
-      responseInput.value = "";
-      importStatus.textContent = "";
       lastResult = null;
       copyButton.disabled = true;
       inputs.hidden = true;
@@ -301,7 +237,6 @@
         lastResult = null;
         copyButton.disabled = true;
         copyStatus.textContent = "The prompt includes column names and statistics; raw rows and values stay in your browser.";
-        defaultPolicy = data.defaultPolicy || demoPolicy;
         definitions = dataset?.definitions ?? {};
         sensitiveLinkage = dataset?.sensitiveLinkage ?? null;
         inputs.hidden = false;
@@ -325,8 +260,6 @@
       if (!response.ok || !savedResponse.ok) throw new Error("Saved example assessments are unavailable.");
       const savedLibrary = await savedResponse.json();
       demoAssessments = savedLibrary.datasets;
-      demoPolicy = {classificationLevels: Object.keys(savedLibrary.classification_levels),
-        classificationMeanings: savedLibrary.classification_levels, exampleGroups: savedLibrary.teaching_examples};
       const sampleDatasets = await response.json();
       for (const dataset of sampleDatasets) {
         if (!demoAssessments[dataset.id]) throw new Error("A saved example assessment is missing.");
