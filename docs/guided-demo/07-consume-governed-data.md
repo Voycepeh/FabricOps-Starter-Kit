@@ -2,14 +2,60 @@
 
 ### Before you begin
 
-- Run on a [Fabric capacity that supports Data Agents](https://learn.microsoft.com/fabric/data-science/data-agent-concept).
-- Give the caller access to the governed Production Lakehouse or Warehouse and permission to create and configure items in the target workspace.
-- Configure both physical source identifiers through `00_env_config`; the flow does not infer a default Lakehouse.
 - Activate one frozen Production Data Contract linked to an exact Data Agreement version.
-- Use the current [Fabric Data Agent REST APIs](https://learn.microsoft.com/rest/api/fabric/data-agent/items) for item creation and the documented staging datasource and instruction resources. These APIs may remain Preview; review Microsoft's current limitations before production adoption.
+- Identify the consumer user or group and the specific Production tables or folders they need.
+- Have a Workspace Admin or Member available to configure OneLake Security and run the access inventory.
+- Ensure the scanner runner can read the shared Catalogue and has the scoped write permission needed to publish to \`METADATA_DATA_ACCESS\`.
 
-FabricOps acquires the Fabric API token from `notebookutils`; do not paste or persist bearer tokens. Permission failures retain the underlying Fabric HTTP status and response details.
+FabricOps acquires the Fabric API token from \`notebookutils\`; do not paste or persist bearer tokens.
 
+<div class="fabricops-section-banner" markdown="1">
+<img src="/FabricOps-Starter-Kit/assets/mascots/robot-pointing.png" alt="" loading="lazy">
+<div class="fabricops-section-content" markdown="1">
+
+## Grant consumer access with OneLake Security
+
+Configure the data access the consumer needs, then verify it using a separate consumer identity.
+
+</div>
+</div>
+
+### Configure a OneLake Security role
+
+1. Open the Production Lakehouse in Fabric and select **Manage OneLake security**.
+2. Create a **Grant** role with **Read** permission. Choose **Selected data** and select only the tables or folders the consumer needs. Configure row-level or column-level restrictions on a table when required.
+3. Add the consumer's Microsoft Entra user or security group as a member, then create the role.
+4. Review the Lakehouse's \`DefaultReader\` role. Its automatic membership can grant broader read access than a custom role; adjust or remove it when that broader access is not intended.
+5. Give the consumer the necessary base item access. For a narrowly scoped consumer, use the Viewer workspace role or share only the Lakehouse item with Read permission. Add the compute-specific permissions required for the chosen access path, such as **Read all with Apache Spark** for Spark/OneLake API access or the appropriate SQL analytics endpoint access for T-SQL.
+
+!!! warning "Workspace roles can bypass the intended data restriction"
+
+    Workspace Admins, Members, and Contributors already have broad data access through their workspace permissions. OneLake Security does not narrow that access. Use a Viewer or item-level Read consumer when you need OneLake Security to scope which data they can read. OneLake Security roles are grants, not deny rules.
+
+Test the intended table or folder access by signing in as the consumer and using the actual interface they will use. Do not use the Workspace Admin account as the access test.
+
+See Microsoft's [OneLake security role guide](https://learn.microsoft.com/en-us/fabric/onelake/security/create-manage-roles) and [OneLake data security overview](https://learn.microsoft.com/en-us/fabric/onelake/get-started-security).
+
+<div class="fabricops-section-banner" markdown="1">
+<img src="/FabricOps-Starter-Kit/assets/mascots/robot-pointing.png" alt="" loading="lazy">
+<div class="fabricops-section-content" markdown="1">
+
+## Inspect who has access with FabricOps
+
+Run the standard Access Scan helper as a Workspace Admin to inventory observable assignments and publish them for Governance review.
+
+</div>
+</div>
+
+### Run the Access Scan helper
+
+1. Import [\`03_access_scan.ipynb\`](https://raw.githubusercontent.com/Voycepeh/FabricOps-Starter-Kit/main/templates/notebooks/03_access_scan.ipynb) into the Engineering workspace and attach its configured Fabric Environment.
+2. Confirm that \`00_env_config\` includes the current workspace and the shared Metadata Lakehouse. The notebook scans all configured Lakehouse targets by default; set \`SCAN_TARGETS\` to narrow the scan.
+3. Set \`PORTAL_BASE_URL\` to the exact HTTPS WABI origin observed in the browser Network panel for the \`metadata/access/artifacts\` request. Do not copy a bearer token. Optional \`GROUP_MEMBERSHIPS\` values are caller-supplied and unverified.
+4. Run all cells. Repeat in each Engineering workspace that needs an inventory.
+5. Review source \`coverage\`, mapped \`access\`, and \`unmatched\` observations. Each run appends a new snapshot to \`METADATA_DATA_ACCESS\`; it does not change permissions.
+
+The scanner is Preview and does not establish effective access. A failed source or missing row is not evidence of no access. See the [OneLake access inventory reference](../solutions/effective-data-access.md) for prerequisites, limitations, and interpretation.
 
 <div class="fabricops-section-banner" markdown="1">
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-pointing.png" alt="" loading="lazy">
@@ -23,7 +69,7 @@ Review the approved Production table and its governance context before creating 
 </div>
 
 
-The consumer should be able to select approved Production table(s) and see the useful context FabricOps already captured: purpose, grain/key evidence, column meaning, business rules, Data Quality expectations, sensitivity/classification decisions, lineage, freshness, access information, and known limitations.
+The consumer should be able to select approved Production table(s) and see the useful context FabricOps already captured: purpose, grain/key evidence, column meaning, business rules, Data Quality expectations, sensitivity/classification decisions, lineage, freshness, observed access inventory from `METADATA_DATA_ACCESS`, and known limitations. Access inventory rows are observations, not proof of effective access.
 
 
 
@@ -34,6 +80,13 @@ This is derived from authoritative FabricOps metadata rather than maintained aga
 <div class="fabricops-section-content" markdown="1">
 
 ## Create a single-table Data Agent
+
+Before creating a Data Agent:
+
+- Use a Fabric capacity that supports Data Agents.
+- Give the caller access to the governed Production Lakehouse or Warehouse and permission to create and configure items in the target workspace.
+- Configure the physical source identifiers through `00_env_config`; the flow does not infer a default Lakehouse.
+- Review the current [Fabric Data Agent REST APIs](https://learn.microsoft.com/rest/api/fabric/data-agent/items) and their limitations.
 
 FabricOps V1 exposes a thin programmatic handoff:
 

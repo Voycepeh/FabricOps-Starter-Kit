@@ -50,13 +50,13 @@ nav:
       - Read & Write Modes: reference/read-and-load-strategies.md
       - Data Sensitivity and Classification: reference/data-sensitivity-assessment.md
       - Sensitive Data Treatments: reference/sensitive-data-treatments.md
+      - OneLake Access Inventory: solutions/effective-data-access.md
       - PySpark Transformation: reference/pyspark-transformation.md
       - Glossary: glossary.md      
   - Maintainer:
       - Function Call Graph & Architecture Explorer: function-call-graph.md
       - Work in Progress:
           - Production Table to Data Agent: solutions/production-table-to-data-agent.md
-          - Inspect OneLake Access: solutions/effective-data-access.md
       - Initial Specs: maintainer/product-definition.md
       - Release Guide: maintainer/index.md
       - Public API & Architecture: maintainer/public-api-architecture.md

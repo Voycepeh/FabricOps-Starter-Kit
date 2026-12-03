@@ -7,6 +7,13 @@ Download these notebooks and import them into Microsoft Fabric.
 | `00_env_config.ipynb` | Configure workspaces and Fabric stores. |
 | `01_governance.ipynb` | Manage Governance metadata and Data Contracts. |
 | `02_pipeline.ipynb` | Reusable governed Read → PySpark Transform → Write scaffold. |
+| `03_access_scan.ipynb` | Workspace Admin helper to inventory configured Lakehouse assignments and publish mapped observations to central `METADATA_DATA_ACCESS`. |
+
+## Access inventory helper
+
+Run `03_access_scan.ipynb` from each Engineering workspace after configuring `00_env_config` and attaching the Fabric Environment. It scans all configured Lakehouse targets by default (or the selected aliases), reads the shared Catalogue, and appends mapped observations to the central `METADATA_DATA_ACCESS` table. The runner needs the relevant Fabric API permissions and scoped read/write access to the shared Metadata Lakehouse.
+
+This is a Preview inventory, not an effective-access verifier. Review its source coverage and unmatched observations. See [Guided Demo Step 7](https://voycepeh.github.io/FabricOps-Starter-Kit/guided-demo/07-consume-governed-data/) for the consumer access and review workflow.
 
 Completed learning demos are kept separately under `templates/DemoData/`:
 
