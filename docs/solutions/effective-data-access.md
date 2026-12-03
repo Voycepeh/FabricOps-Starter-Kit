@@ -38,18 +38,33 @@ The scanner is an observation tool. It does not grant, revoke, or verify effecti
 
     With the active Catalogue and a configured target, only active registered TABLE assets for the scanned physical workspace and Lakehouse are mapped. Files paths and unregistered paths remain in `unmatched`. The shared Metadata Lakehouse must already contain the Catalogue and Access tables; the runner needs Catalogue read access and scoped write access to `METADATA_DATA_ACCESS`.
 
-    Every new row has `access_verification_status = "UNVERIFIED"`. The scanner records observations, not effective-access conclusions. A missing row or unavailable source is not evidence that access is absent. Each run appends a new snapshot; it does not replace prior history or change Fabric permissions.
+    Every new row has `access_verification_status = "UNVERIFIED"`. The scanner records observations, not effective-access conclusions. The original assignment, matched permission path, group mapping source, and complete OneLake role rules are retained in `permission_details_json`. A missing row or unavailable source is not evidence that access is absent. Each run appends a new snapshot; it does not replace prior history or change Fabric permissions.
 
 ## Example
 
-The recommended route is the helper notebook rather than a manually assembled function call:
+??? info "Run the standard helper notebook"
 
-1. Import [`03_access_scan.ipynb`](https://raw.githubusercontent.com/Voycepeh/FabricOps-Starter-Kit/main/templates/notebooks/03_access_scan.ipynb) into the Engineering workspace.
-2. Attach the configured Fabric Environment and confirm that `00_env_config` includes the current workspace and shared Metadata Lakehouse.
-3. Set the HTTPS WABI portal origin observed in the browser Network panel for the `metadata/access/artifacts` request. Do not copy a browser bearer token.
-4. Optionally provide direct group membership in `GROUP_MEMBERSHIPS`; leave it empty if group expansion is not available.
-5. Run all cells. By default, every configured Lakehouse target in the current workspace is scanned. Run the notebook in each Engineering workspace that needs an inventory.
-6. Review `coverage`, `access`, and `unmatched`. The persisted snapshot is available in `METADATA_DATA_ACCESS`.
+    The recommended route is the standard helper rather than a manually assembled scanner call:
+
+    1. Import [`03_access_scan.ipynb`](https://raw.githubusercontent.com/Voycepeh/FabricOps-Starter-Kit/main/templates/notebooks/03_access_scan.ipynb) into the Engineering workspace.
+    2. Attach the configured Fabric Environment and confirm that `00_env_config` includes the current workspace and shared Metadata Lakehouse.
+    3. Set the HTTPS WABI portal origin observed in the browser Network panel for the `metadata/access/artifacts` request. Do not copy a browser bearer token.
+    4. Optionally provide direct group membership in `GROUP_MEMBERSHIPS`; leave it empty if group expansion is not available.
+    5. Run all cells. By default, every configured Lakehouse target in the current workspace is scanned. Run the notebook in each Engineering workspace that needs an inventory.
+    6. Review `coverage`, `access`, and `unmatched`. The persisted snapshot is available in `METADATA_DATA_ACCESS`.
+
+    The helper calls the public scanner with the configured target and Catalogue:
+
+    ```python
+    saved = scan_onelake_role_members(
+        workspace_id=target_store.workspace_id,
+        item_id=target_store.item_id,
+        portal_base_url=PORTAL_BASE_URL,
+        catalogue_df=catalogue_df,
+        target=target_name,
+        persist=True,
+    )
+    ```
 
 !!! warning "Preview workaround"
 
