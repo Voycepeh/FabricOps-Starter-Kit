@@ -12,7 +12,7 @@ Governance can add more classification levels.
 
 ## Policy basis
 
-FabricOps defaults use **National University of Singapore (NUS) Data Management Policy v4.0** as their design and policy reference basis. NUS classification principles inform the independently authored synthetic teaching examples, including student-data scenarios. For NUS deployments, apply relevant NUS policy requirements. Other organisations' configured policies, regulatory obligations and approval authority take precedence. FabricOps is independently developed and is not NUS-certified or officially endorsed. No restricted policy PDF or extensive policy extracts are distributed.
+FabricOps defaults use **National University of Singapore (NUS) Data Management Policy v4.0** as their design and policy reference basis. NUS classification principles inform the independently authored synthetic teaching examples, including student-data scenarios.
 
 ## The review loop in FabricOps
 
