@@ -12,7 +12,7 @@ pytestmark = pytest.mark.spark
 setup = importlib.import_module('fabricops_kit.config.setup_metadata_tables')
 
 
-@pytest.mark.parametrize('table', ['METADATA_DATA_AGREEMENT', 'METADATA_SENSITIVITY_FEEDBACK'])
+@pytest.mark.parametrize('table', ['METADATA_DATA_AGREEMENT'])
 @pytest.mark.parametrize('conflict', [False, True])
 def test_domain_cleanup_preserves_rows_history_hashes_and_repeatability(spark_session, monkeypatch, tmp_path, table, conflict):
     """One atomic Delta migration archives values and preserves the recovery version."""
@@ -28,7 +28,7 @@ def test_domain_cleanup_preserves_rows_history_hashes_and_repeatability(spark_se
         kind = field.dataType.typeName()
         values[field.name] = (datetime(2026, 1, 1) if kind == 'timestamp' else date(2026, 1, 1) if kind == 'date'
             else 1 if kind in {'long', 'bigint'} else 'retained') if not field.nullable else None
-    archive_field = 'custom_fields_json' if table == 'METADATA_DATA_AGREEMENT' else 'review_json'
+    archive_field = 'custom_fields_json'
     values.update(domain='Finance')
     original_json = '{ "_retired_domain": "conflicting" }' if conflict else '{ "note": "Keep exact history" }'
     values[archive_field] = original_json

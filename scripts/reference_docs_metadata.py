@@ -179,12 +179,6 @@ METADATA_TABLE_MODELS = {
                           {"related_table": "METADATA_DATA_CONTRACT", "fields": ["operations"], "cardinality": "N:M", "statement": "Exact Contract definitions used by actual operations."},
                           {"related_table": "METADATA_DATA_CATALOGUE", "fields": ["operations[].asset_workspace_id", "operations[].table_id", "operations[].asset_type"], "cardinality": "N:M", "statement": "Project Run operations to the Catalogue using operations[].asset_workspace_id, common Table ID and asset type. One Run can contain many assets."}],
     },
-    "METADATA_SENSITIVITY_FEEDBACK": {
-        "purpose": "Retains explicit authorised sensitivity reviews without raw sample rows or automatic Contract changes.",
-        "grain": "One saved Data Contract sensitivity review.",
-        "primary_key": list(METADATA_PRIMARY_KEYS["METADATA_SENSITIVITY_FEEDBACK"]),
-        "foreign_keys": [{"local_field": "steward_id", "referenced_table": "METADATA_DATA_STEWARD", "referenced_field": "steward_id", "cardinality": "N:1", "statement": "The review is saved by an authorised representative of the accountable steward."}], "relationships": [],
-    },
     "METADATA_DATA_STEWARD": {
         "purpose": "Identifies the people responsible for governing data.",
         "grain": "One registered Data Steward.",
@@ -214,7 +208,7 @@ METADATA_TABLE_MODELS = {
     "METADATA_DATA_CONTRACT": {
         "purpose": "Defines versioned Schema, Enrichment and executable Guardrails for a registered table or file dataset.",
         "grain": "One Draft or Frozen version of a Data Contract for a table or file-backed dataset.",
-        "implementation_notes": "asset_workspace_id, table_id and asset_type reference exactly one Catalogue asset using the same field names on both tables. New drafts require an active Catalogue asset with an observed schema. Each Contract version captures its schema; later Catalogue observations do not rewrite it. Contract Activation records where the frozen version applies. Engineering owns processing and profiling through the pipeline. Files use their stable selector identity in table_id with asset_type FILE. Payloads use format_version 2 and freeze the exact selector, format and reader options. Exact Agreement linkage belongs to the physical Contract Activation in Governance metadata.",
+        "implementation_notes": "Optional versioned sensitivity_assessment history in contract_payload_json retains sample-free AI recommendations, skill/policy/Profile/Run provenance, reviewer identity and override rationales. Final classifications remain in Enrichment. Apply stages only; Save draft persists and Lead approval freezes. METADATA_SENSITIVITY_FEEDBACK is retired; existing physical data remains untouched and is not mapped to guessed Contract versions. asset_workspace_id, table_id and asset_type reference exactly one Catalogue asset using the same field names on both tables. New drafts require an active Catalogue asset with an observed schema. Each Contract version captures its schema; later Catalogue observations do not rewrite it. Contract Activation records where the frozen version applies. Engineering owns processing and profiling through the pipeline. Files use their stable selector identity in table_id with asset_type FILE. Payloads use format_version 2 and freeze the exact selector, format and reader options. Exact Agreement linkage belongs to the physical Contract Activation in Governance metadata.",
         "primary_key": list(METADATA_PRIMARY_KEYS["METADATA_DATA_CONTRACT"]),
         "foreign_keys": [],
         "relationships": [{
@@ -299,7 +293,6 @@ METADATA_TABLE_MODELS = {
 # delegate the physical Delta write to internal helpers. Keep this separate from
 # per-column provenance; do not list read-only access resolution as a writer.
 METADATA_EXPLORER_WRITE_ENTRYPOINTS = {
-    "METADATA_SENSITIVITY_FEEDBACK": ["widget_data_contract"],
     "METADATA_DATA_OWNERSHIP": ["widget_data_contract", "widget_data_agreement"],
     "METADATA_DATA_STEWARD": ["widget_data_steward"],
     "METADATA_DATA_AGREEMENT": ["widget_data_agreement"],
@@ -318,7 +311,6 @@ METADATA_EXPLORER_WRITE_ENTRYPOINTS = {
 }
 
 METADATA_REFERENCE_ORDER = [
-    "METADATA_SENSITIVITY_FEEDBACK",
     "METADATA_DATA_OWNERSHIP",
     "METADATA_PIPELINE_ACTIVATION",
     "METADATA_PIPELINE_REGISTRY",
@@ -349,10 +341,6 @@ _UNTRACED_SCHEMA_OWNER = {
 METADATA_COLUMN_OWNERS = {
     "METADATA_DATA_OWNERSHIP": {
         "__default__": ["fabricops_kit.data_contract.shared.publish_stewardship_change", "fabricops_kit.data_contract.shared.commit_stewardship_record"],
-        "__audit__": ["fabricops_kit.config.audit.build_runtime_audit_fields"],
-    },
-    "METADATA_SENSITIVITY_FEEDBACK": {
-        "__default__": ["fabricops_kit.data_contract.shared.save_sensitivity_review"],
         "__audit__": ["fabricops_kit.config.audit.build_runtime_audit_fields"],
     },
     "METADATA_DATA_STEWARD": {

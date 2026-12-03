@@ -1711,9 +1711,8 @@ def stewardship_editor(widgets, *, context, spark, mode="contract", stewards=Non
 
 
 def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
-    """Compose a Data Contract-only review table with explicit save and stage actions."""
+    """Compose the shared provider-independent review and stage without persistence."""
     from fabricops_kit.data_contract import shared as contracts
-    import uuid
     rows, editors, dataset_fields = [], {}, []
     grid_columns = "minmax(100px,1fr) minmax(140px,1fr) minmax(240px,3fr) minmax(220px,2fr)"
     status = status_message(widgets)
@@ -1747,38 +1746,18 @@ def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
         row = widgets.GridBox(cells, layout=widgets.Layout(width="100%", min_width="720px", grid_template_columns=grid_columns, grid_gap="8px"))
         row.add_class("fabricops-assessment-review-row")
         rows.append(row)
-    save = widgets.Button(description="Save review", button_style="primary", disabled=not allowed)
-    apply = widgets.Button(description="Apply to draft", disabled=True)
-    saved = {"review_id": str(uuid.uuid4()), "decisions": None}
-    def invalidate(_):
-        saved["decisions"] = None
-        saved["review_id"] = str(uuid.uuid4())
+    apply = widgets.Button(description="Apply to draft", button_style="primary", disabled=not allowed)
+    def stage_review(_):
         apply.disabled = True
-    for controls in editors.values():
-        for control in controls.values():
-            control.observe(invalidate, names="value")
-    def save_review(_):
-        save.disabled = True
         try:
             decisions = {name: {key: control.value for key, control in controls.items()} for name, controls in editors.items()}
-            contracts.save_sensitivity_review(assessment, decisions, context=context, spark_session=spark, review_id=saved["review_id"])
-            saved["decisions"] = decisions
-            apply.disabled = False
-            status.value = '<p role="status">Review saved. Apply classifications to the draft.</p>'
+            provenance = contracts.review_sensitivity_assessment(assessment, decisions, context=context, spark_session=spark)
+            stage(decisions, provenance)
+            status.value = '<p role="status">Applied to draft only. Use Save draft to persist, then Freeze for Lead approval.</p>'
         except Exception as exc:
             status.value = '<p role="alert">' + _html_escape(str(exc)) + '</p>'
         finally:
-            save.disabled = not allowed
-    def stage_review(_):
-        try:
-            contracts.require_dataset_steward(assessment["asset"], context=context, spark_session=spark)
-            if saved["decisions"] is None:
-                raise ValueError("Save the reviewed decisions before staging.")
-            stage(saved["decisions"])
-            status.value = '<p role="status">Classifications applied to the draft. Save and freeze the Contract to approve.</p>'
-        except Exception as exc:
-            status.value = '<p role="alert">' + _html_escape(str(exc)) + '</p>'
-    save.on_click(save_review)
+            apply.disabled = not allowed
     apply.on_click(stage_review)
     header = widgets.GridBox([widgets.HTML('<b>' + title + '</b>') for title in
         ("Column", "Classification", "Reason", "Override rationale")],
@@ -1793,6 +1772,6 @@ def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
 .fabricops-assessment-review-row textarea {height:72px!important;min-height:72px!important}
 </style>""")
     table = widgets.VBox([header, *rows], tabbable=True, layout=widgets.Layout(width="100%", overflow="auto"))
-    message = widgets.HTML('<p>Accountable team: ' + _html_escape(assessment.get("stewardship", {}).get("team_name") or assessment.get("stewardship", {}).get("steward_id") or "Unassigned") + '. Keep the assessed classification or override it with a reason. Save review, then apply to the draft. Members prepare the work; final Contract approval requires the Data Steward (Lead).</p>')
-    return {"container": widgets.VBox([style, message, *dataset_fields, table, action_row(widgets, [save, apply]), status]),
-        "editors": editors, "save": save, "stage": apply, "status": status}
+    message = widgets.HTML('<p>Accountable team: ' + _html_escape(assessment.get("stewardship", {}).get("team_name") or assessment.get("stewardship", {}).get("steward_id") or "Unassigned") + '. Keep the assessed classification or override it with a reason. Apply to draft, then Save draft to persist. Members prepare the work; final Contract approval requires the Data Steward (Lead).</p>')
+    return {"container": widgets.VBox([style, message, *dataset_fields, table, action_row(widgets, [apply]), status]),
+        "editors": editors, "stage": apply, "status": status}

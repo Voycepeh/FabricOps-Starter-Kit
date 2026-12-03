@@ -78,6 +78,8 @@ def assess_data_sensitivity(
     dict
         Structured column and dataset recommendations, explanations, review
         flags, approved classifications, minimum handling, scope and limitations.
+        ``schema_version`` is 1; ``assessment_id`` binds the validated AI response
+        to this request. Recommendations remain provisional until Contract approval.
         ``assessment_mode`` is ``ai_only``. ``assessment_status`` is ``completed``
         when AI finishes or ``incomplete`` otherwise; ``ai_status`` identifies
         failures and ``limitations`` records missing context.
@@ -95,8 +97,10 @@ def assess_data_sensitivity(
     100 columns and 120 characters per text cell; the returned assessment remains
     complete. Display failures never rerun assessment or prevent its return.
     Use the Data Contract's Classification fields to accept or override results.
-    Only overrides need a rationale. Save review, apply to the draft, then save
-    and freeze to approve. This function does not write Metadata or Contracts.
+    Only overrides need a rationale. Apply to draft, then Save draft and Freeze
+    with the owning Data Steward (Lead) to approve. Embedded and manual external
+    AI share a versioned response schema and review editor in Data Contract.
+    Assessment provenance is retained inside the Contract payload. This function does not write Metadata or Contracts.
 
     Raises
     ------

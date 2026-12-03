@@ -138,3 +138,36 @@ def test_single_content_body_keeps_actions_and_navigation_outside_scroll(monkeyp
     assert page.locator(".fabricops-contract-detail").evaluate("e => e.clientHeight >= 1000")
     state["_dispose_editor"]()
     controls["page"].close()
+
+
+def test_external_prompt_copy_supports_clipboard_and_keyboard_fallback(monkeypatch, contract_browser):
+    """The Fabric-safe HTML action copies the canonical prompt and retains fallback selection."""
+    from copy import deepcopy
+    from fabricops_kit.widgets import _FABRIC_NOTEBOOK_UX_JAVASCRIPT
+    from tests.unit.test_unified_sensitivity_assessment import prepared
+
+    widgets, show = contract_browser
+    pending = prepared()
+    pending.pop("policy_version", None)
+    runtime = widget_runtime.__wrapped__(monkeypatch)
+    monkeypatch.setattr(module.shared, "require_ipywidgets", lambda: widgets)
+    monkeypatch.setattr(module, "assess_sensitivity_profile", lambda *a, **k: deepcopy(pending))
+    state = runtime["open"]()
+    controls = state["_controls"]
+    controls["assessment_method"].value = "external_ai"
+    controls["run_assessment"].click()
+    for width in (1440, 1024, 420):
+        page = show(controls["page"], width, "external-assessment")
+        page.evaluate(_FABRIC_NOTEBOOK_UX_JAVASCRIPT)
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        page.locator("[data-fabricops-copy-assessment]").click()
+        page.locator("[data-fabricops-copy-status]").filter(has_text="Prompt copied").wait_for()
+        assert page.evaluate("navigator.clipboard.readText()") == pending["assessment_request"]["prompt"]
+        page.evaluate("() => { navigator.clipboard.writeText = async () => { throw new Error('blocked'); }; }")
+        page.locator("[data-fabricops-copy-assessment]").click()
+        page.locator("[data-fabricops-copy-status]").filter(has_text="Prompt selected").wait_for()
+        prompt = page.locator("textarea[readonly]")
+        assert prompt.evaluate("e => e.selectionEnd - e.selectionStart === e.value.length")
+        assert prompt.evaluate("e => document.activeElement === e")
+        assert not page.evaluate("document.documentElement.scrollWidth > innerWidth")
+    controls["page"].close()

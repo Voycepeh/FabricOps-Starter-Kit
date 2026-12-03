@@ -308,7 +308,7 @@ def _archive_retired_domain(values, table_name):
     values = dict(values)
     if "domain" not in values:
         return values
-    field = "custom_fields_json" if table_name == "METADATA_DATA_AGREEMENT" else "review_json"
+    field = "custom_fields_json"
     archive = parse_metadata_json(values.get(field) or "{}", field=field)
     if not isinstance(archive, dict):
         raise ValueError(f"{table_name}.{field} must be an object; existing data preserved.")
@@ -373,7 +373,7 @@ def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metada
 
     def convert(row):
         values = row.asDict(recursive=True)
-        if table_name in {"METADATA_DATA_AGREEMENT", "METADATA_SENSITIVITY_FEEDBACK"}:
+        if table_name == "METADATA_DATA_AGREEMENT":
             values = _archive_retired_domain(values, table_name)
         has_legacy_workspace = "workspace_id" in values
         if table_name in {"METADATA_DATA_CONTRACT", "METADATA_DATA_CONTRACT_ACTIVATION", "METADATA_GUARDRAIL_RESULTS"}:
@@ -468,7 +468,7 @@ def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metada
         for name in sorted(retired - set(renames) - agreement_columns - (_LEGACY_CATALOGUE_FIELDS if legacy_catalogue else set())):
             replacement_name = retirements[name]
             if name == "domain" and (table_name, replacement_name) in {
-                    ("METADATA_DATA_AGREEMENT", "custom_fields_json"), ("METADATA_SENSITIVITY_FEEDBACK", "review_json")}:
+                    ("METADATA_DATA_AGREEMENT", "custom_fields_json")}:
                 continue  # Every JSON archive was validated before staging.
             column = F.col('`' + name.replace('`', '``') + '`')
             safe = column.isNull()

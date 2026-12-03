@@ -97,6 +97,8 @@ assessment["ai_status"]
 dict
     Structured column and dataset recommendations, explanations, review
     flags, approved classifications, minimum handling, scope and limitations.
+    ``schema_version`` is 1; ``assessment_id`` binds the validated AI response
+    to this request. Recommendations remain provisional until Contract approval.
     ``assessment_mode`` is ``ai_only``. ``assessment_status`` is ``completed``
     when AI finishes or ``incomplete`` otherwise; ``ai_status`` identifies
     failures and ``limitations`` records missing context.
@@ -124,8 +126,10 @@ recommendations without another display-only read. Incomplete AI requests are la
 100 columns and 120 characters per text cell; the returned assessment remains
 complete. Display failures never rerun assessment or prevent its return.
 Use the Data Contract's Classification fields to accept or override results.
-Only overrides need a rationale. Save review, apply to the draft, then save
-and freeze to approve. This function does not write Metadata or Contracts.
+Only overrides need a rationale. Apply to draft, then Save draft and Freeze
+with the owning Data Steward (Lead) to approve. Embedded and manual external
+AI share a versioned response schema and review editor in Data Contract.
+Assessment provenance is retained inside the Contract payload. This function does not write Metadata or Contracts.
 
 </div>
 
@@ -152,7 +156,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/assess_data_sensitivity.py:11`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L146">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L150">View on GitHub</a>
 </div>
 
 

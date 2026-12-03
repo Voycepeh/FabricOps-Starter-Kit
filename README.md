@@ -36,3 +36,5 @@ FabricOps includes reusable Python functions, notebook templates, metadata schem
 **[Download FabricOps](https://voycepeh.github.io/FabricOps-Starter-Kit/releases/)** or browse the [notebook templates](https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks).
 
 For bugs, questions, or feature requests, use [GitHub Issues](https://github.com/Voycepeh/FabricOps-Starter-Kit/issues).
+
+Sensitivity assessment supports embedded Fabric AI and manual external AI through one Data Contract review. Apply to draft, Save draft and Freeze retain reviewed provenance in the Contract payload. See [Data Sensitivity and Classification](docs/reference/data-sensitivity-assessment.md) for the NUS Policy v4.0 design basis, organisation policy precedence and prompt/JSON workflow.

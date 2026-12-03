@@ -1,12 +1,20 @@
 ---
 name: sensitivity-assessment
-version: 2
+version: 3
 purpose: Assess standalone column meaning and combined disclosure risk for Data Steward review.
 ---
 
 # Sensitivity assessment
 
 Use the supplied organisational classification meanings and response schema. Recommendations are provisional; only the Data Steward approves the Data Contract. A dataset's classification is not automatically the classification of every constituent column.
+
+## Policy basis
+
+FabricOps defaults use National University of Singapore (NUS) Data Management Policy v4.0 as their design and policy reference basis. The examples independently illustrate classification principles, including synthetic NUS student-data scenarios; they are not restricted policy extracts. For NUS deployments apply relevant NUS requirements. Other organisations' configured policies, regulatory obligations and approval authority take precedence. FabricOps is independently developed and is not NUS-certified or officially endorsed.
+
+## Response contract
+
+Use the supplied version 1 JSON response schema. Echo schema_version and assessment_id exactly. Return exactly one result for each supplied column reference; never invent references. Use only configured labels or null and Boolean or null indicators. Null means unknown; Unclassified is a configured label. Include dataset_classification and dataset_rationale only when assess_dataset is true. A known dataset label must retain the highest included column protection. Never return sample values. The same response contract applies to embedded Fabric AI and manual external AI.
 
 ## Evidence and authority
 

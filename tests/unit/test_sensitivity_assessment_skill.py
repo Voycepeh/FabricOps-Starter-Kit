@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.helpers import assessment_response
 from fabricops_kit import GovernanceConfig
 from fabricops_kit.data_contract import shared
 
@@ -70,7 +71,7 @@ def test_ai_uses_grouped_skill_and_permitted_semantics_for_unfamiliar_categories
         answer = reply("Confidential", "Restricted", dataset="Confidential",
                        reason="The described compensation can be linked to a staff reference.")
         answer["columns"][0].update(business_category="employee compensation in another language", personal=True, sensitive=True)
-        return json.dumps(answer)
+        return assessment_response(prompt, answer)
     monkeypatch.setattr(shared, "invoke_fabric_ai", provider)
     result = shared.assess_sensitivity_profile(evidence("c_014", "reference"),
         column_definitions={"c_014": {"description": "Individual employee compensation", "category": "unfamiliar meaning"}},
@@ -94,7 +95,7 @@ def test_requested_ai_reviews_approved_columns_but_cannot_change_the_approval(mo
     calls = []
     def provider(prompt, **_):
         calls.append(prompt)
-        return json.dumps(reply("Confidential", "Unclassified", dataset="Confidential"))
+        return assessment_response(prompt, reply("Confidential", "Unclassified", dataset="Confidential"))
     monkeypatch.setattr(shared, "invoke_fabric_ai", provider)
     result = shared.assess_sensitivity_profile(evidence("alpha", "beta"), context=context())
     assert len(json.loads(calls[0].rsplit("\n", 1)[1])["columns"]) == 2
@@ -131,7 +132,7 @@ def test_permission_boundary_hides_freeform_meanings_and_descriptions(monkeypatc
     calls = []
     def provider(prompt, **_):
         calls.append(prompt)
-        return json.dumps(reply(None))
+        return assessment_response(prompt, reply(None))
     monkeypatch.setattr(shared, "invoke_fabric_ai", provider)
     result = shared.assess_sensitivity_profile(evidence("private_schema_sentinel"),
         column_definitions={"private_schema_sentinel": {"description": "private_description_sentinel",
@@ -162,7 +163,7 @@ def test_sample_values_cannot_be_echoed_as_ai_reasoning(monkeypatch):
     """Validate explanations before mutating a result, including dataset reasoning."""
     monkeypatch.setattr(shared, "load_profile_sample", lambda **_: {"capture_status": "captured", "rows": [{"opaque": "private@example.test"}]})
     answer = reply("Confidential", reason="private@example.test identifies a person.")
-    monkeypatch.setattr(shared, "invoke_fabric_ai", lambda *_, **__: json.dumps(answer))
+    monkeypatch.setattr(shared, "invoke_fabric_ai", lambda prompt, **__: assessment_response(prompt, answer))
     result = shared.assess_sensitivity_profile(evidence("opaque"), ai_sample_values=True,
         context=context(ai_allow_value_samples=True))
     assert result["ai_status"] == "invalid_response" and result["classification"] is None
@@ -174,7 +175,7 @@ def test_ai_receives_a_reviewers_explicit_linkage_fact(monkeypatch):
     calls = []
     def provider(prompt, **_):
         calls.append(prompt)
-        return json.dumps(reply(None, None))
+        return assessment_response(prompt, reply(None, None))
     monkeypatch.setattr(shared, "invoke_fabric_ai", provider)
     shared.assess_sensitivity_profile(evidence("one", "two"), sensitive_linkage=False, context=context())
     assert json.loads(calls[0].rsplit("\n", 1)[1])["sensitive_linkage"] is False

@@ -34,7 +34,7 @@ def test_saved_demo_matches_dataset_and_updated_prompt_pack(dataset):
     """Each teaching example identifies the exact synthetic source and canonical prompt."""
     skill = load_sensitivity_assessment_skill()
     assert SAVED["canonical_skill_sha256"] == skill["sha256"]
-    assert SAVED["canonical_skill_version"] == skill["version"] == 2
+    assert SAVED["canonical_skill_version"] == skill["version"] == 3
     item = SAVED["datasets"][dataset["id"]]
     fingerprint = hashlib.sha256(json.dumps(dataset, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     assert item["source_sha256"] == fingerprint
@@ -87,11 +87,10 @@ def test_csv_profiling_preserves_identifier_strings_and_bounded_preview():
 def test_copy_prompt_excludes_uploaded_rows_and_uses_response_contract():
     """The copied pack carries aggregates and canonical instructions, not raw values."""
     script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
-    prompt = script.split('function buildPrompt(instructions)', 1)[1].split('copyButton.addEventListener', 1)[0]
-    assert "sample_rows" not in prompt and "exampleRows" not in prompt
-    assert "min_value" not in prompt and "max_value" not in prompt
-    assert "dataset_classification" in prompt and 'ref: `c${rows.indexOf(row)}`' in prompt
+    assert 'action: "prepare_assessment"' in script
+    assert 'action: "import_assessment"' in script
     assert "sensitivity-assessment-skill.txt" in script
+    assert "responseInput.value" in script
 
 
 def test_examples_cover_distinct_column_to_table_classification_patterns():

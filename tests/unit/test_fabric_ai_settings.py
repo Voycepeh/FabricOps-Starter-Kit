@@ -291,7 +291,8 @@ def test_standalone_assessment_keeps_real_shared_provider_read_only(monkeypatch,
     from fabricops_kit import assess_data_sensitivity
     import json
 
-    response = json.dumps({"columns": [{"ref": "c0", "classification": "Restricted", "personal": None,
+    monkeypatch.setattr(module.uuid, "uuid4", lambda: "assessment-fixture")
+    response = json.dumps({"schema_version": 1, "assessment_id": "assessment-fixture", "columns": [{"ref": "c0", "classification": "Restricted", "personal": None,
         "sensitive": None, "rationale": "Review the supplied business context."}],
         "dataset_classification": "Restricted", "dataset_rationale": "Confirm the intended business use."})
     _, spark, result = _runtime(monkeypatch, response=response,

@@ -221,3 +221,15 @@ def explicit_sensitivity_policy(*, include_signal_rules=False, **settings):
         "combinations": [item["illustration"] for item in cases if item["kind"] == "combination"],
         **settings,
     }
+
+
+def assessment_response(prompt, response):
+    """Simulate an AI provider echoing the supplied versioned assessment identity."""
+    import json
+    context = json.loads(prompt.rsplit("\n", 1)[1])
+    value = json.loads(response) if isinstance(response, str) else dict(response)
+    value.update(schema_version=1, assessment_id=context["assessment_id"])
+    if not context["assess_dataset"]:
+        value.pop("dataset_classification", None)
+        value.pop("dataset_rationale", None)
+    return json.dumps(value)

@@ -971,6 +971,11 @@ def widget_data_contract(
     the existing table or selected-column description with governed Metadata evidence. Governance can stage a reviewed column or table classification from
     this assessment, including a table result raised by combined evidence. Draft
     labels and treatments follow the existing save, freeze, and activation workflow.
+    Embedded Fabric AI and manual external AI share a versioned schema and review
+    editor. External prompts exclude sample values and respect description sharing.
+    Apply to draft stages classifications and provenance without writing Metadata;
+    Save draft persists optional sensitivity_assessment history inside the payload,
+    and Freeze requires the owning Data Steward (Lead).
     Sensitive Data offers Mask for categorical/text columns, Bucket for numeric
     columns, and Tokenize/Remove for either. Dates offer Tokenize/Remove; complex
     types offer Remove. Text defaults to full masking; partial preservation is optional.
@@ -1098,7 +1103,7 @@ def widget_data_contract(
         "_timing_log": timing_log,
         "ai_settings": {key: ai_enrichment[key] for key in ("model_deployment_name", "reasoning_effort", "verbosity")},
         "ai_usage": [],
-        "_pending_enrichment": {}, "_pending_guardrails": {}, "_validation_errors": {},
+        "_pending_enrichment": {}, "_pending_guardrails": {}, "_pending_assessments": {}, "_validation_errors": {},
         "_column_dq_selection": {}, "_selector_refreshing": False, "dirty": False,
         "_ai_unavailable": ai_configuration_error, "_ai_failure": "", "_ai_failure_category": "",
         "_ai_failure_diagnostic": {}, "_ai_buttons": [],
@@ -1306,6 +1311,9 @@ def widget_data_contract(
                 workspace_id=active_workspace_id,
                 allow_incomplete_grain=True,
             )
+            scope = (str(current["contract_id"]), int(current["contract_version"]))
+            if scope in state["_pending_assessments"]:
+                payload["sensitivity_assessment"] = json.loads(json.dumps(state["_pending_assessments"][scope]))
             state["manifest_warnings"] = warnings
         else:
             payload = current["payload"]
@@ -1364,6 +1372,7 @@ def widget_data_contract(
         state["dirty"] = bool(
             state["_pending_enrichment"].get(scope)
             or state["_pending_guardrails"].get(scope)
+            or state["_pending_assessments"].get(scope)
             or state["_column_drafts"].get(scope)
         )
         refresh_manifest()
@@ -1486,6 +1495,7 @@ def widget_data_contract(
         current["contract"] = saved
         state["_pending_enrichment"].pop(scope, None)
         state["_pending_guardrails"].pop(scope, None)
+        state["_pending_assessments"].pop(scope, None)
         state["_column_drafts"].pop(scope, None)
         state["_column_dq_selection"].pop(scope, None)
         state["dirty"] = False
@@ -1508,6 +1518,7 @@ def widget_data_contract(
         scope = (str(current["contract_id"]), int(current["contract_version"]))
         state["_pending_enrichment"].pop(scope, None)
         state["_pending_guardrails"].pop(scope, None)
+        state["_pending_assessments"].pop(scope, None)
         state["_column_drafts"].pop(scope, None)
         state["_column_dq_selection"].pop(scope, None)
         state["dirty"] = False
@@ -3373,7 +3384,21 @@ def widget_data_contract(
         run_assessment = widgets.Button(description="Assess sensitivity", disabled=not editable, button_style="primary")
         apply_treatment = widgets.Button(description="Stage selected column treatment", disabled=True)
         apply_treatment.layout.width = "auto"
-        assessment_state = {"result": None}
+        assessment_state = {"result": None, "pending": None}
+        assessment_method = widgets.Dropdown(description="Assessment method", options=[("Embedded AI", "embedded_ai"), ("External AI", "external_ai")],
+            value="embedded_ai", disabled=not editable, layout=widgets.Layout(width="100%"))
+        external_prompt = widgets.HTML(layout=widgets.Layout(width="100%"))
+        external_download = widgets.HTML()
+        external_copy = widgets.HTML()
+        external_response = widgets.Textarea(description="External AI JSON", placeholder="Paste the JSON response…",
+            layout=widgets.Layout(width="100%", height="180px"))
+        external_import = widgets.Button(description="Validate and import", disabled=True)
+        external_controls = widgets.VBox([widgets.HTML("<p>Use only organisation-approved external assistants. "
+            "Fabric endpoint approval does not authorise third-party sharing. Prompts exclude raw rows and values; "
+            "names and descriptions follow Governance sharing settings.</p>"), external_prompt,
+            external_download, external_copy, external_response, external_import])
+        external_controls.add_class("fabricops-external-assessment")
+        external_controls.layout.display = "none"
         for control in (
             table_description, table_classification,
             column_description, column_classification, datatype_choice,
@@ -3985,6 +4010,12 @@ def widget_data_contract(
             if assessment_state["result"] is not None:
                 sensitivity_output.value = "<p>Assessment inputs changed. Run the assessment again.</p>"
             assessment_state["result"] = None
+            assessment_state["pending"] = None
+            external_import.disabled = True
+            external_copy.value = ""
+            external_prompt.value = ""
+            external_download.value = ""
+            external_response.value = ""
             sensitivity_review.children = ()
             apply_treatment.disabled = True
 
@@ -4057,6 +4088,76 @@ def widget_data_contract(
                 invalidate_assessment()
             apply_treatment.disabled = not editable or top_nav.value != "Columns" or selected_treatment() is None
 
+        def prepare_current_assessment(method):
+            selected_id = str(column_select.value or "")
+            single = top_nav.value == "Columns"
+            selection = [column for column in columns
+                         if not single or column["column_id"] == selected_id]
+            definitions = {}
+            for column in selection:
+                cid = column["column_id"]
+                description_value, _ = _column_editable_values(cid)
+                definition = {"description": description_value}
+                definitions[column["column_name"]] = definition
+            source = state["manifest"].get("source") or {}
+            asset_type = "FILE" if str(state["dataset_id"]).startswith("file:") else "TABLE"
+            workspace = source.get("asset_workspace_id") if asset_type == "FILE" else active_workspace_id
+            reference = {"table_id": state["dataset_id"], "asset_workspace_id": workspace,
+                         "asset_type": asset_type, "reuse_latest": True}
+            if single and selection:
+                reference["column_id"] = selected_id
+                if asset_type == "FILE":
+                    from fabricops_kit.config.shared import build_column_id
+                    reference["column_id"] = build_column_id(state["dataset_id"], selection[0]["column_name"])
+            if single and not selection:
+                raise ValueError("Select a column to assess.")
+            ensure_runtime_context()
+            assessment = assess_sensitivity_profile(
+                {"assessment_reference": reference},
+                description=next(iter(definitions.values()))["description"] if single else table_description.value,
+                column_definitions=definitions,
+                ai_sample_values=method == "embedded_ai" and sensitivity_assist.value and assessment_policy.get("ai_allow_value_samples", False)
+                    and assessment_policy.get("ai_endpoint_approved", False),
+                context={**ai_runtime_context(selected_id if single else None),
+                         "scope_workspace_id": resolved.get("scope_workspace_id") or routing_workspace_id,
+                         "metadata_workspace_id": routing_workspace_id, "_spark_session": spark,
+                         "_assessment_method": method, "_assessment_ai_settings": ai_enrichment, "_assessment_ai_usage": state["ai_usage"],
+                         "_sample_expected_columns": [column["column_name"] for column in columns]},
+            )
+            return assessment, selection, single
+
+        def show_sensitivity_review(assessment, selection, single):
+            assessment_state["result"] = assessment
+            def stage_reviewed(decisions, provenance):
+                fresh, _, _ = prepare_current_assessment("external_ai")
+                if (not fresh.get("assessment_request") or not assessment.get("assessment_request")
+                        or fresh["assessment_request"]["context_hash"] != assessment["assessment_request"]["context_hash"]):
+                    raise ValueError("Assessment inputs changed. Generate a fresh prompt and reassess.")
+                if fresh["scope"] != assessment["scope"]:
+                    raise ValueError("Profile snapshot changed. Reassess before applying.")
+                records = [enrichment_record("table", "Classification", decisions["dataset"]["classification"])] if not single else []
+                for column in selection:
+                    key = "column:" + column["column_name"]
+                    if key in decisions:
+                        records.append(enrichment_record("column", "Classification", decisions[key]["classification"], column["column_id"]))
+                draft = state["current"]["contract"]
+                scope = (str(state["current"]["contract_id"]), int(state["current"]["contract_version"]))
+                previous = state["_pending_assessments"].get(scope) or json.loads(draft["contract_payload_json"]).get("sensitivity_assessment")
+                history = json.loads(json.dumps(previous)) if previous else {"schema_version": 1, "history": []}
+                contracts.validate_contract_assessment(history)
+                history["history"] = [item for item in history["history"] if item["assessment_id"] != provenance["assessment_id"]] + [provenance]
+                contracts.validate_contract_assessment(history)
+                state["_pending_assessments"][scope] = history
+                stage_enrichment(records)
+                render()
+                set_status("Assessment applied to draft only. Save draft to persist, then Freeze for Lead approval.")
+            review = shared.sensitivity_review_editor(widgets, assessment,
+                context={**resolved, "config": config, "scope_workspace_id": routing_workspace_id}, spark=spark, stage=stage_reviewed)
+            sensitivity_review.children = (review["container"],)
+            state["_controls"]["sensitivity_review"] = review
+            apply_treatment.disabled = top_nav.value != "Columns" or selected_treatment() is None
+            sensitivity_output.value = "<p>Assessment " + html.escape(assessment["ai_status"]) + ". Review suggestions before applying to draft.</p>"
+
         @busy_action("Assessing data sensitivity…")
         def assess_current(_button):
             if not editable or run_assessment.disabled:
@@ -4064,65 +4165,55 @@ def widget_data_contract(
             run_assessment.disabled = True
             invalidate_assessment()
             try:
-                selected_id = str(column_select.value or "")
-                single = top_nav.value == "Columns"
-                selection = [column for column in columns
-                             if not single or column["column_id"] == selected_id]
-                definitions = {}
-                for column in selection:
-                    cid = column["column_id"]
-                    description_value, _ = _column_editable_values(cid)
-                    definition = {"description": description_value}
-                    definitions[column["column_name"]] = definition
-                source = state["manifest"].get("source") or {}
-                asset_type = "FILE" if str(state["dataset_id"]).startswith("file:") else "TABLE"
-                workspace = source.get("asset_workspace_id") if asset_type == "FILE" else active_workspace_id
-                reference = {"table_id": state["dataset_id"], "asset_workspace_id": workspace,
-                             "asset_type": asset_type, "reuse_latest": True}
-                if single and selection:
-                    reference["column_id"] = selected_id
-                    if asset_type == "FILE":
-                        from fabricops_kit.config.shared import build_column_id
-                        reference["column_id"] = build_column_id(state["dataset_id"], selection[0]["column_name"])
-                if single and not selection:
-                    raise ValueError("Select a column to assess.")
-                ensure_runtime_context()
-                assessment = assess_sensitivity_profile(
-                    {"assessment_reference": reference},
-                    description=next(iter(definitions.values()))["description"] if single else table_description.value,
-                    column_definitions=definitions,
-                    ai_sample_values=sensitivity_assist.value and assessment_policy.get("ai_allow_value_samples", False)
-                        and assessment_policy.get("ai_endpoint_approved", False),
-                    context={**ai_runtime_context(selected_id if single else None),
-                             "scope_workspace_id": resolved.get("scope_workspace_id") or routing_workspace_id,
-                             "metadata_workspace_id": routing_workspace_id, "_spark_session": spark,
-                             "_assessment_ai_settings": ai_enrichment, "_assessment_ai_usage": state["ai_usage"],
-                             "_sample_expected_columns": [column["column_name"] for column in columns]},
-                )
-                if ("policy_version" in assessment
-                        and assessment["policy_version"] != sensitivity_publication.get("revision")):
-                    raise ValueError("The sensitivity policy changed. Reopen the Data Contract widget before staging results.")
-                assessment_state["result"] = assessment
-                def stage_reviewed(decisions):
-                    records = [enrichment_record("table", "Classification", decisions["dataset"]["classification"])] if not single else []
-                    for column in selection:
-                        key = "column:" + column["column_name"]
-                        if key in decisions:
-                            records.append(enrichment_record("column", "Classification", decisions[key]["classification"], column["column_id"]))
-                    stage_enrichment(records)
-                    render()
-                review = shared.sensitivity_review_editor(widgets, assessment,
-                    context={**resolved, "config": config, "scope_workspace_id": routing_workspace_id},
-                    spark=spark, stage=stage_reviewed)
-                sensitivity_review.children = (review["container"],)
-                state["_controls"]["sensitivity_review"] = review
-                apply_treatment.disabled = top_nav.value != "Columns" or selected_treatment() is None
-                sensitivity_output.value = "<p>AI " + html.escape(assessment["ai_status"]) + ". Samples: " + html.escape(assessment.get("ai_sample_status", "unavailable")) + ".</p>"
+                assessment, selection, single = prepare_current_assessment(assessment_method.value)
+                if ("policy_version" in assessment and assessment["policy_version"] != sensitivity_publication.get("revision")):
+                    raise ValueError("The sensitivity policy changed. Reopen the Data Contract widget.")
+                if assessment_method.value == "external_ai":
+                    import base64
+                    request = assessment.get("assessment_request")
+                    if not request:
+                        raise ValueError("Assessment context unavailable or exceeds the 80-column request limit.")
+                    assessment_state["pending"] = (assessment, selection, single)
+                    external_prompt.value = ('<label>Assessment prompt<textarea readonly autocomplete="off" spellcheck="false" '
+                        'style="display:block;width:100%;height:200px;box-sizing:border-box">'
+                        + html.escape(request["prompt"]) + '</textarea></label>')
+                    encoded = base64.b64encode(request["prompt"].encode()).decode("ascii")
+                    external_download.value = '<a download="sensitivity-assessment.txt" href="data:text/plain;base64,' + encoded + '">Download assessment prompt</a>'
+                    external_copy.value = ('<button type="button" class="jupyter-button widget-button" '
+                        'data-fabricops-copy-assessment>Copy assessment prompt</button>'
+                        '<span role="status" aria-live="polite" data-fabricops-copy-status></span>')
+                    external_import.disabled = False
+                    sensitivity_output.value = "<p>Prompt ready. Use an approved external assistant, then paste its JSON and select Validate and import.</p>"
+                else:
+                    show_sensitivity_review(assessment, selection, single)
                 refresh_ai_usage()
             except (ValueError, RuntimeError, TypeError) as exc:
-                sensitivity_output.value = f"<p>{html.escape(str(exc))}</p>"
+                sensitivity_output.value = f"<p role='alert'>{html.escape(str(exc))}</p>"
             finally:
                 run_assessment.disabled = not editable
+
+        def import_external(_button):
+            if not editable or not assessment_state["pending"]:
+                return
+            external_import.disabled = True
+            try:
+                pending, selection, single = assessment_state["pending"]
+                fresh, _, _ = prepare_current_assessment("external_ai")
+                assessment = contracts.import_sensitivity_assessment(external_response.value, pending,
+                    current_request=fresh["assessment_request"])
+                show_sensitivity_review(assessment, selection, single)
+            except (ValueError, RuntimeError, TypeError) as exc:
+                sensitivity_review.children = ()
+                sensitivity_output.value = f"<p role='alert'>{html.escape(str(exc))}</p>"
+            finally:
+                external_import.disabled = not editable or not assessment_state["pending"]
+
+        def change_assessment_method(_change=None):
+            invalidate_assessment()
+            external_controls.layout.display = "" if assessment_method.value == "external_ai" else "none"
+            run_assessment.description = "Generate assessment prompt" if assessment_method.value == "external_ai" else "Assess sensitivity"
+        assessment_method.observe(change_assessment_method, names="value")
+        external_import.on_click(import_external)
 
         def accept_description_clicked(_button: Any) -> None:
             suggestion = ai_state["columns"].get(str(column_select.value or ""), {}).get("description", {})
@@ -4796,7 +4887,7 @@ def widget_data_contract(
                 if sensitivity_publication["source"] == "notebook"
                 else "Using FabricOps sensitivity defaults"
             ) + "</p>"),
-                      run_assessment, sensitivity_output, sensitivity_review, apply_treatment],
+                      assessment_method, run_assessment, external_controls, sensitivity_output, sensitivity_review, apply_treatment],
         )
         table_right = (*table_right[:2], sensitivity_panel, *table_right[2:])
         view_content["Table"] = (table_left, table_right)
@@ -6848,6 +6939,10 @@ def widget_data_contract(
             "pii_type": pii_type, "pii_reason": pii_reason,
             "sensitivity_output": sensitivity_output, "apply_treatment": apply_treatment,
             "run_assessment": run_assessment,
+            "assessment_method": assessment_method,
+            "external_prompt": external_prompt,
+            "external_response": external_response,
+            "external_import": external_import,
             "sensitivity_panel": sensitivity_panel,
             "sensitivity_assist": sensitivity_assist,
             "mask_mode": mask_mode, "treatment_help": treatment_help,
