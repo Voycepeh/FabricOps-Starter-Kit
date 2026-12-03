@@ -50,6 +50,7 @@ def setup_pipeline(
     grain_discovery_enabled: bool=False,
     frequency_enabled: bool=False,
     data_sample_enabled: bool=False,
+    sensitivity_assessment_enabled: bool=False,
     source_drift_enabled: bool=False,
     source_drift_interval_days: int=1,
     source_drift_block: bool=True,
@@ -75,6 +76,7 @@ Required describes the Python signature. An optional parameter may still be need
 | `grain_discovery_enabled` | `bool` | No | `False` | Discover candidate Grain keys once per physical table and sufficient scope. Does not control mandatory Grain Guardrails. |
 | `frequency_enabled` | `bool` | No | `False` | Profile value frequencies once per physical table and sufficient scope. |
 | `data_sample_enabled` | `bool` | No | `False` | Publish up to eight complete sample rows with due Standard profiles. Opt in only after validating Metadata access and workload overhead. Unsupported snapshots record an omission without blocking execution. |
+| `sensitivity_assessment_enabled` | `bool` | No | `False` | True automatically assesses newly completed Standard profiles using embedded AI. Reuses existing profile evidence. Requires profiling_enabled=True. Recommendations and AI usage remain in-session and never approve or update a Data Contract. Sample-value sharing requires organisation permission independently of data_sample_enabled. AI failure does not fail Read/Write. |
 | `source_drift_enabled` | `bool` | No | `False` | Observe complete physical sources automatically during Read, independently of profiling limits and incremental checkpoints. Read every source before any Write; the first Write closes the participating Read set. |
 | `source_drift_interval_days` | `int` | No | `1` | Positive interval since the latest confirmed successful acceptance for the physical source, shared across pipelines. Failed or incomplete runs and nonpublishing Writes do not advance observation history. |
 | `source_drift_block` | `bool` | No | `True` | Block publication on confirmed removals, modifications, schema changes or unavailable observations. Additions alone are reported and never block publication, including normal incremental source growth. False permits warnings; new baselines still require successful finalization and verified required publications. The first exact snapshot does not invent historical changes. |
@@ -146,7 +148,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/setup_pipeline.py:123`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/setup_pipeline.py#L123-L240">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/setup_pipeline.py#L123-L249">View on GitHub</a>
 </div>
 
 

@@ -13,6 +13,7 @@ from fabricops_kit.pipeline.shared import (
     ExecutionSummary,
     participant_id,
     display_profile_presentations,
+    assess_pipeline_profile,
     current_pipeline_session,
     schedule_table_profiling,
     evaluate_pipeline_source_drift,
@@ -97,10 +98,14 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
     do not consume persisted schedules. Guardrail checks run regardless
     of profiling eligibility.
 
-    Standard profiling collects source evidence only. Sensitivity assessment
-    is an explicit Governance review via the Data Contract widget or
-    assess_data_sensitivity(); orchestration continues to enforce approved
-    Data Contracts and applicable sensitive-data treatments.
+    Standard profiling remains deterministic. With
+    setup_pipeline(sensitivity_assessment_enabled=True), each newly completed
+    Standard profile is assessed using its exact existing aggregate evidence.
+    Statistics and provisional sensitivity recommendations share one display;
+    runtime/provider failure leaves assessment incomplete without failing IO.
+    No additional profiling scan, assessment persistence or Contract approval is
+    performed. Sample-value sharing still requires organisation permission.
+    assess_data_sensitivity(profile_result) remains available for manual reassessment.
 
     Not-due profiling may show a retained snapshot, explicitly labelled as
     historical rather than current table state. Disabled profiling does not run.
@@ -359,12 +364,13 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
                     fields.extend((label, metrics[key]) for label, key in (("Rows inserted", "rows_inserted"), ("Rows committed", "rows_committed")))
                 else:
                     fields.append(("Rows committed", metrics["rows_committed"]))
-            duration = summary.finish(fields)
-            display_profile_presentations(presentations)
             if execution_plan.permits_persistence:
                 operation.complete(stages, rows_written=metrics.get("rows_committed"), metrics=metrics)
             else:
                 operation.complete(stages, metrics=metrics)
+            assess_pipeline_profile(profile, context=context, presentations=presentations, spark_session=spark_session)
+            duration = summary.finish(fields)
+            display_profile_presentations(presentations)
             result = {**common_results, **write_result, "write_metrics": metrics,
                       "total_duration_seconds": duration, "dataframe": write_result.get("dataframe", prepared),
                       "published": published, "publication_status": publication_status, "profile_result": profile}
@@ -460,6 +466,7 @@ def _write_file(dataframe, *, operation, execution_plan, sources, store, relativ
                 metrics["rows_committed"] = metrics["input_rows"]
                 metrics["measurement_source"] = "published_input_dataframe"
         operation.complete(stages, metrics=metrics)
+        assess_pipeline_profile(profile, context=context, presentations=presentations, spark_session=spark_session)
         duration = summary.finish([("Target", f"{store}/Files/{relative_path}"),
             ("Mode", PIPELINE_MODE_NAMES[execution_plan.execution_mode]), ("Published", result["published"])])
         display_profile_presentations(presentations)

@@ -84,8 +84,10 @@ There are two routes, depending on what you are doing:
 | Where | What to run | When to use it |
 | --- | --- | --- |
 | **01 Governance notebook** | `widget_data_contract()` | The primary route. Open **Data Sensitivity Assessment** from **Table** or **Columns**, review suggestions, accept or override with a reason, then save and freeze the Data Contract. The owning Data Steward (Lead) approves the frozen Contract. |
-| **02 Pipeline notebook** | `assess_data_sensitivity(profile_result)` | An optional Engineering assessment. Pass the existing `profile_result` from `orchestrate_read()` or `orchestrate_write()`. It reuses the profile and returns provisional AI recommendations; it does not save or approve a Data Contract. |
+| **02 Pipeline notebook** | `setup_pipeline(sensitivity_assessment_enabled=True)` or `assess_data_sensitivity(profile_result)` | Opt in to automatically assess newly completed Standard profiles, or manually reassess an existing profile. Pass the existing `profile_result` from `orchestrate_read()` or `orchestrate_write()`. It reuses the profile and returns provisional AI recommendations; it does not save or approve a Data Contract. |
 
 FabricOps attempts embedded Fabric AI automatically. If AI Functions are unavailable in the current Fabric runtime, the assessment reports the failure and remains incomplete. No fallback classification is generated. Sample-value sharing still requires `ai_allow_value_samples`; description sharing retains its own Governance permission. Existing saved `enabled` and `ai_endpoint_approved` preferences are ignored.
 
 For the Governance walkthrough, see [Step 3 — Author the Data Contracts](../guided-demo/03-author-and-freeze-data-contract.md#assess-sensitivity-of-the-02a-outputs). For exact function behaviour, see [`assess_data_sensitivity()`](../api/reference/assess_data_sensitivity.md) and [`widget_data_contract()`](../api/reference/widget_data_contract.md).
+
+Automatic assessment reuses the exact newly completed Standard profile and combines statistics, recommendations and AI execution status in one display. Historical or not-due profiles are not reassessed. The guided-demo variants opt in for teaching; the standard template keeps the feature off. Data Contract review and approval remain separate.

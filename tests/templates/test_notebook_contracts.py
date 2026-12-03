@@ -816,57 +816,34 @@ def test_living_file_write_callers_use_current_public_keywords(relative):
     "DemoData/02B_incremental_append_demo.ipynb",
     "DemoData/02C_scd_demo.ipynb",
 ])
-def test_optional_assessments_follow_their_read_transform_and_write(relative):
-    """Keep each assessment next to its producer and pass profiles rather than rows."""
+def test_pipeline_assessment_opt_ins_and_standalone_transform_examples(relative):
+    """Demo sessions opt in explicitly while the standard scaffold preserves safe defaults."""
     import inspect
-    from fabricops_kit import assess_data_sensitivity, profile_table
+    from fabricops_kit import assess_data_sensitivity, profile_table, setup_pipeline
 
     notebook = _load_notebook(ROOT / "templates" / relative)
     cells = {cell.id: cell for cell in notebook.cells}
     ids = [cell.id for cell in notebook.cells]
-    text = "\n".join(cell.source for cell in notebook.cells)
-    assert "assess_data_sensitivity/#signature" in text and "profile_table/#signature" in text
-    assert "data_sample_enabled=True" in text and "writes no FabricOps Metadata" in text
-    assert "automatically show a suggested dataset classification" not in text
+    demo = relative.startswith("DemoData/")
+    calls = [node for cell in notebook.cells if cell.cell_type == "code"
+             for node in ast.walk(ast.parse(cell.source)) if isinstance(node, ast.Call)
+             and isinstance(node.func, ast.Name) and node.func.id == "setup_pipeline"]
+    assert len(calls) == (2 if "02B" in relative else 1)
+    defaults = inspect.signature(setup_pipeline)
+    for call in calls:
+        options = {kw.arg: kw.value for kw in call.keywords}
+        defaults.bind(**{name: object() for name in options})
+        for name in ("data_sample_enabled", "sensitivity_assessment_enabled"):
+            value = ast.literal_eval(options[name]) if name in options else defaults.parameters[name].default
+            assert value is demo
+    assert not any(re.fullmatch(r"(?:read|write)-[0-9]+-assessment(?:-heading)?", cell.id) for cell in notebook.cells)
+    if not demo:
+        table = cells["setup-heading"].source
+        documented = set(re.findall(r"^\| `([^`]+)`", table, re.MULTILINE))
+        assert documented == set(defaults.parameters)
 
     def uncomment(source):
         return "\n".join(line[2:] if line.startswith("# ") else line for line in source.splitlines())
-
-    operations = []
-    for cell in notebook.cells:
-        if cell.cell_type != "code" or not re.fullmatch(r"(?:read|write)-[0-9]+", cell.id):
-            continue
-        optional_source = "\n".join(line for line in cell.source.splitlines()
-                                    if not line.startswith(("# READ ", "# WRITE ")))
-        source = uncomment(optional_source) if not ast.parse(cell.source).body else cell.source
-        for node in ast.walk(ast.parse(source)):
-            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
-                func = node.value.func
-                if isinstance(func, ast.Name) and func.id in {"orchestrate_read", "orchestrate_write"}:
-                    target = node.targets[0]
-                    operations.append((cell.id, target.value.id, target.slice.value))
-
-    assert operations
-    for producer, collection, key in operations:
-        assessment = cells[producer + "-assessment"]
-        assert ids.index(assessment.id) == ids.index(producer) + 2
-        assert not ast.parse(assessment.source).body
-        retained = {"profile": (collection, key)}
-        calls = []
-
-        def assess(value, **kwargs):
-            inspect.signature(assess_data_sensitivity).bind(value, **kwargs)
-            assert value is retained
-            calls.append(value)
-            return {"assessment_status": "completed"}
-
-        def no_profile(**kwargs):
-            pytest.fail("Read and Write assessments must reuse their operation profile")
-
-        namespace = {collection: {key: {"profile_result": retained}},
-                     "assess_data_sensitivity": assess, "profile_table": no_profile}
-        exec(compile(uncomment(assessment.source), relative, "exec"), namespace)
-        assert calls == [retained]
 
     transforms = [("transform", "sensitivity-inspection", "write-heading")]
     if "transform-full" in cells:

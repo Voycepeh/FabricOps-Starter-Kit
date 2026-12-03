@@ -12,6 +12,7 @@ from fabricops_kit.pipeline.shared import (
     read_file_participant,
     schedule_file_profiling,
     display_profile_presentations,
+    assess_pipeline_profile,
     current_pipeline_session,
     schedule_table_profiling,
     PipelineOperation,
@@ -63,10 +64,14 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     persisted schedules. Guardrail
     checks run regardless of profiling eligibility.
 
-    Standard profiling collects source evidence only. Sensitivity assessment
-    is an explicit Governance review via the Data Contract widget or
-    assess_data_sensitivity(); orchestration continues to enforce approved
-    Data Contracts and applicable sensitive-data treatments.
+    Standard profiling remains deterministic. With
+    setup_pipeline(sensitivity_assessment_enabled=True), each newly completed
+    Standard profile is assessed using its exact existing aggregate evidence.
+    Statistics and provisional sensitivity recommendations share one display;
+    runtime/provider failure leaves assessment incomplete without failing IO.
+    No additional profiling scan, assessment persistence or Contract approval is
+    performed. Sample-value sharing still requires organisation permission.
+    assess_data_sensitivity(profile_result) remains available for manual reassessment.
 
     Not-due profiling may show a retained snapshot, explicitly labelled as
     historical rather than current table state. Disabled profiling does not run.
@@ -243,6 +248,8 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
 
         if metrics["rows_read"] is None and read_mode == "full" and not source.get("is_query") and not (is_file and profile.get("profiling_max_rows") is not None):
             metrics["rows_read"] = profile.get("row_count")
+        operation.complete(stages, rows_read=metrics.get("rows_read"), metrics=metrics)
+        assess_pipeline_profile(profile, context=context, presentations=presentations, spark_session=spark_session)
         duration = summary.finish([
             ("Source", ".".join(str(part) for part in (store, schema, source_name) if part)),
             ("Read mode", read_mode.title()),
@@ -250,6 +257,5 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
             ("Columns", metrics["columns"]),
         ])
         display_profile_presentations(presentations)
-        operation.complete(stages, rows_read=metrics.get("rows_read"), metrics=metrics)
 
         return session.register_source({**source, "asset_type": "FILE" if is_file else "TABLE", **execution_result(context, table_id, stages=stages), "published": False, "read_metrics": metrics, "total_duration_seconds": duration, "freshness_result": freshness, "schema_result": schema_result, "dq_result": dq_result, "profile_result": profile, "orchestration_stages": stages})
