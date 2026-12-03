@@ -85,9 +85,11 @@ def test_external_import_rejects_invalid_responses_atomically(fault):
     if fault == "boolean": answer["columns"][0]["personal"] = 1
     if fault == "dataset_floor": answer["dataset_classification"] = "Unclassified"
     if fault == "raw_field": answer["columns"][0]["sample_values"] = ["RAW_SENTINEL"]
-    raw = "{broken" if fault == "malformed" else json.dumps(answer)
-    with pytest.raises(ValueError):
+    raw = '{ "schema_version": 1, \\ }' if fault == "malformed" else json.dumps(answer)
+    with pytest.raises(ValueError) as error:
         service.import_sensitivity_assessment(raw, pending, current_request=pending["assessment_request"])
+    if fault == "malformed":
+        assert "line" in str(error.value) and "column" in str(error.value)
     assert pending == before
 
 
@@ -132,6 +134,9 @@ def test_external_prompt_contains_canonical_skill_schema_examples_and_no_samples
     supplied = json.loads(prompt.rsplit("\n", 1)[1])
     assert service.load_sensitivity_assessment_skill()["instructions"] in prompt
     assert request["response_schema"] == supplied["response_schema"]
+    assert "## Mandatory JSON output and self-check" in prompt
+    assert "first non-whitespace character must be" in prompt
+    assert "Never place a backslash" in prompt
     assert sum(len(group["examples"]) for group in supplied["teaching_examples"]) == 58
     assert supplied["columns"][0]["column_name"] == "student_ref"
     assert "sample_rows" not in supplied and "sample_values" not in prompt
