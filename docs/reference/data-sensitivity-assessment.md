@@ -16,6 +16,9 @@ FabricOps defaults use **National University of Singapore (NUS) Data Management 
 
 ## The review loop in FabricOps
 
+![FabricOps Sensitivity Assessment Review Loop](../assets/FabricOps%20Sensitivity%20Assessment%20Loop.png)
+
+
 AI suggests a classification for each column and for the table as a whole. The Data Steward accepts or overrides the suggestions, giving a reason for overrides. **Apply to draft → Save draft → Freeze** retains the final classifications and assessment reasoning in the Data Contract; Freeze requires the Data Steward (Lead).
 
 Past frozen Contract reviews can inform improved steward guidance, which is reviewed and published separately. This is a human-governed improvement loop. Organisation requirements take precedence over supplemental guidance. The calculator below demonstrates the AI assessment step; it does not save or approve a Contract.
