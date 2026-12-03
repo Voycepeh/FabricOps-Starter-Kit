@@ -313,7 +313,8 @@ def test_guided_demo_validates_saved_contracts_before_activation():
         "author the data contract",
         "validate the saved data contracts in dry run",
         "activate data contracts and deploy",
-        "run the governed pipeline and grant access",
+        "run the governed pipeline",
+        "grant, inspect and consume",
     )
     lifecycle_positions = [normalized["overview"].index(step) for step in lifecycle_steps]
     assert lifecycle_positions == sorted(lifecycle_positions)
