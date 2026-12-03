@@ -310,13 +310,15 @@ def test_guided_demo_validates_saved_contracts_before_activation():
     assert "read → transform → write" in normalized["step_6"]
 
     lifecycle_steps = (
-        "author the data contract",
-        "validate the saved data contracts in dry run",
-        "activate data contracts and deploy",
-        "run the governed pipeline",
-        "grant, inspect and consume",
+        "1. **Establish Governance context.**",
+        "2. **Build and observe the pipeline.**",
+        "3. **Author and save Data Contracts.**",
+        "4. **Preview the saved versions.**",
+        "5. **Activate, approve and deploy.**",
+        "6. **Run the governed pipeline.**",
+        "7. **Grant, inspect and consume.",
     )
-    lifecycle_positions = [normalized["overview"].index(step) for step in lifecycle_steps]
+    lifecycle_positions = [normalized["overview"].index(step.casefold()) for step in lifecycle_steps]
     assert lifecycle_positions == sorted(lifecycle_positions)
 
 
