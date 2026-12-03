@@ -49,27 +49,8 @@ Confirm both `writes["curated_orders_lakehouse"]["published"]` and `writes["cust
 
 If approval or a manifest Contract is missing, return to Governance and resolve the exact pipeline version; do not bypass enforcement or create an unapproved clone to continue. If a blocking Guardrail fails, resolve the data or implementation issue and rerun. The two Writes are independent: if the second fails, the first target may already be published. See [Step 2A's publication boundary](02A-full-refresh-demo.md#configure-the-writes).
 
-<div class="fabricops-section-banner" markdown="1">
-<img src="/FabricOps-Starter-Kit/assets/mascots/robot-prod.png" alt="" loading="lazy">
-<div class="fabricops-section-content" markdown="1">
-
-## Grant direct consumer access
-
-Once the governed output exists, consumers can query it through PySpark, SQL, or other native Fabric interfaces.
-
-</div>
-</div>
-
-
-
-Grant the required access through the appropriate native Fabric path, such as Workspace roles, SQL endpoint grants, or OneLake security roles. Keep access scoped to the approved data the consumer needs.
-
-Consumers can then use the standard Fabric experience that fits their work: connect a notebook to the permitted Lakehouse, query the Warehouse or SQL analytics endpoint, use SQL tooling, or connect another supported Fabric consumer. They should not need to recreate the Production engineering pipeline or use FabricOps readers merely to access an already-published table.
-
-FabricOps remains relevant to the access boundary through its effective-access scanning and governance context. It does not need to own the consumer's exploration interface.
-
 ### Expected result
 
-The approved Engineering workspace completes the validated pipeline workflow, publishes governed outputs using the reviewed Pipeline Promotion, and approved consumers can reach those outputs through native Fabric access controls and interfaces.
+The approved Engineering workspace completes the validated pipeline workflow and publishes governed outputs using the reviewed Pipeline Promotion.
 
-**Next:** [Step 7. Publish governed data to a Fabric Data Agent](07-consume-governed-data.md)
+**Next:** [Step 7. Grant, inspect and consume governed data](07-consume-governed-data.md)

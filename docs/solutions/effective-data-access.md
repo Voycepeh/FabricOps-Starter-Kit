@@ -1,88 +1,82 @@
-# Inspect OneLake access
+# OneLake access inventory
+
+Use the standard `03_access_scan` helper notebook to inventory observed OneLake roles and workspace assignments for registered Lakehouse tables, then publish snapshots to the shared `METADATA_DATA_ACCESS` table.
 
 <span class="fabricops-release-status fabricops-release-status--preview">Preview</span>
-
-Inventory OneLake role assignments and visible item access, map supplied group membership to users, and optionally save observations for registered tables.
 
 ![OneLake access inventory](../assets/EffectiveAccessScan.png){ .fabricops-solution-hero }
 
 ## The problem
 
-OneLake roles, direct item sharing and workspace roles expose different parts of an access assignment. A role can return an object ID without its name, and group membership cannot be enumerated through the tested APIs without another source.
+Workspace roles, item permissions, and OneLake Security roles describe different access surfaces. Governance needs visibility into those assignments without requiring direct access to Engineering Lakehouses or asking Governance users to run an elevated scanner.
 
 ## The solution
 
-**Use `scan_onelake_role_members` as the single scanner.** It joins identities across visible responses and accepts a dictionary of group object IDs or display names to user UPNs. Keep the original assignment alongside each supplied user mapping.
+**A Workspace Admin runs one standard helper notebook in each Engineering workspace.** The notebook uses the current workspace configuration, scans its configured Lakehouse targets, maps observations to active Catalogue TABLE assets, and appends the results to the central `METADATA_DATA_ACCESS` table. Governance reviews the inventory from shared Metadata.
 
-!!! warning "Preview workaround"
-
-    Name resolution uses the undocumented Power BI portal item-access endpoint. Its contract, minimum permissions and availability are unverified and may change. A successful caller test does not establish support for every Workspace Member. This is an observation inventory, not proof of effective access.
+The scanner is an observation tool. It does not grant, revoke, or verify effective data access.
 
 ## How it works
 
-| Source | Result |
+| Stage | Responsibility |
 | --- | --- |
-| OneLake role API | Explicit members, permission paths, actions and restrictions |
-| Workspace assignments | Names, principal types and inherited workspace roles |
-| Portal item-access response | Additional names and raw item permission observations |
-| Supplied membership dictionary | User mappings labelled `CALLER_SUPPLIED_GROUP_MEMBERSHIP` |
-
-Workspace assignment listing requires Member or Admin and appropriate token scopes; Contributor is insufficient for that operation. OneLake role listing requires item Read permission and an appropriate OneLake scope. No Graph or tenant-admin API is used. Notebook and Environment access are separate prerequisites.
+| Configure access | Engineering uses native Fabric permissions and OneLake Security roles to grant consumers the required data access. |
+| Run the scan | A Workspace Admin imports and runs `03_access_scan.ipynb` in the Engineering workspace being scanned. |
+| Collect observations | FabricOps reads OneLake role assignments, workspace role assignments, visible item-access names, and optional caller-supplied group membership. |
+| Map and publish | Observed permission paths are mapped to active registered Catalogue TABLE assets and appended to `METADATA_DATA_ACCESS` in the shared Metadata Lakehouse. |
+| Review | Governance inspects the inventory, source coverage, and unmatched observations without querying Engineering data stores. |
 
 ## Under the hood
 
-??? info "Identity reconciliation and metadata snapshots"
+??? info "Scanner permissions, identity resolution, and snapshot behaviour"
 
-    The scanner reconciles principal types across all sources before producing any result. Object ID mappings take precedence over names. Ambiguous names and conflicting identity types remain unresolved. Nested groups are not traversed: supply the final users for each assigned group, and treat DL membership as caller-supplied rather than verified directory membership.
+    Workspace assignment listing requires Member or Admin permissions and the appropriate Workspace API scope; Contributor is insufficient. OneLake role listing requires item Read permission and the appropriate OneLake API scope. The portal item-access endpoint is undocumented and its minimum permissions and stability are unverified. The Workspace Admin identity running the notebook is used; the scanner does not elevate permissions.
 
-    Automatic membership, such as a `DefaultReader` selector, remains a selector. Raw portal permission bitmasks are retained without decoding them into data grants. Item Read alone does not establish permission to read table data.
+    The scanner reconciles principal types across visible sources. Object ID mappings take precedence over names. Ambiguous names and conflicting identity types remain unresolved. Group membership is not automatically enumerated: optional `GROUP_MEMBERSHIPS` values are caller-supplied direct membership, not directory-verified. Nested groups are not expanded.
 
-    With `catalogue_df` and a configured `target`, paths map only to active registered TABLE assets for the scanned physical workspace and item. Files paths and unregistered paths remain in `unmatched`. Mapping uses the Catalogue-owned `asset_workspace_id`, `table_id` and `asset_type`; notebook workspace audit fields remain separate.
+    Automatic selectors such as `DefaultReader` remain selectors. Raw portal permission bitmasks are preserved without decoding them into data grants. Item Read alone does not establish permission to read table data. SQL endpoint permissions are outside the scanner's scope.
 
-    With `persist=True`, the function writes `METADATA_DATA_ACCESS` through the configured Metadata Lakehouse. Run `setup_metadata_tables()` after upgrading for additive provenance columns. Every saved row has `access_verification_status=UNVERIFIED`. `permission_details_json` preserves original principals, supplied membership source, raw permissions and complete role rules, including restrictions. Unresolved groups and selectors remain visible. A snapshot retry uses the same transaction identity; reuse an explicit snapshot ID only for the same immutable observations.
+    With the active Catalogue and a configured target, only active registered TABLE assets for the scanned physical workspace and Lakehouse are mapped. Files paths and unregistered paths remain in `unmatched`. The shared Metadata Lakehouse must already contain the Catalogue and Access tables; the runner needs Catalogue read access and scoped write access to `METADATA_DATA_ACCESS`.
 
-    Inspect `coverage` and `unmatched` with every result. A source failure or missing row is not evidence of no access. SQL permissions are outside this scanner's scope.
+    Every new row has `access_verification_status = "UNVERIFIED"`. The scanner records observations, not effective-access conclusions. The original assignment, matched permission path, group mapping source, and complete OneLake role rules are retained in `permission_details_json`. A missing row or unavailable source is not evidence that access is absent. Each run appends a new snapshot; it does not replace prior history or change Fabric permissions.
 
 ## Example
 
-??? info "Inspect first, then save observations"
+??? info "Run the standard helper notebook"
+
+    The recommended route is the standard helper rather than a manually assembled scanner call:
+
+    1. Import [`03_access_scan.ipynb`](https://raw.githubusercontent.com/Voycepeh/FabricOps-Starter-Kit/main/templates/notebooks/03_access_scan.ipynb) into the Engineering workspace.
+    2. Attach the configured Fabric Environment and confirm that `00_env_config` includes the current workspace and shared Metadata Lakehouse.
+    3. Set the HTTPS WABI portal origin observed in the browser Network panel for the `metadata/access/artifacts` request. Do not copy a browser bearer token.
+    4. Optionally provide direct group membership in `GROUP_MEMBERSHIPS`; leave it empty if group expansion is not available.
+    5. Run all cells. By default, every configured Lakehouse target in the current workspace is scanned. Run the notebook in each Engineering workspace that needs an inventory.
+    6. Review `coverage`, `access`, and `unmatched`. The persisted snapshot is available in `METADATA_DATA_ACCESS`.
+
+    The helper calls the public scanner with the configured target and Catalogue:
 
     ```python
-    from fabricops_kit import scan_onelake_role_members
-    import pandas as pd
-
-    memberships = {"Data Readers": ["alice@example.com", "bob@example.com"]}
-
-    # portal_origin is the HTTPS wabi-*.analysis.windows.net origin observed
-    # in the browser Network panel. Do not copy browser bearer tokens.
-    result = scan_onelake_role_members(
-        workspace_id,
-        lakehouse_id,
-        portal_base_url=portal_origin,
-        group_memberships=memberships,
-    )
-    display(pd.DataFrame(result["users"]))
-    display(pd.DataFrame(result["coverage"]))
-
-    # Optional configured metadata persistence.
     saved = scan_onelake_role_members(
-        workspace_id,
-        lakehouse_id,
-        portal_base_url=portal_origin,
-        group_memberships=memberships,
+        workspace_id=target_store.workspace_id,
+        item_id=target_store.item_id,
+        portal_base_url=PORTAL_BASE_URL,
         catalogue_df=catalogue_df,
-        target="Silver",
+        target=target_name,
         persist=True,
     )
-    display(saved["access"])
-    display(saved["unmatched"])
     ```
 
-    The expected result is a named assignment inventory, supplied user mappings, and explicit coverage gaps. Persistence adds an observation snapshot, preserving prior history and the original group or selector provenance.
+!!! warning "Preview workaround"
+
+    Name resolution uses an undocumented Power BI portal item-access endpoint. Its contract, minimum permissions, and availability can change. A successful scan does not prove that all permission sources were available or that a user can read the data. Verify access separately using the intended consumer identity and access path.
 
 ## Go deeper
 
-- [Function reference](../api/reference/scan_onelake_role_members.md)
-- [Data Access metadata](../reference/metadata/metadata_data_access.md)
+- [Guided Demo Step 7 — configure, inspect, and consume](../guided-demo/07-consume-governed-data.md)
+- [Notebook templates](https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks)
+- [Function reference: `scan_onelake_role_members`](../api/reference/scan_onelake_role_members.md)
+- [`METADATA_DATA_ACCESS` schema](../reference/metadata/metadata_data_access.md)
+- [Microsoft Learn: Create and manage OneLake security roles](https://learn.microsoft.com/en-us/fabric/onelake/security/create-manage-roles)
+- [Microsoft Learn: Data security in OneLake](https://learn.microsoft.com/en-us/fabric/onelake/get-started-security)
 - [Workspace assignment API permissions](https://learn.microsoft.com/rest/api/fabric/core/workspaces/list-workspace-role-assignments)
 - [OneLake role API permissions](https://learn.microsoft.com/rest/api/fabric/core/onelake-data-access-security/list-data-access-roles)

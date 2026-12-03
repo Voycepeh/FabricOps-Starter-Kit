@@ -37,8 +37,8 @@ nav:
       - "Step 3 - Author and Freeze Data Contract": guided-demo/03-author-and-freeze-data-contract.md
       - "Step 4 - Validate Data Contracts in Dry Run": guided-demo/04-validate-frozen-data-contract.md
       - "Step 5 - Activate Contracts and Deploy": guided-demo/05-activate-contracts-and-deploy.md
-      - "Step 6 - Run Governed Pipeline and Grant Access": guided-demo/06-run-governed-pipeline.md
-      - "Step 7 - Governed Consumption": guided-demo/07-consume-governed-data.md
+      - "Step 6 - Run Governed Pipeline": guided-demo/06-run-governed-pipeline.md
+      - "Step 7 - Grant, Inspect and Consume": guided-demo/07-consume-governed-data.md
   - Download FabricOps:
       - Releases (Python package): releases/index.md
       - Notebook Templates: https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks
@@ -50,13 +50,13 @@ nav:
       - Read & Write Modes: reference/read-and-load-strategies.md
       - Data Sensitivity and Classification: reference/data-sensitivity-assessment.md
       - Sensitive Data Treatments: reference/sensitive-data-treatments.md
+      - OneLake Access Inventory: solutions/effective-data-access.md
       - PySpark Transformation: reference/pyspark-transformation.md
       - Glossary: glossary.md      
   - Maintainer:
       - Function Call Graph & Architecture Explorer: function-call-graph.md
       - Work in Progress:
           - Production Table to Data Agent: solutions/production-table-to-data-agent.md
-          - Inspect OneLake Access: solutions/effective-data-access.md
       - Initial Specs: maintainer/product-definition.md
       - Release Guide: maintainer/index.md
       - Public API & Architecture: maintainer/public-api-architecture.md

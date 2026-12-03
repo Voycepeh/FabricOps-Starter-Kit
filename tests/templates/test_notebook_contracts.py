@@ -150,6 +150,46 @@ def _notebook_source(notebook_name: str) -> str:
     return "\n".join(cell.source for cell in notebook.cells)
 
 
+def test_access_scan_template_publishes_workspace_access_inventory():
+    """The standard helper scans configured Lakehouses and can persist observations."""
+    notebook = _load_notebook(NOTEBOOK_DIR / "03_access_scan.ipynb")
+    source = "\n".join(cell.source for cell in notebook.cells)
+    code_source = "\n".join(
+        cell.source for cell in notebook.cells if cell.cell_type == "code"
+    )
+
+    assert "scan_onelake_role_members" in code_source
+    assert "setup_notebook()" in code_source
+    assert "read_lakehouse_table(" in code_source
+    assert '"METADATA_DATA_CATALOGUE"' in code_source
+    assert "SCAN_TARGETS = None" in code_source
+    assert "PUBLISH_TO_METADATA = True" in code_source
+    assert "persist=PUBLISH_TO_METADATA" in code_source
+    assert "METADATA_DATA_ACCESS" in source
+    assert "UNVERIFIED" in source
+
+    for cell_index, cell_source in _code_cells(NOTEBOOK_DIR / "03_access_scan.ipynb"):
+        tree = _parse_code_cell(NOTEBOOK_DIR / "03_access_scan.ipynb", cell_index, cell_source)
+        if tree is None:
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                assert not node.module.startswith("fabricops_kit.")
+
+
+def test_guided_demo_step_7_teaches_onelake_security_and_access_inventory():
+    """Step 7 demonstrates both granting consumer access and inspecting assignments."""
+    step_7 = (ROOT / "docs/guided-demo/07-consume-governed-data.md").read_text(encoding="utf-8")
+    normalized = step_7.casefold()
+
+    assert "manage onelake security" in normalized
+    assert "defaultreader" in normalized
+    assert "03_access_scan.ipynb" in normalized
+    assert "metadata_data_access" in normalized
+    assert "unverified" in normalized
+    assert "workspace admins, members, and contributors" in normalized
+
+
 def test_official_governance_workflow_inventory():
     """The active templates expose one persistent Governance entry point."""
     names = {path.name for path in NOTEBOOKS}
@@ -270,12 +310,15 @@ def test_guided_demo_validates_saved_contracts_before_activation():
     assert "read → transform → write" in normalized["step_6"]
 
     lifecycle_steps = (
-        "author the data contract",
-        "validate the saved data contracts in dry run",
-        "activate data contracts and deploy",
-        "run the governed pipeline and grant access",
+        "1. **Establish Governance context.**",
+        "2. **Build and observe the pipeline.**",
+        "3. **Author and save Data Contracts.**",
+        "4. **Preview the saved versions.**",
+        "5. **Activate, approve and deploy.**",
+        "6. **Run the governed pipeline.**",
+        "7. **Grant, inspect and consume.",
     )
-    lifecycle_positions = [normalized["overview"].index(step) for step in lifecycle_steps]
+    lifecycle_positions = [normalized["overview"].index(step.casefold()) for step in lifecycle_steps]
     assert lifecycle_positions == sorted(lifecycle_positions)
 
 
