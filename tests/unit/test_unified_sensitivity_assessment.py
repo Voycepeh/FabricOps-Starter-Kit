@@ -183,7 +183,7 @@ def test_calculator_generates_a_readable_external_assessment_and_json_file_promp
     data = message(action="dataset", text="student_ref,faculty\nref-one,Science\nref-two,Arts\n")
     request = message(action="prepare_assessment", profile=data["profile"], dataset="Synthetic CSV")
     prompt = request["prompt"]
-    context = json.loads(prompt.rsplit("\\n", 1)[1])
+    context = json.loads(prompt.rsplit("\n", 1)[1])
     assert context["response_schema"] == request["response_schema"]
     assert "readable Markdown table" in prompt
     assert "include business_category in the JSON when evidence supports it" in prompt
