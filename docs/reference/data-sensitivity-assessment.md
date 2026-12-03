@@ -22,7 +22,7 @@ The dataset and its Responsible Data Steward are assessed against the DMP 4.0 po
 
 ## Try it on your own data
 
-Explore a precomputed scenario or upload a CSV. The calculator prepares an assessment prompt for an AI assistant you choose; paste the returned JSON to inspect provisional column and dataset classifications.
+Explore a precomputed scenario or upload a CSV. Copy the generated prompt into ChatGPT, Claude, Copilot or another organisation-approved AI assistant. It returns a readable assessment table, a dataset classification summary and a JSON result file — there is nothing to paste back into this calculator.
 
 **No Fabric workspace or FabricOps installation is required.** The calculator runs in your browser and does not call an AI provider. Raw CSV rows and values are not included in the prompt.
 
@@ -58,18 +58,10 @@ Explore a precomputed scenario or upload a CSV. The calculator prepares an asses
         <div data-handling-summary hidden></div>
       </div>
       <aside class="sensitivity-calculator__ai" data-ai-prompt>
-        <div><strong>Assess with your AI assistant</strong><p>Copy the FabricOps assessment skill with this dataset's metadata and findings. Paste the prompt pack into ChatGPT, Claude, Copilot or another organisation-approved assistant.</p></div>
-        <button type="button" class="md-button md-button--primary" data-copy-ai-prompt disabled>Copy AI assessment prompt</button>
-        <small data-ai-copy-status role="status" aria-live="polite">The prompt includes column names and statistics; raw rows and values stay in your browser.</small>
+        <div><strong>Get your AI assessment</strong><p>Copy the prompt into your approved AI assistant. It asks for the same column-by-column assessment and dataset summary used in the Fabric experience, plus a downloadable JSON result.</p></div>
+        <button type="button" class="md-button md-button--primary" data-copy-ai-prompt disabled>Copy assessment prompt</button>
+        <small data-ai-copy-status role="status" aria-live="polite">The prompt includes column names and profile statistics, not raw CSV rows or values.</small>
       </aside>
-      <section aria-labelledby="sensitivity-import-title">
-        <h4 id="sensitivity-import-title">Validate the AI response</h4>
-        <label for="sensitivity-ai-response">Paste external AI JSON</label>
-        <textarea id="sensitivity-ai-response" name="assessment-response" rows="8" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box" data-ai-response></textarea>
-        <button type="button" class="md-button md-button--primary" data-import-ai-response disabled>Validate and import</button>
-        <button type="button" class="md-button" data-download-ai-response disabled>Download resulting JSON</button>
-        <p role="status" aria-live="polite" data-ai-import-status></p>
-      </section>
       <p class="sensitivity-calculator__approval">This calculator is for exploration only; it does not create or approve a Data Contract. Assess governed datasets in **01 Governance → Data Contract**.</p>
     </section>
   </form>
