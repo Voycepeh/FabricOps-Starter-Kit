@@ -1,4 +1,4 @@
-# Step 7. Consume and productize governed data
+# Step 7. Grant, inspect and consume governed data
 
 ### Before you begin
 
@@ -142,7 +142,7 @@ That context can ground a multi-table Data Agent without turning FabricOps into 
 
 A Data Agent is the first automated consumption accelerator, not the definition of Step 7.
 
-Consumers can continue using notebooks, SQL, Lakehouses, Warehouses, and other native Fabric interfaces through the access established in Step 6. Power BI, reporting, and future consumption products can reuse the same governed context as parallel paths.
+Consumers can continue using notebooks, SQL, Lakehouses, Warehouses, and other native Fabric interfaces through the access configured above. Power BI, reporting, and future consumption products can reuse the same governed context as parallel paths.
 
 The maintainer-facing product direction is recorded in the [FabricOps product definition](../maintainer/product-definition.md).
 
