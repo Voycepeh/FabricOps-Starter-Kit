@@ -8,29 +8,23 @@ Classify data by **meaning and disclosure risk**, not just column names.
 | **Restricted** | Internal information or information still under review. |
 | **Confidential** | Sensitive personal, financial, operational or proprietary information. |
 
-Governance can add more classification levels.
+Governance can configure additional classification levels.
 
-## Policy basis
-
-FabricOps defaults use **National University of Singapore (NUS) Data Management Policy v4.0** as their design and policy reference basis. NUS classification principles inform the independently authored synthetic teaching examples, including student-data scenarios.
-
-## The review loop in FabricOps
+## How the review works
 
 ![FabricOps Sensitivity Assessment Review Loop](../assets/FabricOps%20Sensitivity%20Assessment%20Loop.png)
 
-A dataset and its Responsible Data Steward enter the review. The DMP 4.0 policy and organisation- or domain-specific Steward Rules guide AI suggestions for each column and for the table as a whole.
-
-The Data Steward reviews each suggestion, accepting it or overriding it with a reason. The result is the **Final Classification** for every column and the dataset overall.
-
-**Past Reviews** retain review decisions and reasons. They inform future AI suggestions; Steward Rules remain separate guidance alongside the policy.
+The dataset and its Responsible Data Steward are assessed against the DMP 4.0 policy and applicable Steward Rules. AI suggests classifications for each column and the dataset as a whole. The Data Steward accepts or overrides each suggestion with a reason, establishing the **Final Classification**. **Past Reviews** retain decisions and reasons to inform future suggestions; Steward Rules remain separate guidance.
 
 ## Try it on your own data
 
-Choose a precomputed scenario or upload a CSV. Generate an assessment prompt for an organisation-approved AI assistant, then paste its JSON response to review provisional classifications. This demonstration does not approve a Data Contract.
+Explore a precomputed scenario or upload a CSV. The calculator prepares an assessment prompt for an AI assistant you choose; paste the returned JSON to inspect provisional column and dataset classifications.
+
+**No Fabric workspace or FabricOps installation is required.** The calculator runs in your browser and does not call an AI provider. Raw CSV rows and values are not included in the prompt.
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
   <details class="sensitivity-calculator__examples">
-    <summary>Compare classification patterns or pick a precomputed scenario</summary>
+    <summary>Explore precomputed scenarios</summary>
     <div class="sensitivity-calculator__policy-scroll" data-dataset-lessons></div>
   </details>
   <section class="sensitivity-calculator__try" aria-label="Try it on your own data">
@@ -79,28 +73,13 @@ Choose a precomputed scenario or upload a CSV. Generate an assessment prompt for
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
 
+## Use sensitivity assessment in FabricOps
 
-## Use in FabricOps
+There are two routes, depending on what you are doing:
 
-Run an AI assessment against an existing profile:
+| Where | What to run | When to use it |
+| --- | --- | --- |
+| **01 Governance notebook** | `widget_data_contract()` | The primary route. Open **Data Sensitivity Assessment** from **Table** or **Columns**, review suggestions, accept or override with a reason, then save and freeze the Data Contract. The owning Data Steward (Lead) approves the frozen Contract. |
+| **02 Pipeline notebook** | `assess_data_sensitivity(profile_result)` | An optional Engineering assessment. Pass the existing `profile_result` from `orchestrate_read()` or `orchestrate_write()`. It reuses the profile and returns provisional AI recommendations; it does not save or approve a Data Contract. |
 
-```python
-from fabricops_kit import profile_table, assess_data_sensitivity
-
-profile = profile_table(store="Bronze", schema="demo", table_name="orders")
-assessment = assess_data_sensitivity(profile)
-```
-
-The result contains a dataset classification, column classifications and supporting reasons. Reuse an existing `profile_result` from Read or Write to avoid profiling twice.
-
-In **01 Governance → Data Contract**, assess the table or selected columns, accept or override each suggestion with a reason, then **Apply to draft → Save draft → Freeze**. Freeze requires the owning Data Steward (Lead).
-
-After applying a [sensitive data treatment](sensitive-data-treatments.md), reassess the transformed output.
-
-[Assessment API and settings](../api/reference/assess_data_sensitivity.md) · [Author and freeze a Data Contract](../guided-demo/03-author-and-freeze-data-contract.md)
-
-## Further reading
-
-For stewardship and ownership workflows, see [Establish Governance context](../guided-demo/01-establish-governance-context.md), [Data Steward](../api/reference/widget_data_steward.md) and [Data Agreement](../api/reference/widget_data_agreement.md).
-
-For metadata storage details, see [METADATA_DATA_CONTRACT](metadata/metadata_data_contract.md) and [METADATA_DATA_OWNERSHIP](metadata/metadata_data_ownership.md).
+For the Governance walkthrough, see [Step 3 — Author the Data Contracts](../guided-demo/03-author-and-freeze-data-contract.md#assess-sensitivity-of-the-02a-outputs). For exact function behaviour, see [`assess_data_sensitivity()`](../api/reference/assess_data_sensitivity.md) and [`widget_data_contract()`](../api/reference/widget_data_contract.md).
