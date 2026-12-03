@@ -88,9 +88,10 @@ def test_copy_prompt_excludes_uploaded_rows_and_uses_response_contract():
     """The copied pack carries aggregates and canonical instructions, not raw values."""
     script = (ASSETS.parent / "javascripts" / "sensitivity-calculator.js").read_text()
     assert 'action: "prepare_assessment"' in script
-    assert 'action: "import_assessment"' in script
-    assert "sensitivity-assessment-skill.txt" in script
-    assert "responseInput.value" in script
+    assert 'action: "import_assessment"' not in script
+    assert "responseInput.value" not in script
+    assert "data-import-ai-response" not in script
+    assert 'navigator.clipboard.writeText(prompt)' in script
 
 
 def test_examples_cover_distinct_column_to_table_classification_patterns():
