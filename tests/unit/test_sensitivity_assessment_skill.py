@@ -155,7 +155,7 @@ def test_provider_failure_leaves_classification_unknown_and_preserves_handling(m
 def test_wide_requested_assessment_reports_its_limit_without_calling_the_provider(monkeypatch):
     """A skipped wide-table AI request must not look like a complete assessment."""
     monkeypatch.setattr(shared, "invoke_fabric_ai", lambda *_, **__: pytest.fail("Wide AI request was not bounded"))
-    result = shared.assess_sensitivity_profile(evidence(*(f"field_{i}" for i in range(81))), context=context())
+    result = shared.assess_sensitivity_profile(evidence(*(f"field_{i}" for i in range(101))), context=context())
     assert result["ai_status"] == "request_limit" and result["human_review_required"]
     assert any(f["code"] == "ai_assessment_incomplete" for f in result["dataset_findings"])
 

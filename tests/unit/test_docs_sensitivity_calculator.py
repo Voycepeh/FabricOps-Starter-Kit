@@ -158,6 +158,22 @@ def test_prompt_contains_complete_canonical_exchange_and_no_uploaded_values():
     assert "secret" in prompt and "date_col" in prompt
 
 
+@pytest.mark.parametrize("count", [89, 100, 101])
+def test_wide_upload_assessment_column_limit(count):
+    """Accept complete 100-column prompts and reject overflow explicitly."""
+    text = ",".join(f"column_{i}" for i in range(count)) + "\n" + ",".join(["1"] * count) + "\n"
+    loaded = message(action="dataset", text=text)
+    assert len(loaded["columns"]) == count
+    if count > 100:
+        with pytest.raises(ValueError, match="Assess at most 100 columns at once"):
+            message(action="prepare_assessment", profile=loaded["profile"])
+    else:
+        exchange = message(action="prepare_assessment", profile=loaded["profile"])
+        assert len(exchange["references"]) == count
+        for name in exchange["references"].values():
+            assert f'"column_name": "{name}"' in exchange["prompt"]
+
+
 def test_complete_file_statistics_are_not_preview_statistics():
     """Rows after the tenth must affect counts, mean, maximum and quartiles."""
     loaded = message(action="dataset", text="value\n" + "1\n" * 10 + "1001\n")

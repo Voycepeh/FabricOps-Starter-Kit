@@ -2355,8 +2355,8 @@ def build_assessment_request(columns, findings, description, scope, governance, 
     )
     if not pending and not dataset_needed:
         return None
-    if len(pending) > 80:
-        raise ValueError("Assess at most 80 columns at once.")
+    if len(pending) > 100:
+        raise ValueError("Assess at most 100 columns at once.")
     ids = {f"c{i}": name for i, (name, _) in enumerate(pending)}
     evidence = []
     for ref, (name, column) in zip(ids, pending):

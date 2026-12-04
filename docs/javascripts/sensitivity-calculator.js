@@ -143,11 +143,13 @@
     downloadButton.addEventListener("click", async () => {
       if (!lastResult) return;
       downloadButton.disabled = true;
+      let preparing = true;
       try {
         const selectedProfile = profile;
         if (loading) return;
         const prompt = await buildPrompt();
         if (profile !== selectedProfile || loading) return;
+        preparing = false;
         const url = URL.createObjectURL(new Blob([prompt], { type: "text/markdown;charset=utf-8" }));
         const link = element("a");
         try {
@@ -161,8 +163,10 @@
           // Give the browser time to start reading the Blob before releasing it.
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
-      } catch {
-        downloadStatus.textContent = "Couldn’t download the prompt. Try again, and check that your browser allows downloads.";
+      } catch (error) {
+        downloadStatus.textContent = preparing
+          ? `Couldn’t prepare the assessment prompt. ${error.message} If the input exceeds a limit, reduce it and upload again; otherwise, try again.`
+          : "Couldn’t download the prompt. Try again, and check that your browser allows downloads.";
       } finally {
         downloadButton.disabled = loading || !lastResult;
       }
