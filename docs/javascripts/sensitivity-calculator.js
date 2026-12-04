@@ -126,8 +126,8 @@
     let assessmentRequest;
     let workerQueue = Promise.resolve();
     let demoAssessments = {};
-    const copyButton = root.querySelector("[data-copy-ai-prompt]");
-    const copyStatus = root.querySelector("[data-ai-copy-status]");
+    const downloadButton = root.querySelector("[data-download-ai-prompt]");
+    const downloadStatus = root.querySelector("[data-ai-download-status]");
     async function buildPrompt() {
       if (!assessmentRequest) {
         const selectedProfile = profile;
@@ -140,20 +140,31 @@
       return assessmentRequest.prompt;
     }
 
-    copyButton.addEventListener("click", async () => {
+    downloadButton.addEventListener("click", async () => {
       if (!lastResult) return;
-      copyButton.disabled = true;
+      downloadButton.disabled = true;
       try {
         const selectedProfile = profile;
-        if (profile !== selectedProfile || !lastResult || loading) return;
+        if (loading) return;
         const prompt = await buildPrompt();
         if (profile !== selectedProfile || loading) return;
-        await navigator.clipboard.writeText(prompt);
-        copyStatus.textContent = "Prompt copied. Paste into your approved AI assistant.";
+        const url = URL.createObjectURL(new Blob([prompt], { type: "text/markdown;charset=utf-8" }));
+        const link = element("a");
+        try {
+          link.href = url;
+          link.download = "sensitivity-assessment-prompt.md";
+          document.body.append(link);
+          link.click();
+          downloadStatus.textContent = "Prompt download started. Open the Markdown file in your approved AI assistant.";
+        } finally {
+          link.remove();
+          // Give the browser time to start reading the Blob before releasing it.
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
       } catch {
-        copyStatus.textContent = "Couldn't copy the prompt. Allow clipboard access and try again.";
+        downloadStatus.textContent = "Couldn’t download the prompt. Try again, and check that your browser allows downloads.";
       } finally {
-        copyButton.disabled = loading || !lastResult;
+        downloadButton.disabled = loading || !lastResult;
       }
     });
 
@@ -209,9 +220,9 @@
       if (dataset && !saved) throw new Error("This saved demo assessment is unavailable. Try another example or upload a CSV.");
       const result = dataset ? saved : await send({ action: "prepare_prompt", profile });
       lastResult = result;
-      copyButton.disabled = false;
+      downloadButton.disabled = false;
       renderResults(result, summary, results);
-      status.textContent = dataset ? `Example assessment ready for ${profileName.textContent}.` : "Profile ready. Copy the prompt pack for AI assessment.";
+      status.textContent = dataset ? `Example assessment ready for ${profileName.textContent}.` : "Profile ready. Download the prompt for AI assessment.";
       status.classList.add("sensitivity-calculator__sr-only");
       return true;
     }
@@ -224,19 +235,26 @@
     async function loadProfile({ upload, dataset }) {
       if (loading) return;
       loading = true;
+      profile = null;
       assessmentRequest = null;
       lastResult = null;
-      copyButton.disabled = true;
+      downloadButton.disabled = true;
       inputs.hidden = true;
       const loaded = await perform(upload ? "Profiling the CSV and starting the calculator…" : "Loading dataset…", async () => {
-        if (upload?.size > 2 * 1024 * 1024) throw new Error("Choose a CSV file up to 2 MB.");
-        const data = upload ? await send({
-          action: "dataset", text: await upload.text(),
-        }) : demoAssessments[dataset.id].preview;
+        if (upload?.size > 2 * 1024 * 1024) throw new Error("Choose a CSV file up to 2 MiB (2,097,152 bytes).");
+        let text;
+        if (upload) {
+          try {
+            text = new TextDecoder("utf-8", { fatal: true }).decode(await upload.arrayBuffer());
+          } catch {
+            throw new Error("Could not read the CSV. Save it as UTF-8 and try again.");
+          }
+        }
+        const data = upload ? await send({ action: "dataset", text }) : demoAssessments[dataset.id].preview;
         profile = data.profile;
         lastResult = null;
-        copyButton.disabled = true;
-        copyStatus.textContent = "The prompt includes column names and statistics; raw rows and values stay in your browser.";
+        downloadButton.disabled = true;
+        downloadStatus.textContent = "The prompt includes column names and statistics; raw rows and values stay in your browser.";
         definitions = dataset?.definitions ?? {};
         sensitiveLinkage = dataset?.sensitiveLinkage ?? null;
         inputs.hidden = false;
