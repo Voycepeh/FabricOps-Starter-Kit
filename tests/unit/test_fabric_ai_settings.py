@@ -327,7 +327,10 @@ def test_standalone_assessment_keeps_real_shared_provider_read_only(monkeypatch,
     if outcome in {"unavailable", "configuration_error"}:
         spark.createDataFrame.assert_not_called()
     else:
-        result.collect.assert_called_once()
+        attempts = 3 if outcome == "invalid_response" else 1
+        assert result.collect.call_count == attempts
+        assert len(usage) == attempts
+        assert all(item["persistence_status"] == "in_session" for item in usage)
     expected = {"succeeded": "completed", "execution_error": "execution_failed", "unavailable": "runtime_unavailable"}.get(outcome, outcome)
     assert assessment["ai_status"] == expected
     assert assessment["assessment_id"] == assessment["assessment_request"]["assessment_id"]

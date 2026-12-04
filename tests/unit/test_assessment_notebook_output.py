@@ -208,7 +208,7 @@ def test_failure_preserves_request_profile_and_safe_diagnostics(assessment_runti
         "classification": "Confidential", "columns": {"opaque": {"classification": "Confidential"}}})
     before = deepcopy(state.profile)
     result = assess_data_sensitivity(state.profile, context=state.context(samples=False, enabled=False, endpoint=False))
-    provider.assert_called_once()
+    assert provider.call_count == (3 if status == "invalid_response" else 1)
     assert state.profile == before
     assert result["ai_status"] == status and result["ai_error_code"] == code
     assert result["assessment_status"] == "incomplete"
