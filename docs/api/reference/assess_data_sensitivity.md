@@ -97,6 +97,8 @@ assessment["ai_status"]
 dict
     Structured column and dataset recommendations, explanations, review
     flags, approved classifications, minimum handling, scope and limitations.
+    Invalid AI JSON or assessment schemas are retried automatically, with
+    at most three AI attempts. Every response must pass the same validation.
     ``schema_version`` is 1; ``assessment_id`` binds the validated AI response
     to this request. Recommendations remain provisional until Contract approval.
     ``assessment_mode`` is ``ai_only``. ``assessment_status`` is ``completed``
@@ -163,7 +165,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/assess_data_sensitivity.py:11`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L157">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L159">View on GitHub</a>
 </div>
 
 
