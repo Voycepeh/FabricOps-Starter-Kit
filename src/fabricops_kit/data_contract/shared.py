@@ -1866,6 +1866,8 @@ def assessment_profile_evidence(value, runtime):
                 limitations.append("historical_profile")
         except Exception:
             limitations.append("profile_snapshot_unavailable")
+    if rows and value.get("profile_reused"):
+        limitations.append("historical_profile")
     if not rows:
         limitations.append("standard_profile_unavailable")
     canonical = [{str(key).lower(): item for key, item in row.items()} for row in rows]

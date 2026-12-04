@@ -622,3 +622,24 @@ def test_opt_in_assessment_reuses_new_snapshot_and_skips_retained_history(metada
     assert ai.call_args.args[0] is first
     assert all('sensitivity_assessment' not in event
                for event in metadata.context['execution_plan'].evidence['profiling'])
+
+
+@pytest.mark.parametrize('persistent', [False, True])
+@pytest.mark.parametrize('operation', ['read', 'write'])
+@pytest.mark.parametrize('enabled', [False, True])
+def test_skipped_profile_supplies_saved_aggregates_only_for_opt_in_assessment(metadata, monkeypatch, persistent, operation, enabled):
+    context = metadata.context
+    context['execution_plan'].permits_persistence = persistent
+    context['execution_plan'].evidence['profiling_configuration'] = {'sensitivity_assessment_enabled': enabled}
+    previous = {'standard': {'last_success': datetime.now(UTC).isoformat(),
+                            'profile_snapshot_id': 'saved', 'profile_scope': 'full_table'}}
+    monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: previous)
+    saved = {'profile': [{'column_name': 'amount', 'row_count': 12}], 'profile_reused': True,
+             'profile_scope': 'full_table', 'profile_snapshot_id': 'saved'}
+    loader = Mock(side_effect=lambda *a, **kw: saved if kw['reuse_for_assessment'] else None)
+    monkeypatch.setattr(shared, '_show_previous_table_profile', loader)
+    result = shared.schedule_table_profiling('orders', operation, context=context, presentations=[])
+    assert result['activities']['standard']['status'] == 'skipped'
+    assert result.get('assessment_profile') == (saved if enabled else None)
+    assert loader.call_args.kwargs['reuse_for_assessment'] is enabled
+    metadata.profiler.assert_not_called()

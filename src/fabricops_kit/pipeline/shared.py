@@ -8058,7 +8058,7 @@ def display_profile_presentations(presentations):
 
 
 def assess_pipeline_profile(profile_result, *, context, presentations, spark_session=None):
-    """Assess one newly completed Standard profile, retaining only in-session results.
+    """Assess fresh or retained Standard profiles, retaining only in-session results.
 
     Scheduling and successful completion remain owned by profiling. This helper
     never profiles, captures values, persists usage or writes recommendations.
@@ -8070,31 +8070,49 @@ def assess_pipeline_profile(profile_result, *, context, presentations, spark_ses
     standard = activities.get("standard", {}) if isinstance(activities, Mapping) else {}
     completed = standard.get("status") == "passed" if isinstance(activities, Mapping) else (
         "standard" in activities and profile_result.get("status") == "completed")
-    if not completed or profile_result.get("profile") is None:
+    retained = standard.get("status") == "skipped" and standard.get("reason") in {
+        "interval_not_elapsed", "already_completed", "Not due for this operation"}
+    if not completed and not retained:
+        return
+    if completed and profile_result.get("profile") is None:
         return
     reference = profile_result.get("assessment_reference") or {}
-    snapshot = standard.get("profile_snapshot_id") or profile_result.get("profile_snapshot_id")
+    evidence = profile_result if completed else profile_result.get("assessment_profile")
+    if evidence is not None and retained:
+        # A saved snapshot belongs to its original run, not the current Read/Write.
+        evidence = {**evidence, "assessment_reference": {key: value for key, value in reference.items()
+            if key not in {"run_id", "operation", "profile_subject"}}}
+    snapshot = (evidence or {}).get("profile_snapshot_id") or standard.get("profile_snapshot_id")
     key = (reference.get("asset_workspace_id"), reference.get("table_id"), reference.get("asset_type"),
-           snapshot or id(profile_result["profile"]))
+           snapshot or (id(evidence["profile"]) if evidence is not None else "unavailable"))
     assessments = plan.evidence.setdefault("_sensitivity_assessments", {})
     if key not in assessments:
         try:
             from fabricops_kit.data_contract.shared import assess_sensitivity_profile
 
-            assessments[key] = assess_sensitivity_profile(profile_result,
+            if evidence is None:
+                raise LookupError("No retained Standard profile is available.")
+            assessments[key] = assess_sensitivity_profile(evidence,
                 context={**context, "_spark_session": spark_session or context.get("_spark_session")},
                 persist_ai_usage=False)
+            if retained and "standard_profile_unavailable" in assessments[key].get("limitations", []):
+                assessments[key].update(ai_status="profile_unavailable", ai_error_code="profile_unavailable",
+                    ai_error_message="No saved Standard profile is available for assessment. Profiling was not rerun.")
         except Exception:
             # Preparation failures must not invalidate successful physical IO or
             # expose provider details, prompts or source values in diagnostics.
             assessments[key] = {"assessment_mode": "ai_only", "assessment_status": "incomplete",
-                "ai_status": "execution_failed", "ai_error_code": "assessment_preparation_failed",
-                "ai_error_message": "Sensitivity assessment could not be prepared. Check Governance settings and Metadata access, then reassess the returned profile.",
+                "ai_status": "profile_unavailable" if evidence is None else "execution_failed",
+                "ai_error_code": "profile_unavailable" if evidence is None else "assessment_preparation_failed",
+                "ai_error_message": "No saved Standard profile is available for assessment. Profiling was not rerun."
+                    if evidence is None else "Sensitivity assessment could not be prepared. Check Governance settings and Metadata access, then reassess the returned profile.",
                 "classification": None, "suggested_classification": None, "columns": [],
-                "human_review_required": True, "limitations": ["assessment_preparation_failed"],
+                "human_review_required": True, "limitations": ["standard_profile_unavailable" if evidence is None else "assessment_preparation_failed"],
                 "ai_sample_status": "unavailable", "ai_sample_reason": "No approved matching sample was supplied."}
     assessment = assessments[key]
     profile_result["sensitivity_assessment"] = assessment
+    if presentations is not None and not any(presentation is not None for presentation in presentations):
+        presentations.append({"title": "Sensitivity assessment", "headers": [], "rows": [], "column_names": []})
     for presentation in presentations or []:
         if presentation is None or "sensitivity_assessment" in presentation:
             continue
@@ -8151,12 +8169,13 @@ def display_sensitivity_assessment(assessment, profile_result):
         print("Sensitivity assessment display unavailable; inspect the returned assessment for recommendations and review flags.")
 
 
-def _show_previous_table_profile(table_id, previous, *, context, spark_session, presentations):
-    """Present the confirmed previous snapshot without scanning the physical source."""
+def _show_previous_table_profile(table_id, previous, *, context, spark_session, presentations, reuse_for_assessment=False):
+    """Present and optionally reuse one confirmed snapshot without a source scan."""
     snapshot_id = previous.get("profile_snapshot_id")
     completed_at = previous.get("last_success")
-    if not snapshot_id or not completed_at or presentations is None:
+    if not snapshot_id or not completed_at or (presentations is None and not reuse_for_assessment):
         return
+    retained = None
     try:
         from zoneinfo import ZoneInfo
         from fabricops_kit.config.shared import get_audit_timezone
@@ -8184,17 +8203,21 @@ def _show_previous_table_profile(table_id, previous, *, context, spark_session, 
                                      & (F.col("asset_type") == descriptor["asset_type"]))
         scope = {"profile_scope": previous.get("profile_scope") or "full_table",
                  "profiling_max_rows": previous.get("profiling_max_rows")}
-        preview = capture_profile_presentation(profile, scope=scope)
-        if preview and preview["rows"]:
-            preview["title"] = (
-                f"Profiling skipped; showing previous state as of {timestamp} "
-                f"[{zone_name}] · " + preview["title"]
-            )
-            presentations.append(preview)
-        return None
+        if reuse_for_assessment:
+            retained = {"profile": profile, **scope, "profile_snapshot_id": snapshot_id,
+                        "profile_reused": True, "delta_version": previous.get("delta_version")}
+        if presentations is not None:
+            preview = capture_profile_presentation(profile, scope=scope)
+            if preview and preview["rows"]:
+                preview["title"] = (
+                    f"Profiling skipped; showing previous state as of {timestamp} "
+                    f"[{zone_name}] · " + preview["title"]
+                )
+                presentations.append(preview)
     except Exception:
         # A missing/unavailable historical preview must not invalidate a successful operation.
         pass
+    return retained
 
 
 def _table_assessment_reference(descriptor, context, operation):
@@ -8222,6 +8245,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
     scope_reported = False
     outcomes = {}
     standard_profile = None
+    retained_profile = None
     if not persistence_permitted(context):
         # Dry Run can inspect due work, but never consumes successful intervals.
         policy = pipeline_profiling_policy(context=context)
@@ -8247,14 +8271,16 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
                 outcomes[activity] = {"status": "skipped", "reason": "Not due for this operation"}
                 diagnostic = outcomes[activity]
                 if activity == "standard" and policy[activity].get("enabled", True) and policy[activity]["trigger"] in {operation, "read_or_write"}:
-                    _show_previous_table_profile(
+                    retained_profile = _show_previous_table_profile(
                         table_id, history.get(activity, {}), context=context,
                         spark_session=spark_session, presentations=presentations,
+                        reuse_for_assessment=configuration["sensitivity_assessment_enabled"],
                     )
             record_profiling_outcome({**descriptor, **diagnostic, "context_key": key, "activity": activity,
                 "trigger": operation, "pipeline_run_id": context["execution_plan"].plan_id,
                 "executed_at": datetime.now(UTC).isoformat()}, context=context, spark_session=spark_session)
         return {**profile, "status": "passed", "activities": outcomes, "persistence_status": "disabled",
+                **({"assessment_profile": retained_profile} if retained_profile is not None else {}),
                 "row_count": profile.get("row_count") if scope != "bounded_selection" else None, **profile_scope,
                 "profiled_row_count": profile.get("row_count"),
                 "assessment_reference": _table_assessment_reference(descriptor, context, operation)}
@@ -8276,9 +8302,10 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
                 "already_completed" if settings["frequency"] == "first" else "interval_not_elapsed")}
             outcomes[activity] = skipped
             if activity == "standard":
-                _show_previous_table_profile(
+                retained_profile = _show_previous_table_profile(
                     table_id, history.get(activity, {}), context=context,
                     spark_session=spark_session, presentations=presentations,
+                    reuse_for_assessment=configuration["sensitivity_assessment_enabled"],
                 )
             record_profiling_outcome({**base, **skipped}, context=context, spark_session=spark_session)
             continue
@@ -8322,6 +8349,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
                 profile.unpersist()
     counts = [outcome.get("row_count") for outcome in outcomes.values() if outcome.get("row_count") is not None]
     return {"status": "passed", "activities": outcomes,
+            **({"assessment_profile": retained_profile} if retained_profile is not None else {}),
             **({"profile": standard_profile} if configuration["sensitivity_assessment_enabled"] and standard_profile is not None else {}),
             "row_count": counts[0] if counts and scope == "full_table" else None, **profile_scope,
             "profiled_row_count": counts[0] if counts else None,

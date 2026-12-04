@@ -165,8 +165,10 @@ def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
         Unsupported snapshots record an omission without blocking execution.
 
     sensitivity_assessment_enabled : bool, default=False
-        True automatically assesses newly completed Standard profiles using embedded
-        AI. Reuses existing profile evidence. Requires profiling_enabled=True.
+        True automatically assesses Standard profiles using embedded AI. Reuses the
+        confirmed saved snapshot when profiling is not due, without a new source scan.
+        Saved profiles are labelled as historical; unavailable profiles leave the
+        assessment incomplete. Requires profiling_enabled=True.
         Recommendations and AI usage remain in-session and never approve or update
         a Data Contract. Sample-value sharing requires organisation permission
         independently of data_sample_enabled. AI failure does not fail Read/Write.
