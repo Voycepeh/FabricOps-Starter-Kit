@@ -120,6 +120,10 @@ ValueError
 
 <div class="reference-docstring-notes" markdown="1">
 
+All supplied eligible columns are assessed together, without a fixed column
+cap. Canonical profiling exclusions remove FabricOps technical/audit fields.
+The complete prompt must fit the 200,000-character request budget; exceeding
+it returns an explicit incomplete assessment without assessing a subset.
 The call automatically displays a dataset summary and a readable column
 table using the same presentation as profiling. Supplied statistics appear
 beside suggested classifications and reasons when available. When only
@@ -161,7 +165,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/assess_data_sensitivity.py:11`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L155">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L159">View on GitHub</a>
 </div>
 
 

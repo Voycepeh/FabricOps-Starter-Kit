@@ -29,6 +29,7 @@ from pathlib import PurePosixPath
 import math
 import re
 from typing import Any
+from types import SimpleNamespace
 import uuid
 
 from fabricops_kit.config.audit import build_runtime_audit_fields
@@ -47,7 +48,7 @@ from fabricops_kit.config.metadata_schemas import (
     metadata_table_schema_registry,
     parse_metadata_json,
 )
-from fabricops_kit.pipeline.shared import validate_grain_parameters
+from fabricops_kit.pipeline.shared import validate_grain_parameters, resolve_profiled_columns
 from fabricops_kit.io.shared import get_spark_session
 
 DATA_CONTRACT_TABLE = "METADATA_DATA_CONTRACT"
@@ -2355,8 +2356,8 @@ def build_assessment_request(columns, findings, description, scope, governance, 
     )
     if not pending and not dataset_needed:
         return None
-    if len(pending) > 100:
-        raise ValueError("Assess at most 100 columns at once.")
+    # Assess every eligible column together so combined disclosure is retained.
+    # Bound the complete request by its prompt budget, never by column count.
     ids = {f"c{i}": name for i, (name, _) in enumerate(pending)}
     evidence = []
     for ref, (name, column) in zip(ids, pending):
@@ -2424,7 +2425,7 @@ def build_assessment_request(columns, findings, description, scope, governance, 
         + "Never repeat raw values. Rationales must explain decisive facts and disclosure impact, without generic disclaimers.\n"
         + json.dumps(context, sort_keys=True, default=str))
     if len(prompt) > 200000:
-        raise ValueError("Assessment context exceeds its request limit.")
+        raise ValueError("Assessment prompt exceeds the 200,000-character request limit. No columns were assessed; reduce optional descriptions or sample context and retry.")
     return {"assessment_id": identity, "schema_version": 1, "references": ids,
         "classification_levels": dict(governance.classification_levels), "assess_dataset": dataset_needed,
         "skill": {k: skill[k] for k in ("name", "version", "sha256")}, "context_hash": context_hash,
@@ -2509,7 +2510,7 @@ def invoke_assessment_ai(columns, findings, description, scope, governance, runt
         exchange = (runtime or {}).get("_assessment_exchange")
         if exchange is not None:
             exchange.update(ai_error_code="request_limit",
-                ai_error_message="The assessment request exceeds supported limits. Select fewer columns or reduce supplied context.")
+                ai_error_message=f"Assessment request could not be prepared for {len(columns)} eligible columns. The complete prompt must fit the 200,000-character request limit. No columns were assessed; reduce optional descriptions or sample context and retry.")
         return "request_limit", None
     if request is None:
         return "not_needed", None
@@ -2988,9 +2989,11 @@ def assess_sensitivity_profile(
     if not isinstance(definitions, Mapping):
         raise ValueError("column_definitions must be a mapping.")
     profile, scope, asset, single, limitations = assessment_profile_evidence(profile_result, runtime)
-    profile = {name: row for name, row in profile.items() if name.casefold() not in STANDARD_AUDIT_COLUMNS}
+    eligible = set(resolve_profiled_columns(SimpleNamespace(dtypes=[
+        (name, None) for name in dict.fromkeys([*profile, *definitions]) if isinstance(name, str)])))
+    profile = {name: row for name, row in profile.items() if name in eligible}
     definitions = {name: row for name, row in definitions.items()
-                   if not isinstance(name, str) or name.casefold() not in STANDARD_AUDIT_COLUMNS}
+                   if not isinstance(name, str) or name in eligible}
     governed = bool((runtime or {}).get("_assessment_governed_review"))
     operator = None
     if governed:

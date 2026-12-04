@@ -160,21 +160,21 @@ def test_actual_worker_download_privacy_preview_and_recovery(chromium, calculato
         expect(button).to_be_enabled()
         assert not stale_downloads
         # The profiler accepts wider data than the assessment builder. Report the
-        # actual request limit, rather than blaming browser download permissions.
-        wide_csv = ",".join(f"column_{i}" for i in range(101)) + "\n" + ",".join(["1"] * 101) + "\n"
+        # actual prompt-size limit, rather than blaming download permissions.
+        wide_csv = ",".join(f"column_{i}" for i in range(500)) + "\n" + ",".join(["1"] * 500) + "\n"
         upload.set_input_files({"name": "wide.csv", "mimeType": "text/csv", "buffer": wide_csv.encode()})
         expect(button).to_be_enabled()
         button.click()
-        expect(page.locator("[data-ai-download-status]")).to_contain_text("Assess at most 100 columns at once.")
+        expect(page.locator("[data-ai-download-status]")).to_contain_text("200,000-character request limit. No columns were assessed")
         expect(page.locator("[data-ai-download-status]")).not_to_contain_text("browser allows downloads")
         expect(button).to_be_enabled()
-        accepted_csv = ",".join(f"column_{i}" for i in range(100)) + "\n" + ",".join(["1"] * 100) + "\n"
-        upload.set_input_files({"name": "100-columns.csv", "mimeType": "text/csv", "buffer": accepted_csv.encode()})
+        accepted_csv = ",".join(f"column_{i}" for i in range(150)) + "\n" + ",".join(["1"] * 150) + "\n"
+        upload.set_input_files({"name": "150-columns.csv", "mimeType": "text/csv", "buffer": accepted_csv.encode()})
         expect(button).to_be_enabled()
         with page.expect_download() as wide_download:
             button.click()
         wide_prompt = Path(wide_download.value.path()).read_text()
-        assert all(f'"column_name": "column_{i}"' in wide_prompt for i in range(100))
+        assert all(f'"column_name": "column_{i}"' in wide_prompt for i in range(150))
         # Oversize input is rejected before worker processing; old results cannot be downloaded.
         upload.set_input_files({"name": "too-large.csv", "mimeType": "text/csv", "buffer": b"a\n" + b"x" * (2 * 1024 * 1024)})
         expect(page.locator(".sensitivity-calculator__status")).to_contain_text("2 MiB")

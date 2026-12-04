@@ -158,14 +158,14 @@ def test_prompt_contains_complete_canonical_exchange_and_no_uploaded_values():
     assert "secret" in prompt and "date_col" in prompt
 
 
-@pytest.mark.parametrize("count", [89, 100, 101])
+@pytest.mark.parametrize("count", [89, 100, 101, 150, 500])
 def test_wide_upload_assessment_column_limit(count):
-    """Accept complete 100-column prompts and reject overflow explicitly."""
+    """Assess all columns together, bounded by prompt size rather than count."""
     text = ",".join(f"column_{i}" for i in range(count)) + "\n" + ",".join(["1"] * count) + "\n"
     loaded = message(action="dataset", text=text)
     assert len(loaded["columns"]) == count
-    if count > 100:
-        with pytest.raises(ValueError, match="Assess at most 100 columns at once"):
+    if count == 500:
+        with pytest.raises(ValueError, match="200,000-character request limit. No columns were assessed"):
             message(action="prepare_assessment", profile=loaded["profile"])
     else:
         exchange = message(action="prepare_assessment", profile=loaded["profile"])
