@@ -173,8 +173,8 @@ def test_assessment_summary_shows_actual_reason_once_with_diagnostics_collapsed(
     {}, {"standard": {"status": "skipped", "reason": "interval_not_elapsed"}},
     {"standard": {"status": "failed"}}, {"grain": {"status": "passed"}}, ["grain", "frequency"],
 ])
-def test_pipeline_does_not_assess_skipped_failed_or_nonstandard_profiles(monkeypatch, activities):
-    """Historical reuse and independent profiling activities cannot incur AI requests."""
+def test_pipeline_never_calls_ai_without_an_eligible_standard_profile(monkeypatch, activities):
+    """Missing saved profiles and independent profiling activities cannot incur AI requests."""
     from types import SimpleNamespace
     from fabricops_kit.data_contract import shared as engine
     provider = Mock()
@@ -183,7 +183,10 @@ def test_pipeline_does_not_assess_skipped_failed_or_nonstandard_profiles(monkeyp
     profile = {"profile": [{"COLUMN_NAME": "value"}], "activities": activities, "status": "completed"}
     shared.assess_pipeline_profile(profile, context={"execution_plan": plan}, presentations=[])
     provider.assert_not_called()
-    assert "sensitivity_assessment" not in profile
+    if activities == {"standard": {"status": "skipped", "reason": "interval_not_elapsed"}}:
+        assert profile["sensitivity_assessment"]["ai_error_code"] == "profile_unavailable"
+    else:
+        assert "sensitivity_assessment" not in profile
 
 
 @pytest.mark.parametrize("enabled", [False, True])
@@ -263,3 +266,85 @@ def test_assessment_preparation_failure_is_nonfatal_and_value_free(monkeypatch):
     assert assessment["assessment_status"] == "incomplete" and assessment["classification"] is None
     assert assessment["ai_error_code"] == "assessment_preparation_failed"
     assert "SECRET_PROMPT" not in str(assessment)
+
+
+@pytest.mark.parametrize("operation", ["read", "write"])
+@pytest.mark.parametrize("enabled", [False, True])
+def test_opt_in_assessment_reuses_saved_profile_with_original_provenance(monkeypatch, operation, enabled):
+    """Assess retained aggregates without assigning them to the current incremental run."""
+    import json
+    from types import SimpleNamespace
+    from fabricops_kit import GovernanceConfig
+    from fabricops_kit.data_contract import shared as engine
+
+    saved = {"profile": [{"column_name": "amount", "data_type": "double", "row_count": 12,
+        "asset_workspace_id": "data", "table_id": "orders", "asset_type": "TABLE",
+        "profile_snapshot_id": "saved-snapshot", "run_id": "original-run", "pipeline_role": "source",
+        "profile_scope": "full_table"}], "profile_scope": "full_table", "profile_reused": True,
+        "profile_snapshot_id": "saved-snapshot", "delta_version": 4}
+    profile = {"activities": {"standard": {"status": "skipped", "reason": "interval_not_elapsed"}},
+        "assessment_profile": saved, "profile_scope": "bounded_selection", "profiling_max_rows": 20,
+        "assessment_reference": {"asset_workspace_id": "data", "table_id": "orders", "asset_type": "TABLE",
+            "run_id": "current-run", "operation": operation, "profile_subject": "persisted_output"}}
+    plan = SimpleNamespace(evidence={"profiling_configuration": {"sensitivity_assessment_enabled": enabled}})
+    context = {"execution_plan": plan, "scope_workspace_id": "metadata",
+        "config": SimpleNamespace(governance_config=GovernanceConfig(sensitivity_assessment={"ai_allow_value_samples": True}))}
+    provider = Mock(side_effect=lambda prompt, **_: assessment_response(prompt, {
+        "columns": [{"ref": "c0", "classification": "Restricted", "personal": None, "sensitive": None,
+                     "rationale": "Review the business context for the saved profile."}],
+        "dataset_classification": "Restricted", "dataset_rationale": "This assessment uses saved statistics."}))
+    monkeypatch.setattr(engine, "invoke_fabric_ai", provider)
+    monkeypatch.setattr(engine, "assessment_contract_evidence", lambda *_: {})
+    monkeypatch.setattr(engine, "assess_lineage_protection", lambda *_: {})
+    loader = Mock(return_value={"capture_status": "unavailable", "reason": "sample_not_published", "rows": []})
+    monkeypatch.setattr(engine, "load_profile_sample", loader)
+    scan = Mock(side_effect=AssertionError("must not scan source or recalculate profiles"))
+    monkeypatch.setattr(shared, "execute_table_profile", scan)
+    monkeypatch.setattr(shared, "build_profile_dataframe", scan)
+    views = [shared.build_profile_presentation_rows(saved["profile"], title="Saved statistics")]
+    shared.assess_pipeline_profile(profile, context=context, presentations=views)
+    if enabled:
+        assessment = profile["sensitivity_assessment"]
+        assert assessment["assessment_status"] == "completed"
+        assert "historical_profile" in assessment["limitations"]
+        assert assessment["scope"]["profile_snapshot_id"] == "saved-snapshot"
+        assert assessment["scope"]["run_id"] == "original-run"
+        assert assessment["scope"]["operation"] == "read"
+        assert assessment["scope"]["kind"] == "full_table"
+        assert assessment["scope"]["delta_version"] == 4
+        assert loader.call_args.kwargs["run_id"] == "original-run"
+        assert loader.call_args.kwargs["profile_snapshot_id"] == "saved-snapshot"
+        assert "retained snapshot" in shared.sensitivity_presentation(assessment)
+        assert views[0]["sensitivity_assessment"] is assessment
+        shared.assess_pipeline_profile(profile, context=context, presentations=views)
+        provider.assert_called_once()
+        assert provider.call_args.kwargs["persist_usage"] is False
+        supplied = json.loads(provider.call_args.args[0].rsplit("\n", 1)[1])
+        assert supplied["profile_scope"]["run_id"] == "original-run"
+    else:
+        provider.assert_not_called()
+        loader.assert_not_called()
+        assert "sensitivity_assessment" not in profile
+    scan.assert_not_called()
+    assert "assessment_reference" not in saved
+    assert profile["activities"]["standard"]["status"] == "skipped"
+
+
+def test_missing_saved_profile_renders_incomplete_assessment_without_ai(monkeypatch):
+    """An opt-in request remains visible even when neither saved statistics nor a preview exists."""
+    from types import SimpleNamespace
+    from fabricops_kit.data_contract import shared as engine
+
+    provider = Mock(side_effect=AssertionError("no AI call without a saved profile"))
+    monkeypatch.setattr(engine, "assess_sensitivity_profile", provider)
+    profile = {"activities": {"standard": {"status": "skipped", "reason": "interval_not_elapsed"}},
+        "assessment_reference": {"asset_workspace_id": "data", "table_id": "orders", "asset_type": "TABLE"}}
+    views = []
+    shared.assess_pipeline_profile(profile, context={"execution_plan": SimpleNamespace(evidence={
+        "profiling_configuration": {"sensitivity_assessment_enabled": True}})}, presentations=views)
+    result = profile["sensitivity_assessment"]
+    assert result["assessment_status"] == "incomplete" and result["classification"] is None
+    assert result["ai_error_code"] == "profile_unavailable"
+    assert "No saved Standard profile" in result["ai_error_message"]
+    assert views[0]["sensitivity_assessment"] is result
+    provider.assert_not_called()

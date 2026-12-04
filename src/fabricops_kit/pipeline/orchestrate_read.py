@@ -65,8 +65,10 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     checks run regardless of profiling eligibility.
 
     Standard profiling remains deterministic. With
-    setup_pipeline(sensitivity_assessment_enabled=True), each newly completed
-    Standard profile is assessed using its exact existing aggregate evidence.
+    setup_pipeline(sensitivity_assessment_enabled=True), assess each newly completed
+    Standard profile or reuse the confirmed saved snapshot when profiling is not due.
+    Saved profiles are labelled as historical; missing profiles leave assessment
+    incomplete without triggering a new profiling scan.
     Statistics and provisional sensitivity recommendations share one display;
     runtime/provider failure leaves assessment incomplete without failing IO.
     No additional profiling scan, assessment persistence or Contract approval is
