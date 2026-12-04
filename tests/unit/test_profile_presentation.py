@@ -329,3 +329,34 @@ def test_retained_assessment_uses_exact_metadata_asset_and_snapshot(spark_sessio
     assert read.call_args.args[0] == 'METADATA_DATA_PROFILED'
     assert read.call_args.kwargs['store'] == 'Metadata'
     assert read.call_args.kwargs['context']['scope_workspace_id'] == 'metadata'
+
+
+@pytest.mark.parametrize('operation', ['read', 'write'])
+def test_incremental_assessment_defaults_to_full_table_profiles(runtime, monkeypatch, operation):
+    from fabricops_kit.data_contract import shared as engine
+
+    session = setup_pipeline(pipeline_mode='Ungoverned', sensitivity_assessment_enabled=True)
+    full_profile = {'profile': [{'COLUMN_NAME': 'id', 'DATA_TYPE': 'string', 'ROW_COUNT': 200}],
+        'profile_scope': 'full_table', 'activities': {'standard': {'status': 'passed', 'profile_snapshot_id': 'full'}},
+        'assessment_reference': {'asset_workspace_id': 'dev', 'table_id': 'orders', 'asset_type': 'TABLE'}}
+    profiler = Mock(return_value=full_profile)
+    assessor = Mock(return_value={'assessment_status': 'completed', 'ai_status': 'completed',
+                                 'classification': 'Restricted', 'columns': []})
+    monkeypatch.setattr(engine, 'assess_sensitivity_profile', assessor)
+    owner = runtime.read if operation == 'read' else runtime.write
+    monkeypatch.setattr(owner, 'schedule_table_profiling', profiler)
+    if operation == 'read':
+        result = orchestrate_read(store='Bronze', schema='demo', table_name='orders', read_mode='incremental',
+            read_parameters={'watermark_column': 'modified_dt'},
+            target_store='Silver', target_schema='demo', target_table_name='orders_clean')
+    else:
+        runtime.publication.return_value = {'published': True, 'table_id': 'orders', 'status': 'passed'}
+        result = orchestrate_write(runtime.frame, store='Silver', schema='demo', table_name='orders', write_mode='append_all')
+    profiler.assert_called_once()
+    assert profiler.call_args.args[:2] == ('orders', operation)
+    assert 'dataframe' not in profiler.call_args.kwargs
+    assert session.plan.evidence['profiling_configuration']['profiling_max_rows'] is None
+    assessor.assert_called_once()
+    assert assessor.call_args.args[0] is full_profile
+    assert assessor.call_args.args[0]['profile'][0]['ROW_COUNT'] == 200
+    assert result['profile_result']['sensitivity_assessment']['assessment_status'] == 'completed'
