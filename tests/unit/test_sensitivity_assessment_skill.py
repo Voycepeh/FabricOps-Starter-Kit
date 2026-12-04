@@ -209,3 +209,49 @@ def test_ai_receives_a_reviewers_explicit_linkage_fact(monkeypatch):
     monkeypatch.setattr(shared, "invoke_fabric_ai", provider)
     shared.assess_sensitivity_profile(evidence("one", "two"), sensitive_linkage=False, context=context())
     assert json.loads(calls[0].rsplit("\n", 1)[1])["sensitive_linkage"] is False
+
+
+@pytest.mark.parametrize("failures", [1, 2, 3])
+@pytest.mark.parametrize("fault", ["json", "schema", "semantics"])
+def test_invalid_assessment_retries_same_request_without_replaying_evidence(monkeypatch, failures, fault):
+    """Retry bounded invalid replies atomically using the same permitted request."""
+    loader = Mock(return_value={"capture_status": "unavailable", "reason": "sample_not_published", "rows": []})
+    monkeypatch.setattr(shared, "load_profile_sample", loader)
+    prompts = []
+    def provider(prompt, **kwargs):
+        prompts.append(prompt)
+        assert kwargs["persist_usage"] is False
+        answer = reply("Restricted", "Restricted", dataset="Restricted")
+        if len(prompts) <= failures:
+            if fault == "json":
+                return "BROKEN_PRIVATE_RESPONSE"
+            if fault == "schema":
+                answer["columns"][0]["personal"] = "not a boolean"
+            else:
+                answer["columns"][1]["ref"] = "c0"
+        return assessment_response(prompt, answer)
+    monkeypatch.setattr(shared, "invoke_fabric_ai", provider)
+    result = shared.assess_sensitivity_profile(evidence("one", "two"),
+        context=context(ai_allow_value_samples=True), persist_ai_usage=False)
+    assert len(prompts) == min(failures + 1, 3)
+    loader.assert_called_once()
+    assert len({json.loads(p.rsplit("\n", 1)[1])["assessment_id"] for p in prompts}) == 1
+    assert all("BROKEN_PRIVATE_RESPONSE" not in p for p in prompts)
+    assert all(p.endswith(prompts[0]) for p in prompts)
+    if failures < 3:
+        assert result["ai_status"] == "completed" and result["classification"] == "Restricted"
+        assert result["ai_error_code"] is None
+    else:
+        assert result["ai_status"] == "invalid_response" and result["classification"] is None
+        assert "3 attempts" in result["ai_error_message"]
+        assert all(c["classification"] is None for c in result["columns"])
+
+
+def test_retry_stops_on_configuration_failure(monkeypatch):
+    """A configuration failure after invalid JSON is surfaced without further retries."""
+    provider = Mock(side_effect=["bad JSON", shared.AIConfigurationError("PRIVATE_DETAIL")])
+    monkeypatch.setattr(shared, "invoke_fabric_ai", provider)
+    result = shared.assess_sensitivity_profile(evidence("one"), context=context())
+    assert provider.call_count == 2
+    assert result["ai_status"] == "configuration_error" and result["classification"] is None
+    assert "PRIVATE_DETAIL" not in json.dumps(result)
