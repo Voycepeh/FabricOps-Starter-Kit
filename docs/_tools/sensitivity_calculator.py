@@ -5,7 +5,9 @@ import io
 import json
 import re
 import statistics
-from datetime import date
+import math
+from datetime import date, datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 from types import SimpleNamespace
 
 from fabricops_kit import GovernanceConfig
@@ -21,25 +23,118 @@ from fabricops_kit.pipeline.shared import (
 DEFAULT = GovernanceConfig()
 
 
+# Exact profiling retains values; enforce the same byte budget as the upload UI.
+MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 INTEGER = re.compile(r"[+-]?(?:0|[1-9][0-9]*)")
 DECIMAL = re.compile(r"[+-]?(?:0|[1-9][0-9]*)\.[0-9]+")
+SCIENTIFIC = re.compile(r"[+-]?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?[eE][+-]?[0-9]+")
 ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+ISO_TIMESTAMP = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})?")
 
 
 def _value_type(value):
     if value.lower() in {"true", "false"}:
         return "boolean"
     if INTEGER.fullmatch(value):
-        return "bigint"
+        return "bigint" if len(value.lstrip("+-")) <= 19 and -(2**63) <= int(value) < 2**63 else "string"
     if DECIMAL.fullmatch(value):
+        return "decimal"
+    if SCIENTIFIC.fullmatch(value) and math.isfinite(float(value)):
         return "double"
-    if ISO_DATE.fullmatch(value):
-        try:
+    try:
+        if ISO_DATE.fullmatch(value):
             date.fromisoformat(value)
             return "date"
-        except ValueError:
-            pass
+        if ISO_TIMESTAMP.fullmatch(value):
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            # Check UTC normalisation too: extreme offsets can cross datetime bounds.
+            if parsed.tzinfo:
+                parsed.astimezone(timezone.utc)
+            return "timestamp" if parsed.tzinfo else "timestamp_ntz"
+    except (ValueError, OverflowError):
+        pass
     return "string"
+
+
+def _column_type(values):
+    kinds = {_value_type(value) for value in values}
+    if not kinds:
+        return "string"
+    if kinds <= {"bigint", "decimal", "double"}:
+        if "double" in kinds:
+            return "double" if all(math.isfinite(float(value)) for value in values) else "string"
+        if "decimal" in kinds:
+            integer_digits = scale = 0
+            for value in values:
+                number = Decimal(value)
+                digits = number.as_tuple()
+                integer_digits = max(integer_digits, max(0, len(digits.digits) + digits.exponent))
+                scale = max(scale, -digits.exponent)
+            precision = max(1, integer_digits + scale)
+            return f"decimal({precision},{scale})" if precision <= 38 else "string"
+        return "bigint"
+    return next(iter(kinds)) if len(kinds) == 1 else "string"
+
+
+def _typed_value(value, kind):
+    if kind == "bigint":
+        return int(value)
+    if kind == "double":
+        return float(value)
+    if kind.startswith("decimal("):
+        return Decimal(value)
+    if kind == "boolean":
+        return value.lower() == "true"
+    if kind == "date":
+        return date.fromisoformat(value)
+    if kind in {"timestamp", "timestamp_ntz"}:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.astimezone(timezone.utc).replace(tzinfo=None) if kind == "timestamp" else parsed
+    return value
+
+
+def _extreme(value, kind):
+    if kind == "double" and value and (abs(value) >= 1e7 or abs(value) < 1e-3):
+        mantissa, exponent = format(Decimal(str(value)).normalize(), "E").split("E")
+        return f"{mantissa if '.' in mantissa else mantissa + '.0'}E{int(exponent)}"
+    if kind.startswith("decimal("):
+        scale = int(kind.rstrip(")").split(",")[1])
+        return f"{value if value else value.copy_abs():.{scale}f}"
+    if kind in {"timestamp", "timestamp_ntz"}:
+        return value.isoformat(sep=" ", timespec="microseconds").rstrip("0").rstrip(".")
+    return str(value)
+
+
+def _percent(count, total):
+    # Spark round() uses HALF_UP; Python round() uses ties-to-even.
+    return float((Decimal(count) * 100 / Decimal(total)).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
+
+
+def _numeric_metrics(ordered, kind):
+    if not ordered or not (kind in {"bigint", "double"} or kind.startswith("decimal(")):
+        return [None] * 5
+    # Decimal calculations must not inherit Python's default 28-digit context.
+    with localcontext() as context:
+        context.prec = 80
+        mean = statistics.mean(ordered)
+        if kind.startswith("decimal("):
+            scale = min(38, int(kind.rstrip(")").split(",")[1]) + 4)
+            mean = mean.quantize(Decimal(1).scaleb(-scale), rounding=ROUND_HALF_UP)
+        stddev = statistics.stdev(ordered) if len(ordered) > 1 else None
+        quartiles = []
+        for fraction in (0.25, 0.5, 0.75):
+            index = (len(ordered) - 1) * fraction
+            lower = int(index)
+            # Spark percentile interpolates numeric inputs as doubles.
+            left, right = float(ordered[lower]), float(ordered[min(lower + 1, len(ordered) - 1)])
+            weight = index - lower
+            quartiles.append(left * (1 - weight) + right * weight)
+        metrics = [float(mean), float(stddev) if stddev is not None else None, *quartiles]
+        if any(value is not None and not math.isfinite(value) for value in metrics):
+            raise ValueError("Numeric statistics exceed finite double precision. Use smaller numeric magnitudes.")
+        return metrics
 
 
 def _csv_records(text):
@@ -50,7 +145,11 @@ def _csv_records(text):
 
 
 def _dataset_profile(text, *, example_rows=None):
-    """Compute standard CSV aggregates; sensitivity receives min/max, not a value scan."""
+    """Compute full-file canonical metrics locally; never pass values to the prompt."""
+    if len(text.encode("utf-8")) > MAX_UPLOAD_BYTES:
+        raise ValueError("Use a CSV up to 2 MiB (2,097,152 bytes).")
+    # csv's default 128 KiB field limit is smaller than the accepted file budget.
+    csv.field_size_limit(MAX_UPLOAD_BYTES)
     records = _csv_records(text)
     names = next(records, [])
     if not names or any(not name.strip() for name in names) or len(names) != len(set(names)):
@@ -71,38 +170,37 @@ def _dataset_profile(text, *, example_rows=None):
         raise ValueError("Add at least one data row to the CSV.")
     profile = []
     for name, raw_values in zip(names, values, strict=True):
-        types = {_value_type(value) for value in raw_values}
-        kind = next(iter(types), "string") if len(types) <= 1 else (
-            "double" if types <= {"bigint", "double"} else "string")
-        convert = (int if kind == "bigint" else float if kind == "double" else
-                   (lambda value: value.lower() == "true") if kind == "boolean" else str)
-        typed = [convert(value) for value in raw_values]
-        numeric = kind in {"bigint", "double"}
-        ordered = sorted(typed)
-        percentiles = []
-        for fraction in (0.25, 0.5, 0.75):
-            index = (len(ordered) - 1) * fraction
-            lower = int(index)
-            percentiles.append(ordered[lower] + (ordered[min(lower + 1, len(ordered) - 1)] - ordered[lower])
-                               * (index - lower) if numeric and ordered else None)
-        nulls = row_count - len(typed)
-        distinct = len(set(typed))
+        kind = _column_type(raw_values)
+        # Convert and sort one column in place, avoiding a second full column copy.
+        for index, value in enumerate(raw_values):
+            raw_values[index] = _typed_value(value, kind)
+        raw_values.sort()
+        try:
+            mean, stddev, q25, median, q75 = _numeric_metrics(raw_values, kind)
+        except OverflowError as exc:
+            raise ValueError("Numeric statistics exceed finite double precision. Use smaller numeric magnitudes.") from exc
+        nulls = row_count - len(raw_values)
+        distinct = len(set(raw_values))
         profile.append({
             "column_name": name, "data_type": kind, "row_count": row_count,
-            "non_null_count": len(typed), "null_count": nulls,
-            "null_percent": round(nulls / row_count * 100, 3),
-            "distinct_count": distinct, "distinct_percent": round(distinct / row_count * 100, 3),
-            "mean_value": statistics.mean(typed) if numeric and typed else None,
-            "stddev_value": statistics.stdev(typed) if numeric and len(typed) > 1 else None,
-            "min_value": str(ordered[0]) if ordered and kind != "boolean" else None,
-            "percentile_25_value": percentiles[0], "median_value": percentiles[1],
-            "percentile_75_value": percentiles[2],
-            "max_value": str(ordered[-1]) if ordered and kind != "boolean" else None,
+            "non_null_count": len(raw_values), "null_count": nulls,
+            "null_percent": _percent(nulls, row_count),
+            "distinct_count": distinct, "distinct_percent": _percent(distinct, row_count),
+            "mean_value": mean,
+            "stddev_value": stddev,
+            "min_value": _extreme(raw_values[0], kind) if raw_values and kind != "boolean" else None,
+            "percentile_25_value": q25, "median_value": median,
+            "percentile_75_value": q75,
+            "max_value": _extreme(raw_values[-1], kind) if raw_values and kind != "boolean" else None,
         })
+        raw_values.clear()  # Release each completed column before profiling the next.
     eligible = resolve_profiled_columns(SimpleNamespace(dtypes=[(row["column_name"], row["data_type"]) for row in profile]))
     profile = [row for row in profile if row["column_name"] in eligible]
     if not profile:
         raise ValueError("No eligible non-technical columns found for metadata profiling.")
+    if example_rows is not None:
+        indices = [names.index(row["column_name"]) for row in profile]
+        example_rows[:] = [[record[index] for index in indices] for record in example_rows]
     return {"profile": profile, "profile_scope": "full_table"}, {}
 
 
@@ -202,14 +300,21 @@ def handle_message(request_json):
     rows = request["profile"]["profile"]
     rows = [rows] if isinstance(rows, dict) else rows
     presentation = build_profile_presentation_rows(rows,
-        title="Statistical profile · Complete CSV input · Browser calculation (not persisted)")
+        title=("Statistical profile · Complete CSV input · Types inferred from CSV values" if action == "prepare_prompt"
+               else "Statistical profile · Complete CSV input · Browser calculation (not persisted)"))
     if action == "prepare_prompt":
+        # The shared notebook renderer bounds each presentation to 100 columns.
+        # Show all accepted CSV columns without changing the notebook behaviour.
+        for offset in range(100, len(rows), 100):
+            chunk = build_profile_presentation_rows(rows[offset:offset + 100], title=presentation["title"])
+            presentation["rows"].extend(chunk["rows"])
+            presentation["column_names"].extend(chunk["column_names"])
         # Uploaded data is profiled, never classified by a local fallback.
         return json.dumps({"assessment_mode": "unassessed_upload", "assessment_status": "not_assessed",
             "profile_presentation": presentation,
             "sensitivity_presentation_html": (
                 '<section class="sensitivity-calculator__upload-ready"><h3>Profile ready for AI assessment</h3>'
-                '<p>Copy the prompt pack below into your approved GPT or AI assistant. '
+                '<p>Download the prompt below and open it in your approved AI assistant. '
                 'No sensitivity classification has been generated for this upload.</p></section>')})
     stored = request.get("assessment")
     names = {row["column_name"] for row in rows}

@@ -22,9 +22,13 @@ The dataset and its Responsible Data Steward are assessed against the DMP 4.0 po
 
 ## Try it on your own data
 
-Explore a precomputed scenario or upload a CSV. Copy the generated prompt into ChatGPT, Claude, Copilot or another organisation-approved AI assistant. It returns a readable assessment table, a dataset classification summary and a JSON result file — there is nothing to paste back into this calculator.
+1. Select a precomputed scenario or upload a CSV.
+2. View the statistical profile.
+3. Download the assessment prompt as a Markdown file.
+4. Open it in your organisation-approved AI assistant.
+5. Receive a readable column-by-column assessment table, dataset summary and downloadable JSON result.
 
-**No Fabric workspace or FabricOps installation is required.** The calculator runs in your browser and does not call an AI provider. Raw CSV rows and values are not included in the prompt.
+**No Fabric workspace or FabricOps installation is required.**
 
 <div class="sensitivity-calculator" data-sensitivity-calculator>
   <details class="sensitivity-calculator__examples">
@@ -37,10 +41,16 @@ Explore a precomputed scenario or upload a CSV. Copy the generated prompt into C
       <div class="sensitivity-calculator__source">
         <label for="sensitivity-dataset-file">Upload a CSV</label>
         <div>
-          <input id="sensitivity-dataset-file" type="file" accept=".csv,text/csv" aria-describedby="sensitivity-file-help" data-dataset-file>
-          <small id="sensitivity-file-help">UTF-8 CSV with headers, up to 2 MB and 500 columns.</small>
+          <input id="sensitivity-dataset-file" type="file" accept=".csv,text/csv" name="sensitivity-csv" aria-describedby="sensitivity-file-help sensitivity-privacy" data-dataset-file>
+          <small id="sensitivity-file-help">UTF-8 CSV with headers, up to 2 MiB (2,097,152 bytes) and 500 columns. This is a browser safety limit imposed by this calculator, not a Microsoft Fabric limitation. There is no separate row-count limit; every row is profiled.</small>
         </div>
       </div>
+    </div>
+    <div id="sensitivity-privacy" class="sensitivity-calculator__privacy">
+      <p><strong>Your data stays in your browser.</strong></p>
+      <p>The CSV is processed locally using Python through Pyodide in a browser Web Worker. Your uploaded file is not sent to FabricOps, uploaded to a backend or stored by this calculator.</p>
+      <p>Only column metadata and aggregate profiling statistics are included in the generated assessment prompt. Raw CSV rows and values are excluded.</p>
+      <p>The calculator does not call an AI provider. You decide whether to share the downloaded prompt with your organisation-approved AI assistant.</p>
     </div>
     <p role="status" class="sensitivity-calculator__status" aria-live="polite"></p>
     <section class="sensitivity-calculator__assessment" aria-labelledby="sensitivity-assessment-title" data-calculator-inputs tabindex="-1" hidden>
@@ -52,22 +62,35 @@ Explore a precomputed scenario or upload a CSV. Copy the generated prompt into C
         <section class="sensitivity-calculator__sample" aria-labelledby="sensitivity-sample-title" data-sample-data hidden>
           <h4 id="sensitivity-sample-title">Data preview</h4>
           <p class="sensitivity-calculator__preview-note">Up to 10 rows are shown. The statistical profile covers the complete CSV.</p>
-          <div class="sensitivity-calculator__sample-table" data-sample-rows></div>
+          <div class="sensitivity-calculator__sample-table" data-sample-rows tabindex="0" role="region" aria-label="CSV preview"></div>
         </section>
         <div data-results hidden></div>
         <div data-handling-summary hidden></div>
       </div>
       <aside class="sensitivity-calculator__ai" data-ai-prompt>
-        <div><strong>Get your AI assessment</strong><p>Copy the prompt into your approved AI assistant. It asks for the same column-by-column assessment and dataset summary used in the Fabric experience, plus a downloadable JSON result.</p></div>
-        <button type="button" class="md-button md-button--primary" data-copy-ai-prompt disabled>Copy assessment prompt</button>
-        <small data-ai-copy-status role="status" aria-live="polite">The prompt includes column names and profile statistics, not raw CSV rows or values.</small>
+        <div><strong>Get your AI assessment</strong><p>Download the prompt and open it in your approved AI assistant. It asks for the same column-by-column assessment and dataset summary used in the Fabric experience, plus a downloadable JSON result.</p></div>
+        <button type="button" class="md-button md-button--primary" data-download-ai-prompt disabled>Download assessment prompt (.md)</button>
+        <small data-ai-download-status role="status" aria-live="polite">The prompt includes column names and profile statistics, not raw CSV rows or values.</small>
       </aside>
-      <p class="sensitivity-calculator__approval">This calculator is for exploration only; it does not create or approve a Data Contract. Assess governed datasets in **01 Governance → Data Contract**.</p>
+      <p class="sensitivity-calculator__approval">This calculator is for exploration only; it does not create or approve a Data Contract. Assess governed datasets in <strong>01 Governance → Data Contract</strong>.</p>
     </section>
   </form>
   </section>
   <noscript>Enable JavaScript to run the calculator.</noscript>
 </div>
+
+<details class="sensitivity-calculator__methodology" markdown="1">
+<summary>CSV profiling and inferred types</summary>
+
+The profile covers the complete uploaded file; the first 10 rows are only a display preview. Exact distinct counts and percentiles require values in browser memory, so the byte and column limits remain in place. Oversize or malformed files are rejected, never truncated. See the [browser benchmark results](../maintainer/sensitivity-calculator-performance.md) for the limit rationale.
+
+Types are **inferred from CSV values**, not recovered from an original native schema. Empty fields are null; whitespace and literal `NULL`, `NaN` or `Infinity` remain strings. Leading-zero identifiers and integers outside the signed 64-bit range remain strings. Other integers use `bigint`; fixed-point numbers use `decimal(precision,scale)` up to Spark’s 38-digit precision; scientific notation uses finite `double`. Mixed integers and decimals widen to a common decimal type; scientific notation widens compatible numerics to double. Unrepresentable or incompatible mixed columns remain strings. Names do not determine types. FabricOps technical/audit columns follow the canonical profiling exclusions.
+
+Case-insensitive `true`/`false` values infer `boolean`. Valid ISO dates infer `date`. ISO timestamps with `T` or a space infer `timestamp_ntz` without a timezone or `timestamp` with a timezone (normalised to UTC). Mixing dates, timezone-aware timestamps or timezone-free timestamps with another type keeps the column as strings. CSV cannot distinguish native numeric identifiers or recover omitted precision, timezone or null-marker metadata.
+
+Metric definitions follow FabricOps: distinct counts exclude nulls; null and distinct percentages divide by all rows and round to three decimal places. Numeric columns use sample standard deviation and exact linearly interpolated quartiles. Strings, dates and timestamps have minimum/maximum values but no numeric statistics; Booleans have neither. String ordering uses Unicode values. Final numeric statistics use double precision; Python decimal intermediates can exceed Spark’s fixed-precision accumulator, so extreme decimal aggregates may succeed here where Spark reports overflow. Only column metadata and counts are sent to assessment-request generation; preview values and minimum/maximum values stay out of the prompt.
+
+</details>
 
 ## Use sensitivity assessment in FabricOps
 
