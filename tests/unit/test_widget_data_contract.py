@@ -609,7 +609,7 @@ def test_contract_ai_defaults_on_and_ignores_saved_disable(widget_runtime, monke
 def test_contract_settings_omit_model_parameters_already_supplied_to_the_callable(widget_runtime):
     """Keep published preferences focused on drafting prompts."""
     controls = widget_runtime["start"]()["_controls"]
-    panel = controls["page"].children[1]
+    panel = controls["authoring_preferences"]
     fields = panel.children[1].children[1].children
     labels = [field.description.split(" *", 1)[0] for field in fields]
     assert "Enable AI-assisted contract drafting" not in labels
@@ -625,7 +625,7 @@ def test_data_contract_table_selector_fills_responsive_grid_cell(widget_runtime)
     assert entry.children[1].layout.grid_template_columns == "minmax(0,7fr) minmax(0,3fr)"
     assert [field.children[0].value for row in entry.children for field in row.children] == [
         "<b>Workspace</b>", "<b>Store</b>", "<b>Table / file</b>", "<b>Contract version</b>"]
-    assert "white-space:normal; overflow-wrap:anywhere" in controls["page"].children[0].value
+    assert "white-space:normal; overflow-wrap:anywhere" in controls["page"].fabricops_page_header_copy.value
 
 
 @pytest.mark.parametrize("path,kind", [("demo/orders.csv", "File"), ("demo/*.csv", "File selector")])
@@ -1030,7 +1030,7 @@ def test_sidebar_navigation_switches_content_and_retains_identity(widget_runtime
     assert "Scheduled refresh" not in table_summary
     assert controls["guardrail_disclosure"].selected_index is None
     assert controls["guardrail_disclosure"] not in controls["left_pane"].children
-    page_style = controls["page"].children[0].value
+    page_style = controls["page"].fabricops_page_header_copy.value
     assert ".fabricops-participation-table th" in page_style
     assert "white-space:nowrap; overflow-wrap:normal" in page_style
     assert "Expected source refresh" not in table_summary
@@ -1050,7 +1050,7 @@ def test_sidebar_navigation_switches_content_and_retains_identity(widget_runtime
     assert grain_controls.layout.align_items == "flex-end"
     assert grain_controls.layout.flex_flow == "row wrap"
     assert controls["grain_policy"].layout.width == "220px"
-    page_style = controls["page"].children[0].value
+    page_style = controls["page"].fabricops_page_header_copy.value
     assert ".fabricops-grain-controls > .fabricops-grain-policy" in page_style
     assert "width:220px !important" in page_style
     assert len(grain_section.children[3].children) == 2
@@ -1480,7 +1480,7 @@ def test_data_contract_uses_bounded_desktop_workspace_and_natural_sections(
     """Desktop panes scroll in place while section content and compact layouts flow naturally."""
     state, _captures = _generate_initial_suggestions(widget_runtime, monkeypatch)
     controls = state["_controls"]
-    style = controls["page"].children[0].value
+    style = controls["page"].fabricops_page_header_copy.value
 
     assert controls["page"].layout.height == "auto"
     assert controls["page"].layout.overflow == "visible"
@@ -3045,7 +3045,7 @@ def test_table_description_matches_grain_ai_layout(widget_runtime, monkeypatch):
     ]
     assert "class='fabricops-column-name'" in controls["column_context"].value
     assert "class='fabricops-column-status'" in controls["column_context"].value
-    page_style = controls["page"].children[0].value
+    page_style = controls["page"].fabricops_page_header_copy.value
     assert ".fabricops-column-header {" in page_style
     assert "padding:11px 16px" in page_style
     assert ".fabricops-column-name {" in page_style

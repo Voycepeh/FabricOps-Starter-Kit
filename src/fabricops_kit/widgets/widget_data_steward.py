@@ -203,14 +203,14 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
     sync()
     styles = widgets.HTML('<style>@container (max-width:900px){.fabricops-team-member{grid-template-columns:repeat(2,minmax(0,1fr))!important}}@container (max-width:480px){.fabricops-team-member{grid-template-columns:minmax(0,1fr)!important}}</style>')
     detail_fields = [form["steward_name"], *([form["contact"]] if "contact" in get_widget_visible_fields(config, "data_steward_widget") else [])]
-    sections = [settings, styles,
+    sections = [styles,
         form_section(widgets, title="Stewardship team", children=[selector["container"], form_grid(widgets, detail_fields)]),
         form_section(widgets, title="Data Steward (Lead)", children=[widgets.HTML("<p>The Data Steward is accountable for the data and appoints supporting members. The current Lead or Governance maintains this roster.</p>"), form_grid(widgets, [form["lead_name"], form["lead_principal_id"]])]),
         form_section(widgets, title="Members", children=[widgets.HTML('<p>Members act as Data Managers: they prepare Contracts and reviews and may receive access/sharing delegation. The Lead retains approval for Contracts, classifications and ownership changes. A person can support several teams.</p>'), member_list, action_row(widgets, [add_member])])]
     if custom:
         sections.append(form_section(widgets, title="Custom columns", children=[form_grid(widgets, custom.values())]))
     sections.append(form_section(widgets, title="Save team", children=[validation, action_row(widgets, [discard, save]), status]))
-    container = form_page(widgets, title="Data Steward", tone="governance", description="One accountable Lead, supported by a stewardship team", children=sections)
+    container = form_page(widgets, title="Data Steward", tone="governance", description="One accountable Lead, supported by a stewardship team", children=sections, settings=settings)
     startup.display(container)
     return {"container": container, "existing_record": selected, "existing_record_search": selector["search"],
         "existing_record_context": selector["context"], "existing_records_by_id": lookup, "fields": form,

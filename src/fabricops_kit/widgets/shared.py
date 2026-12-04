@@ -75,6 +75,13 @@ _FORM_STYLE = """<style>
     background:var(--form-tint); border-left:4px solid var(--form-accent); border-radius:6px;
     padding:16px 20px; color:var(--form-text);
 }
+.fabricops-form.fabricops-banner {
+    background:var(--form-tint); border:0; border-left:4px solid var(--form-accent);
+    border-radius:6px; padding:16px 20px; gap:12px; overflow:visible;
+}
+.fabricops-form .fabricops-header-row { align-items:flex-start; flex-wrap:nowrap; }
+.fabricops-form .fabricops-header-row > .widget-html { flex:1 1 auto; width:auto !important; }
+.fabricops-form .fabricops-header-row > .widget-vbox { flex:0 0 auto; width:auto !important; max-width:45%; }
 .fabricops-form .fabricops-page-title { font-size:21px; font-weight:650; line-height:1.3; }
 .fabricops-form.fabricops-started .fabricops-page-title { display:none; }
 .fabricops-form.fabricops-started .fabricops-page-header { display:none; }
@@ -158,7 +165,7 @@ _FORM_STYLE = """<style>
 .fabricops-form .widget-toggle-buttons .mod-active { background:var(--form-tint); color:var(--form-accent); }
 .fabricops-settings-body pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .fabricops-form .fabricops-settings-toggle {
-    border:1px solid var(--form-border); border-radius:18px;
+    min-width:96px; border:1px solid var(--form-border); border-radius:18px;
     background:#fff; color:var(--form-text);
 }
 .fabricops-form .fabricops-settings-toggle.mod-active { background:var(--form-tint); }
@@ -238,18 +245,27 @@ def widget_common(widgets_module: Any, description: str, *, textarea: bool = Fal
     return common
 
 
-def form_page(widgets: Any, *, title: str, description: str, children: Iterable[Any], tone: str = "engineering") -> Any:
+def form_page(widgets: Any, *, title: str, description: str, children: Iterable[Any], tone: str = "engineering", settings: Any = None) -> Any:
     """Compose a bounded notebook form with shared fields and a pastel workflow header."""
-    header = widgets.HTML(
+    header_copy = widgets.HTML(
         value=(
             _FORM_STYLE
-            + '<div class="fabricops-page-header">'
-            f'<div class="fabricops-page-title">{_html_escape(title)}</div>'
+            + ('<div>' if settings is not None else '<div class="fabricops-page-header">')
+            + f'<div class="fabricops-page-title">{_html_escape(title)}</div>'
             f'<div class="fabricops-page-description">{_html_escape(description)}</div>'
             "</div>"
         ),
         layout=widgets.Layout(width="100%", height="auto", overflow="visible"),
     )
+    header = header_copy
+    if settings is not None:
+        # Reuse the live controls and callbacks; keep the expanded editor full width.
+        row = widgets.HBox([header, settings.children[0]], layout=widgets.Layout(width="100%"))
+        row.add_class("fabricops-header-row")
+        header = widgets.VBox([row, settings.children[1]], layout=widgets.Layout(width="100%"))
+        header.add_class("fabricops-form")
+        header.add_class("fabricops-banner")
+        header.add_class("fabricops-governance" if tone == "governance" else "fabricops-engineering")
     page = widgets.VBox(
         [header, *children],
         layout=widgets.Layout(
@@ -257,6 +273,10 @@ def form_page(widgets: Any, *, title: str, description: str, children: Iterable[
             height=_FORM_PAGE_HEIGHT, overflow="auto",
         ),
     )
+    if settings is not None:
+        page.fabricops_page_banner = header
+        page.fabricops_page_style = widgets.HTML(value=_FORM_STYLE, layout=widgets.Layout(display="none"))
+    page.fabricops_page_header_copy = header_copy
     page.fabricops_page_title = title
     page.fabricops_page_description = description
     page.fabricops_page_tone = tone
@@ -350,7 +370,13 @@ class WidgetStartup:
             - self.phase_elapsed - self.timings["first_display_submitted"])
         self.mark("controls_constructed")
         if self.html_available:
-            if self.reserved_height:
+            banner = getattr(root, "fabricops_page_banner", None)
+            if banner is not None:
+                if self.reserved_height:
+                    root.layout.height = self.reserved_height
+                self.ip.update_display(banner, display_id=self.display_id + "-banner")
+                root.children = (root.fabricops_page_style, *root.children[1:])
+            elif self.reserved_height:
                 root.layout.height = self.reserved_height
                 # Preserve the page description in the persistent banner while
                 # hiding the duplicate header in the replaceable widget body.

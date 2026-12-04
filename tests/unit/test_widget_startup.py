@@ -66,13 +66,28 @@ def test_public_widget_displays_before_services_without_duplicate_reads(name, mo
         assert reads == ["approvals", "deployments"]
     assert outputs[-1][1] is root
     banner_updates = [
-        value.data
+        value
         for kind, value, options in outputs
         if kind == "update" and str(options.get("display_id", "")).endswith("-banner")
     ]
     assert banner_updates
-    assert root.fabricops_page_title in banner_updates[-1]
-    assert root.fabricops_page_description in banner_updates[-1]
+    banner = banner_updates[-1]
+    if hasattr(root, "fabricops_page_banner"):
+        assert banner is root.fabricops_page_banner
+        copy, settings_header = banner.children[0].children
+        assert root.fabricops_page_title in copy.value
+        assert root.fabricops_page_description in copy.value
+        toggle = settings_header.children[0]
+        body = banner.children[1]
+        assert toggle.description == "Settings" and body.layout.display == "none"
+        toggle.value = True
+        assert body.layout.display == ""
+        toggle.value = False
+        assert body.layout.display == "none"
+        assert banner not in root.children
+    else:
+        assert root.fabricops_page_title in banner.data
+        assert root.fabricops_page_description in banner.data
     assert root.children[0].layout.display == "none"
     assert root.startup_timings["metadata_loading"] >= 0
     assert "interactive_ready" not in root.startup_timings

@@ -438,7 +438,7 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         description=(
             "Resolve ownership conflicts or transfer a dataset between stewards."
         ),
-        children=[settings_editor, ownership_editor["container"], sharing_terms],
+        children=[ownership_editor["container"], sharing_terms], settings=settings_editor,
     )
     startup.display(container)
     return {
