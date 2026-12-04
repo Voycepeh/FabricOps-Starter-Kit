@@ -97,9 +97,9 @@ def test_shared_form_viewport_is_bounded_while_sections_expand_naturally():
 def test_settings_are_available_above_the_authoring_form(monkeypatch, render):
     """Expose the named Settings disclosure in both governance workflows."""
     controls = render(monkeypatch)
-    panel = controls["container"].children[1]
-    toggle = panel.children[0].children[0]
-    body = panel.children[1]
+    banner = controls["container"].children[0]
+    toggle = banner.children[0].children[1].children[0]
+    body = banner.children[1]
     assert toggle.description == "Settings"
     assert body.layout.kwargs["display"] == "none"
     toggle.callbacks[0]({"new": True})

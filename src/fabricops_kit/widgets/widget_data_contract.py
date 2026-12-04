@@ -7341,12 +7341,12 @@ def widget_data_contract(
     page = shared.form_page(
         widgets, title="Data Contract", tone="governance",
         description="Select, author, and review a governed dataset contract.",
-        children=[authoring_preferences, selector_panel, editor_shell],
+        children=[selector_panel, editor_shell], settings=authoring_preferences,
     )
     page.layout.height = "auto"
     page.layout.overflow = "visible"
     page.add_class("fabricops-data-contract")
-    page.children[0].value += _CONTRACT_STYLE
+    page.fabricops_page_header_copy.value += _CONTRACT_STYLE
     state["_controls"].update({
         "page": page, "selector_panel": selector_panel, "editor_shell": editor_shell,
         "contract_nav_row": contract_nav_row,
