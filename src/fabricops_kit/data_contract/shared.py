@@ -2520,37 +2520,48 @@ def invoke_assessment_ai(columns, findings, description, scope, governance, runt
         exchange.update(request=request)
     if external:
         return "awaiting_external", None
-    try:
-        raw = invoke_fabric_ai(request["prompt"], ai_config=settings, runtime_context=runtime,
-            operation="sensitivity_assessment", spark_session=(runtime or {}).get("_spark_session"),
-            usage=(runtime or {}).get("_assessment_ai_usage"), **({"persist_usage": False} if not persist_usage else {}))
-    except AIConfigurationError as exc:
-        unavailable = exc.code == "ai_functions_unavailable"
-        if exchange is not None:
-            exchange.update(ai_error_code="ai_functions_unavailable" if unavailable else "runtime_configuration_error",
-                ai_error_message="Microsoft Fabric AI Functions are unavailable. Use a supported Fabric runtime with AI Functions installed."
-                if unavailable else "Could not configure Fabric AI Functions. Verify Runtime 2.0 support and the active Spark session.")
-        return "runtime_unavailable" if unavailable else "configuration_error", None
-    except AIProviderError as exc:
-        empty = exc.code == "empty_response"
-        if exchange is not None:
-            exchange.update(ai_error_code="empty_response" if empty else "provider_error",
-                ai_error_message="Fabric AI Functions returned an empty response. Retry the assessment."
-                if empty else "Fabric AI Functions returned a provider error. Check tenant access, region and capacity, then retry.")
-        return "empty_response" if empty else "provider_error", None
-    except Exception:
-        if exchange is not None:
-            exchange.update(ai_error_code="execution_failed",
-                ai_error_message="Fabric AI Functions execution failed. Check the Spark session and Fabric service, then retry.")
-        return "execution_failed", None
-    try:
-        value = validate_assessment_response(raw, request, sample_rows=sample_rows)
-    except (ValueError, TypeError):
-        if exchange is not None:
-            exchange.update(ai_error_code="invalid_response",
-                ai_error_message="Fabric AI returned invalid JSON or an invalid assessment schema. Retry and review the response contract.")
-        return "invalid_response", None
-    return "completed", apply_assessment_response(value, request, columns, findings)
+    prompt = request["prompt"]
+    for attempt in range(3):
+        try:
+            raw = invoke_fabric_ai(prompt, ai_config=settings, runtime_context=runtime,
+                operation="sensitivity_assessment", spark_session=(runtime or {}).get("_spark_session"),
+                usage=(runtime or {}).get("_assessment_ai_usage"), **({"persist_usage": False} if not persist_usage else {}))
+        except AIConfigurationError as exc:
+            unavailable = exc.code == "ai_functions_unavailable"
+            if exchange is not None:
+                exchange.update(ai_error_code="ai_functions_unavailable" if unavailable else "runtime_configuration_error",
+                    ai_error_message="Microsoft Fabric AI Functions are unavailable. Use a supported Fabric runtime with AI Functions installed."
+                    if unavailable else "Could not configure Fabric AI Functions. Verify Runtime 2.0 support and the active Spark session.")
+            return "runtime_unavailable" if unavailable else "configuration_error", None
+        except AIProviderError as exc:
+            empty = exc.code == "empty_response"
+            if exchange is not None:
+                exchange.update(ai_error_code="empty_response" if empty else "provider_error",
+                    ai_error_message="Fabric AI Functions returned an empty response. Retry the assessment."
+                    if empty else "Fabric AI Functions returned a provider error. Check tenant access, region and capacity, then retry.")
+            return "empty_response" if empty else "provider_error", None
+        except Exception:
+            if exchange is not None:
+                exchange.update(ai_error_code="execution_failed",
+                    ai_error_message="Fabric AI Functions execution failed. Check the Spark session and Fabric service, then retry.")
+            return "execution_failed", None
+        try:
+            value = validate_assessment_response(raw, request, sample_rows=sample_rows)
+        except (ValueError, TypeError):
+            # Retry only the AI exchange, never profiling, sample reads or writes.
+            # Do not echo the rejected response or validator text into the prompt:
+            # either could contain raw values or untrusted provider instructions.
+            if attempt < 2:
+                prompt = ("The previous response failed assessment validation. Return one complete JSON object "
+                    "matching response_schema: exact assessment_id and schema_version, every ref exactly once, "
+                    "only allowed labels, and a dataset classification at least as protective as every column. "
+                    "Do not repeat raw sample values. Do not include Markdown or commentary.\n" + request["prompt"])
+                continue
+            if exchange is not None:
+                exchange.update(ai_error_code="invalid_response",
+                    ai_error_message="Fabric AI returned invalid JSON or an invalid assessment schema after 3 attempts. Retry the assessment.")
+            return "invalid_response", None
+        return "completed", apply_assessment_response(value, request, columns, findings)
 
 
 def import_sensitivity_assessment(raw, assessment, *, current_request):

@@ -7776,11 +7776,13 @@ def annotate_profile_sensitivity(presentations, assessment):
                 reason = f"Approved {approved}. {reason}"
             label = (suggested + " (precautionary)" if unresolved and illustrative else
                      "Needs review" if unresolved else suggested)
-            extra = (label, reason[:120])
+            extra = (label, reason)
             rows.append((*row[:1], *extra, *row[1:]))
         presentation["headers"] = [*presentation["headers"][:1], "Suggested classification", "Assessment reason",
                                    *presentation["headers"][1:]]
         presentation["rows"] = rows
+        presentation["title"] = presentation.get("title", "").replace(
+            "Text cells limited to 120 characters", "Statistical text limited to 120 characters; assessment reasons shown in full")
 
 
 def sensitivity_presentation(assessment):
@@ -7803,12 +7805,14 @@ def sensitivity_presentation(assessment):
     assessed = assessment.get("classification")
     fields = []
     mode = assessment.get("assessment_mode")
+    completed = assessment.get("assessment_status") == "completed"
     if mode:
-        fields.extend([
-            ("Assessment", {"ai_assisted": "AI-assisted assessment", "ai_only": "AI sensitivity assessment",
-                            "illustrative_demo": "Saved demo assessment"}.get(mode, str(mode))),
-            ("Status", str(assessment.get("assessment_status") or "unknown").replace("_", " ")),
-        ])
+        if not completed:
+            fields.extend([
+                ("Assessment", {"ai_assisted": "AI-assisted assessment", "ai_only": "AI sensitivity assessment",
+                                "illustrative_demo": "Saved demo assessment"}.get(mode, str(mode))),
+                ("Status", str(assessment.get("assessment_status") or "unknown").replace("_", " ")),
+            ])
         if mode in {"ai_assisted", "ai_only"}:
             fields.append(("AI status", str(assessment.get("ai_status") or "unavailable").replace("_", " ")))
             if assessment.get("ai_error_message"):
@@ -7842,7 +7846,17 @@ def sensitivity_presentation(assessment):
                 "The available information does not yet establish its classification.</p>")
         else:
             reasons += "<p>The available information does not yet establish the dataset classification.</p>"
-    notes = [str(item).replace("_", " ") for item in assessment.get("limitations") or []]
+    evidence_note = ""
+    if completed and mode in {"ai_assisted", "ai_only"}:
+        evidence_note = ("Based on profile statistics and approved sample values." if assessment.get("ai_sample_status") == "captured"
+                         else "Based on profile statistics; no sample values were shared with AI.")
+        if scope.get("kind") != "full_table":
+            evidence_note += " Whole-table coverage is unverified."
+        if "historical_profile" in assessment.get("limitations", []):
+            evidence_note += " The profile is a retained snapshot, not current table state."
+        evidence_note += " Steward review is required before approval."
+    notes = [str(item).replace("_", " ") for item in assessment.get("limitations") or []
+             if not (evidence_note and item in {"whole_table_coverage_unverified", "stewardship_unresolved"})]
     for finding in assessment.get("dataset_findings") or []:
         if assessment.get("dataset_rationale") and finding.get("rationale") == assessment["dataset_rationale"]:
             continue
@@ -7852,6 +7866,12 @@ def sensitivity_presentation(assessment):
         notes.extend("Clarification: " + str(question) for question in assessment.get("unresolved_questions") or [])
     if len(columns) > 100:
         notes.append(f"Showing 100 of {len(columns)} columns. The returned assessment contains all columns.")
+    column_reasons = "".join(
+        f"<dt>{text(column['column_name'])}</dt><dd>{text(column['rationale'])}</dd>"
+        for column in columns[:_PREVIEW_COLUMNS] if column.get("rationale")
+    )
+    reasons_html = ("<details><summary>Full column assessment reasons</summary><dl class='fops-column-reasons'>" + column_reasons
+                    + "</dl></details>" if column_reasons else "")
     notes_html = "<ul>" + "".join(f"<li>{text(note)}</li>" for note in notes) + "</ul>" if notes else ""
     return (
         '<section class="fops-sensitivity" aria-label="Data Sensitivity Assessment">'
@@ -7861,13 +7881,14 @@ def sensitivity_presentation(assessment):
         ".fops-sensitivity ul{padding-left:24px;margin:12px 0 16px;line-height:1.55}"
         ".fops-sensitivity dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px 16px;margin:16px 0}"
         ".fops-sensitivity dt{color:#52627A}.fops-sensitivity dd{margin:0;font-weight:600}"
-        ".fops-sensitivity li{margin:6px 0}</style>"
+        ".fops-sensitivity li{margin:6px 0}.fops-sensitivity .fops-column-reasons dd{font-weight:400}</style>"
         + ((f"<h3>Example dataset classification: {text(suggested)}"
             + (" (precautionary)" if assessed is None else "") + "</h3>") if mode == "illustrative_demo" else
            "<h3>Dataset classification: <strong>Needs review</strong></h3>" if assessed is None
            else f"<h3>Dataset classification: {text(suggested)}</h3>") + reasons
+        + (f"<p>{text(evidence_note)}</p>" if evidence_note else "")
         + ("<details><summary>Assessment details</summary>" + (f"<dl>{summary}</dl>" if summary else "")
-           + notes_html + "</details>" if summary or notes_html else "") + "</section>"
+           + notes_html + "</details>" if summary or notes_html else "") + reasons_html + "</section>"
     )
 
 
@@ -7948,8 +7969,10 @@ def profile_presentation_html(presentation):
     rows = "".join(
         "<tr>" + "".join(
             "<td style='padding:6px 10px;border-bottom:1px solid #eee;"
-            "white-space:nowrap'>" + escape(str(value)) + "</td>"
-            for value in row
+            + ("white-space:normal;overflow-wrap:anywhere;min-width:24ch;max-width:56ch' >"
+               if presentation["headers"][index] == "Assessment reason" else "white-space:nowrap'>")
+            + escape(str(value)) + "</td>"
+            for index, value in enumerate(row)
         ) + "</tr>"
         for row in presentation["rows"]
     )
@@ -8135,7 +8158,7 @@ def display_sensitivity_assessment(assessment, profile_result):
                          for column in columns]}
         if not presentation["rows"]:
             return
-        presentation["title"] = "Column sensitivity recommendations · Up to 100 columns · Text cells limited to 120 characters"
+        presentation["title"] = "Column sensitivity recommendations · Up to 100 columns"
         annotate_profile_sensitivity([presentation], assessment)
         if presentation.get("spark_session") is not None:
             display_profile_presentations([presentation])

@@ -208,7 +208,7 @@ def test_failure_preserves_request_profile_and_safe_diagnostics(assessment_runti
         "classification": "Confidential", "columns": {"opaque": {"classification": "Confidential"}}})
     before = deepcopy(state.profile)
     result = assess_data_sensitivity(state.profile, context=state.context(samples=False, enabled=False, endpoint=False))
-    provider.assert_called_once()
+    assert provider.call_count == (3 if status == "invalid_response" else 1)
     assert state.profile == before
     assert result["ai_status"] == status and result["ai_error_code"] == code
     assert result["assessment_status"] == "incomplete"
@@ -239,3 +239,40 @@ def test_unresolved_widget_stewardship_does_not_block_metadata_assessment(assess
     assert len(state.calls) == 1 and result["ai_status"] == "completed"
     assert "stewardship_unresolved" in result["limitations"]
     assert result["human_review_required"] and result["memory_sources"] == []
+
+
+def test_full_reasons_survive_annotation_and_both_html_views(assessment_runtime):
+    """Keep the complete escaped explanation available even when Fabric shortens cells."""
+    state = assessment_runtime
+    result = assess_data_sensitivity(state.profile, context=state.context())
+    reason = "<review> & " + "Context and disclosure impact require confirmation. " * 8 + "FINAL_REASON_SENTINEL"
+    result["columns"][0]["rationale"] = reason
+    view = presentation.build_profile_presentation_rows(state.profile["profile"], title="Profile")
+    presentation.annotate_profile_sensitivity([view], result)
+    assert view["rows"][0][2] == reason
+    html = presentation.profile_presentation_html(view)
+    assert "FINAL_REASON_SENTINEL" in html and "&lt;review&gt; &amp;" in html
+    assert "white-space:normal;overflow-wrap:anywhere" in html
+    summary = presentation.sensitivity_presentation(result)
+    assert "Full column assessment reasons" in summary and "FINAL_REASON_SENTINEL" in summary
+    assert "&lt;review&gt; &amp;" in summary and "<review>" not in summary
+    assert result["columns"][0]["rationale"] == reason
+
+
+@pytest.mark.parametrize("samples", [True, False])
+def test_successful_assessment_has_brief_evidence_note_without_duplicate_status(assessment_runtime, samples):
+    """Keep evidence limits visible and diagnostics available without repetitive summary fields."""
+    state = assessment_runtime
+    result = assess_data_sensitivity(state.profile, context=state.context(samples=samples))
+    result["scope"]["kind"] = "supplied_dataframe"
+    result["limitations"] = ["whole_table_coverage_unverified", "stewardship_unresolved"]
+    html = presentation.sensitivity_presentation(result)
+    visible, details = html.split("<details>", 1)
+    assert "Based on profile statistics" in visible
+    assert ("approved sample values" in visible) is samples
+    assert ("no sample values were shared with AI" in visible) is not samples
+    assert "Whole-table coverage is unverified." in visible and "Steward review is required" in visible
+    assert "<dt>Assessment</dt>" not in html and "<dt>Status</dt>" not in html
+    assert "AI status" in details and "Value sample" in details
+    assert "whole table coverage unverified" not in html and "stewardship unresolved" not in html
+    assert result["limitations"] == ["whole_table_coverage_unverified", "stewardship_unresolved"]

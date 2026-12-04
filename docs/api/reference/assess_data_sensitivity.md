@@ -97,6 +97,8 @@ assessment["ai_status"]
 dict
     Structured column and dataset recommendations, explanations, review
     flags, approved classifications, minimum handling, scope and limitations.
+    Invalid AI JSON or assessment schemas are retried automatically, with
+    at most three AI attempts. Every response must pass the same validation.
     ``schema_version`` is 1; ``assessment_id`` binds the validated AI response
     to this request. Recommendations remain provisional until Contract approval.
     ``assessment_mode`` is ``ai_only``. ``assessment_status`` is ``completed``
@@ -125,8 +127,10 @@ table using the same presentation as profiling. Supplied statistics appear
 beside suggested classifications and reasons when available. When only
 Metadata references are supplied, the column table uses the returned
 recommendations without another display-only read. Incomplete AI requests are labelled explicitly. Preview tables show at most
-100 columns and 120 characters per text cell; the returned assessment remains
-complete. Display failures never rerun assessment or prevent its return.
+100 columns. Statistical text cells are limited to 120 characters; assessment
+reasons remain complete, with full text available in an expandable section.
+Successful results show a brief evidence note; technical diagnostics stay collapsed.
+The returned assessment remains complete. Display failures never rerun assessment or prevent its return.
 Use the Data Contract's Classification fields to accept or override results.
 Only overrides need a rationale. Apply to draft, then Save draft and Freeze
 with the owning Data Steward (Lead) to approve. Embedded and manual external
@@ -162,7 +166,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/assess_data_sensitivity.py:11`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L156">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L160">View on GitHub</a>
 </div>
 
 
