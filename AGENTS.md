@@ -8,6 +8,7 @@ Canonical operating guide for Codex and agent contributions in this repository. 
 
 - Pull requests must target `main`.
 - Treat GitHub and repository source as the source of truth.
+- Before reviewing or changing anything based on `main`, resolve `refs/heads/main` on GitHub and compare its commit SHA with the local `HEAD`. If they differ, use a separate checkout or worktree pinned to the verified SHA so existing work is preserved. If the remote check fails, report that before relying on the local snapshot. Include the verified SHA in the final response.
 - Treat Microsoft Fabric as the execution runtime.
 - Each business target table has one owning pipeline; scheduling prevents overlapping target writes, and Contract Activation runs while that pipeline is stopped. Pipelines across users and workspaces share canonical Metadata tables; retry confirmed aborted metadata conflicts without replaying business writes.
 - Prefer small, focused PRs and update existing owner files before adding new abstractions.
