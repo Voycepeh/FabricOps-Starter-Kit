@@ -97,6 +97,10 @@ def assess_data_sensitivity(
 
     Notes
     -----
+    All supplied eligible columns are assessed together, without a fixed column
+    cap. Canonical profiling exclusions remove FabricOps technical/audit fields.
+    The complete prompt must fit the 200,000-character request budget; exceeding
+    it returns an explicit incomplete assessment without assessing a subset.
     The call automatically displays a dataset summary and a readable column
     table using the same presentation as profiling. Supplied statistics appear
     beside suggested classifications and reasons when available. When only

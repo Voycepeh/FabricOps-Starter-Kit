@@ -153,11 +153,40 @@ def test_provider_failure_leaves_classification_unknown_and_preserves_handling(m
 
 
 def test_wide_requested_assessment_reports_its_limit_without_calling_the_provider(monkeypatch):
-    """A skipped wide-table AI request must not look like a complete assessment."""
+    """An oversized prompt must report its budget without partial assessment."""
     monkeypatch.setattr(shared, "invoke_fabric_ai", lambda *_, **__: pytest.fail("Wide AI request was not bounded"))
-    result = shared.assess_sensitivity_profile(evidence(*(f"field_{i}" for i in range(81))), context=context())
+    result = shared.assess_sensitivity_profile(evidence(*(f"field_{i}" for i in range(1000))), context=context())
     assert result["ai_status"] == "request_limit" and result["human_review_required"]
     assert any(f["code"] == "ai_assessment_incomplete" for f in result["dataset_findings"])
+    assert "1000 eligible columns" in result["ai_error_message"]
+    assert "200,000-character request limit" in result["ai_error_message"]
+    assert "No columns were assessed" in result["ai_error_message"]
+    assert len(result["columns"]) == 1000
+    from fabricops_kit.pipeline.shared import sensitivity_presentation
+    assert result["ai_error_message"] in sensitivity_presentation(result)
+
+
+def test_all_business_columns_are_assessed_together_without_technical_fields(monkeypatch):
+    """Keep combination context beyond 100 columns and reuse profiling exclusions."""
+    business = [*(f"business_{i}" for i in range(150)), "job_id", "source_system", "_business_note"]
+    technical = ["_committed_at", "_WORKSPACE_ID", "_pipeline_run_id", "_fabricops_custom", "_dq_custom"]
+    calls = []
+
+    def provider(prompt, **_):
+        calls.append(prompt)
+        return assessment_response(prompt, reply(*(["Restricted"] * len(business)), dataset="Confidential"))
+
+    monkeypatch.setattr(shared, "invoke_fabric_ai", provider)
+    result = shared.assess_sensitivity_profile(evidence(*business, *technical),
+        column_definitions={**{name: {"description": name} for name in technical},
+                            "_fabricops_definition_only": {"description": "Excluded"}}, context=context(ai_allow_descriptions=True))
+    assert len(calls) == 1
+    assert result["ai_status"] == "completed"
+    assert [column["column_name"] for column in result["columns"]] == business
+    assert result["classification"] == "Confidential"
+    prompt_context = json.loads(calls[0].splitlines()[-1])
+    assert [column["column_name"] for column in prompt_context["columns"]] == business
+    assert all(name not in calls[0] for name in technical)
 
 
 def test_sample_values_cannot_be_echoed_as_ai_reasoning(monkeypatch):
