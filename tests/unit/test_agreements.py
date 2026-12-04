@@ -408,17 +408,17 @@ def test_public_agreement_and_steward_widgets_render_independent_workflows(monke
     assert "identity_context" not in agreement_controls
     assert agreement_controls["participant_selector"].options
     assert "recipient" not in agreement_controls["fields"]
-    # The collapsed settings status sits above the primary agreement flow.
     sharing_terms = agreement_controls["container"].children[-1]
     assert sharing_terms.titles[0] == "Optional sharing terms"
     assert sharing_terms.selected_index is None
     form_flow = sharing_terms.children[0].children[0]
     assert len(form_flow.children) == 6
-    agreement_header = agreement_controls["container"].children[0]
+    agreement_banner = agreement_controls["container"].children[0]
+    agreement_header = agreement_banner.children[0].children[0]
     assert "Data Agreement" in agreement_header.value
     assert "Resolve ownership conflicts" in agreement_header.value
     assert "schema versions" not in agreement_header.value
-    assert "fabricops-page-header" in agreement_header.value
+    assert agreement_banner.children[0].children[1].children[0].description == "Settings"
     assert "--form-tint:#f1edf8" in agreement_header.value
     assert agreement_controls["container"].layout.kwargs["width"] == "100%"
     steward_section = form_flow.children[2]
@@ -443,10 +443,11 @@ def test_public_agreement_and_steward_widgets_render_independent_workflows(monke
     assert "steward_role" not in steward_controls["fields"]
     assert "effective_from" not in steward_controls["fields"]
     assert "effective_to" not in steward_controls["fields"]
-    steward_header = steward_controls["container"].children[0]
+    steward_banner = steward_controls["container"].children[0]
+    steward_header = steward_banner.children[0].children[0]
     assert "Data Steward" in steward_header.value
     assert "Data Steward Creation Widget" not in steward_header.value
-    assert "fabricops-page-header" in steward_header.value
+    assert steward_banner.children[0].children[1].children[0].description == "Settings"
     assert "--form-tint:#f1edf8" in steward_header.value
 
 
