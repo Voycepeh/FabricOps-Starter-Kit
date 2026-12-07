@@ -95,10 +95,12 @@ _FORM_STYLE = """<style>
     width:100%; background:#fff; border:1px solid var(--form-border); border-radius:8px;
     overflow:visible;
 }
-.fabricops-form .fabricops-sharing-terms .widget-accordion-title {
+.fabricops-form .fabricops-sharing-terms :is(.widget-accordion-title,.p-Accordion-header,.p-Accordion-headerText) {
     background:var(--form-tint); color:var(--form-text); font-weight:600;
 }
-.fabricops-form .fabricops-sharing-terms .widget-accordion-content { background:#fff; }
+.fabricops-form .fabricops-sharing-terms :is(.widget-accordion-content,.p-Accordion-content) {
+    background:#fff;
+}
 
 .fabricops-form .fabricops-authoring-pane { background:#fff; border:1px solid var(--form-border); border-radius:8px; padding:16px; }
 .fabricops-form input:not([type=checkbox]), .fabricops-form select, .fabricops-form textarea {
