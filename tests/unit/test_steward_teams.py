@@ -13,11 +13,13 @@ from fabricops_kit.config.metadata_schemas import (
 
 
 def steward(name="Person", contact="person@example.test"):
+    """Build a representative individual Data Steward row."""
     return {"steward_id": "original-id", "steward_name": name, "steward_role": "Data Owner",
             "contact": contact, "is_active": True, "custom_fields_json": None}
 
 
 def test_exact_v051_steward_schema_and_declared_migration():
+    """Keep v0.5.1 fields and an explicit retired team policy."""
     fields = metadata_table_schema_registry()["METADATA_DATA_STEWARD"].fieldNames()
     assert fields[:6] == [
         "steward_id", "steward_name", "steward_role", "contact",
@@ -28,6 +30,7 @@ def test_exact_v051_steward_schema_and_declared_migration():
 
 
 def test_individual_contact_is_only_approval_principal():
+    """Authorize only the named individual's Fabric contact."""
     person = steward(contact=" Alice@Example.TEST ")
     roster = services.steward_team_roster(person, require_lead=True)
     assert roster["lead"]["principal_id"] == "alice@example.test"
@@ -52,6 +55,7 @@ def test_individual_contact_is_only_approval_principal():
     ("unlisted@example.test", True, False),
 ])
 def test_current_fabric_identity_gates_governance(monkeypatch, actor, approval, allowed):
+    """Require the live sign-in for final approval."""
     registry = {"administrators": ["governor"],
                 "teams": {"original-id": services.steward_team_roster(steward(contact="alice@example.test"))}}
     monkeypatch.setattr(services, "stewardship_actor", lambda: actor)
@@ -69,6 +73,7 @@ def test_current_fabric_identity_gates_governance(monkeypatch, actor, approval, 
 
 @pytest.fixture
 def store(monkeypatch):
+    """Build a guarded in-memory directory."""
     from fabricops_kit.activated_pipeline import shared as metadata
     original = steward()
     state = {"rows": [original], "actor": "person@example.test", "writes": []}
@@ -87,6 +92,7 @@ def store(monkeypatch):
 
 
 def test_individual_steward_can_edit_details_but_not_transfer_identity(store):
+    """Allow profile edits but guard identity replacement."""
     old = deepcopy(store["rows"][0])
     updated = {**old, "steward_name": "New displayed name"}
     services.save_steward_team(updated, expected=old, context={}, spark_session=Mock())
@@ -103,6 +109,7 @@ def test_individual_steward_can_edit_details_but_not_transfer_identity(store):
 
 
 def test_governance_can_reassign_contact_but_cannot_approve_on_behalf(store):
+    """Governance maintains identities without implicit approval."""
     old = deepcopy(store["rows"][0])
     store["actor"] = "governor"
     updated = {**old, "contact": "new-person@example.test", "is_active": False}
@@ -111,6 +118,7 @@ def test_governance_can_reassign_contact_but_cannot_approve_on_behalf(store):
 
 
 def test_team_archive_preserves_values_and_uses_explicit_lead():
+    """Preserve team history and migrate the known Lead."""
     setup = import_module("fabricops_kit.config.setup_metadata_tables")
     roster = json.dumps({"format_version": 1,
                          "lead": {"name": "Head of HR", "principal_id": "head@example.test"},
@@ -137,12 +145,14 @@ def test_team_archive_preserves_values_and_uses_explicit_lead():
     json.dumps({"lead": {"name": "", "principal_id": ""}}),
 ])
 def test_migration_refuses_unknown_approver_without_losing_data(team):
+    """Reject unsafe legacy rows without modifying them."""
     setup = import_module("fabricops_kit.config.setup_metadata_tables")
     with pytest.raises(ValueError, match="preserved"):
         setup._archive_retired_steward_team({**steward(), "team_json": team})
 
 
 def test_configured_directory_alias_preserves_physical_routing(monkeypatch):
+    """Respect configured steward metadata routing."""
     from fabricops_kit.activated_pipeline import shared as metadata
     from tests.helpers import agreement_config
     config = agreement_config(metadata_tables={"data_steward": "CUSTOM_STEWARD"})
