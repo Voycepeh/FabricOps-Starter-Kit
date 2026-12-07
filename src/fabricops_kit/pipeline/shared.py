@@ -7786,7 +7786,7 @@ def annotate_profile_sensitivity(presentations, assessment):
 
 
 def sensitivity_presentation(assessment):
-    """Render the dataset outcome and its reasons ahead of the combined profile table."""
+    """Render provisional dataset and column recommendations in one stable HTML output."""
     from html import escape
 
     def text(value):
@@ -7864,31 +7864,51 @@ def sensitivity_presentation(assessment):
                          or "Dataset finding requires review").replace("_", " "))
     if mode == "illustrative_demo":
         notes.extend("Clarification: " + str(question) for question in assessment.get("unresolved_questions") or [])
-    if len(columns) > 100:
-        notes.append(f"Showing 100 of {len(columns)} columns. The returned assessment contains all columns.")
-    column_reasons = "".join(
-        f"<dt>{text(column['column_name'])}</dt><dd>{text(column['rationale'])}</dd>"
-        for column in columns[:_PREVIEW_COLUMNS] if column.get("rationale")
+    table = {"headers": ["Column"], "column_names": [column["column_name"] for column in columns],
+             "rows": [(column["column_name"],) for column in columns]}
+    annotate_profile_sensitivity([table], assessment)
+    headers = "".join(f"<th scope='col'>{text(header)}</th>" for header in table["headers"])
+    rows = "".join("<tr>" + "".join(f"<td data-label='{text(header)}'>{text(cell)}</td>"
+                   for header, cell in zip(table["headers"], row, strict=True)) + "</tr>"
+                   for row in table["rows"])
+    reasons_html = (
+        "<h4>AI Suggested Sensitivity Assessment</h4>"
+        "<table class='fops-assessment-table'><colgroup><col style='width:20%'>"
+        "<col style='width:22%'><col style='width:58%'></colgroup>"
+        f"<thead><tr>{headers}</tr></thead><tbody>{rows}</tbody></table>"
+        if rows else ""
     )
-    reasons_html = ("<details><summary>Full column assessment reasons</summary><dl class='fops-column-reasons'>" + column_reasons
-                    + "</dl></details>" if column_reasons else "")
     notes_html = "<ul>" + "".join(f"<li>{text(note)}</li>" for note in notes) + "</ul>" if notes else ""
     return (
         '<section class="fops-sensitivity" aria-label="Data Sensitivity Assessment">'
         "<style>.fops-sensitivity{font:13px 'Segoe UI',Arial,sans-serif;color:#19243A;background:#FFFFFF;"
-        "border:1px solid #DDE3F3;padding:16px;margin:12px 0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}"
+        "border:1px solid #DDE3F3;padding:16px;margin:12px 0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;container-type:inline-size}"
         ".fops-sensitivity h3{font-size:18px;margin:0 0 16px}.fops-sensitivity p{margin:12px 0;line-height:1.55}"
         ".fops-sensitivity ul{padding-left:24px;margin:12px 0 16px;line-height:1.55}"
         ".fops-sensitivity dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px 16px;margin:16px 0}"
         ".fops-sensitivity dt{color:#52627A}.fops-sensitivity dd{margin:0;font-weight:600}"
-        ".fops-sensitivity li{margin:6px 0}.fops-sensitivity .fops-column-reasons dd{font-weight:400}</style>"
+        ".fops-sensitivity li{margin:6px 0}"
+        ".fops-sensitivity h4{font-size:15px;margin:20px 0 12px}"
+        ".fops-sensitivity .fops-assessment-table{width:100%;table-layout:fixed;border-collapse:collapse}"
+        ".fops-assessment-table th,.fops-assessment-table td{text-align:left;vertical-align:top;"
+        "padding:10px 12px;border-bottom:1px solid #DDE3F3;white-space:normal;overflow-wrap:anywhere;line-height:1.55}"
+        ".fops-assessment-table th{background:#F6F8FF;font-weight:600}"
+        "@container (max-width:600px){.fops-assessment-table colgroup,.fops-assessment-table thead{display:none}"
+        ".fops-assessment-table tbody{display:block}.fops-assessment-table tr{display:grid;"
+        "grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-bottom:1px solid #DDE3F3;padding:8px 0}"
+        ".fops-assessment-table td{display:block;border:0;padding:6px}"
+        ".fops-assessment-table td:last-child{grid-column:1/-1}"
+        ".fops-assessment-table td::before{content:attr(data-label);display:block;font-weight:600;margin-bottom:4px}}"
+        "</style>"
         + ((f"<h3>Example dataset classification: {text(suggested)}"
             + (" (precautionary)" if assessed is None else "") + "</h3>") if mode == "illustrative_demo" else
            "<h3>Dataset classification: <strong>Needs review</strong></h3>" if assessed is None
            else f"<h3>Dataset classification: {text(suggested)}</h3>") + reasons
         + (f"<p>{text(evidence_note)}</p>" if evidence_note else "")
-        + ("<details><summary>Assessment details</summary>" + (f"<dl>{summary}</dl>" if summary else "")
-           + notes_html + "</details>" if summary or notes_html else "") + reasons_html + "</section>"
+        + "<p>AI classifications are provisional recommendations. The Data Steward (Lead) must accept "
+        "or override them before approval; column recommendations remain separate from the dataset recommendation.</p>"
+        + (f"<dl>{summary}</dl>" if not completed and summary else "")
+        + (notes_html if not completed else "") + reasons_html + "</section>"
     )
 
 
@@ -8116,54 +8136,18 @@ def assess_pipeline_profile(profile_result, *, context, presentations, spark_ses
     for presentation in presentations or []:
         if presentation is None or "sensitivity_assessment" in presentation:
             continue
-        try:
-            annotate_profile_sensitivity([presentation], assessment)
-        except Exception:
-            # Keep the unannotated statistics if optional presentation fails.
-            pass
         presentation["sensitivity_assessment"] = assessment
 
 
 def display_sensitivity_assessment(assessment, profile_result):
-    """Show an explicit assessment using the shared dataset summary and profile table.
+    """Show AI recommendations once, without rendering or querying statistical rows.
 
-    Use only supplied statistical rows or returned column recommendations. No
-    source, frequency or Metadata query is issued just to render the result.
     Rendering is best effort and never changes the returned assessment.
     """
     try:
         from IPython import display as ip
 
         ip.display(ip.HTML(sensitivity_presentation(assessment)))
-        value = profile_result.asDict(recursive=True) if hasattr(profile_result, "asDict") else profile_result
-        rows = value.get("profile") if isinstance(value, Mapping) else None
-        if rows is None and isinstance(value, Mapping) and ("COLUMN_NAME" in value or "column_name" in value):
-            rows = [value]
-        presentation = None
-        if rows is not None and hasattr(rows, "sparkSession"):
-            scope = assessment.get("scope") or {}
-            presentation = capture_profile_presentation(rows, scope={
-                "profile_scope": scope.get("kind", "unknown"), "profiling_max_rows": scope.get("max_rows")})
-        elif isinstance(rows, (list, tuple, Mapping)):
-            records = [rows] if isinstance(rows, Mapping) else rows
-            presentation = build_profile_presentation_rows([
-                row.asDict(recursive=True) if hasattr(row, "asDict") else dict(row)
-                for row in records[:_PREVIEW_COLUMNS]
-            ], title="Column sensitivity recommendations and supplied statistics")
-        if presentation is None:
-            columns = (assessment.get("columns") or [])[:_PREVIEW_COLUMNS]
-            presentation = {"headers": ["Column", "Type"],
-                "column_names": [column["column_name"] for column in columns],
-                "rows": [(column["column_name"][:_CELL_CHARACTERS], column.get("data_type") or "—")
-                         for column in columns]}
-        if not presentation["rows"]:
-            return
-        presentation["title"] = "Column sensitivity recommendations · Up to 100 columns"
-        annotate_profile_sensitivity([presentation], assessment)
-        if presentation.get("spark_session") is not None:
-            display_profile_presentations([presentation])
-        else:
-            ip.display(ip.HTML("<h4>Column sensitivity recommendations</h4>" + profile_presentation_html(presentation)))
     except Exception:
         # Display must not hide a completed response or replay an AI request.
         print("Sensitivity assessment display unavailable; inspect the returned assessment for recommendations and review flags.")

@@ -151,7 +151,7 @@ def test_historical_advisory_metadata_remains_readable(version):
 
 
 @pytest.mark.parametrize("classification", ["Confidential", None])
-def test_assessment_summary_shows_actual_reason_once_with_diagnostics_collapsed(classification):
+def test_assessment_summary_shows_actual_reason_once_without_disclosures(classification):
     """Retain useful AI reasoning, including specific unresolved facts, ahead of diagnostics."""
     from fabricops_kit.pipeline.shared import sensitivity_presentation
 
@@ -163,9 +163,8 @@ def test_assessment_summary_shows_actual_reason_once_with_diagnostics_collapsed(
               "dataset_findings": [{"code": "ai_disclosure_assessment", "rationale": reason}]}
     html = sensitivity_presentation(result)
     assert html.count("Employee pay &amp; identifiers disclose individual compensation.") == 1
-    assert html.index("Employee pay &amp;") < html.index("<details>")
-    assert "<details><summary>Assessment details</summary>" in html
-    assert "sample unavailable" in html and "Review required." not in html
+    assert "<details" not in html and "Assessment details" not in html
+    assert "Data Steward (Lead) must accept or override" in html
     assert "Needs review" in html if classification is None else "Dataset classification: Confidential" in html
 
 
@@ -233,7 +232,8 @@ def test_pipeline_uses_real_assessment_engine_and_combined_statistics(monkeypatc
         assert assessment["scope"]["profile_snapshot_id"] == "snapshot"
         assert assessment["classification"] == (None if failure else "Restricted")
         assert presentation["sensitivity_assessment"] is assessment
-        assert presentation["headers"].count("Suggested classification") == 1
+        assert "Suggested classification" not in presentation["headers"]
+        assert "AI Suggested Sensitivity Assessment" in shared.sensitivity_presentation(assessment)
         assert "12" in presentation["rows"][0]
         assert "PRIVATE_VALUE_TOKEN_PROMPT" not in str(presentation)
         assert profile["profile"] is rows

@@ -136,20 +136,25 @@ def test_missing_or_stale_metadata_sample_is_visible_without_source_fallback(ass
     assert result["ai_status"] == "completed" and result["ai_sample_status"] == "unavailable"
     assert result["ai_sample_reason"] == "stale_profile_snapshot"
     assert "sample_rows" not in state.calls[0][0]
-    assert "stale profile snapshot" in state.rendered[0]
+    assert "no sample values were shared with AI" in state.rendered[0]
 
 
-def test_assessment_displays_summary_then_annotated_statistics(assessment_runtime):
-    """Show familiar profiling columns beside escaped recommendations, without sample rows."""
+def test_standalone_displays_one_expanded_ai_table_without_statistics(assessment_runtime):
+    """Show only recommendations in one stable display without exposing sample rows."""
     state = assessment_runtime
-    assess_data_sensitivity(state.profile, context=state.context())
-    assert len(state.rendered) == 2
-    assert "Dataset classification" in state.rendered[0]
-    assert "AI status" in state.rendered[0] and "Value sample" in state.rendered[0]
-    assert "Column sensitivity recommendations" in state.rendered[1]
-    assert all(name in state.rendered[1] for name in ("opaque", "amount", "Suggested classification", "Assessment reason", "Rows", "Nulls"))
-    assert "overflow-x:auto" in state.rendered[1]
-    assert "PRIVATE_SAMPLE_SENTINEL" not in "".join(state.rendered)
+    before = deepcopy(state.profile)
+    result = assess_data_sensitivity(state.profile, context=state.context())
+    assert len(state.rendered) == 1
+    html = state.rendered[0]
+    assert "Dataset classification" in html
+    assert "AI Suggested Sensitivity Assessment" in html
+    assert all(name in html for name in ("opaque", "amount", "Suggested classification", "Assessment reason"))
+    assert html.count("<th scope='col'>") == 3 and html.count("<table") == 1
+    assert "<details" not in html and "<summary" not in html
+    assert "<th scope='col'>Rows" not in html and "<th scope='col'>Nulls" not in html
+    assert "PRIVATE_SAMPLE_SENTINEL" not in html
+    assert result["columns"][0]["observations"]["row_count"] == 8
+    assert state.profile == before
 
 
 def test_reference_only_display_uses_returned_recommendations_without_reading(assessment_runtime, monkeypatch):
@@ -160,9 +165,9 @@ def test_reference_only_display_uses_returned_recommendations_without_reading(as
     monkeypatch.setattr(engine, "_assessment_frame", Mock(side_effect=AssertionError("display-only Metadata read")))
     result["columns"][0]["column_name"] = "<untrusted>"
     presentation.display_sensitivity_assessment(result, {"assessment_reference": {"table_id": "orders"}})
-    assert len(state.rendered) == 2
-    assert "&lt;untrusted&gt;" in state.rendered[1] and "<untrusted>" not in state.rendered[1]
-    assert "Suggested classification" in state.rendered[1]
+    assert len(state.rendered) == 1
+    assert "&lt;untrusted&gt;" in state.rendered[0] and "<untrusted>" not in state.rendered[0]
+    assert "Suggested classification" in state.rendered[0]
 
 
 def test_display_failure_returns_assessment_without_repeating_ai(assessment_runtime, monkeypatch):
@@ -171,6 +176,32 @@ def test_display_failure_returns_assessment_without_repeating_ai(assessment_runt
     monkeypatch.setattr("IPython.display.display", Mock(side_effect=RuntimeError("display unavailable")))
     result = assess_data_sensitivity(state.profile, context=state.context())
     assert result["assessment_status"] == "completed" and len(state.calls) == 1
+
+
+def test_ai_table_keeps_all_columns_and_complete_reasons_without_profile_reads(monkeypatch):
+    """Render the full assessment once without collecting even supplied lazy profiles."""
+    from html import escape
+
+    reason = "<review> & " + "Confirm disclosure impact. " * 80 + "FINAL_REASON_SENTINEL"
+    result = {"classification": "Confidential", "dataset_rationale": "Linked dataset needs protection.",
+              "human_review_required": True, "columns": [
+                  {"column_name": f"column_{index}", "classification": "Restricted", "rationale": reason}
+                  for index in range(105)]}
+    before = deepcopy(result)
+    profile = Mock()
+    profile.collect.side_effect = AssertionError("display must not collect a profile")
+    display = Mock()
+    monkeypatch.setattr("IPython.display.display", display)
+    presentation.display_sensitivity_assessment(result, {"profile": profile})
+    display.assert_called_once()
+    profile.collect.assert_not_called()
+    html = display.call_args.args[0].data
+    assert html.count(escape(reason)) == 105 and "column_104" in html
+    assert "<details" not in html and "<script" not in html
+    assert "table-layout:fixed" in html and "overflow-wrap:anywhere" in html
+    assert "@container (max-width:600px)" in html
+    assert "data-label='Assessment reason'" in html
+    assert result == before
 
 
 def test_standalone_inherits_published_widget_ai_settings(assessment_runtime, monkeypatch):
@@ -254,7 +285,8 @@ def test_full_reasons_survive_annotation_and_both_html_views(assessment_runtime)
     assert "FINAL_REASON_SENTINEL" in html and "&lt;review&gt; &amp;" in html
     assert "white-space:normal;overflow-wrap:anywhere" in html
     summary = presentation.sensitivity_presentation(result)
-    assert "Full column assessment reasons" in summary and "FINAL_REASON_SENTINEL" in summary
+    assert "AI Suggested Sensitivity Assessment" in summary and "FINAL_REASON_SENTINEL" in summary
+    assert "<details" not in summary
     assert "&lt;review&gt; &amp;" in summary and "<review>" not in summary
     assert result["columns"][0]["rationale"] == reason
 
@@ -267,12 +299,13 @@ def test_successful_assessment_has_brief_evidence_note_without_duplicate_status(
     result["scope"]["kind"] = "supplied_dataframe"
     result["limitations"] = ["whole_table_coverage_unverified", "stewardship_unresolved"]
     html = presentation.sensitivity_presentation(result)
-    visible, details = html.split("<details>", 1)
+    visible = html
+    assert "<details" not in html
     assert "Based on profile statistics" in visible
     assert ("approved sample values" in visible) is samples
     assert ("no sample values were shared with AI" in visible) is not samples
     assert "Whole-table coverage is unverified." in visible and "Steward review is required" in visible
     assert "<dt>Assessment</dt>" not in html and "<dt>Status</dt>" not in html
-    assert "AI status" in details and "Value sample" in details
+    assert "<dt>AI status</dt>" not in html and "<dt>Value sample</dt>" not in html
     assert "whole table coverage unverified" not in html and "stewardship unresolved" not in html
     assert result["limitations"] == ["whole_table_coverage_unverified", "stewardship_unresolved"]

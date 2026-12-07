@@ -237,6 +237,32 @@ def test_native_display_from_builtins_without_notebook_kernel(compact_profile, m
     assert 'amount' not in capsys.readouterr().out
 
 
+def test_orchestrated_assessment_and_statistics_render_separately(compact_profile, monkeypatch):
+    """Fabric keeps its statistical table while AI reasons render once in full HTML."""
+    import builtins
+    import IPython.display
+
+    native = Mock()
+    html_display = Mock()
+    monkeypatch.setattr(builtins, 'display', native, raising=False)
+    monkeypatch.setattr(IPython.display, 'display', html_display)
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: None)
+    preview = presentation.capture_profile_presentation(compact_profile, scope={'profile_scope': 'full_table'})
+    reason = 'Confirm the business purpose. ' * 40 + 'FINAL_REASON_SENTINEL'
+    preview['sensitivity_assessment'] = {
+        'classification': 'Confidential', 'human_review_required': True,
+        'columns': [{'column_name': 'amount', 'classification': 'Restricted', 'rationale': reason}]}
+    presentation.display_profile_presentations([preview])
+    native.assert_called_once()
+    html_display.assert_called_once()
+    html = html_display.call_args.args[0].data
+    assert reason in html and 'AI Suggested Sensitivity Assessment' in html
+    assert '<details' not in html
+    statistics = native.call_args.args[0]
+    assert 'Suggested classification' not in statistics.columns
+    assert statistics.first()['Rows'] == '1,234'
+
+
 def test_skipped_profile_shows_confirmed_snapshot_in_audit_timezone(spark_session, monkeypatch, capsys):
     from fabricops_kit.pipeline import shared
     persisted = spark_session.createDataFrame(
