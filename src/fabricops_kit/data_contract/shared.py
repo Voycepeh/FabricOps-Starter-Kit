@@ -3271,78 +3271,63 @@ def steward_table_name(config):
 
 
 def steward_team_roster(row, *, require_lead=False):
-    """Validate the team hierarchy; legacy rows grant no implicit approval rights."""
-    raw = row.get("team_json")
-    if not raw:
-        if require_lead:
-            raise ValueError("Select an accountable Lead and their Fabric user ID before saving this team.")
-        return {"format_version": 1, "lead": {"name": str(row.get("steward_name") or ""), "principal_id": ""}, "members": []}
-    roster = json.loads(raw) if isinstance(raw, str) else raw
-    if (not isinstance(roster, dict) or set(roster) != {"format_version", "lead", "members"}
-            or type(roster["format_version"]) is not int or roster["format_version"] != 1
-            or not isinstance(roster["members"], list)):
-        raise ValueError("Invalid stewardship team definition.")
-    def person(value, *, member=False):
-        required = {"name", "principal_id", "access_sharing_delegate"} if member else {"name", "principal_id"}
-        if not isinstance(value, dict) or set(value) != required:
-            raise ValueError("Every team member needs a name, Fabric user ID and explicit access/sharing delegation.")
-        result = {}
-        for key in ("name", "principal_id"):
-            if not isinstance(value[key], str) or not value[key].strip():
-                raise ValueError("A name and Fabric user ID are required for the Lead and every member.")
-            result[key] = value[key].strip()
-        result["principal_id"] = result["principal_id"].casefold()
-        if any(character.isspace() for character in result["principal_id"]):
-            raise ValueError("Each Fabric user ID must identify one person.")
-        if member:
-            if type(value["access_sharing_delegate"]) is not bool:
-                raise ValueError("Approval delegation must be explicitly true or false.")
-            result["access_sharing_delegate"] = value["access_sharing_delegate"]
-        return result
-    lead = person(roster["lead"])
-    members = [person(value, member=True) for value in roster["members"]]
-    identities = [lead["principal_id"], *[item["principal_id"] for item in members]]
-    if len(set(identities)) != len(identities):
-        raise ValueError("List each person only once within a stewardship team.")
-    return {"format_version": 1, "lead": lead, "members": members}
+    """Adapt an individual v0.5.1 Steward to existing ownership services.
+
+    This is an internal compatibility view, not a stored hierarchy. No
+    additional approvers can inherit authority from retired team members.
+    """
+    row = row or {}
+    name = str(row.get("steward_name") or "").strip()
+    principal = str(row.get("contact") or "").strip().casefold()
+    if require_lead and (not name or not principal or any(c.isspace() for c in principal)):
+        raise ValueError("A Steward name and Fabric sign-in contact are required.")
+    if any(c.isspace() for c in principal):
+        principal = ""  # Fail closed for non-identity contact information.
+    return {"format_version": 1, "lead": {"name": name, "principal_id": principal}, "members": []}
 
 
 def steward_team_principals(registry, steward_id, *, approval=False, approval_scope="stewardship"):
-    """Return authors, the accountable Lead, or explicitly delegated access/sharing Members."""
+    """Only the individual registered Steward can prepare or approve."""
     if approval_scope not in {"stewardship", "access_sharing"}:
         raise ValueError("Unknown stewardship approval scope.")
-    team = registry.get("teams", {}).get(steward_id, {})
-    lead = team.get("lead", {}).get("principal_id")
-    return ({lead} if lead else set()) | {
-        member["principal_id"] for member in team.get("members", [])
-        if not approval or (approval_scope == "access_sharing" and member.get("access_sharing_delegate") is True)}
+    principal = registry.get("teams", {}).get(steward_id, {}).get("lead", {}).get("principal_id")
+    return {principal} if principal else set()
 
 
 def save_steward_team(row, *, expected, context, spark_session):
-    """Conditionally maintain a team; only its current Lead or Governance can change its authority."""
+    """Conditionally maintain one individual Steward; retained API name is internal."""
     from fabricops_kit.activated_pipeline.shared import mutate_metadata
+
     steward_team_roster(row, require_lead=True)
     registry, publication = stewardship_registry(context=context, spark_session=spark_session)
     actor = stewardship_actor()
     if not publication:
         publish_stewardship_change("bootstrap", {}, expected_revision=0, context=context, spark_session=spark_session)
         registry, _ = stewardship_registry(context=context, spark_session=spark_session)
+
     def mutate(rows):
         matches = [item for item in rows if item["steward_id"] == row["steward_id"]]
         if len(matches) > 1:
-            raise ValueError("Duplicate stewardship team identities; existing data preserved.")
+            raise ValueError("Duplicate Data Steward identities; existing data preserved.")
         current = matches[0] if matches else None
         if current != expected:
-            raise ValueError("The stewardship team changed. Refresh before saving.")
-        if current and row["is_active"] != current.get("is_active") and actor not in registry.get("administrators", []):
-            raise PermissionError("Only Governance administrators can activate or deactivate a stewardship team.")
-        current_lead = steward_team_roster(current)["lead"]["principal_id"] if current else None
-        if actor not in registry.get("administrators", []) and actor != current_lead:
-            raise PermissionError("Only the current Lead or Governance administrators can change the team or delegate approvals.")
+            raise ValueError("Data Steward changed. Refresh before saving.")
+        admin = actor in registry.get("administrators", [])
+        current_principal = steward_team_roster(current)["lead"]["principal_id"] if current else None
+        new_principal = steward_team_roster(row, require_lead=True)["lead"]["principal_id"]
+        if not admin:
+            if current is None and actor != new_principal:
+                raise PermissionError("Only Governance or the registered individual may create this steward.")
+            if current is not None and actor != current_principal:
+                raise PermissionError("Only the current Data Steward or Governance may update this record.")
+            if current is not None and (current_principal != new_principal or
+                    row["is_active"] != current.get("is_active")):
+                raise PermissionError("Only Governance can change a Steward's identity or active status.")
         return [*[item for item in rows if item not in matches], row], row
-    config, _, _ = resolve_fabric_context(context=context)
-    return mutate_metadata("METADATA_DATA_STEWARD", mutate, context=context, spark_session=spark_session, physical_table=steward_table_name(config))
 
+    config, _, _ = resolve_fabric_context(context=context)
+    return mutate_metadata("METADATA_DATA_STEWARD", mutate, context=context,
+                           spark_session=spark_session, physical_table=steward_table_name(config))
 
 def stewardship_actor():
     """Read the live Fabric actor, never a notebook-supplied identity override.
@@ -3359,7 +3344,7 @@ def stewardship_actor():
 
 
 def stewardship_registry(*, context, spark_session=None, agreement_rows=None):
-    """Read steward access settings and authoritative dataset links/Data Agreements."""
+    """Read individual Steward authority and authoritative dataset links/Agreements."""
     from copy import deepcopy
     saved = read_governance_settings(STEWARDSHIP_SETTINGS_KEY, context=context, spark=spark_session)
     registry = deepcopy(saved["settings"]) if saved and saved["settings"] else {
@@ -3642,16 +3627,16 @@ def active_registered_stewards(*, context, spark_session=None):
 
 
 def require_stewardship_permission(registry, *, steward_id=None, administrator=False, approval=False, context=None, spark_session=None):
-    """Separate supporting authors from accountable Data Steward approval authority."""
+    """Check the actual registered Steward identity for governed authoring or approval."""
     actor = stewardship_actor()
     if not approval and actor in registry.get("administrators", []):
         return actor
     if not administrator and steward_id and actor in steward_team_principals(registry, steward_id, approval=approval):
         if context is None or steward_id not in active_registered_stewards(context=context, spark_session=spark_session):
-            raise PermissionError("The registered stewardship team is inactive.")
+            raise PermissionError("The registered Data Steward is inactive.")
         return actor
     if approval:
-        raise PermissionError("Only the Data Steward (Lead) can approve contracts, classifications or ownership changes.")
+        raise PermissionError("Only the registered Data Steward can approve contracts, classifications or ownership changes.")
     raise PermissionError("Only the stewardship team's members, Lead or Governance can make this change.")
 
 
