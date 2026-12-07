@@ -62,10 +62,6 @@ RETIRED_METADATA_COLUMNS.update({
 
 # Domain values are archived by setup before the obsolete columns are removed.
 RETIRED_METADATA_COLUMNS["METADATA_DATA_AGREEMENT"] = {"domain": "custom_fields_json"}
-# Archive the abandoned team hierarchy before restoring the v0.5.1 individual
-# steward schema. The archive preserves the previous Lead, members and delegation.
-RETIRED_METADATA_COLUMNS["METADATA_DATA_STEWARD"] = {"team_json": "custom_fields_json"}
-
 RETIRED_METADATA_COLUMNS["METADATA_PIPELINE_RUN"] = {"approval_id": None, "activation_revision": None}
 
 
