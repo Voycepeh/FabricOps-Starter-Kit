@@ -1,7 +1,5 @@
 """Regression contracts for the restored v0.5.1 individual Data Steward."""
 from copy import deepcopy
-from importlib import import_module
-import json
 from unittest.mock import Mock
 
 import pytest
@@ -19,14 +17,14 @@ def steward(name="Person", contact="person@example.test"):
 
 
 def test_exact_v051_steward_schema_and_declared_migration():
-    """Keep v0.5.1 fields and an explicit retired team policy."""
+    """Keep the exact v0.5.1 fields without a team migration."""
     fields = metadata_table_schema_registry()["METADATA_DATA_STEWARD"].fieldNames()
     assert fields[:6] == [
         "steward_id", "steward_name", "steward_role", "contact",
         "is_active", "custom_fields_json",
     ]
     assert "team_json" not in fields
-    assert RETIRED_METADATA_COLUMNS["METADATA_DATA_STEWARD"] == {"team_json": "custom_fields_json"}
+    assert RETIRED_METADATA_COLUMNS["METADATA_DATA_STEWARD"] == {}
 
 
 def test_individual_contact_is_only_approval_principal():
@@ -115,40 +113,6 @@ def test_governance_can_reassign_contact_but_cannot_approve_on_behalf(store):
     updated = {**old, "contact": "new-person@example.test", "is_active": False}
     services.save_steward_team(updated, expected=old, context={}, spark_session=Mock())
     assert store["rows"][0]["contact"] == "new-person@example.test"
-
-
-def test_team_archive_preserves_values_and_uses_explicit_lead():
-    """Preserve team history and migrate the known Lead."""
-    setup = import_module("fabricops_kit.config.setup_metadata_tables")
-    roster = json.dumps({"format_version": 1,
-                         "lead": {"name": "Head of HR", "principal_id": "head@example.test"},
-                         "members": [{"name": "Support", "principal_id": "manager@example.test",
-                                      "access_sharing_delegate": True}]})
-    old = {**steward("HR Team", "hr-office@example.test"),
-           "custom_fields_json": json.dumps({"group": "HR"}), "team_json": roster}
-    before = deepcopy(old)
-    migrated = setup._archive_retired_steward_team(old)
-    assert old == before
-    assert migrated["steward_id"] == old["steward_id"]
-    assert migrated["steward_name"] == "Head of HR"
-    assert migrated["contact"] == "head@example.test"
-    archived = json.loads(migrated["custom_fields_json"])
-    assert archived["group"] == "HR"
-    assert archived["_retired_steward_team"] == {
-        "steward_name": "HR Team", "contact": "hr-office@example.test", "team_json": roster,
-    }
-
-
-@pytest.mark.parametrize("team", [
-    "{not json}",
-    json.dumps({"members": []}),
-    json.dumps({"lead": {"name": "", "principal_id": ""}}),
-])
-def test_migration_refuses_unknown_approver_without_losing_data(team):
-    """Reject unsafe legacy rows without modifying them."""
-    setup = import_module("fabricops_kit.config.setup_metadata_tables")
-    with pytest.raises(ValueError, match="preserved"):
-        setup._archive_retired_steward_team({**steward(), "team_json": team})
 
 
 def test_configured_directory_alias_preserves_physical_routing(monkeypatch):
