@@ -29,7 +29,7 @@ No immediate table relationship is defined in the current implementation.
 <div class="metadata-column-kpis" aria-label="Column counts by responsibility">
 <div class="metadata-column-kpi metadata-column-kpi--total"><span class="metadata-column-kpi__label">Total columns</span><strong class="metadata-column-kpi__value">15</strong></div>
 <div class="metadata-column-kpi metadata-column-kpi--engineering"><span class="metadata-column-kpi__label">Engineering columns</span><strong class="metadata-column-kpi__value">0</strong></div>
-<div class="metadata-column-kpi metadata-column-kpi--governance"><span class="metadata-column-kpi__label">Governance columns</span><strong class="metadata-column-kpi__value">7</strong></div>
+<div class="metadata-column-kpi metadata-column-kpi--governance"><span class="metadata-column-kpi__label">Governance columns</span><strong class="metadata-column-kpi__value">6</strong></div>
 <div class="metadata-column-kpi metadata-column-kpi--audit"><span class="metadata-column-kpi__label">Standard audit columns</span><strong class="metadata-column-kpi__value">8</strong></div>
 </div>
 
@@ -40,10 +40,9 @@ Blue rows are Engineering columns; purple rows are Governance columns. Neutral r
 <div class="metadata-schema-table">
 <table class="metadata-schema-table"><thead><tr><th scope="col">Column</th><th scope="col">Data type</th><th scope="col">Description</th></tr></thead><tbody>
 <tr class="metadata-column--governance"><td><code>steward_id</code></td><td><code>string</code></td><td>Stable identifier for the steward row.</td></tr>
-<tr class="metadata-column--governance"><td><code>steward_name</code></td><td><code>string</code></td><td>Human-readable stewardship team name; the stable steward_id retains table ownership.</td></tr>
-<tr class="metadata-column--governance"><td><code>steward_role</code></td><td><code>string</code></td><td>Historical individual role retained for existing rows; team_json defines current authority.</td></tr>
-<tr class="metadata-column--governance"><td><code>contact</code></td><td><code>string</code></td><td>Contact detail captured for the steward record.</td></tr>
-<tr class="metadata-column--governance"><td><code>team_json</code></td><td><code>string</code></td><td>Versioned team roster with one Data Steward (Lead) and Members. Only the Lead approves Contracts, classifications and transfers; access_sharing_delegate grants only scoped access/sharing approval.</td></tr>
+<tr class="metadata-column--governance"><td><code>steward_name</code></td><td><code>string</code></td><td>Name of the accountable individual Data Steward; steward_id retains ownership links.</td></tr>
+<tr class="metadata-column--governance"><td><code>steward_role</code></td><td><code>string</code></td><td>Organisation-defined role of this individual Data Steward.</td></tr>
+<tr class="metadata-column--governance"><td><code>contact</code></td><td><code>string</code></td><td>Contact (Fabric sign-in identity for approval checks).</td></tr>
 <tr class="metadata-column--governance"><td><code>is_active</code></td><td><code>boolean</code></td><td>Whether the row is currently active.</td></tr>
 <tr class="metadata-column--governance"><td><code>custom_fields_json</code></td><td><code>string</code></td><td>JSON payload stored for <code>custom_fields_json</code>.</td></tr>
 <tr class="metadata-column--audit"><td><code>_committed_by</code></td><td><code>string</code></td><td>User principal or runtime identity that committed the metadata row.</td></tr>
