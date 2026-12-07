@@ -805,8 +805,8 @@ def standard_widget(field: str, value: Any = "", *, options: list[Any] | None = 
 DATA_AGREEMENT_TABLE = "METADATA_DATA_AGREEMENT"
 DATA_STEWARD_TABLE = "METADATA_DATA_STEWARD"
 STANDARD_RUNTIME_AUDIT_COLUMNS = ["_committed_by", "_committed_at", "_workspace_id", "_workspace_name", "_notebook_id", "_notebook_name", "_metadata_lakehouse_name", "_activity_id"]
-DATA_STEWARD_VISIBLE_FIELDS = ["steward_name", "contact"]
-DATA_STEWARD_BACKEND_FIELDS = ["steward_id", *DATA_STEWARD_VISIBLE_FIELDS, "steward_role", "team_json", "is_active"]
+DATA_STEWARD_VISIBLE_FIELDS = ["steward_name", "steward_role", "contact"]
+DATA_STEWARD_BACKEND_FIELDS = ["steward_id", *DATA_STEWARD_VISIBLE_FIELDS, "is_active"]
 DATA_AGREEMENT_VISIBLE_FIELDS = ["agreement_name", "participants_json", "start_date", "expiry_date", "business_purpose"]
 DATA_AGREEMENT_GENERATED_FIELDS = ["agreement_id", "agreement_version"]
 DATA_STEWARD_FIELDS = DATA_STEWARD_BACKEND_FIELDS + ["custom_fields_json"] + STANDARD_RUNTIME_AUDIT_COLUMNS
@@ -1004,7 +1004,7 @@ def _audit_date(config: Any = None) -> date:
     return datetime.fromisoformat(config_shared.get_current_audit_timestamp(config=config)).date()
 
 def active_steward(row: dict[str, Any], config: Any = None) -> bool:
-    """Return whether a stewardship team record is active."""
+    """Return whether an individual steward record is active."""
     is_active = row.get("is_active")
     return is_active in (None, "") or to_bool(is_active)
 
@@ -1022,7 +1022,7 @@ def list_data_stewards(config: Any, active_workspace_id: str, *, spark_session: 
     return [row for row in latest if active_steward(row, config)] if active_only else latest
 
 def write_widget_metadata_row(*, spark: Any, config: Any, active_workspace_id: str, table: str, row: dict[str, Any], expected_row=None) -> None:
-    """Update one current Steward or insert one unique Agreement version."""
+    """Update an individual Steward or insert one unique Agreement version."""
     metadata_tables = config_value(config, "metadata_tables", {}) or {}
     canonical_table = {
         str(metadata_tables.get("data_steward", DATA_STEWARD_TABLE)): DATA_STEWARD_TABLE,
