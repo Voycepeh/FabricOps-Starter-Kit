@@ -93,10 +93,9 @@ def test_shared_form_viewport_is_bounded_while_sections_expand_naturally():
     assert grid.layout.kwargs["grid_gap"] == "16px 24px"
 
 
-@pytest.mark.parametrize("render", [_render, _render_steward])
-def test_settings_are_available_above_the_authoring_form(monkeypatch, render):
-    """Expose the named Settings disclosure in both governance workflows."""
-    controls = render(monkeypatch)
+def test_settings_are_available_above_the_agreement_authoring_form(monkeypatch):
+    """Expose the named Settings disclosure for Governance configuration."""
+    controls = _render(monkeypatch)
     banner = controls["container"].children[0]
     toggle = banner.children[0].children[1].children[0]
     body = banner.children[1]
@@ -161,8 +160,8 @@ def test_governance_save_sections_share_white_card_layout(monkeypatch):
     """Keep the Steward and Agreement save controls in matching white cards."""
     agreement = _render(monkeypatch)
     steward = _render_steward(monkeypatch)
-    for controls, heading in ((agreement, "Save agreement"), (steward, "Save team")):
-        actions = (controls["container"].children[-1] if heading == "Save team"
+    for controls, heading in ((agreement, "Save agreement"), (steward, "Save group")):
+        actions = (controls["container"].children[-1] if heading == "Save group"
             else controls["container"].children[-1].children[0].children[1])
         assert actions.layout.kwargs["border"] == "1px solid #dce4ed"
         assert heading in actions.children[0].value
@@ -320,9 +319,9 @@ def test_steward_form_uses_simplified_visible_layout(monkeypatch):
     text = _visible_text(controls["container"])
 
     for label in (
-        "Data Steward", "One accountable Lead", "Stewardship team",
-        "Data Steward (Lead)", "Members", "Custom columns",
-        "Select or create team", "Save and clear", "Discard and clear",
+        "Data Steward", "Stewardship group", "Members",
+        "Primary Data Steward", "Custom columns", "Select or create stewardship group",
+        "Save and clear", "Discard and clear",
     ):
         assert label in text
     for removed in (
@@ -332,8 +331,8 @@ def test_steward_form_uses_simplified_visible_layout(monkeypatch):
         "Steward ID:</b>",
     ):
         assert removed not in text
-    assert "Optional" not in text
-    assert controls["existing_record_search"].placeholder == "Search stewardship teams…"
+    assert "Steward sensitivity rules" in text
+    assert controls["existing_record_search"].placeholder == "Search groups..."
     assert controls["save_button"].description == "Save and clear"
     assert controls["discard_button"].description == "Discard and clear"
     assert controls["save_button"].click_callbacks
@@ -353,8 +352,8 @@ def test_steward_discard_and_clear_does_not_write(monkeypatch):
         lambda **kwargs: writes.append(kwargs),
     )
     controls = _render_steward(monkeypatch)
-    controls["fields"]["steward_name"].value = "Unsaved steward"
-    controls["fields"]["contact"].value = "unsaved@example.com"
+    controls["fields"]["group_code"].value = "Unsaved steward"
+    controls["fields"]["description"].value = "unsaved@example.com"
     controls["custom_fields"]["group"].value = "Unsaved group"
     controls["existing_record"].value = "11111111-1111-4111-8111-111111111111"
 
@@ -362,8 +361,8 @@ def test_steward_discard_and_clear_does_not_write(monkeypatch):
 
     assert writes == []
     assert controls["existing_record"].value == ""
-    assert controls["fields"]["steward_name"].value == ""
-    assert controls["fields"]["contact"].value == ""
+    assert controls["fields"]["group_code"].value == ""
+    assert controls["fields"]["description"].value == ""
     assert controls["custom_fields"]["group"].value == ""
     assert "discarded" in controls["status"].value.lower()
 
@@ -378,10 +377,10 @@ def test_steward_refresh_failure_after_write_still_clears_form(monkeypatch):
 
     monkeypatch.setattr(steward_widget, "_create_or_update_data_steward", save)
     controls = _render_steward(monkeypatch)
-    controls["fields"]["steward_name"].value = "New Steward"
-    controls["fields"]["lead_name"].value = "New Lead"
-    controls["fields"]["lead_principal_id"].value = "new-lead-user"
-    controls["fields"]["contact"].value = "new@example.com"
+    controls["fields"]["group_code"].value = "New Steward"
+    person = controls["add_member"]({"name": "New Primary", "principal_id": "new@example.com"})
+    person["principal_id"].callbacks[0]({"new": "new@example.com"})
+    controls["primary"].value = "new@example.com"
     monkeypatch.setattr(
         steward_widget, "list_data_stewards", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("refresh unavailable"))
     )
@@ -389,10 +388,10 @@ def test_steward_refresh_failure_after_write_still_clears_form(monkeypatch):
     controls["save_button"].click_callbacks[0](None)
 
     assert len(writes) == 1
-    assert "Stewardship team saved" in controls["status"].value
+    assert "Stewardship group saved" in controls["status"].value
     assert "Refresh warning" in controls["status"].value
     assert "Form cleared" in controls["status"].value
-    assert controls["fields"]["steward_name"].value == ""
+    assert controls["fields"]["group_code"].value == ""
     assert controls["save_button"].disabled is True
 
 
@@ -413,7 +412,7 @@ def test_steward_selector_search_population_and_save_paths_remain_unchanged(monk
         steward_row(
             steward_id="22222222-2222-4222-8222-222222222222",
             steward_name="Analytics Steward",
-            steward_role="Governance Reviewer",
+            group_code="Analytics",
             contact="analytics@example.com",
             custom_fields_json='{"group":"Analytics"}',
         ),
@@ -423,9 +422,9 @@ def test_steward_selector_search_population_and_save_paths_remain_unchanged(monk
         values = dict(kwargs["values"])
         row = {
             "steward_id": values.get("steward_id") or "33333333-3333-4333-8333-333333333333",
-            "steward_name": values["steward_name"],
-            "steward_role": values["steward_role"],
-            "contact": values["contact"],
+            "group_code": values["group_code"],
+            "members_json": values["members_json"],
+            "is_active": values["is_active"],
             "custom_fields": kwargs["custom_fields"],
         }
         writes.append(row)
@@ -437,43 +436,42 @@ def test_steward_selector_search_population_and_save_paths_remain_unchanged(monk
 
     search = controls["existing_record_search"]
     analytics_label = "Analytics Steward"
-    assert search.options == [
-        "Create new team",
-        "Configured Steward",
-        analytics_label,
-    ]
-    search.value = analytics_label
-    search.callbacks[0]({"name": "value", "new": analytics_label})
+    assert search.options[0] == "Create new group"
+    assert any("Configured Steward" in option for option in search.options)
+    assert any(analytics_label in option for option in search.options)
+    selected_label = next(option for option in search.options if analytics_label in option)
+    search.value = selected_label
+    search.callbacks[0]({"name": "value", "new": selected_label})
     assert controls["existing_record"].value == "22222222-2222-4222-8222-222222222222"
 
     controls["existing_record"].callbacks[0]({
         "name": "value",
         "new": "22222222-2222-4222-8222-222222222222",
     })
-    assert controls["fields"]["steward_name"].value == "Analytics Steward"
-    assert controls["fields"]["lead_principal_id"].value == "lead-user"
-    assert controls["fields"]["contact"].value == "analytics@example.com"
+    assert controls["fields"]["group_code"].value == "Analytics"
+    assert controls["primary"].value == "steward@example.com"
+    assert len(controls["member_rows"]) == 1
     assert controls["custom_fields"]["group"].value == "Analytics"
 
     controls["save_button"].click_callbacks[0](None)
     assert writes[-1]["steward_id"] == "22222222-2222-4222-8222-222222222222"
     assert writes[-1]["custom_fields"] == {"group": "Analytics"}
-    assert "Stewardship team saved. Form cleared." in controls["status"].value
+    assert "Stewardship group saved" in controls["status"].value
     assert "22222222-2222-4222-8222-222222222222" not in controls["status"].value
     assert "Writing Lakehouse steward row" in capsys.readouterr().out
 
     controls["existing_record"].value = ""
     controls["existing_record"].callbacks[0]({"name": "value", "new": ""})
-    controls["fields"]["steward_name"].value = "New Steward"
-    controls["fields"]["lead_name"].value = "New Lead"
-    controls["fields"]["lead_principal_id"].value = "new-lead-user"
-    controls["fields"]["contact"].value = "new@example.com"
+    controls["fields"]["group_code"].value = "New Steward"
+    person = controls["add_member"]({"name": "New Primary", "principal_id": "new@example.com"})
+    person["principal_id"].callbacks[0]({"new": "new@example.com"})
+    controls["primary"].value = "new@example.com"
     controls["custom_fields"]["group"].value = "New group"
     controls["save_button"].click_callbacks[0](None)
 
     assert writes[-1]["steward_id"] == "33333333-3333-4333-8333-333333333333"
     assert writes[-1]["custom_fields"] == {"group": "New group"}
-    assert "Stewardship team saved. Form cleared." in controls["status"].value
+    assert "Stewardship group saved" in controls["status"].value
 
 
 @pytest.fixture(autouse=True)

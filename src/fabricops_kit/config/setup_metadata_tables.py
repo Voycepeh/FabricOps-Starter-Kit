@@ -467,9 +467,9 @@ def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metada
             raise ValueError(f"{table_name}: retired columns require an unsupported partition, mapping or constraint migration; existing data preserved.")
         for name in sorted(retired - set(renames) - agreement_columns - (_LEGACY_CATALOGUE_FIELDS if legacy_catalogue else set())):
             replacement_name = retirements[name]
-            if name == "domain" and (table_name, replacement_name) in {
-                    ("METADATA_DATA_AGREEMENT", "custom_fields_json")}:
-                continue  # Every JSON archive was validated before staging.
+            if (table_name, name, replacement_name) in {
+                    ("METADATA_DATA_AGREEMENT", "domain", "custom_fields_json")}:
+                continue  # The JSON archive was validated before staging.
             column = F.col('`' + name.replace('`', '``') + '`')
             safe = column.isNull()
             if replacement_name is not None:
@@ -716,9 +716,9 @@ def setup_metadata_tables(
     Setup never manufactures
     approvals, populates business metadata or replaces business targets. Governance definitions and activation are independent workflows.
 
-    Compatible missing columns are added automatically. The nullable team_json
-    column preserves existing individual records; explicitly assign a Lead and
-    Fabric user ID before new team approvals. No identities are guessed. Only columns explicitly
+    Compatible missing columns are added automatically. The unreleased
+    stewardship-team layout is not an upgrade baseline: use a fresh Metadata
+    table for the breaking stewardship group schema. Only columns explicitly
     declared for retirement are removed, following their table-specific validation. Other extension
     columns are preserved where the table's identity contract permits them.
     Operational file source_id values are copied into the common table_id and

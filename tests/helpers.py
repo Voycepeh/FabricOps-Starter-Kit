@@ -85,14 +85,19 @@ def agreement_config(*, metadata_tables: dict[str, str] | None = None) -> Simple
 
 def steward_row(**overrides: Any) -> dict[str, Any]:
     """Return steward row."""
+    import json
+
     row = {
         "steward_id": "11111111-1111-4111-8111-111111111111",
-        "steward_name": "Configured Steward",
-        "steward_role": "Data Steward",
+        "steward_name": "Configured Steward — Primary",
+        "group_code": "Configured Steward",
+        "description": "",
+        "members_json": json.dumps({"primary_principal_id": "steward@example.com",
+            "members": [{"name": "Primary", "principal_id": "steward@example.com"}]}),
+        "sensitivity_rules_json": "[]",
         "contact": "steward@example.com",
         "is_active": True,
     }
-    row["team_json"] = '{"format_version":1,"lead":{"name":"Accountable Lead","principal_id":"lead-user"},"members":[]}'
     row.update(overrides)
     return row
 

@@ -20,13 +20,7 @@ Use in 01_governance to register a Lead-led team before assigning sources or pre
 
 ## Example usage
 
-<div class="reference-example-usage" markdown="1">
-
-```python
-state = widget_data_steward()
-```
-
-</div>
+Example usage not documented yet.
 
 <details class="reference-signature-details" markdown="1">
 <summary>Signature</summary>
@@ -51,14 +45,14 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `context` | `dict[str, Any] \| None` | No | `None` | Fabric context, defaulting to the active notebook configuration. |
+| `context` | `dict[str, Any] \| None` | No | `None` | Advanced override of the active Fabric context. |
 
 </div>
 
 ## Returns
 
 dict[str, Any]
-    Root, team/Lead controls, member rows and save/discard actions.
+    Form, member and sensitivity-rule controls.
 
 ### Return interpretation
 
@@ -66,13 +60,7 @@ The widget itself is the user interface; saved steward values are available to d
 
 ## Raises / Errors
 
-RuntimeError
-    If no active Spark session exists or metadata cannot be persisted.
-ValueError
-    If a team or identity is incomplete, duplicated or stale. Callbacks show
-    validation failures in the form without changing stored data.
-PermissionError
-    If the signed-in user cannot maintain this team. Members cannot grant delegation or replace the Lead.
+Raises widget, validation, or metadata routing errors when required steward fields are missing or the metadata table cannot be written.
 
 ### Common failure causes
 
@@ -85,11 +73,10 @@ PermissionError
 
 <div class="reference-docstring-intro" markdown="1">
 
-Members prepare Contracts and reviews. The Data Steward (Lead) gives final
-approval. Members act as Data Managers and may receive delegated access/sharing approval. The current Lead or
-Governance administrators maintain the team roster and delegation. Existing
-steward IDs retain all table links; historical individual records need an
-explicit Lead identity before new approvals. Settings remain collapsed.
+The immutable steward_id identifies the group in Contracts and Agreements.
+Changing the Primary recomputes the visible name without changing that ID.
+Only the current Primary or Governance can modify an existing group;
+Secondaries may prepare governance work but cannot approve for the Primary.
 
 </div>
 
@@ -100,9 +87,9 @@ explicit Lead identity before new approvals. Settings remain collapsed.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_data_steward.py:22`
+`fabricops_kit/widgets/widget_data_steward.py:86`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_steward.py#L22-L219">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_steward.py#L86-L359">View on GitHub</a>
 </div>
 
 
@@ -118,7 +105,7 @@ explicit Lead identity before new approvals. Settings remain collapsed.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 119 |
+| Live-critical dependencies | 113 |
 
 ### Release history
 
@@ -226,29 +213,23 @@ explicit Lead identity before new approvals. Settings remain collapsed.
 <li><code>fabricops_kit.widgets.shared._latest_by_key</code></li>
 <li><code>fabricops_kit.widgets.shared.action_row</code></li>
 <li><code>fabricops_kit.widgets.shared.active_steward</code></li>
-<li><code>fabricops_kit.widgets.shared.agreement_widget_settings</code></li>
 <li><code>fabricops_kit.widgets.shared.collect_custom_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.config_value</code></li>
 <li><code>fabricops_kit.widgets.shared.deserialize_custom_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.form_grid</code></li>
 <li><code>fabricops_kit.widgets.shared.form_page</code></li>
 <li><code>fabricops_kit.widgets.shared.form_section</code></li>
-<li><code>fabricops_kit.widgets.shared.get_widget_visible_fields</code></li>
-<li><code>fabricops_kit.widgets.shared.governance_settings_editor</code></li>
-<li><code>fabricops_kit.widgets.shared.governance_settings_panel</code></li>
 <li><code>fabricops_kit.widgets.shared.list_data_stewards</code></li>
 <li><code>fabricops_kit.widgets.shared.render_custom_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.render_searchable_selector</code></li>
 <li><code>fabricops_kit.widgets.shared.require_ipywidgets</code></li>
 <li><code>fabricops_kit.widgets.shared.serialize_custom_fields</code></li>
-<li><code>fabricops_kit.widgets.shared.standard_widget</code></li>
 <li><code>fabricops_kit.widgets.shared.status_message</code></li>
 <li><code>fabricops_kit.widgets.shared.to_bool</code></li>
 <li><code>fabricops_kit.widgets.shared.to_iso_date</code></li>
 <li><code>fabricops_kit.widgets.shared.widget_common</code></li>
 <li><code>fabricops_kit.widgets.shared.write_widget_metadata_row</code></li>
 <li><code>fabricops_kit.widgets.widget_data_steward._create_or_update_data_steward</code></li>
-<li><code>fabricops_kit.widgets.widget_data_steward._generate_steward_id</code></li>
 </ul>
 
 
