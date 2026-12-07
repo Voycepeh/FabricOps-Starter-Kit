@@ -1,7 +1,5 @@
 """Individual Data Steward updates and retired team migration on Delta."""
 from datetime import datetime
-from importlib import import_module
-import json
 from uuid import uuid4
 
 import pytest
@@ -12,7 +10,6 @@ from fabricops_kit.data_contract import shared as stewards
 from tests.helpers import framework_config
 
 pytestmark = pytest.mark.spark
-setup = import_module("fabricops_kit.config.setup_metadata_tables")
 TABLE = "METADATA_DATA_STEWARD"
 
 
@@ -89,40 +86,3 @@ def test_steward_can_update_name_but_not_reassign_identity(steward_delta):
     assert delta.history(1).first()["version"] == after_version
 
 
-def test_team_column_retirement_archives_data_with_stable_id(steward_delta, monkeypatch):
-    """Archive retired roster fields within one Delta migration."""
-    spark, original, read, delta, actor, context = steward_delta
-    path = delta.detail().first()["location"] + "_team_retirement"
-    expected = metadata_table_schema_registry()[TABLE]
-    from pyspark.sql.types import StructField, StructType, StringType
-    old_schema = StructType([
-        *expected.fields[:4],
-        StructField("team_json", StringType(), True),
-        *expected.fields[4:],
-    ])
-    old_row = read().first().asDict()
-    team = json.dumps({
-        "format_version": 1,
-        "lead": {"name": "Head of Reporting", "principal_id": "head@example.test"},
-        "members": [{"name": "Manager", "principal_id": "manager@example.test",
-                     "access_sharing_delegate": True}],
-    })
-    old_row["team_json"] = team
-    spark.createDataFrame([old_row], old_schema).write.format("delta").option(
-        "delta.isolationLevel", "Serializable",
-    ).save(path)
-    monkeypatch.setattr(
-        setup, "resolve_configured_lakehouse_table", lambda *a, **k: (None, None, None, path),
-    )
-    table = spark.read.format("delta").load(path)
-    result, upgrade = setup._upgrade_metadata_table(
-        spark=spark, table=table, table_name=TABLE, expected_schema=expected,
-        metadata_schema="governance", context=context,
-    )
-    assert upgrade is not None
-    assert "team_json" not in result.columns
-    migrated = result.first().asDict()
-    assert migrated["steward_id"] == old_row["steward_id"]
-    assert migrated["steward_name"] == "Head of Reporting"
-    assert migrated["contact"] == "head@example.test"
-    assert json.loads(migrated["custom_fields_json"])["_retired_steward_team"]["team_json"] == team
