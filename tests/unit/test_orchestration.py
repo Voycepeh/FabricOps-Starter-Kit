@@ -67,10 +67,10 @@ def test_orchestrate_read_orders_stages_and_preserves_source(capsys, query):
     assert actual["orchestration_stages"][1]["status"] == "passed"
     assert {stage["name"] for stage in actual["orchestration_stages"]} == {"orders"}
     output = capsys.readouterr().out
-    assert output.startswith("FabricOps READ Summary · ")
+    assert output.startswith("\nFabricOps READ Summary\n")
     assert "Source: Bronze.demo.orders" in output
     assert "Rows read: Not captured" in output
-    assert "\n" not in output.strip()
+    assert output.count("Execution breakdown") == 1
     assert "[1/" not in output
 
 
@@ -266,10 +266,10 @@ def test_orchestrate_write_forwards_scd_write_parameters(capsys):
     assert write.call_args.kwargs["load_strategy"] == "scd2"
     assert write.call_args.kwargs["load_strategy_parameters"] == scd2
     output = capsys.readouterr().out
-    assert output.startswith("FabricOps WRITE Summary · ")
+    assert output.startswith("\nFabricOps WRITE Summary\n")
     assert "Target: Silver.demo.product_mapping_scd2" in output
     assert "Strategy: Scd2" in output
-    assert "\n" not in output.strip()
+    assert output.count("Execution breakdown") == 1
     assert "[1/" not in output
 
 
@@ -309,7 +309,9 @@ def test_failed_stage_output_never_reports_passed_and_marks_later_stages_not_run
     assert "[3/5] Schema ... ✗ Failed" in output
     assert "[3/5] Schema ... ✓ Passed" not in output
     assert "Later stages did not run." in output
-    assert "FabricOps READ Summary" not in output
+    assert "FabricOps READ Summary" in output
+    assert "Failed" in output
+    assert "Execution breakdown" in output
 
 
 @pytest.mark.parametrize(
@@ -340,7 +342,7 @@ def test_orchestration_status_aggregates_multi_source_results():
     assert _orchestration_status([{"status": "passed"}, {"status": "blocked"}]) == "blocked"
 
 
-def test_orchestration_stage_duration_is_two_decimal_seconds_with_minimum():
+def test_orchestration_stage_duration_retains_monotonic_precision():
     """Stage inspection reports stable seconds instead of tiny scientific-notation values."""
     from fabricops_kit.pipeline.shared import run_orchestration_stage
 
@@ -358,7 +360,7 @@ def test_orchestration_stage_duration_is_two_decimal_seconds_with_minimum():
             verbose=False,
         )
 
-    assert record["duration_seconds"] == 0.01
+    assert record["duration_seconds"] == pytest.approx(0.000001)
 
     with patch(
         "fabricops_kit.pipeline.shared.time.perf_counter",
@@ -374,7 +376,7 @@ def test_orchestration_stage_duration_is_two_decimal_seconds_with_minimum():
             verbose=False,
         )
 
-    assert record["duration_seconds"] == 1.23
+    assert record["duration_seconds"] == pytest.approx(1.234)
 
 
 @pytest.mark.parametrize("operation", ["read", "write"])

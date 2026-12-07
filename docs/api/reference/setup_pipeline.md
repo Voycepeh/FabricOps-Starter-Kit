@@ -137,6 +137,10 @@ write protected Table IDs or physical destination aliases. Governed requires
 a promoted notebook and independently activated Contracts for all sources
 and targets. It remains fail closed pending signed-in Fabric validation.
 
+Setup timing remains in memory. The pipeline Run clock begins when the
+execution plan is created, so initialization before that boundary is
+reported separately at finalization rather than added to the Run duration.
+
 </div>
 
 ## See also
@@ -146,9 +150,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/setup_pipeline.py:123`
+`fabricops_kit/pipeline/setup_pipeline.py:126`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/setup_pipeline.py#L123-L251">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/setup_pipeline.py#L126-L258">View on GitHub</a>
 </div>
 
 

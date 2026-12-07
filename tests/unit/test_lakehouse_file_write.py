@@ -537,7 +537,8 @@ def test_file_rows_written_follow_published_full_input(files, monkeypatch, mode,
     assert target.get('rows_written') == expected
     summary = importlib.import_module('fabricops_kit.pipeline.finalize_pipeline')
     row = next(row for row in summary._operation_summary_rows(run, pipeline=session) if row[0] == 'Write')
-    assert row[6] == (str(expected) if expected is not None else 'Not captured')
+    processed = result['write_metrics'].get('input_rows')
+    assert row[3] == (str(expected) if expected is not None else f'{processed:,} processed; committed not captured' if processed is not None else 'Not captured')
 
 
 def test_file_snapshot_failure_prevents_publication(files, monkeypatch):

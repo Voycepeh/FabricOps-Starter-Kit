@@ -66,6 +66,14 @@ Call `setup_notebook()` first, then `setup_pipeline(pipeline_mode=...)`. Run Rea
 
 Until immutable mapping-dependency identity is supported, caller-owned/configured token-mapping candidates remain diagnostic-only and cannot be activated. For internal caller-owned mapping management, after consuming the prepared DataFrame and persisting a returned mapping, release its cache with `result["sensitive_result"]["support_mapping"].unpersist()`. Failed orchestration releases token caches automatically.
 
+### Execution timing and notebook reports
+
+Read and Write emit one final result and execution breakdown after their exit metadata and profile/AI rendering. `verbose=True` also shows live stage progress. `result["execution_timing"]` retains precise monotonic intervals, statuses, inclusive phase durations and mutually exclusive durations; `total_duration_seconds` measures the full orchestration call. Nested profiling and metadata work is counted once. Disabled, not-due, reused, incomplete and failed activities remain distinct. Reporting adds no data scans, counts, AI calls or persistence.
+
+`finalize_pipeline()` shows a six-column operation table: Operation, Dataset, Mode, Rows, Status and Duration. Read rows describe the returned scope; Write rows describe committed rows or explicitly labelled processed rows. Detailed strategy metrics, file layout and stage records stay in the returned result.
+
+The pipeline clock retains the existing `METADATA_PIPELINE_RUN.started_at` / `completed_at` boundary: plan creation through the Run completion timestamp. Its in-memory `execution_timing` reconciles Read/Write interval unions, overlapping calls, setup/finalization inside that boundary, and **Time outside tracked FabricOps operations**. This last category can include user code, Spark execution, Python processing or idle time; it is not automatically attributed to transformations or performance waste. Setup before Run start and final metadata publication/cleanup after completion are measured and labelled as excluded. Historical records use their original audit intervals and cannot reconstruct missing phases. Millisecond display rounding preserves the measured total; precise durations remain available in memory. Final text-summary printing is outside the measured execution interval. Pipeline report rendering has its own measured duration outside the Run clock.
+
 ### Contract-driven Guardrails
 
 Data Contract → Configured Guardrails → Governed execution → Results.
@@ -178,7 +186,7 @@ It does not reread the published destination. `METADATA_PIPELINE_RUN` operations
 source participation, destination, writer options, mode, output path,
 publication status and available metrics. `file_write_parameters_json` retains
 requested options together with actual `output_layout`, `overflow_occurred` and
-`overflow_reason`; the final summary uses the actual layout. Call `finalize_pipeline()` at the normal
+`overflow_reason`; inspect the returned operation for the actual layout. Call `finalize_pipeline()` at the normal
 notebook boundary; successful publication does not finalize the pipeline.
 
 Configured paths may traverse shortcuts. Fabric must support the underlying write,

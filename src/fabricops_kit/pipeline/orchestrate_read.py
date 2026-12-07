@@ -7,6 +7,7 @@ from fabricops_kit.pipeline.check_freshness import check_freshness
 from fabricops_kit.pipeline.check_schema import check_schema
 from fabricops_kit.pipeline.pipeline_read import pipeline_read
 from fabricops_kit.pipeline.shared import (
+    ExecutionTiming,
     ExecutionSummary,
     resolve_file_participant,
     read_file_participant,
@@ -26,6 +27,7 @@ from fabricops_kit.pipeline.shared import (
 from fabricops_kit.pipeline.resolve_table_id import resolve_table_id
 
 
+@ExecutionTiming.boundary("READ")
 def orchestrate_read(*, store: str, schema: str | None = None, table_name: str | None = None, read_mode: str = "full", query: str | None = None, read_parameters: dict[str, Any] | None = None, target_store: str | None = None, target_schema: str | None = None, target_table_name: str | None = None, verbose: bool = False, dq_diagnostics: str = "sample", relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None) -> dict[str, Any]:
     """Read a source using the active pipeline's contracts and runtime.
 
@@ -81,6 +83,14 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     columns and 120 characters per text cell. Display failures do not fail a
     successful operation. Returned profile_result identifies the profile scope
     and retained snapshot for optional explicit assessment.
+
+    Execution timing is in-memory only. ``execution_timing`` retains precise
+    monotonic phase intervals, statuses and exclusive durations. The full call
+    clock includes preparation, profiling, AI assessment, rendering and exit
+    metadata. ``total_duration_seconds`` uses that clock. The final summary is
+    emitted after exit metadata; live stage progress follows ``verbose``.
+    Profiling children and concurrent work are counted once in the exclusive
+    breakdown. Persisted operation timestamps retain their existing boundaries.
 
     Parameters
     ----------
@@ -206,8 +216,6 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
         names = ["Read", *[label for kind, label in labels if kind in active]]
         names.append("Profile")
         stages = []
-        if verbose:
-            print(f"FabricOps READ · {source_name} · {PIPELINE_MODE_NAMES[execution_plan.execution_mode]}")
         print_pipeline_contract(context, table_id, operation="Read", guardrails=[label for kind, label in labels if kind in active], verbose=verbose)
         def run(stage, function):
             result, record = run_orchestration_stage(operation="READ", name=source_name, index=names.index(stage)+1, total=len(names), stage=stage, function=function, verbose=verbose, allow_blocked=not execution_plan.permits_persistence)

@@ -212,6 +212,14 @@ columns and 120 characters per text cell. Display failures do not fail a
 successful operation. Returned profile_result identifies the profile scope
 and retained snapshot for optional explicit assessment.
 
+Execution timing is in-memory only. ``execution_timing`` retains precise
+monotonic phase intervals, statuses and exclusive durations. The full call
+clock includes preparation, profiling, AI assessment, rendering and exit
+metadata. ``total_duration_seconds`` uses that clock. The final summary is
+emitted after exit metadata; live stage progress follows ``verbose``.
+Profiling children and concurrent work are counted once in the exclusive
+breakdown. Persisted operation timestamps retain their existing boundaries.
+
 </div>
 
 ## See also
@@ -221,9 +229,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/orchestrate_write.py:42`
+`fabricops_kit/pipeline/orchestrate_write.py:44`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L42-L387">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L44-L395">View on GitHub</a>
 </div>
 
 
