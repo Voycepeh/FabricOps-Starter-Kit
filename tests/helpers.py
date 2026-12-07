@@ -92,7 +92,6 @@ def steward_row(**overrides: Any) -> dict[str, Any]:
         "contact": "steward@example.com",
         "is_active": True,
     }
-    row["team_json"] = '{"format_version":1,"lead":{"name":"Accountable Lead","principal_id":"lead-user"},"members":[]}'
     row.update(overrides)
     return row
 
