@@ -62,7 +62,6 @@ RETIRED_METADATA_COLUMNS.update({
 
 # Domain values are archived by setup before the obsolete columns are removed.
 RETIRED_METADATA_COLUMNS["METADATA_DATA_AGREEMENT"] = {"domain": "custom_fields_json"}
-
 RETIRED_METADATA_COLUMNS["METADATA_PIPELINE_RUN"] = {"approval_id": None, "activation_revision": None}
 
 
@@ -521,7 +520,7 @@ def metadata_table_schema_registry(*, logical: bool = False) -> dict[str, Any]:
         ),
         "METADATA_DATA_STEWARD": build_metadata_schema(
             "METADATA_DATA_STEWARD",
-            [("steward_id", "string", False), ("steward_name", "string"), ("steward_role", "string"), ("contact", "string"), ("team_json", "string"), ("is_active", "boolean"), ("custom_fields_json", "string"), *audit],
+            [("steward_id", "string", False), ("steward_name", "string"), ("group_code", "string"), ("description", "string"), ("members_json", "string"), ("sensitivity_rules_json", "string"), ("contact", "string"), ("is_active", "boolean"), ("custom_fields_json", "string"), *audit],
         ),
         "METADATA_DATA_AGREEMENT": build_metadata_schema(
             "METADATA_DATA_AGREEMENT",
