@@ -18,6 +18,7 @@ TABLE = "METADATA_DATA_STEWARD"
 
 @pytest.fixture
 def steward_delta(spark_session, tmp_path, monkeypatch):
+    """Create a real Delta-backed individual Steward directory."""
     if "DeltaSparkSessionExtension" not in spark_session.conf.get("spark.sql.extensions", ""):
         pytest.skip("requires Delta Spark extensions")
     from delta.tables import DeltaTable
@@ -60,6 +61,7 @@ def steward_delta(spark_session, tmp_path, monkeypatch):
 
 
 def test_steward_can_update_name_but_not_reassign_identity(steward_delta):
+    """Protect identity and revisions under Delta writes."""
     spark, row, read, delta, actor, context = steward_delta
     original = read().first().asDict()
     version = delta.history(1).first()["version"]
@@ -88,6 +90,7 @@ def test_steward_can_update_name_but_not_reassign_identity(steward_delta):
 
 
 def test_team_column_retirement_archives_data_with_stable_id(steward_delta, monkeypatch):
+    """Archive retired roster fields within one Delta migration."""
     spark, original, read, delta, actor, context = steward_delta
     path = delta.detail().first()["location"] + "_team_retirement"
     expected = metadata_table_schema_registry()[TABLE]
