@@ -119,6 +119,8 @@ def test_single_content_body_keeps_actions_and_navigation_outside_scroll(monkeyp
                 const before = [nav.getBoundingClientRect().top, actions.getBoundingClientRect().top];
                 detail.scrollTop = detail.scrollHeight;
                 return {
+                    duplicateHeading: [...detail.querySelectorAll("h3")].some(e =>
+                        ["Table", "File", "Columns", "Data Quality", "Review", "Logs"].includes(e.textContent.trim())),
                     overflow: document.documentElement.scrollWidth > innerWidth,
                     bounded: detail.clientHeight >= innerHeight * .7 && detail.clientHeight <= innerHeight,
                     compactHeader: innerWidth < 700 || root.querySelector(".fabricops-contract-sidebar").getBoundingClientRect().height < 150,
@@ -127,6 +129,7 @@ def test_single_content_body_keeps_actions_and_navigation_outside_scroll(monkeyp
                     actionVisible: actions.getBoundingClientRect().bottom <= innerHeight,
                 };
             }""")
+            assert not result["duplicateHeading"], (section, width, result)
             assert not result["overflow"], (section, width, result)
             assert result["bounded"] and result["stable"] and result["outside"], (section, width, result)
             assert result["actionVisible"] and result["compactHeader"], (section, width, result)
