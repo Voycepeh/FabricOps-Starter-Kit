@@ -658,7 +658,7 @@ def test_file_labels_and_context_use_the_same_names_as_tables(widget_runtime, mo
     assert "File path" in context and "Full table name" not in context
     assert "Unknown workspace" not in context and ">Unknown<" not in context
     assert controls["top_nav"].options[0] == ("File", "Table")
-    assert ">File</h3>" in controls["right_pane"].children[0].value
+    assert ">File</h3>" not in _sidebar_text(controls["right_pane"])
     assert "File definition" in _sidebar_text(controls["table_definition"])
     assert "<b>File</b>" in module._manifest_html(state["current"]["payload"])
     controls["top_nav"].value = "Data Quality"
@@ -688,7 +688,7 @@ def test_editor_keeps_one_columns_heading_and_navigation_for_frozen_contracts(wi
     assert controls["table_exit_row"].layout.display == ("none" if status == "draft" else "")
     assert "freeze" not in controls
     controls["top_nav"].value = "Columns"
-    assert controls["right_pane"].children[1] is controls["column_search"]
+    assert controls["right_pane"].children[0] is controls["column_search"]
     assert "Select a column to review its details and rules." not in _sidebar_text(controls["right_pane"])
     if status == "frozen":
         controls["change_table"].click()
@@ -1035,7 +1035,7 @@ def test_sidebar_navigation_switches_content_and_retains_identity(widget_runtime
     assert "white-space:nowrap; overflow-wrap:normal" in page_style
     assert "Expected source refresh" not in table_summary
     assert "table_save" not in controls
-    table_sections = controls["right_pane"].children[2:]
+    table_sections = controls["right_pane"].children[1:]
     assert [section.children[0].value for section in table_sections[:4]] == [
         "<div class=\"fabricops-section-heading\">Grain &amp; Row Key</div>",
         "<div class=\"fabricops-section-heading\">Table definition</div>",
@@ -1043,7 +1043,7 @@ def test_sidebar_navigation_switches_content_and_retains_identity(widget_runtime
         "<div class=\"fabricops-section-heading\">Freshness</div>",
     ]
 
-    grain_section = controls["right_pane"].children[2]
+    grain_section = controls["right_pane"].children[1]
     grain_controls = grain_section.children[1]
     assert grain_controls.children == (controls["grain_enabled"], controls["grain_policy"])
     assert "fabricops-grain-controls" in grain_controls._dom_classes
@@ -3027,7 +3027,7 @@ def test_table_description_matches_grain_ai_layout(widget_runtime, monkeypatch):
 
     expected_ai_grid = "minmax(0, 68fr) minmax(240px, 32fr)"
     table_content = controls["table_definition"].children[1]
-    grain_content = controls["right_pane"].children[2].children[3]
+    grain_content = controls["right_pane"].children[1].children[3]
     assert table_content.layout.grid_template_columns == expected_ai_grid
     assert grain_content.layout.grid_template_columns == expected_ai_grid
     assert table_content.children[1].children[0].value == "<b>AI suggestion</b>"
@@ -4676,8 +4676,9 @@ def test_context_only_leads_table_and_review_and_timings_live_in_logs(widget_run
     controls = widget_runtime["open"]()["_controls"]
     controls["top_nav"].value = tab
     children = controls["right_pane"].children
+    assert f">{tab}</h3>" not in _sidebar_text(controls["right_pane"])
     if tab in {"Table", "Review"}:
-        assert children[1].children == (controls["table_context"],)
+        assert children[0].children == (controls["table_context"],)
     else:
         assert not any(controls["table_context"] in getattr(child, "children", ()) for child in children)
     assert (controls["timing_panel"] in children) == (tab == "Logs")

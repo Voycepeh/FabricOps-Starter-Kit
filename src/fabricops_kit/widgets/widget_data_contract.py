@@ -1222,8 +1222,6 @@ def widget_data_contract(
     sidebar_actions.add_class("fabricops-contract-actions")
     context_slot = widgets.VBox(layout=widgets.Layout(width="100%", min_width="0"))
     context_slot.add_class("fabricops-context-slot")
-    section_heading = widgets.HTML()
-    section_heading.add_class("fabricops-contract-section-heading")
     sidebar_content: tuple[Any, ...] = ()
     view_content: dict[str, tuple[tuple[Any, ...], tuple[Any, ...]]] = {}
 
@@ -1240,12 +1238,10 @@ def widget_data_contract(
         selected_view = str(top_nav.value)
         if _args and callable(on_assessment_view := state.get("_assessment_view_changed")):
             on_assessment_view()
-        selected_label = next((option[0] for option in top_nav.options if isinstance(option, tuple) and option[1] == selected_view), selected_view)
         left_children, right_children = view_content.get(selected_view, ((), ()))
         left.children = sidebar_content
-        section_heading.value = f"<h3 style='margin:0;'>{html.escape(selected_label)}</h3>"
         context = (context_slot,) if selected_view in {"Table", "Review"} else ()
-        right.children = (section_heading, *context, *left_children, *right_children)
+        right.children = (*context, *left_children, *right_children)
         if selected_view == "Data Quality":
             refresh_dq_rules = state.get("_refresh_dq_rules")
             if callable(refresh_dq_rules):
@@ -4913,7 +4909,7 @@ def widget_data_contract(
 
         def refresh_column_view() -> None:
             if str(top_nav.value) == "Columns":
-                right.children = (section_heading, *column_left, *(column_right if column_select.value else (empty_column,)))
+                right.children = (*column_left, *(column_right if column_select.value else (empty_column,)))
         state["_refresh_column_view"] = refresh_column_view
 
         render_table_ai()
@@ -7053,7 +7049,7 @@ def widget_data_contract(
                 state.pop("_assessment_view_changed", None)
             close_sidebar_widgets(editor_roots, preserve=(
                 table_exit_row, table_exit_confirm, ai_usage_view, timing_panel,
-                contract_nav_row, top_nav, sidebar_actions, operation_progress, status, section_heading,
+                contract_nav_row, top_nav, sidebar_actions, operation_progress, status,
             ))
         state["_dispose_editor"] = dispose_editor
 
