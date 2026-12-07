@@ -78,7 +78,7 @@ def test_form_page_is_a_stable_full_width_scrolling_viewport(monkeypatch):
     # Style carrier is provided for every shared page, not only settings pages.
     assert page.fabricops_page_style.layout.height == "0px"
     assert page.fabricops_page_style.layout.overflow == "hidden"
-    assert "display:none" not in page.fabricops_page_style.value
+    assert "fabricops-section" in page.fabricops_page_style.value
 
 
 def test_live_widgets_avoid_fabric_unsupported_widget_apis():
