@@ -1181,7 +1181,7 @@ def test_compact_summary_keeps_conflicting_assessment_and_limited_coverage():
     rendered = presentation.sensitivity_presentation(evidence)
     assert "Dataset classification: Confidential" in rendered
     assert "Assessed classification" in rendered and "Restricted" in rendered
-    assert "Bounded selection" in rendered and "<summary>Assessment details</summary>" in rendered
+    assert "Bounded selection" in rendered and "<details" not in rendered
     assert "Approved classification" not in rendered and "Minimum handling" not in rendered
     assert evidence["approved_classification"] == "Restricted"
 

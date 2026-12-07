@@ -78,7 +78,8 @@ Required describes the Python signature. An optional parameter may still be need
 
 <div class="reference-example-usage" markdown="1">
 
-Reuse a profile without another profiling scan:
+Reuse a profile without another profiling scan. The assessment output shows
+the dataset recommendation and AI column table; statistics stay in the profile:
 
 ```python
 profile = profile_table(store="Bronze", schema="demo", table_name="employees")
@@ -126,14 +127,14 @@ All supplied eligible columns are assessed together, without a fixed column
 cap. Canonical profiling exclusions remove FabricOps technical/audit fields.
 The complete prompt must fit the 200,000-character request budget; exceeding
 it returns an explicit incomplete assessment without assessing a subset.
-The call automatically displays a dataset summary and a readable column
-table using the same presentation as profiling. Supplied statistics appear
-beside suggested classifications and reasons when available. When only
-Metadata references are supplied, the column table uses the returned
-recommendations without another display-only read. Incomplete AI requests are labelled explicitly. Preview tables show at most
-100 columns. Statistical text cells are limited to 120 characters; assessment
-reasons remain complete, with full text available in an expandable section.
-Successful results show a brief evidence note; technical diagnostics stay collapsed.
+The call displays the dataset recommendation, justification and steward review
+disclaimer, followed by the always-visible AI Suggested Sensitivity Assessment.
+Its three columns are Column, Suggested classification and Assessment reason.
+All column recommendations and complete reasons wrap naturally without
+truncation. Standalone assessment does not display statistical profiling;
+orchestration retains a separate statistical profile alongside the AI assessment.
+Rendering uses returned recommendations without another display-only read.
+Incomplete AI requests show their status and sanitised failure details.
 The returned assessment remains complete. Display failures never rerun assessment or prevent its return.
 Use the Data Contract's Classification fields to accept or override results.
 Only overrides need a rationale. Apply to draft, then Save draft and Freeze
@@ -170,7 +171,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/assess_data_sensitivity.py:11`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L164">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/assess_data_sensitivity.py#L11-L165">View on GitHub</a>
 </div>
 
 
