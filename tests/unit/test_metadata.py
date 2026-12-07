@@ -132,7 +132,6 @@ def test_data_steward_widget_save_preserves_configured_timezone(monkeypatch, fak
         ),
         active_workspace_id="dev",
         values={
-            "team_json": steward_row()["team_json"],
             "steward_name": "Timezone Steward",
             "steward_role": "Data Owner",
             "contact": "timezone@example.com",
@@ -206,7 +205,6 @@ def test_data_agreement_metadata_write_and_read_use_configured_metadata_route(mo
         config=framework_config(),
         active_workspace_id="dev",
         values={
-            "team_json": steward_row()["team_json"],
             "steward_name": "Ops Steward",
             "steward_role": "Data Owner",
             "contact": "ops@example.com",
