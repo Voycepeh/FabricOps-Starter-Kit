@@ -85,177 +85,117 @@ def _pipeline(spark):
 
 
 def test_operation_summary_rows_use_native_operation_metadata():
-    """The display rows are projections of the finalized operation records."""
-    rows = finalize_module._operation_summary_rows(
-        _result(), pipeline=_pipeline(spark=None)
-    )
-
+    """The compact rows retain exact counts, identity and whole-operation durations."""
+    result = _result()
+    before = deepcopy(result)
+    rows = finalize_module._operation_summary_rows(result, pipeline=_pipeline(None))
     assert rows == [
-        ("Read", "wh_Bronze", "dbo", "orders", "full", "125", "—",
-         "Batch returned", "Succeeded", "00:00:12", "Read: passed", "—", "—", "—"),
-        ("Write", "Lakehouse_Silver", "dbo", "orders", "scd2", "—", "170",
-         "100 processed, 100 versions inserted, 70 versions expired, 0 unchanged",
-         "Succeeded", "00:00:45", "Write: passed; Profile: passed", "—", "—", "—"),
-    ]
+        ("Read", "wh_Bronze.dbo.orders", "Full", "125", "Succeeded", "00:00:12.000"),
+        ("Write", "Lakehouse_Silver.dbo.orders", "Scd2", "170", "Succeeded", "00:00:45.000")]
+    assert result == before
+    assert result["operations"][1]["metrics"]["versions_expired"] == 70
+    assert result["operations"][1]["stages"][0]["stage"] == "Write"
 
 
 def test_missing_read_count_and_dry_run_write_are_not_reported_as_zero():
-    """Unknown lazy read counts and non-published Dry Run targets stay explicit."""
+    """Read totals never fall back to target counts or processed Write rows."""
     result = _result()
     result["execution_mode"] = "dry_run"
-    result["operations"][0].pop("rows_read")
-    result["operations"][0].pop("metrics")
-    result["operations"][1].pop("rows_written")
-    result["operations"][1].pop("metrics")
-    pipeline = _pipeline(spark=None)
+    source, target = result["operations"]
+    source.pop("rows_read")
+    source.pop("metrics")
+    target.pop("rows_written")
+    pipeline = _pipeline(None)
     pipeline.plan.evidence["operations"]["source:logical-orders"]["rows_read"] = None
-    pipeline.plan.evidence["operations"]["target:logical-orders"].pop("rows_written")
-
     rows = finalize_module._operation_summary_rows(result, pipeline=pipeline)
+    assert rows[0][3] == "Not captured"
+    assert rows[1][3] == "100 processed (not published)"
 
-    assert rows[0][5] == "Not captured"
-    assert rows[1][6] == "Not published"
 
-
-def test_pipeline_summary_displays_dataframe_and_run_totals(monkeypatch, capsys):
-    """Fabric notebook output contains a DataFrame and counts from stored operations."""
+def test_pipeline_summary_displays_six_columns_and_reconciled_totals(monkeypatch, capsys):
+    """The primary view needs no nested stage text or duplicated metrics columns."""
     captured = {}
     frame = object()
 
     class FakeSpark:
         def createDataFrame(self, rows, schema):
-            captured["rows"] = rows
-            captured["schema"] = schema
+            captured.update(rows=rows, schema=schema)
             return frame
 
-    monkeypatch.setattr(
-        finalize_module,
-        "display",
-        lambda value: captured.update(displayed=value),
-        raising=False,
-    )
-    pipeline = _pipeline(FakeSpark())
-
-    finalize_module._print_pipeline_summary(pipeline, _result())
-
+    monkeypatch.setattr(finalize_module, "display", lambda value: captured.update(displayed=value), raising=False)
+    finalize_module._print_pipeline_summary(_pipeline(FakeSpark()), _result())
     output = capsys.readouterr().out
-    assert "UNGOVERNED COMPLETED" in output
-    assert "Reads: 1 | Writes: 1 | Duration: 00:01:33" in output
+    assert "UNGOVERNED COMPLETED" in output and "Reads: 1 | Writes: 1" in output
+    assert "Pipeline duration" in output and "00:01:33.000" in output
+    assert "Time outside tracked FabricOps operations" in output
+    assert "Concurrent operations" in output  # The stored example operations overlap.
     assert "Pipeline ID: pipeline-456" in output
     assert captured["displayed"] is frame
-    assert captured["schema"] == [
-        "Operation", "Store", "Schema", "Table / File", "Mode",
-        "Rows read", "Rows written", "Metrics", "Status", "Duration", "Stages",
-        "Format", "Layout", "Publication",
-    ]
+    assert captured["schema"] == ["Operation", "Dataset", "Mode", "Rows", "Status", "Duration"]
     assert len(captured["rows"]) == 2
 
 
-def test_pipeline_summary_shows_failure_codes_and_missing_duration(capsys):
-    """Failure diagnostics stay sanitized and missing timing is labelled honestly."""
+def test_pipeline_summary_shows_sanitized_failures_and_missing_duration(capsys):
+    """An unavailable clock stays unknown rather than inventing zero execution time."""
     result = _result()
-    result["failures"] = [
-        {"code": "project_execution_failed", "exception_type": "ValueError"}
-    ]
-    result["started_at"] = None
-    pipeline = SimpleNamespace(
-        spark=SimpleNamespace(
-            createDataFrame=lambda rows, schema: SimpleNamespace(
-                show=lambda **kwargs: None
-            )
-        ),
-        pipeline_id="pipeline-456",
-        plan=SimpleNamespace(
-            plan_id="run-123",
-            participants_json=json.dumps({}),
-            evidence={"operations": {}},
-        ),
-    )
-
+    result.update(started_at=None, failures=[{"code": "project_execution_failed", "exception_type": "ValueError"}])
+    pipeline = _pipeline(SimpleNamespace(createDataFrame=lambda *a, **kw: SimpleNamespace(show=lambda **kw: None)))
     finalize_module._print_pipeline_summary(pipeline, result)
-
     output = capsys.readouterr().out
-    assert "Duration: Not captured" in output
-    assert "project_execution_failed (ValueError)" in output
+    assert "Not captured" in output and "project_execution_failed (ValueError)" in output
     assert "password" not in output
 
 
-@pytest.mark.parametrize("single_file,expected_layout", [(True, "Single file"), (False, "Dataset folder")])
 @pytest.mark.parametrize("publication", ["published", "ignored", "not_published"])
-def test_file_summary_uses_source_identity_and_retained_output_metrics(single_file, expected_layout, publication):
-    """File destinations and output counts are visible without fabricating committed rows."""
+def test_file_summary_retains_metrics_and_layout_in_returned_result(publication):
+    """Files have a readable Dataset cell; detailed layout and metrics stay structured."""
     result = _result()
     source, target = result["operations"]
-    for operation in (source, target):
-        operation.update(source_type="file", source_id="file:" + operation["table_id"], table_id=None,
-                         destination={"source_type": "file", "relative_path": "demo/orders.csv", "file_format": "csv"})
-    target.update(file_write_parameters_json=json.dumps({"single_file": single_file}),
+    for op in (source, target):
+        op.update(source_type="file", source_id="file:" + op["table_id"], table_id=None,
+                  destination={"source_type": "file", "relative_path": "demo/orders.csv", "file_format": "csv"})
+    target.update(file_write_parameters_json=json.dumps({"single_file": True, "output_layout": "single_file"}),
                   publication_status=publication, rows_written=None,
                   metrics={"input_rows": 120, "file_count": 1, "output_bytes": 8192, "rows_committed": None})
     pipeline = _pipeline(None)
-    pipeline.plan.participants_json = json.dumps({
-        source["source_id"]: {"store": "Bronze", "source_type": "file"},
-        target["source_id"]: {"store": "Silver", "source_type": "file"},
-    })
+    pipeline.plan.participants_json = json.dumps({source["source_id"]: {"store": "Bronze", "source_type": "file"},
+                                                 target["source_id"]: {"store": "Silver", "source_type": "file"}})
     pipeline.plan.evidence = {"operations": {}}
     before = deepcopy(result)
-
     rows = finalize_module._operation_summary_rows(result, pipeline=pipeline)
-
-    assert rows[0][1:4] == ("Bronze", "—", "Files/demo/orders.csv")
-    assert rows[0][-3:] == ("csv", "—", "—")
-    assert rows[1][1:4] == ("Silver", "—", "Files/demo/orders.csv")
-    assert rows[1][6] == "Not captured"
-    assert rows[1][7] == "120 processed, 1 files in output, 8,192 bytes in output"
-    assert rows[1][-3:] == ("csv", expected_layout, publication.replace("_", " ").title())
+    assert rows[0][1] == "Bronze/Files/demo/orders.csv"
+    assert rows[1][1] == "Silver/Files/demo/orders.csv"
+    assert rows[1][3] == "120 processed; committed not captured"
     assert result == before
+    assert result["operations"][1]["metrics"]["output_bytes"] == 8192
+    assert result["operations"][1]["publication_status"] == publication
 
 
 @pytest.mark.parametrize("parameters", [None, "invalid JSON", "null"])
-def test_file_summary_missing_history_stays_not_captured(parameters):
-    """Historical files retain their destination without invented publication details."""
+def test_historical_file_layout_does_not_affect_compact_row_projection(parameters):
+    """Display does not parse optional nested historical layout information."""
     result = _result()
     target = result["operations"][1]
     target.update(source_type="file", source_id="file:target", table_id=None,
                   destination={"source_type": "file", "relative_path": "exports/orders", "file_format": "parquet"},
                   file_write_parameters_json=parameters, rows_written=None, metrics={})
-
     row = finalize_module._operation_summary_rows(result)[1]
-
-    assert row[2:4] == ("—", "Files/exports/orders")
-    assert row[6:8] == ("Not captured", "Not captured")
-    assert row[-3:] == ("parquet", "Not captured", "Not Captured")
+    assert row[1] == "Not captured/Files/exports/orders" and row[3] == "Not captured"
 
 
-def test_file_dry_run_summary_uses_runtime_fallback_without_publication_counts():
-    """A prepared file Write shows its layout and honest Dry Run publication state."""
+def test_same_run_monotonic_operation_duration_precedes_narrower_audit_interval():
+    """AI and exit metadata remain visible even though persisted operation timestamps close earlier."""
     result = _result()
-    result["execution_mode"] = "dry_run"
-    target = result["operations"][1]
-    target.update(source_type="file", source_id="file:target", table_id=None,
-                  destination={"source_type": "file", "relative_path": "exports/orders.csv", "file_format": "csv"},
-                  rows_written=None, metrics={})
     pipeline = _pipeline(None)
-    pipeline.plan.evidence["operations"][target["operation_key"]] = {
-        "store": "Silver", "publication_status": "not_published",
-        "file_write_parameters_json": json.dumps({"single_file": True}),
-        "metrics": {"input_rows": 0},
-    }
-
-    row = finalize_module._operation_summary_rows(result, pipeline=pipeline)[1]
-
-    assert row[1] == "Silver"
-    assert row[6:8] == ("Not published", "0 processed")
-    assert row[-3:] == ("csv", "Single file", "Not Published")
+    pipeline.plan.evidence["_execution_reports"] = [{"name": "WRITE", "operation_key": "target:logical-orders", "duration_seconds": 80.123456}]
+    assert finalize_module._operation_summary_rows(result, pipeline=pipeline)[1][-1] == "00:01:20.123"
 
 
-@pytest.mark.parametrize('actual,expected', [('dataset_folder', 'Dataset folder'), ('single_file', 'Single file'), (None, 'Not published')])
-def test_file_summary_uses_actual_layout_including_overflow(actual, expected):
-    """Actual publication takes precedence over the requested single-file default."""
+def test_render_failure_leaves_finalized_result_unchanged(monkeypatch, capsys):
+    """A native renderer failure must not make users replay the completed pipeline."""
     result = _result()
-    target = result['operations'][1]
-    target.update(source_type='file', source_id='file:target', table_id=None,
-        destination={'source_type': 'file', 'relative_path': 'exports/orders.csv', 'file_format': 'csv'},
-        file_write_parameters_json=json.dumps({'single_file': True, 'output_layout': actual,
-            'overflow_occurred': actual == 'dataset_folder', 'overflow_reason': 'row_limit' if actual == 'dataset_folder' else None}))
-    assert finalize_module._operation_summary_rows(result)[1][-2] == expected
+    before = deepcopy(result)
+    pipeline = _pipeline(SimpleNamespace(createDataFrame=lambda *a, **kw: object()))
+    monkeypatch.setattr(finalize_module, "display", lambda _: (_ for _ in ()).throw(RuntimeError("renderer")), raising=False)
+    finalize_module._print_pipeline_summary(pipeline, result)
+    assert result == before and "the run was finalized" in capsys.readouterr().out
