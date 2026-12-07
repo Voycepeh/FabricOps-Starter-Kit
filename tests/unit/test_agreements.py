@@ -110,8 +110,8 @@ def test_agreement_validation_fails_before_writes(monkeypatch):
     monkeypatch.setattr(agreement_widget, "write_widget_metadata_row", lambda **kwargs: pytest.fail("invalid data should not be written"))
     monkeypatch.setattr(steward_widget, "write_widget_metadata_row", lambda **kwargs: pytest.fail("invalid data should not be written"))
 
-    with pytest.raises(ValueError, match="steward_name"):
-        steward_widget._create_or_update_data_steward(spark=object(), config=agreement_config(), active_workspace_id="dev", values=steward_row(steward_name=""))
+    with pytest.raises(ValueError, match="Department / Function"):
+        steward_widget._create_or_update_data_steward(spark=object(), config=agreement_config(), active_workspace_id="dev", values=steward_row(group_code=""))
 
 
 def test_new_and_existing_steward_uuid_identity(monkeypatch):
@@ -437,8 +437,8 @@ def test_public_agreement_and_steward_widgets_render_independent_workflows(monke
     assert agreement_controls["container"] is root
     assert agreement_controls["supporting_documents_container"] is documents_container
     assert agreement_controls["supporting_documents"][0]["label"].value == "Second"
-    assert steward_controls["identity_context"] is None
-    assert set(steward_controls["fields"]) == {"steward_name", "steward_role", "contact"}
+    assert "identity_context" not in steward_controls
+    assert set(steward_controls["fields"]) == {"group_code", "description"}
     assert "effective_from" not in steward_controls["fields"]
     assert "effective_to" not in steward_controls["fields"]
     steward_header = steward_controls["container"].children[0]
@@ -463,11 +463,11 @@ def test_steward_widget_blocks_missing_required_fields_before_persistence(monkey
 
     controls = call_with_spark(object(), steward_widget.widget_data_steward, )
     assert controls["save_button"].disabled is True
-    controls["fields"]["steward_name"].value = "  "
-    controls["fields"]["contact"].value = None
+    controls["fields"]["group_code"].value = "  "
     controls["save_button"].click_callbacks[0](None)
 
-    assert "Complete the required fields" in controls["status"].value
+    assert controls["save_button"].disabled is True
+    assert controls["status"].value == ""
 
 
 def test_widget_metadata_write_uses_guarded_team_mutation(monkeypatch):
@@ -586,8 +586,7 @@ def test_widget_architecture_cleanup_contracts_hold():
         public_functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name.startswith("widget_data_")]
         assert len(public_functions) == 1
         public_names = {node.name for node in ast.walk(public_functions[0]) if isinstance(node, ast.FunctionDef)}
-        assert "_save" in public_names
-        assert "_populate" in public_names
+        assert {"_save", "_populate"} <= public_names if source == agreement_source else {"persist", "populate"} <= public_names
 
         private_shared_imports = []
         for node in tree.body:
@@ -622,7 +621,8 @@ def test_canonical_steward_schema_identity_and_existing_order():
 
     schema = metadata_table_schema_registry()[agreement.DATA_STEWARD_TABLE]
     assert schema.fieldNames() == [
-        "steward_id", "steward_name", "steward_role", "contact", "is_active",
+        "steward_id", "steward_name", "group_code", "description",
+        "members_json", "sensitivity_rules_json", "contact", "is_active",
         "custom_fields_json", *agreement.STANDARD_RUNTIME_AUDIT_COLUMNS,
     ]
     assert "effective_from" not in schema.fieldNames()

@@ -48,8 +48,9 @@ def _create_or_update_data_steward(
     rules = json.loads(rules) if isinstance(rules, str) else rules
     if not isinstance(rules, list):
         raise ValueError("Sensitivity rules must be a list.")
-    policy = config_value(config, "governance_config", None)
-    allowed = set(getattr(policy, "classification_levels", None) or DEFAULT_CLASSIFICATION_LEVELS)
+    policy = config.get("governance_config") if isinstance(config, dict) else getattr(config, "governance_config", None)
+    levels = policy.get("classification_levels") if isinstance(policy, dict) else getattr(policy, "classification_levels", None)
+    allowed = set(levels or DEFAULT_CLASSIFICATION_LEVELS)
     for rule in rules:
         if not isinstance(rule, dict) or set(rule) != {"pattern", "classification"}:
             raise ValueError("Each sensitivity rule needs a pattern and classification.")
@@ -99,6 +100,7 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
     -------
     dict[str, Any]
         Form, member and sensitivity-rule controls.
+
     """
     spark = get_spark_session(context=context)
     startup = WidgetStartup("Data Steward")
@@ -135,8 +137,9 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
     discard = widgets.Button(description="Discard and clear", button_style="danger")
     status = status_message(widgets)
     custom = render_custom_fields(widget_config)
-    policy = config_value(config, "governance_config", None)
-    classifications = list(getattr(policy, "classification_levels", None) or DEFAULT_CLASSIFICATION_LEVELS)
+    policy = config.get("governance_config") if isinstance(config, dict) else getattr(config, "governance_config", None)
+    levels = policy.get("classification_levels") if isinstance(policy, dict) else getattr(policy, "classification_levels", None)
+    classifications = list(levels or DEFAULT_CLASSIFICATION_LEVELS)
     loading = False
 
     def refresh_name(*_: Any) -> None:
@@ -256,7 +259,8 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
         """Validate the form and write one complete group record."""
         save.disabled = True
         try:
-            if loading:
+            refresh_name()
+            if loading or save.disabled:
                 return
             people = [
                 {"name": str(row["name"].value or "").strip(),
@@ -276,6 +280,7 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
                 }),
                 "sensitivity_rules_json": json.dumps(rules),
                 "_expected_record": lookup.get(selected.value),
+                "is_active": lookup.get(selected.value, {}).get("is_active", True),
             }
             extras = collect_custom_fields(widget_config, custom)
             saved = _create_or_update_data_steward(

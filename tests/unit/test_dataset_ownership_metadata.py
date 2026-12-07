@@ -21,8 +21,8 @@ def metadata(monkeypatch):
     state = {"actor": "governor", "lineage": [], "tables": {
         "METADATA_DATA_OWNERSHIP": [{**asset, "steward_id": initial["assignments"][shared.stewardship_asset_key(asset)]["steward_id"],
             "ownership_json": json.dumps(initial["assignments"][shared.stewardship_asset_key(asset)])} for asset in (A, B)],
-        "METADATA_DATA_STEWARD": [{"steward_id": key, "steward_name": team["name"], "is_active": True,
-            "contact": team["lead"]["principal_id"], "steward_role": "Data Owner"}
+        "METADATA_DATA_STEWARD": [{"steward_id": key, "steward_name": key + " — " + team["lead"]["name"], "group_code": key, "is_active": True,
+            "contact": team["lead"]["principal_id"], "members_json": json.dumps({"primary_principal_id": team["lead"]["principal_id"], "members": [team["lead"], *team["members"]]})}
             for key, team in initial["teams"].items()],
         "METADATA_DATA_AGREEMENT": [], "METADATA_DATA_CATALOGUE": [A, B, C]}}
     state["settings"] = {key: value for key, value in initial.items() if key not in {"assignments", "agreements", "teams", "memberships"}}

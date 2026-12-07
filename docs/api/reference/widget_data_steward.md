@@ -20,13 +20,7 @@ Use in 01_governance to register a Lead-led team before assigning sources or pre
 
 ## Example usage
 
-<div class="reference-example-usage" markdown="1">
-
-```python
-state = widget_data_steward()
-```
-
-</div>
+Example usage not documented yet.
 
 <details class="reference-signature-details" markdown="1">
 <summary>Signature</summary>
@@ -51,14 +45,14 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `context` | `dict[str, Any] \| None` | No | `None` | Advanced override for the active Fabric context. When omitted, the helper uses ``FABRIC_CONTEXT`` initialized by ``00_env_config``. |
+| `context` | `dict[str, Any] \| None` | No | `None` | Advanced override of the active Fabric context. |
 
 </div>
 
 ## Returns
 
 dict[str, Any]
-    Rendered widget controls keyed for notebook customization.
+    Form, member and sensitivity-rule controls.
 
 ### Return interpretation
 
@@ -66,12 +60,7 @@ The widget itself is the user interface; saved steward values are available to d
 
 ## Raises / Errors
 
-ValueError
-    If required authored fields are invalid. Complete the highlighted fields
-    before saving. Widget callbacks display validation failures.
-RuntimeError
-    If configured metadata routing or persistence fails; check the Metadata
-    store configuration and write permissions.
+Raises widget, validation, or metadata routing errors when required steward fields are missing or the metadata table cannot be written.
 
 ### Common failure causes
 
@@ -84,9 +73,10 @@ RuntimeError
 
 <div class="reference-docstring-intro" markdown="1">
 
-Spark is resolved automatically from the existing execution session.
-No session is created; Spark-dependent work raises
-``RuntimeError`` when no session is available.
+The immutable steward_id identifies the group in Contracts and Agreements.
+Changing the Primary recomputes the visible name without changing that ID.
+Only the current Primary or Governance can modify an existing group;
+Secondaries may prepare governance work but cannot approve for the Primary.
 
 </div>
 
@@ -97,9 +87,9 @@ No session is created; Spark-dependent work raises
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_data_steward.py:39`
+`fabricops_kit/widgets/widget_data_steward.py:86`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_steward.py#L39-L272">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_steward.py#L86-L359">View on GitHub</a>
 </div>
 
 
@@ -115,7 +105,7 @@ No session is created; Spark-dependent work raises
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 115 |
+| Live-critical dependencies | 113 |
 
 ### Release history
 
@@ -234,14 +224,12 @@ No session is created; Spark-dependent work raises
 <li><code>fabricops_kit.widgets.shared.render_searchable_selector</code></li>
 <li><code>fabricops_kit.widgets.shared.require_ipywidgets</code></li>
 <li><code>fabricops_kit.widgets.shared.serialize_custom_fields</code></li>
-<li><code>fabricops_kit.widgets.shared.standard_widget</code></li>
 <li><code>fabricops_kit.widgets.shared.status_message</code></li>
 <li><code>fabricops_kit.widgets.shared.to_bool</code></li>
 <li><code>fabricops_kit.widgets.shared.to_iso_date</code></li>
 <li><code>fabricops_kit.widgets.shared.widget_common</code></li>
 <li><code>fabricops_kit.widgets.shared.write_widget_metadata_row</code></li>
 <li><code>fabricops_kit.widgets.widget_data_steward._create_or_update_data_steward</code></li>
-<li><code>fabricops_kit.widgets.widget_data_steward._generate_steward_id</code></li>
 </ul>
 
 

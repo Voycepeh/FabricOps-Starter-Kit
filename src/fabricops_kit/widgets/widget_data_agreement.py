@@ -430,7 +430,12 @@ def widget_data_agreement(*, context: dict[str, Any] | None = None) -> dict[str,
         ownership_editor = stewardship_editor(widgets,
             context={**_context, "config": config, "scope_workspace_id": active_workspace_id},
             spark=spark, mode="agreements", stewards=active_steward_rows)
-    sharing_terms = widgets.Accordion(children=[widgets.VBox([form_flow, actions])], selected_index=None)
+    sharing_terms = widgets.Accordion(
+        children=[widgets.VBox([form_flow, actions])],
+        selected_index=None,
+        layout=widgets.Layout(width="100%", border="1px solid #dce4ed"),
+    )
+    sharing_terms.add_class("fabricops-sharing-terms")
     sharing_terms.set_title(0, "Optional sharing terms")
     container = form_page(
         widgets,

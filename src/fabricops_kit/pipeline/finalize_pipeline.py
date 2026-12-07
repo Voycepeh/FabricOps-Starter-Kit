@@ -5,6 +5,7 @@ from fabricops_kit.config.metadata_schemas import migrate_asset_references
 from datetime import datetime, timezone
 
 from fabricops_kit.pipeline.shared import (
+    ExecutionTiming,
     PipelineSession,
     current_pipeline_session,
     _ACTIVE_PIPELINE,
@@ -35,189 +36,110 @@ def _elapsed_seconds(started_at, completed_at):
 
 def _format_duration(seconds):
     """Format a duration from stored run timestamps for the notebook summary."""
-    if seconds is None:
-        return "Not captured"
-    total = int(round(seconds))
-    hours, remainder = divmod(total, 3600)
-    minutes, secs = divmod(remainder, 60)
-    return f"{hours:02d}:{minutes:02d}:{secs:02d}"
+    return ExecutionTiming.format(seconds)
 
 
 def _operation_summary_rows(result, *, pipeline=None):
-    """Project finalized operations plus same-run metrics into display-only rows."""
+    """Project six readable columns, retaining detailed metrics in the Run result."""
+    identities = json.loads(pipeline.plan.participants_json) if pipeline is not None else {}
+    evidence = pipeline.plan.evidence if pipeline is not None else {}
+    reports = {r.get("operation_key"): r for r in evidence.get("_execution_reports", [])
+               if r["name"] in {"READ", "WRITE"} and r.get("operation_key")}
     rows = []
-    identities = {}
-    runtime_operations = {}
-    if pipeline is not None:
-        identities = json.loads(pipeline.plan.participants_json)
-        runtime_operations = pipeline.plan.evidence.get("operations", {})
-
-    for operation in result.get("operations") or []:
-        operation = migrate_asset_references(operation)
+    for original in result.get("operations") or []:
+        operation = migrate_asset_references(original)
         identity = identities.get(operation.get("table_id"), {})
-        runtime = runtime_operations.get(operation.get("operation_key"), {})
+        runtime = evidence.get("operations", {}).get(operation.get("operation_key"), {})
         destination = operation.get("destination") or {}
-        is_file = (operation.get("asset_type") or identity.get("asset_type")
-                   or destination.get("asset_type")) == "FILE"
-        role = str(operation.get("pipeline_role") or "").lower()
-        is_read = role == "source"
-        is_write = role == "target"
+        is_read = operation.get("pipeline_role") == "source"
         metrics = operation.get("metrics") or runtime.get("metrics") or {}
-        rows_read = operation.get("rows_read")
-        if rows_read is None:
-            rows_read = runtime.get("rows_read")
-        if rows_read is None:
-            rows_read = metrics.get("rows_read")
-        rows_written = operation.get("rows_written")
-        if rows_written is None:
-            rows_written = runtime.get("rows_written")
-        if rows_written is None:
-            rows_written = metrics.get("rows_committed")
-        table_name = (
-            identity.get("table_name")
-            or destination.get("table_name")
-            or operation.get("table_id")
-            or "Unknown"
-        )
-        file_format = layout = publication = "—"
+        store = identity.get("store") or runtime.get("store") or destination.get("store")
+        is_file = (operation.get("asset_type") or identity.get("asset_type") or destination.get("asset_type")) == "FILE"
         if is_file:
             relative_path = destination.get("relative_path") or identity.get("relative_path")
-            table_name = f"Files/{relative_path}" if relative_path else "Not captured"
-            file_format = str(destination.get("file_format") or identity.get("file_format") or "Not captured")
-            if is_write:
-                parameters_json = operation.get("file_write_parameters_json") or runtime.get("file_write_parameters_json")
-                try:
-                    parameters = json.loads(parameters_json) if parameters_json else {}
-                except (TypeError, ValueError):
-                    parameters = {}
-                single_file = parameters.get("single_file") if isinstance(parameters, dict) else None
-                if isinstance(parameters, dict) and "output_layout" in parameters:
-                    layout = {"single_file": "Single file", "dataset_folder": "Dataset folder"}.get(parameters["output_layout"], "Not published")
-                else:
-                    layout = "Single file" if single_file is True else "Dataset folder" if single_file is False else "Not captured"
-                publication = str(operation.get("publication_status") or runtime.get("publication_status")
-                                  or "Not captured").replace("_", " ").title()
-        rows_read_display = (
-            f"{rows_read:,}" if rows_read is not None else "Not captured" if is_read else "—"
-        )
-        rows_written_display = (
-            f"{rows_written:,}"
-            if rows_written is not None
-            else "Not published"
-            if is_write and result.get("execution_mode") == "dry_run"
-            else "Not captured"
-            if is_write
-            else "—"
-        )
-        def measured(label, name):
-            value = metrics.get(name)
-            return f"{value:,} {label}" if value is not None else None
-
-        mode = str(operation.get("write_mode") or "").lower()
-        if is_read:
-            metric_parts = ["Batch returned"] if rows_read is not None else []
-        elif mode == "scd1":
-            metric_parts = [value for value in (
-                measured("processed", "input_rows"), measured("inserted", "rows_inserted"),
-                measured("updated", "rows_updated"), measured("unchanged", "rows_unchanged"),
-            ) if value]
-        elif mode == "scd2":
-            metric_parts = [value for value in (
-                measured("processed", "input_rows"), measured("versions inserted", "versions_inserted"),
-                measured("versions expired", "versions_expired"), measured("unchanged", "rows_unchanged"),
-            ) if value]
+            dataset = f"{store or 'Not captured'}/Files/{relative_path or 'Not captured'}"
         else:
-            metric_parts = [value for value in (
-                measured("processed", "input_rows"), measured("inserted", "rows_inserted"),
-            ) if value]
-        if is_file and is_write:
-            metric_parts.extend(value for value in (
-                measured("files in output", "file_count"), measured("bytes in output", "output_bytes"),
-            ) if value)
-        metrics_display = ", ".join(metric_parts) or ("Not captured" if is_read or is_write else "—")
-        rows.append((
-            "Read" if is_read else "Write" if is_write else role.title() or "Operation",
-            str(identity.get("store") or runtime.get("store") or "Not captured"),
-            "—" if is_file else str(identity.get("schema") or destination.get("schema") or "Not captured"),
-            str(table_name),
-            str(
-                operation.get("read_mode")
-                if is_read
-                else operation.get("write_mode")
-                if is_write
-                else "—"
-            ),
-            rows_read_display,
-            rows_written_display,
-            metrics_display,
-            str(operation.get("status") or "Not captured").replace("_", " ").title(),
-            _format_duration(_elapsed_seconds(operation.get("started_at"), operation.get("completed_at"))),
-            "; ".join(
-                f"{stage.get('stage', 'Stage')}: {stage.get('status', 'Not captured')}"
-                for stage in operation.get("stages") or []
-            ) or "Not captured",
-            file_format,
-            layout,
-            publication,
-        ))
+            dataset = ".".join(str(value) for value in (store, identity.get("schema") or destination.get("schema"),
+                identity.get("table_name") or destination.get("table_name") or operation.get("table_id") or "Unknown") if value)
+        key = "rows_read" if is_read else "rows_written"
+        count = next((value for value in (operation.get(key), runtime.get(key),
+                     metrics.get("rows_read" if is_read else "rows_committed")) if value is not None), None)
+        if not is_read and result.get("execution_mode") == "dry_run":
+            processed = metrics.get("input_rows")
+            count_text = f"{processed:,} processed (not published)" if processed is not None else "Not published"
+        elif count is not None:
+            count_text = f"{count:,}"
+        elif not is_read and metrics.get("input_rows") is not None:
+            count_text = f"{metrics['input_rows']:,} processed; committed not captured"
+        else:
+            count_text = "Not captured"
+        report = reports.get(operation.get("operation_key"))
+        duration = report["duration_seconds"] if report else _elapsed_seconds(operation.get("started_at"), operation.get("completed_at"))
+        mode = str(operation.get("read_mode") if is_read else operation.get("write_mode") or "Not captured")
+        rows.append(("Read" if is_read else "Write", dataset, mode.replace("_", " ").title(), count_text,
+                     str(operation.get("status") or "Not captured").replace("_", " ").title(), _format_duration(duration)))
     return rows
 
+
 def _print_pipeline_summary(pipeline, result):
-    """Render the finalized run record as a compact notebook summary."""
+    """Reconcile wall time and display a compact table from existing in-memory facts."""
     operations = result.get("operations") or []
     reads = sum(item.get("pipeline_role") == "source" for item in operations)
     writes = sum(item.get("pipeline_role") == "target" for item in operations)
-    duration = _format_duration(_elapsed_seconds(result.get("started_at"), result.get("completed_at")))
+    timing = result.get("execution_timing") or ExecutionTiming.pipeline_report(pipeline.plan, result)
     mode = str(result.get("execution_mode") or "Unknown").replace("_", " ").title()
     status = str(result.get("status") or "Unknown").replace("_", " ").upper()
-
-    print("\n" + "=" * 72)
-    print(f"FabricOps Pipeline Summary · {status}")
-    print(f"Mode: {mode} | Reads: {reads:,} | Writes: {writes:,} | Duration: {duration}")
-    print(f"Pipeline ID: {result.get('pipeline_id') or pipeline.pipeline_id}")
-    print(f"Run ID: {result.get('run_id') or pipeline.plan.plan_id}")
-
-    failures = result.get("failures") or []
-    if failures:
-        print("Failures:")
-        for failure in failures:
-            code = failure.get("code") or "unknown"
-            exception_type = failure.get("exception_type")
-            detail = f" ({exception_type})" if exception_type else ""
-            print(f"  - {code}{detail}")
-
+    ExecutionTiming.emit(f"\nFabricOps Pipeline Summary · {status}")
+    ExecutionTiming.emit(f"Mode: {mode} | Reads: {reads:,} | Writes: {writes:,}")
+    ExecutionTiming.emit(f"Pipeline ID: {result.get('pipeline_id') or pipeline.pipeline_id}")
+    ExecutionTiming.emit(f"Run ID: {result.get('run_id') or pipeline.plan.plan_id}")
+    ExecutionTiming.emit("Execution breakdown (wall time; overlapping calls counted once)")
+    breakdown = timing["breakdown"]
+    labels = list(breakdown)
+    for label, duration in zip(labels, ExecutionTiming.display_durations(list(breakdown.values()))):
+        ExecutionTiming.emit(f"   {label:<48} {duration}")
+    ExecutionTiming.emit(f"   {'Pipeline duration':<48} {_format_duration(timing['duration_seconds'])}")
+    ExecutionTiming.emit("Clock: Plan creation to Run completed_at; later metadata publication and cleanup are excluded.")
+    ExecutionTiming.emit("Time outside tracked FabricOps operations may include user code, Spark execution, Python work or idle time.")
+    if timing.get("clock") == "stored_audit_timestamps":
+        ExecutionTiming.emit("Historical timing uses stored operation timestamps; phases outside those boundaries cannot be attributed.")
+    else:
+        reports = pipeline.plan.evidence.get("_execution_reports", [])
+        for report in reports:
+            if report["name"] == "Setup":
+                before = max(0.0, min(report["end"], timing["start"]) - report["start"])
+                ExecutionTiming.emit(f"Setup before Run start (excluded): {_format_duration(before)}")
+        finalizations = [r for r in reports if r["name"] == "Finalization"]
+        if finalizations:
+            latest = finalizations[-1]
+            after = max(0.0, latest["end"] - max(latest["start"], timing["end"]))
+            ExecutionTiming.emit(f"Finalization after Run completion (excluded): {_format_duration(after)}")
+    for failure in result.get("failures") or []:
+        detail = f" ({failure['exception_type']})" if failure.get("exception_type") else ""
+        ExecutionTiming.emit(f"Failure: {failure.get('code') or 'unknown'}{detail}")
     rows = _operation_summary_rows(result, pipeline=pipeline)
     if not rows:
-        print("No Read/Write operations were recorded.")
-        print("=" * 72)
+        ExecutionTiming.emit("No Read/Write operations were recorded.")
         return
-
-    columns = [
-        "Operation", "Store", "Schema", "Table / File", "Mode",
-        "Rows read", "Rows written", "Metrics", "Status", "Duration", "Stages",
-        "Format", "Layout", "Publication",
-    ]
+    ExecutionTiming.emit("Operation durations cover full calls; pipeline accounting clips intervals to the Run clock.")
+    ExecutionTiming.emit("Rows: Reads show returned rows; Writes show committed rows unless explicitly labelled processed.")
     try:
-        operations_frame = pipeline.spark.createDataFrame(rows, schema=columns)
-        # The Fabric notebook's native display function lives in the active
-        # IPython user namespace, not necessarily in this imported module.
+        columns = ["Operation", "Dataset", "Mode", "Rows", "Status", "Duration"]
+        frame = pipeline.spark.createDataFrame(rows, schema=columns)
         display_function = globals().get("display")
         if not callable(display_function):
             from IPython import get_ipython
-
             shell = get_ipython()
             display_function = shell.user_ns.get("display") if shell else None
         if callable(display_function):
-            display_function(operations_frame)
+            display_function(frame)
         else:
-            operations_frame.show(truncate=False)
+            frame.show(truncate=False)
     except Exception:
-        # Metadata is already finalized; a presentation failure must not change
-        # the execution outcome or make the caller repeat a completed pipeline.
-        print("Operation details could not be rendered; the run was finalized.")
-    print("=" * 72)
+        ExecutionTiming.emit("Operation details could not be rendered; the run was finalized.")
 
 
+@ExecutionTiming.boundary("Finalization")
 def finalize_pipeline(pipeline=None, *, failed=False):
     """Finalize execution or reopen persisted Engineering deployment/recovery controls.
 
@@ -255,6 +177,17 @@ def finalize_pipeline(pipeline=None, *, failed=False):
     finalization records whole-run completion. Interrupted runs remain incomplete
     and are never reported as successful finalization. Each target has one owning
     pipeline; schedules must prevent overlapping writes to the same target.
+
+    The compact operation table shows Operation, Dataset, Mode, Rows, Status
+    and Duration; detailed metrics and stage records remain in the returned Run.
+    ``execution_timing`` is an in-memory reconciliation of the historical Run
+    clock: plan creation through Run completed_at. Setup before that boundary
+    and subsequent metadata publication/cleanup are labelled separately.
+    Read/Write interval unions and explicit concurrent time prevent double
+    counting. Time outside tracked FabricOps operations is uninstrumented;
+    it can include user code, Spark execution, Python processing or idle time.
+    Repeat finalization retains the first reconciliation and records retry
+    durations separately in the session without changing the immutable Run.
 
     Parameters
     ----------
@@ -336,7 +269,11 @@ def finalize_pipeline(pipeline=None, *, failed=False):
             result = {**result, "lineage_projection": dict(pipeline.plan.evidence["lineage_projection"])}
         # Render from the finalized run snapshot; do not re-read metadata or
         # trigger additional source/target actions just to build the report.
-        _print_pipeline_summary(pipeline, result)
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.root.callbacks.append(lambda: _print_pipeline_summary(pipeline, result))
+        else:
+            _print_pipeline_summary(pipeline, result)
         if (result.get("status") == "dry_run_completed" and
                 pipeline.plan.evidence.get("notebook_snapshot") is not None):
             from fabricops_kit.activated_pipeline.shared import display_pipeline_handoff
@@ -345,10 +282,10 @@ def finalize_pipeline(pipeline=None, *, failed=False):
                     pipeline_id=pipeline.pipeline_id, dry_run=pipeline,
                     context=pipeline.plan.runtime_context)
             except Exception as exc:
-                print(f"Submission/deployment controls unavailable: {exc}. Run finalize_pipeline(pipeline) again to retry; the run outcome is unchanged.")
+                ExecutionTiming.emit(f"Submission/deployment controls unavailable: {exc}. Run finalize_pipeline(pipeline) again to retry; the run outcome is unchanged.")
         if pipeline.plan.evidence.get("source_drift_policy", {}).get("source_drift_enabled"):
             acceptance = pipeline.plan.evidence.get("source_snapshot_acceptance", {"status": "not_accepted"})
             drift = {**pipeline.plan.evidence.get("source_drift_decision", {}), "baseline": acceptance}
-            print(f"Source Drift · Decision: {drift.get('status', 'incomplete')} · Baseline: {acceptance['status']}")
+            ExecutionTiming.emit(f"Source Drift · Decision: {drift.get('status', 'incomplete')} · Baseline: {acceptance['status']}")
             return {**result, "source_drift": drift}
         return result

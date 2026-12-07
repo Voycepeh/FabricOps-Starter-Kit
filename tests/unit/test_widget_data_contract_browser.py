@@ -171,3 +171,25 @@ def test_external_prompt_copy_supports_clipboard_and_keyboard_fallback(monkeypat
         assert prompt.evaluate("e => document.activeElement === e")
         assert not page.evaluate("document.documentElement.scrollWidth > innerWidth")
     controls["page"].close()
+
+
+def test_shared_sharing_terms_header_retains_governance_style(contract_browser):
+    """Native accordion headers keep the shared governance tint when expanded."""
+    from fabricops_kit.widgets import shared
+
+    widgets, show = contract_browser
+    terms = widgets.Accordion(children=[widgets.HTML("Sharing conditions")], selected_index=None)
+    terms.set_title(0, "Optional sharing terms")
+    terms.add_class("fabricops-sharing-terms")
+    root = shared.form_page(widgets, title="Data Agreement", description="Review sharing", children=[terms], tone="governance")
+    root.add_class("fabricops-data-contract")
+    try:
+        for width in (1440, 1024, 320):
+            page = show(root, width, "sharing-terms")
+            header = page.get_by_text("Optional sharing terms", exact=True)
+            assert header.locator("..").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(241, 237, 248)"
+            header.click()
+            assert page.get_by_text("Sharing conditions", exact=True).is_visible()
+            assert not page.evaluate("document.documentElement.scrollWidth > innerWidth")
+    finally:
+        root.close()

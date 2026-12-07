@@ -75,9 +75,11 @@ METADATA_FIELD_DESCRIPTIONS = {
     "recipient_steward_name": "Recipient steward name captured when this Data Agreement version was written; later steward renames do not change it.",
     "business_purpose": "Business purpose recorded for the agreement or access request.",
     "steward_id": "Stable identifier for the steward row.",
-    "steward_name": "Name of the accountable individual Data Steward; steward_id remains stable across updates.",
-    "steward_role": "Organisation-defined role of this individual Data Steward.",
-    "contact": "Data Steward contact; must match their Fabric sign-in identity when approving governed decisions.",
+    "steward_name": "Computed department/function and current Primary name; steward_id remains stable across succession.",
+    "group_code": "Department or function identifying the stewardship group.",
+    "members_json": "Group members with Fabric identities and exactly one current Primary; only the Primary approves governed decisions.",
+    "sensitivity_rules_json": "Group-authored column patterns and classification labels for sensitivity guidance.",
+    "contact": "Computed Fabric sign-in identity of the current Primary Data Steward.",
     "effective_from": "Date when the record becomes effective.",
     "effective_to": "Date when the record stops being effective.",
     "is_active": "Whether the row is currently active.",
@@ -4402,6 +4404,8 @@ def _metadata_managed_by(
 
 def _metadata_field_description(table_name: str, column_name: str) -> str:
     """Return generated metadata column guidance."""
+    if table_name == "METADATA_DATA_STEWARD" and column_name == "description":
+        return "Optional description of the stewardship group."
     if table_name == "METADATA_DATA_SAMPLE" and column_name in DATA_SAMPLE_FIELD_DESCRIPTIONS:
         return DATA_SAMPLE_FIELD_DESCRIPTIONS[column_name]
     if column_name in AUDIT_FIELD_DESCRIPTIONS:

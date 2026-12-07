@@ -10,6 +10,7 @@ from fabricops_kit.pipeline.check_sensitive_data import check_sensitive_data
 from fabricops_kit.pipeline.pipeline_write import pipeline_write
 from fabricops_kit.pipeline.resolve_table_id import resolve_table_id
 from fabricops_kit.pipeline.shared import (
+    ExecutionTiming,
     ExecutionSummary,
     participant_id,
     display_profile_presentations,
@@ -39,6 +40,7 @@ def _write_metrics(result):
     return metrics
 
 
+@ExecutionTiming.boundary("WRITE")
 def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping=None, verbose: bool = False, dq_diagnostics: str = "sample", relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]:
     """Evaluate or publish a target using the active pipeline's runtime.
 
@@ -115,6 +117,14 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
     columns and 120 characters per text cell. Display failures do not fail a
     successful operation. Returned profile_result identifies the profile scope
     and retained snapshot for optional explicit assessment.
+
+    Execution timing is in-memory only. ``execution_timing`` retains precise
+    monotonic phase intervals, statuses and exclusive durations. The full call
+    clock includes preparation, profiling, AI assessment, rendering and exit
+    metadata. ``total_duration_seconds`` uses that clock. The final summary is
+    emitted after exit metadata; live stage progress follows ``verbose``.
+    Profiling children and concurrent work are counted once in the exclusive
+    breakdown. Persisted operation timestamps retain their existing boundaries.
 
     Parameters
     ----------
@@ -261,8 +271,6 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
         else:
             names.extend(["Write", "Profile"])
         stages = []
-        if verbose:
-            print(f"FabricOps WRITE · {table_name} · {PIPELINE_MODE_NAMES[execution_plan.execution_mode]}")
         print_pipeline_contract(context, target_id, operation="Write", guardrails=[name for name in names if name not in {"Write", "Profile", "Processing"}], verbose=verbose)
         def run(stage, function):
             result, record = run_orchestration_stage(operation="WRITE", name=table_name, index=names.index(stage)+1, total=len(names), stage=stage, function=function, verbose=verbose, allow_blocked=not execution_plan.permits_persistence)
@@ -339,7 +347,7 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
                                if published else "The empty incremental scope was not published; Profile failed afterwards.")
                     exc.args = (f"{exc} {message}",)
                     if verbose:
-                        print(message)
+                        ExecutionTiming.emit(message)
                     raise
                 if profile.get("row_count") is not None:
                     metrics["total_target_rows"] = profile["row_count"]
