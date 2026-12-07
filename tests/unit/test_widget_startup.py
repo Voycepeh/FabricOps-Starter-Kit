@@ -88,7 +88,19 @@ def test_public_widget_displays_before_services_without_duplicate_reads(name, mo
     else:
         assert root.fabricops_page_title in banner.data
         assert root.fabricops_page_description in banner.data
-    assert root.children[0].layout.display == "none"
+    # The shared stylesheet must remain rendered: display:none can prevent
+    # Fabric notebook frontends from applying the embedded <style> rules.
+    assert root.children[0] is root.fabricops_page_style
+    assert root.children[0].layout.display is None
+    assert root.children[0].layout.height == "0px"
+    assert ".fabricops-form .fabricops-section" in root.children[0].value
+    assert root.layout.border == "1px solid #dce4ed"
+    assert root.layout.padding == "20px"
+    if name == "widget_data_agreement":
+        accordions = [child for child in root.children if isinstance(child, widgets.Accordion)]
+        assert len(accordions) == 1
+        assert "fabricops-sharing-terms" in accordions[0]._dom_classes
+        assert accordions[0].layout.border == "1px solid #dce4ed"
     assert root.startup_timings["metadata_loading"] >= 0
     assert "interactive_ready" not in root.startup_timings
     root._view_count = 1
@@ -227,7 +239,9 @@ def test_pipeline_controls_and_report_are_populated_before_display(monkeypatch, 
         session = shared.start_pipeline_session("Dry Run", inspector=lambda *args: "<p>Saved contract</p>")
         root = outputs[-1][1]
         assert root.layout.height == "360px" and root.layout.overflow == "auto"
-        assert root.children[0].layout.display == "none"
+        assert root.children[0] is root.fabricops_page_style
+        assert root.children[0].layout.display is None
+        assert root.children[0].layout.height == "0px"
         assert len([event for event in outputs if event[0] == "display"]) == 2
         assert displayed_reports and "incomplete" in displayed_reports[0]
         session.controls[0].value = "contract-source\n1"

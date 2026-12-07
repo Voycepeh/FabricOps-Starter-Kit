@@ -73,6 +73,12 @@ def test_form_page_is_a_stable_full_width_scrolling_viewport(monkeypatch):
     assert page.layout.max_width == "100%"
     assert page.layout.height == "720px"
     assert page.layout.overflow == "auto"
+    assert page.layout.border == "1px solid #dce4ed"
+    assert page.layout.padding == "20px"
+    # Style carrier is provided for every shared page, not only settings pages.
+    assert page.fabricops_page_style.layout.height == "0px"
+    assert page.fabricops_page_style.layout.overflow == "hidden"
+    assert "fabricops-section" in page.fabricops_page_style.value
 
 
 def test_live_widgets_avoid_fabric_unsupported_widget_apis():
@@ -218,3 +224,15 @@ def test_custom_dropdown_accepts_plain_and_labelled_options_in_ipywidgets(monkey
     assert fields["tier"].value == "one"
     fields["group"].value = "ODI"
     assert shared.collect_custom_fields(definitions, fields) == {"group": "ODI", "tier": "one"}
+
+
+def test_form_page_spacing_uses_css_without_unsupported_layout_traits():
+    """Shared pages must not pass the unsupported gap keyword to ipywidgets.Layout."""
+    import warnings
+
+    import ipywidgets as widgets
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings('error', message='Passing unrecognized arguments.*gap', category=DeprecationWarning)
+        page = shared.form_page(widgets, title='Review', description='Example settings', children=[])
+    assert 'gap:16px' in page.fabricops_page_style.value
