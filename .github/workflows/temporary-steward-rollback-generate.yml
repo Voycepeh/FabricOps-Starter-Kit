@@ -1,0 +1,54 @@
+name: Temporary Data Steward rollback artifact regeneration
+
+on:
+  push:
+    branches:
+      - codex/rollback-data-steward-v051
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: uv sync --frozen --extra docs --extra dev
+      - name: Regenerate owned public and metadata references
+        shell: bash
+        env:
+          PYTHONPATH: src
+          FABRICOPS_PRESERVE_GENERATED_ARTIFACT_TIMESTAMPS: '1'
+        run: |
+          set -euo pipefail
+          source .venv/bin/activate
+          python scripts/generate_public_function_call_flows_json.py
+          python scripts/generate_individual_function_reference_pages.py
+          python - <<'PY'
+          import json
+          import subprocess
+          import sys
+          from pathlib import Path
+          snapshots = json.loads(Path("docs/reference/_data/public-api-compatibility.json").read_text())["snapshots"]
+          ref = next(item["revision"] for item in snapshots if item["version"] == "main")
+          subprocess.run([sys.executable, "scripts/generate_public_api_compatibility.py", "--main-ref", ref], check=True)
+          PY
+          git add docs/api/reference docs/reference/index.md docs/reference/function-call-graph.md \
+            docs/reference/_data/public-function-call-flows.json \
+            docs/reference/_data/public-api-compatibility.json \
+            docs/reference/_data/generated-artifacts.json \
+            docs/reference/metadata docs/reference/metadata.md
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Regenerate Data Steward rollback reference artifacts"
+            git push origin HEAD:codex/rollback-data-steward-v051
+          fi
