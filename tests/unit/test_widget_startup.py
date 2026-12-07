@@ -239,7 +239,9 @@ def test_pipeline_controls_and_report_are_populated_before_display(monkeypatch, 
         session = shared.start_pipeline_session("Dry Run", inspector=lambda *args: "<p>Saved contract</p>")
         root = outputs[-1][1]
         assert root.layout.height == "360px" and root.layout.overflow == "auto"
-        assert root.children[0].layout.display == "none"
+        assert root.children[0] is root.fabricops_page_style
+        assert root.children[0].layout.display is None
+        assert root.children[0].layout.height == "0px"
         assert len([event for event in outputs if event[0] == "display"]) == 2
         assert displayed_reports and "incomplete" in displayed_reports[0]
         session.controls[0].value = "contract-source\n1"

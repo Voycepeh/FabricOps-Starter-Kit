@@ -282,7 +282,7 @@ def form_page(widgets: Any, *, title: str, description: str, children: Iterable[
         layout=widgets.Layout(
             width="100%", min_width="0", max_width="100%",
             height=_FORM_PAGE_HEIGHT, overflow="auto",
-            border="1px solid #dce4ed", padding="20px", gap="16px",
+            border="1px solid #dce4ed", padding="20px",
         ),
     )
     # Keep a zero-height but *rendered* stylesheet carrier in the widget tree.

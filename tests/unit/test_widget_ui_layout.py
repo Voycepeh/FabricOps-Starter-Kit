@@ -224,3 +224,15 @@ def test_custom_dropdown_accepts_plain_and_labelled_options_in_ipywidgets(monkey
     assert fields["tier"].value == "one"
     fields["group"].value = "ODI"
     assert shared.collect_custom_fields(definitions, fields) == {"group": "ODI", "tier": "one"}
+
+
+def test_form_page_spacing_uses_css_without_unsupported_layout_traits():
+    """Shared pages must not pass the unsupported gap keyword to ipywidgets.Layout."""
+    import warnings
+
+    import ipywidgets as widgets
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings('error', message='Passing unrecognized arguments.*gap', category=DeprecationWarning)
+        page = shared.form_page(widgets, title='Review', description='Example settings', children=[])
+    assert 'gap:16px' in page.fabricops_page_style.value
