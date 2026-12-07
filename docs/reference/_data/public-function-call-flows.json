@@ -1816,9 +1816,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas._canonical_profiling_workspaces",
-      "source_end_line": 99,
+      "source_end_line": 102,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 94,
+      "source_start_line": 97,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -1844,9 +1844,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas._coerce_metadata_field",
-      "source_end_line": 840,
+      "source_end_line": 843,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 832,
+      "source_start_line": 835,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -1869,9 +1869,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas._coerce_metadata_value",
-      "source_end_line": 829,
+      "source_end_line": 832,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 804,
+      "source_start_line": 807,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -1893,9 +1893,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.config.metadata_schemas._metadata_json_default",
-      "source_end_line": 1077,
+      "source_end_line": 1080,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 1073,
+      "source_start_line": 1076,
       "usage": "detached"
     },
     {
@@ -1915,9 +1915,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-      "source_end_line": 316,
+      "source_end_line": 319,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 291,
+      "source_start_line": 294,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -1941,9 +1941,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.audit_schema_fields",
-      "source_end_line": 510,
+      "source_end_line": 513,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 508,
+      "source_start_line": 511,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
@@ -1974,9 +1974,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.build_metadata_schema",
-      "source_end_line": 505,
+      "source_end_line": 508,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 409,
+      "source_start_line": 412,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
@@ -2015,9 +2015,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.coerce_metadata_row_types",
-      "source_end_line": 906,
+      "source_end_line": 909,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 898,
+      "source_start_line": 901,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -2042,9 +2042,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.coerce_schema_row_types",
-      "source_end_line": 929,
+      "source_end_line": 932,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 909,
+      "source_start_line": 912,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -2068,9 +2068,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.decode_metadata_dataframe",
-      "source_end_line": 1103,
+      "source_end_line": 1106,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 1080,
+      "source_start_line": 1083,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -2109,9 +2109,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.decode_metadata_row",
-      "source_end_line": 1050,
+      "source_end_line": 1053,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 960,
+      "source_start_line": 963,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2143,9 +2143,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.encode_metadata_row",
-      "source_end_line": 1070,
+      "source_end_line": 1073,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 1053,
+      "source_start_line": 1056,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2169,9 +2169,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.has_retained_asset_workspaces",
-      "source_end_line": 114,
+      "source_end_line": 117,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 102,
+      "source_start_line": 105,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2205,9 +2205,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_json_schema",
-      "source_end_line": 936,
+      "source_end_line": 939,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 932,
+      "source_start_line": 935,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.io.read_lakehouse_table.read_lakehouse_table",
@@ -2237,9 +2237,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_schema_type_name",
-      "source_end_line": 1127,
+      "source_end_line": 1130,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 1106,
+      "source_start_line": 1109,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
@@ -2270,9 +2270,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_table_field_names",
-      "source_end_line": 1144,
+      "source_end_line": 1147,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 1142,
+      "source_start_line": 1145,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -2287,9 +2287,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_table_owner",
-      "source_end_line": 275,
+      "source_end_line": 278,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 270,
+      "source_start_line": 273,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
@@ -2373,9 +2373,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_table_physical_schema",
-      "source_end_line": 289,
+      "source_end_line": 292,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 278,
+      "source_start_line": 281,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
@@ -2428,9 +2428,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_table_schema_registry",
-      "source_end_line": 801,
+      "source_end_line": 804,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 513,
+      "source_start_line": 516,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
@@ -2457,9 +2457,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.config.metadata_schemas.metadata_table_schema_rows",
-      "source_end_line": 1139,
+      "source_end_line": 1142,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 1130,
+      "source_start_line": 1133,
       "usage": "unused"
     },
     {
@@ -2473,9 +2473,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.migrate_agreement_participants",
-      "source_end_line": 91,
+      "source_end_line": 94,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 69,
+      "source_start_line": 72,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables"
@@ -2529,9 +2529,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.migrate_asset_references",
-      "source_end_line": 184,
+      "source_end_line": 187,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 117,
+      "source_start_line": 120,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2565,9 +2565,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.operation_physical_binding",
-      "source_end_line": 192,
+      "source_end_line": 195,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 187,
+      "source_start_line": 190,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2606,6 +2606,7 @@
         "fabricops_kit.config.metadata_schemas.decode_metadata_dataframe",
         "fabricops_kit.config.metadata_schemas.decode_metadata_row",
         "fabricops_kit.config.setup_metadata_tables._archive_retired_domain",
+        "fabricops_kit.config.setup_metadata_tables._archive_retired_steward_team",
         "fabricops_kit.config.setup_metadata_tables._migrate_catalogue_rows",
         "fabricops_kit.config.setup_metadata_tables._upgrade_metadata_table",
         "fabricops_kit.config.setup_metadata_tables::<module>",
@@ -2617,9 +2618,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.parse_metadata_json",
-      "source_end_line": 957,
+      "source_end_line": 960,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 939,
+      "source_start_line": 942,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2646,9 +2647,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.config.metadata_schemas.validate_metadata_value",
-      "source_end_line": 895,
+      "source_end_line": 898,
       "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-      "source_start_line": 843,
+      "source_start_line": 846,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -2962,9 +2963,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.setup_metadata_tables._active_steward_presence",
-      "source_end_line": 589,
+      "source_end_line": 630,
       "source_path": "src/fabricops_kit/config/setup_metadata_tables.py",
-      "source_start_line": 570,
+      "source_start_line": 611,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -3002,6 +3003,26 @@
       "source_end_line": 321,
       "source_path": "src/fabricops_kit/config/setup_metadata_tables.py",
       "source_start_line": 305,
+      "supports_live_contract": true,
+      "transitive_live_dependents": [
+        "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables"
+      ],
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "live_critical_internal",
+      "function_name": "_archive_retired_steward_team",
+      "function_type": "private_function",
+      "inbound_source_references": [
+        "fabricops_kit.config.setup_metadata_tables._upgrade_metadata_table"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "transitive_live_dependency",
+      "qualified_name": "fabricops_kit.config.setup_metadata_tables._archive_retired_steward_team",
+      "source_end_line": 359,
+      "source_path": "src/fabricops_kit/config/setup_metadata_tables.py",
+      "source_start_line": 324,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables"
@@ -3082,9 +3103,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.setup_metadata_tables._print_setup_summary",
-      "source_end_line": 630,
+      "source_end_line": 671,
       "source_path": "src/fabricops_kit/config/setup_metadata_tables.py",
-      "source_start_line": 592,
+      "source_start_line": 633,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -3102,9 +3123,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.setup_metadata_tables._result",
-      "source_end_line": 567,
+      "source_end_line": 608,
       "source_path": "src/fabricops_kit/config/setup_metadata_tables.py",
-      "source_start_line": 562,
+      "source_start_line": 603,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -3185,9 +3206,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.setup_metadata_tables._setup_processing_state",
-      "source_end_line": 660,
+      "source_end_line": 701,
       "source_path": "src/fabricops_kit/config/setup_metadata_tables.py",
-      "source_start_line": 633,
+      "source_start_line": 674,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -3226,9 +3247,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.config.setup_metadata_tables._upgrade_metadata_table",
-      "source_end_line": 559,
+      "source_end_line": 600,
       "source_path": "src/fabricops_kit/config/setup_metadata_tables.py",
-      "source_start_line": 324,
+      "source_start_line": 362,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -3338,13 +3359,13 @@
       ],
       "returns_documentation": "dict[str, Any]\n    Overall readiness, configured ownership schemas, canonical table names,\n    created/evolved/validated/failed tables, per-table results, steward\n    readiness, a separate processing_state result, and advisory diagnostics for\n    noncanonical metadata tables. Overall readiness includes Processing State.",
       "signature": "def setup_metadata_tables(*, config: FrameworkConfig | dict[str, Any], workspace_id: str, require_active_steward: bool=False, verbose: bool=True, raise_on_failure: bool=False) -> dict[str, Any]",
-      "source_end_line": 1005,
+      "source_end_line": 1047,
       "source_path": "src/fabricops_kit/config/setup_metadata_tables.py",
-      "source_start_line": 663,
+      "source_start_line": 704,
       "summary": "Create, validate and safely evolve the canonical metadata tables.",
       "supports_live_contract": true,
       "usage": "public_flow_reachable",
-      "usage_notes": "Missing tables are created empty with error-if-exists semantics. Registry\nand Contract Activation use Serializable isolation. Processing State is\ninitialized at misc.PROCESSING_STATE in the configured Metadata Lakehouse,\nseparately from the canonical METADATA_* tables. Its schema and Serializable\nisolation are validated on repeat setup; existing rows are preserved.\nSetup never manufactures\napprovals, populates business metadata or replaces business targets. Governance definitions and activation are independent workflows.\n\nCompatible missing columns are added automatically. The nullable team_json\ncolumn preserves existing individual records; explicitly assign a Lead and\nFabric user ID before new team approvals. No identities are guessed. Only columns explicitly\ndeclared for retirement are removed, following their table-specific validation. Other extension\ncolumns are preserved where the table's identity contract permits them.\nOperational file source_id values are copied into the common table_id and\nvalidated before source_id is retired. Conflicting identities block migration.\nv0.5.0 profile rows are TABLE observations; their workspace remains explicitly\nhistorical when physical scope cannot be established. Stop pipelines for this schema migration; recovery\nrestores the returned pre-upgrade Delta version together with the prior code.\nAgreement and sensitivity-feedback domains are archived in existing JSON\nfields before column removal; conflicting archives fail before any write.\nUnproven populated retirements fail with data preserved. Cleanup and supported\nidentity changes commit atomically, with the pre-upgrade Delta version\nreturned for recovery before VACUUM or further writes. Setup never vacuums.\nFor legacy Catalogue rows, setup validates parent and column identities,\nresolves physical workspaces, preserves stored column IDs in columns_json,\nand retires the separate column records in the same Delta commit.\nSetup standardizes physical asset workspace columns when their scope is known.\nHistorical workspace values without sufficient proof remain in legacy_workspace_id\nextension columns on upgraded tables only; fresh tables omit this column.\nContract activation destinations and notebook audit fields retain their original values.\nThe per-table result returns the pre-upgrade version and recovery command.\nMigration starts at released v0.5.0 and ends at the current canonical schema.\nOlder and intermediate PR schemas have no conversion paths. Catalogue and\nPipeline Run collection fields remain validated JSON strings; native physical\ncollections are rejected. Identity changes use tracked Delta reads and exact\nschema/data readback. Existing rows, audit values, extension fields, table\nidentity/properties and Delta transaction identities are preserved. Run\nprovenance fields and retained content hashes are preserved.\nRepeated setup validates compliant tables without rewriting them.\n\nProcessing State observations, checkpoints, accepted baselines and publication\nreceipts remain intact. Missing progress is never inferred for populated\ntargets. Incompatible identity layouts, incorrect types, malformed JSON and\nduplicate Run identities fail explicitly with the existing data preserved.\nA failure in one table does not prevent validation of the remaining tables.\nUnchanged fields retain their physical nullability and order. Renamed\nlegacy_workspace_id extension fields are nullable so new physical observations can omit them.\n\nGoverned admission remains blocked pending signed-in Fabric acceptance.\nRetirement presence diagnostics are advisory; unsupported tables are never\nread as canonical authority or automatically deleted. METADATA_DATA_LINEAGE\nstores scalar column dependency facts projected from finalized Runs. Setup\nadditively adds the new nullable fields to retained activity layouts without\nrewriting historical rows; lineage_version=1 identifies new facts. Participation\nremains in METADATA_PIPELINE_RUN.operations.\n\nPrimary keys shown in the metadata diagram are validated for every table.\nSetup rejects existing null, blank or duplicate keys without deleting rows,\nenables Serializable isolation and installs required-key Delta constraints.\nUniqueness is enforced by FabricOps transactional writers; external writers\nmust use the same protocol. Re-run setup before using upgraded writers."
+      "usage_notes": "Missing tables are created empty with error-if-exists semantics. Registry\nand Contract Activation use Serializable isolation. Processing State is\ninitialized at misc.PROCESSING_STATE in the configured Metadata Lakehouse,\nseparately from the canonical METADATA_* tables. Its schema and Serializable\nisolation are validated on repeat setup; existing rows are preserved.\nSetup never manufactures\napprovals, populates business metadata or replaces business targets. Governance definitions and activation are independent workflows.\n\nCompatible missing columns are added automatically. Retired team_json rows\nare converted to individual stewards using their explicit Lead name and\nFabric identity; the original team is preserved in custom_fields_json.\nIncomplete or conflicting Lead identities block migration without data loss. Only columns explicitly\ndeclared for retirement are removed, following their table-specific validation. Other extension\ncolumns are preserved where the table's identity contract permits them.\nOperational file source_id values are copied into the common table_id and\nvalidated before source_id is retired. Conflicting identities block migration.\nv0.5.0 profile rows are TABLE observations; their workspace remains explicitly\nhistorical when physical scope cannot be established. Stop pipelines for this schema migration; recovery\nrestores the returned pre-upgrade Delta version together with the prior code.\nAgreement and sensitivity-feedback domains are archived in existing JSON\nfields before column removal; conflicting archives fail before any write.\nUnproven populated retirements fail with data preserved. Cleanup and supported\nidentity changes commit atomically, with the pre-upgrade Delta version\nreturned for recovery before VACUUM or further writes. Setup never vacuums.\nFor legacy Catalogue rows, setup validates parent and column identities,\nresolves physical workspaces, preserves stored column IDs in columns_json,\nand retires the separate column records in the same Delta commit.\nSetup standardizes physical asset workspace columns when their scope is known.\nHistorical workspace values without sufficient proof remain in legacy_workspace_id\nextension columns on upgraded tables only; fresh tables omit this column.\nContract activation destinations and notebook audit fields retain their original values.\nThe per-table result returns the pre-upgrade version and recovery command.\nMigration starts at released v0.5.0 and ends at the current canonical schema.\nOlder and intermediate PR schemas have no conversion paths. Catalogue and\nPipeline Run collection fields remain validated JSON strings; native physical\ncollections are rejected. Identity changes use tracked Delta reads and exact\nschema/data readback. Existing rows, audit values, extension fields, table\nidentity/properties and Delta transaction identities are preserved. Run\nprovenance fields and retained content hashes are preserved.\nRepeated setup validates compliant tables without rewriting them.\n\nProcessing State observations, checkpoints, accepted baselines and publication\nreceipts remain intact. Missing progress is never inferred for populated\ntargets. Incompatible identity layouts, incorrect types, malformed JSON and\nduplicate Run identities fail explicitly with the existing data preserved.\nA failure in one table does not prevent validation of the remaining tables.\nUnchanged fields retain their physical nullability and order. Renamed\nlegacy_workspace_id extension fields are nullable so new physical observations can omit them.\n\nGoverned admission remains blocked pending signed-in Fabric acceptance.\nRetirement presence diagnostics are advisory; unsupported tables are never\nread as canonical authority or automatically deleted. METADATA_DATA_LINEAGE\nstores scalar column dependency facts projected from finalized Runs. Setup\nadditively adds the new nullable fields to retained activity layouts without\nrewriting historical rows; lineage_version=1 identifies new facts. Participation\nremains in METADATA_PIPELINE_RUN.operations.\n\nPrimary keys shown in the metadata diagram are validated for every table.\nSetup rejects existing null, blank or duplicate keys without deleting rows,\nenables Serializable isolation and installs required-key Delta constraints.\nUniqueness is enforced by FabricOps transactional writers; external writers\nmust use the same protocol. Re-run setup before using upgraded writers."
     },
     {
       "architecture_classification": "capability",
@@ -5435,9 +5456,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.active_registered_stewards",
-      "source_end_line": 3641,
+      "source_end_line": 3626,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3635,
+      "source_start_line": 3620,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5640,9 +5661,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.assessment_review_memory",
-      "source_end_line": 3983,
+      "source_end_line": 3968,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3914,
+      "source_start_line": 3899,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -5766,9 +5787,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.commit_stewardship_record",
-      "source_end_line": 3506,
+      "source_end_line": 3491,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3458,
+      "source_start_line": 3443,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -5918,9 +5939,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.dataset_stewardship",
-      "source_end_line": 3664,
+      "source_end_line": 3649,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3658,
+      "source_start_line": 3643,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -6325,9 +6346,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.publish_stewardship_change",
-      "source_end_line": 3852,
+      "source_end_line": 3837,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3688,
+      "source_start_line": 3673,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6349,9 +6370,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.require_dataset_steward",
-      "source_end_line": 3685,
+      "source_end_line": 3670,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3667,
+      "source_start_line": 3652,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -6372,9 +6393,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.require_stewardship_permission",
-      "source_end_line": 3655,
+      "source_end_line": 3640,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3644,
+      "source_start_line": 3629,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -6398,9 +6419,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.resolve_dataset_steward",
-      "source_end_line": 3632,
+      "source_end_line": 3617,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3529,
+      "source_start_line": 3514,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -6422,9 +6443,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.data_contract.shared.review_sensitivity_assessment",
-      "source_end_line": 3911,
+      "source_end_line": 3896,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3855,
+      "source_start_line": 3840,
       "usage": "unused"
     },
     {
@@ -6498,9 +6519,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.save_steward_team",
-      "source_end_line": 3344,
+      "source_end_line": 3330,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3321,
+      "source_start_line": 3297,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6608,9 +6629,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.steward_team_principals",
-      "source_end_line": 3318,
+      "source_end_line": 3294,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3310,
+      "source_start_line": 3289,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -6623,29 +6644,24 @@
     {
       "architecture_classification": "internal",
       "contract_classification": "live_critical_internal",
-      "direct_live_dependents": [
-        "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
-      ],
       "function_name": "steward_team_roster",
       "function_type": "shared_function",
       "inbound_source_references": [
         "fabricops_kit.data_contract.shared.save_steward_team",
-        "fabricops_kit.data_contract.shared.stewardship_registry",
-        "fabricops_kit.widgets.widget_data_steward._create_or_update_data_steward",
-        "fabricops_kit.widgets.widget_data_steward.widget_data_steward",
-        "fabricops_kit.widgets.widget_data_steward::<module>"
+        "fabricops_kit.data_contract.shared.stewardship_registry"
       ],
       "lifecycle_status": "internal",
-      "live_impact_level": "direct_live_dependency",
+      "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.steward_team_roster",
-      "source_end_line": 3307,
+      "source_end_line": 3286,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
       "source_start_line": 3273,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
         "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
-        "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement"
+        "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
+        "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
       ],
       "usage": "public_flow_reachable"
     },
@@ -6664,9 +6680,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.stewardship_actor",
-      "source_end_line": 3358,
+      "source_end_line": 3343,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3347,
+      "source_start_line": 3332,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -6692,9 +6708,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.stewardship_asset_key",
-      "source_end_line": 3516,
+      "source_end_line": 3501,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3509,
+      "source_start_line": 3494,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -6721,9 +6737,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.stewardship_lineage",
-      "source_end_line": 3526,
+      "source_end_line": 3511,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3519,
+      "source_start_line": 3504,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -6752,9 +6768,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.stewardship_registry",
-      "source_end_line": 3422,
+      "source_end_line": 3407,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3361,
+      "source_start_line": 3346,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -6776,9 +6792,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.data_contract.shared.suggest_steward_guidance",
-      "source_end_line": 4049,
+      "source_end_line": 4034,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3986,
+      "source_start_line": 3971,
       "usage": "unused"
     },
     {
@@ -6792,9 +6808,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.sync_dataset_steward_link",
-      "source_end_line": 3442,
+      "source_end_line": 3427,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3425,
+      "source_start_line": 3410,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -6839,9 +6855,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.validate_contract_assessment",
-      "source_end_line": 4131,
+      "source_end_line": 4116,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 4052,
+      "source_start_line": 4037,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_read.orchestrate_read",
@@ -6974,9 +6990,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.data_contract.shared.validate_ownership_decision",
-      "source_end_line": 3455,
+      "source_end_line": 3440,
       "source_path": "src/fabricops_kit/data_contract/shared.py",
-      "source_start_line": 3445,
+      "source_start_line": 3430,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
@@ -17338,16 +17354,13 @@
       "architecture_classification": "internal",
       "contract_classification": "live_critical_internal",
       "direct_live_dependents": [
-        "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
-        "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
+        "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement"
       ],
       "function_name": "agreement_widget_settings",
       "function_type": "shared_function",
       "inbound_source_references": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
-        "fabricops_kit.widgets.widget_data_agreement::<module>",
-        "fabricops_kit.widgets.widget_data_steward.widget_data_steward",
-        "fabricops_kit.widgets.widget_data_steward::<module>"
+        "fabricops_kit.widgets.widget_data_agreement::<module>"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
@@ -17648,15 +17661,13 @@
       "architecture_classification": "internal",
       "contract_classification": "live_critical_internal",
       "direct_live_dependents": [
-        "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
-        "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
+        "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement"
       ],
       "function_name": "get_widget_visible_fields",
       "function_type": "shared_function",
       "inbound_source_references": [
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
         "fabricops_kit.widgets.widget_data_agreement::<module>",
-        "fabricops_kit.widgets.widget_data_steward.widget_data_steward",
         "fabricops_kit.widgets.widget_data_steward::<module>"
       ],
       "lifecycle_status": "internal",
@@ -17685,8 +17696,7 @@
       "source_start_line": 1410,
       "supports_live_contract": true,
       "transitive_live_dependents": [
-        "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
-        "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
+        "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement"
       ],
       "usage": "public_flow_reachable"
     },
@@ -17706,8 +17716,7 @@
       "source_start_line": 1378,
       "supports_live_contract": true,
       "transitive_live_dependents": [
-        "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
-        "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
+        "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement"
       ],
       "usage": "public_flow_reachable"
     },
@@ -18122,7 +18131,8 @@
       "architecture_classification": "internal",
       "contract_classification": "live_critical_internal",
       "direct_live_dependents": [
-        "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement"
+        "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
+        "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
       ],
       "function_name": "to_bool",
       "function_type": "shared_function",
@@ -18131,6 +18141,7 @@
         "fabricops_kit.widgets.widget_data_agreement.widget_data_agreement",
         "fabricops_kit.widgets.widget_data_agreement::<module>",
         "fabricops_kit.widgets.widget_data_steward._create_or_update_data_steward",
+        "fabricops_kit.widgets.widget_data_steward.widget_data_steward",
         "fabricops_kit.widgets.widget_data_steward::<module>"
       ],
       "lifecycle_status": "internal",
@@ -18140,9 +18151,6 @@
       "source_path": "src/fabricops_kit/widgets/shared.py",
       "source_start_line": 984,
       "supports_live_contract": true,
-      "transitive_live_dependents": [
-        "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
-      ],
       "usage": "public_flow_reachable"
     },
     {
@@ -18963,9 +18971,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.widgets.widget_data_steward._create_or_update_data_steward",
-      "source_end_line": 246,
+      "source_end_line": 310,
       "source_path": "src/fabricops_kit/widgets/widget_data_steward.py",
-      "source_start_line": 230,
+      "source_start_line": 286,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -18980,9 +18988,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "transitive_live_dependency",
       "qualified_name": "fabricops_kit.widgets.widget_data_steward._generate_steward_id",
-      "source_end_line": 223,
+      "source_end_line": 278,
       "source_path": "src/fabricops_kit/widgets/widget_data_steward.py",
-      "source_start_line": 222,
+      "source_start_line": 275,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
@@ -19000,9 +19008,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "none",
       "qualified_name": "fabricops_kit.widgets.widget_data_steward._steward_label",
-      "source_end_line": 227,
+      "source_end_line": 283,
       "source_path": "src/fabricops_kit/widgets/widget_data_steward.py",
-      "source_start_line": 226,
+      "source_start_line": 281,
       "usage": "detached"
     },
     {
@@ -19017,7 +19025,7 @@
       "live_since": "0.2.0",
       "parameters": [
         {
-          "description": "Fabric context, defaulting to the active notebook configuration.",
+          "description": "Advanced override for the active Fabric context. When omitted, the helper uses ``FABRIC_CONTEXT`` initialized by ``00_env_config``.",
           "name": "context",
           "required": "No",
           "type": "dict[str, Any] | None"
@@ -19025,7 +19033,7 @@
       ],
       "public_import_path": "fabricops_kit.widget_data_steward",
       "qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward",
-      "raises_documentation": "RuntimeError\n    If no active Spark session exists or metadata cannot be persisted.\nValueError\n    If a team or identity is incomplete, duplicated or stale. Callbacks show\n    validation failures in the form without changing stored data.\nPermissionError\n    If the signed-in user cannot maintain this team. Members cannot grant delegation or replace the Lead.",
+      "raises_documentation": "ValueError\n    If required authored fields are invalid. Complete the highlighted fields\n    before saving. Widget callbacks display validation failures.\nRuntimeError\n    If configured metadata routing or persistence fails; check the Metadata\n    store configuration and write permissions.",
       "release_history": [
         {
           "status": "live",
@@ -19036,12 +19044,12 @@
           "version": "0.5.1"
         }
       ],
-      "returns_documentation": "dict[str, Any]\n    Root, team/Lead controls, member rows and save/discard actions.",
+      "returns_documentation": "dict[str, Any]\n    Rendered widget controls keyed for notebook customization.",
       "signature": "def widget_data_steward(*, context: dict[str, Any] | None=None) -> dict[str, Any]",
-      "source_end_line": 219,
+      "source_end_line": 272,
       "source_path": "src/fabricops_kit/widgets/widget_data_steward.py",
-      "source_start_line": 22,
-      "summary": "Maintain stewardship teams led by an accountable Lead.",
+      "source_start_line": 39,
+      "summary": "Render current data steward create/update maintenance.",
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     }
@@ -19806,9 +19814,9 @@
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 316,
+              "source_end_line": 319,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 291,
+              "source_start_line": 294,
               "violation_details": [
                 "Shared function calls a private function from another file."
               ],
@@ -19821,9 +19829,9 @@
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 316,
+              "source_end_line": 319,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 291,
+              "source_start_line": 294,
               "violation_details": [
                 "Private function calls a private function from another file."
               ],
@@ -19836,9 +19844,9 @@
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 316,
+              "source_end_line": 319,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 291,
+              "source_start_line": 294,
               "violation_details": [
                 "Shared function calls a private function from another file."
               ],
@@ -20301,9 +20309,9 @@
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 316,
+              "source_end_line": 319,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 291,
+              "source_start_line": 294,
               "violation_details": [
                 "Shared function calls a private function from another file."
               ],
@@ -20316,9 +20324,9 @@
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 316,
+              "source_end_line": 319,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 291,
+              "source_start_line": 294,
               "violation_details": [
                 "Private function calls a private function from another file."
               ],
@@ -20331,9 +20339,9 @@
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 316,
+              "source_end_line": 319,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 291,
+              "source_start_line": 294,
               "violation_details": [
                 "Shared function calls a private function from another file."
               ],
@@ -20558,9 +20566,9 @@
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 316,
+              "source_end_line": 319,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 291,
+              "source_start_line": 294,
               "violation_details": [
                 "Shared function calls a private function from another file."
               ],
@@ -20573,9 +20581,9 @@
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 316,
+              "source_end_line": 319,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 291,
+              "source_start_line": 294,
               "violation_details": [
                 "Private function calls a private function from another file."
               ],
@@ -20588,9 +20596,9 @@
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 316,
+              "source_end_line": 319,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 291,
+              "source_start_line": 294,
               "violation_details": [
                 "Shared function calls a private function from another file."
               ],
@@ -21021,9 +21029,9 @@
               "function_name": "_require_catalogue_assets",
               "function_type": "private_function",
               "qualified_name": "fabricops_kit.config.metadata_schemas._require_catalogue_assets",
-              "source_end_line": 316,
+              "source_end_line": 319,
               "source_path": "src/fabricops_kit/config/metadata_schemas.py",
-              "source_start_line": 291,
+              "source_start_line": 294,
               "violation_details": [
                 "Shared function calls a private function from another file."
               ],
@@ -21073,6 +21081,7 @@
         "fabricops_kit.config.setup_metadata_tables._active_steward_presence",
         "fabricops_kit.config.setup_metadata_tables._add_missing_metadata_columns",
         "fabricops_kit.config.setup_metadata_tables._archive_retired_domain",
+        "fabricops_kit.config.setup_metadata_tables._archive_retired_steward_team",
         "fabricops_kit.config.setup_metadata_tables._enforce_metadata_primary_key",
         "fabricops_kit.config.setup_metadata_tables._historical_table_warnings",
         "fabricops_kit.config.setup_metadata_tables._migrate_catalogue_rows",
@@ -21124,7 +21133,7 @@
       ],
       "metrics": {
         "depth": 8,
-        "scope": 72,
+        "scope": 73,
         "width": 21
       },
       "qualified_name": "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -21693,16 +21702,12 @@
         "fabricops_kit.widgets.shared._latest_by_key",
         "fabricops_kit.widgets.shared.action_row",
         "fabricops_kit.widgets.shared.active_steward",
-        "fabricops_kit.widgets.shared.agreement_widget_settings",
         "fabricops_kit.widgets.shared.collect_custom_fields",
         "fabricops_kit.widgets.shared.config_value",
         "fabricops_kit.widgets.shared.deserialize_custom_fields",
         "fabricops_kit.widgets.shared.form_grid",
         "fabricops_kit.widgets.shared.form_page",
         "fabricops_kit.widgets.shared.form_section",
-        "fabricops_kit.widgets.shared.get_widget_visible_fields",
-        "fabricops_kit.widgets.shared.governance_settings_editor",
-        "fabricops_kit.widgets.shared.governance_settings_panel",
         "fabricops_kit.widgets.shared.list_data_stewards",
         "fabricops_kit.widgets.shared.render_custom_fields",
         "fabricops_kit.widgets.shared.render_searchable_selector",
@@ -21719,8 +21724,8 @@
       ],
       "metrics": {
         "depth": 15,
-        "scope": 121,
-        "width": 19
+        "scope": 117,
+        "width": 17
       },
       "qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward",
       "refactor_signals": [
@@ -21728,7 +21733,7 @@
           "evidence": [
             {
               "depth": 15,
-              "width": 19
+              "width": 17
             }
           ],
           "message": "Large width/depth rule triggered: Width > 10 or Depth > 5.",
@@ -23570,6 +23575,10 @@
       "caller_qualified_name": "fabricops_kit.config.setup_metadata_tables._archive_retired_domain"
     },
     {
+      "callee_qualified_name": "fabricops_kit.config.metadata_schemas.parse_metadata_json",
+      "caller_qualified_name": "fabricops_kit.config.setup_metadata_tables._archive_retired_steward_team"
+    },
+    {
       "callee_qualified_name": "fabricops_kit.io.shared.resolve_configured_lakehouse_table",
       "caller_qualified_name": "fabricops_kit.config.setup_metadata_tables._enforce_metadata_primary_key"
     },
@@ -23701,6 +23710,10 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.config.setup_metadata_tables._archive_retired_domain",
+      "caller_qualified_name": "fabricops_kit.config.setup_metadata_tables._upgrade_metadata_table"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.config.setup_metadata_tables._archive_retired_steward_team",
       "caller_qualified_name": "fabricops_kit.config.setup_metadata_tables._upgrade_metadata_table"
     },
     {
@@ -30402,10 +30415,6 @@
       "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward._create_or_update_data_steward"
     },
     {
-      "callee_qualified_name": "fabricops_kit.data_contract.shared.steward_team_roster",
-      "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward._create_or_update_data_steward"
-    },
-    {
       "callee_qualified_name": "fabricops_kit.widgets.shared.active_steward",
       "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward._create_or_update_data_steward"
     },
@@ -30434,19 +30443,11 @@
       "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
     },
     {
-      "callee_qualified_name": "fabricops_kit.data_contract.shared.steward_team_roster",
-      "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
-    },
-    {
       "callee_qualified_name": "fabricops_kit.io.shared.get_spark_session",
       "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
     },
     {
       "callee_qualified_name": "fabricops_kit.widgets.shared.action_row",
-      "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
-    },
-    {
-      "callee_qualified_name": "fabricops_kit.widgets.shared.agreement_widget_settings",
       "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
     },
     {
@@ -30474,10 +30475,6 @@
       "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
     },
     {
-      "callee_qualified_name": "fabricops_kit.widgets.shared.get_widget_visible_fields",
-      "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
-    },
-    {
       "callee_qualified_name": "fabricops_kit.widgets.shared.list_data_stewards",
       "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
     },
@@ -30499,6 +30496,10 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.widgets.shared.status_message",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.shared.to_bool",
       "caller_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
     },
     {

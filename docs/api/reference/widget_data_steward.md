@@ -51,14 +51,14 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `context` | `dict[str, Any] \| None` | No | `None` | Fabric context, defaulting to the active notebook configuration. |
+| `context` | `dict[str, Any] \| None` | No | `None` | Advanced override for the active Fabric context. When omitted, the helper uses ``FABRIC_CONTEXT`` initialized by ``00_env_config``. |
 
 </div>
 
 ## Returns
 
 dict[str, Any]
-    Root, team/Lead controls, member rows and save/discard actions.
+    Rendered widget controls keyed for notebook customization.
 
 ### Return interpretation
 
@@ -66,13 +66,12 @@ The widget itself is the user interface; saved steward values are available to d
 
 ## Raises / Errors
 
-RuntimeError
-    If no active Spark session exists or metadata cannot be persisted.
 ValueError
-    If a team or identity is incomplete, duplicated or stale. Callbacks show
-    validation failures in the form without changing stored data.
-PermissionError
-    If the signed-in user cannot maintain this team. Members cannot grant delegation or replace the Lead.
+    If required authored fields are invalid. Complete the highlighted fields
+    before saving. Widget callbacks display validation failures.
+RuntimeError
+    If configured metadata routing or persistence fails; check the Metadata
+    store configuration and write permissions.
 
 ### Common failure causes
 
@@ -85,11 +84,9 @@ PermissionError
 
 <div class="reference-docstring-intro" markdown="1">
 
-Members prepare Contracts and reviews. The Data Steward (Lead) gives final
-approval. Members act as Data Managers and may receive delegated access/sharing approval. The current Lead or
-Governance administrators maintain the team roster and delegation. Existing
-steward IDs retain all table links; historical individual records need an
-explicit Lead identity before new approvals. Settings remain collapsed.
+Spark is resolved automatically from the existing execution session.
+No session is created; Spark-dependent work raises
+``RuntimeError`` when no session is available.
 
 </div>
 
@@ -100,9 +97,9 @@ explicit Lead identity before new approvals. Settings remain collapsed.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_data_steward.py:22`
+`fabricops_kit/widgets/widget_data_steward.py:39`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_steward.py#L22-L219">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_steward.py#L39-L272">View on GitHub</a>
 </div>
 
 
@@ -118,7 +115,7 @@ explicit Lead identity before new approvals. Settings remain collapsed.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 119 |
+| Live-critical dependencies | 115 |
 
 ### Release history
 
@@ -226,16 +223,12 @@ explicit Lead identity before new approvals. Settings remain collapsed.
 <li><code>fabricops_kit.widgets.shared._latest_by_key</code></li>
 <li><code>fabricops_kit.widgets.shared.action_row</code></li>
 <li><code>fabricops_kit.widgets.shared.active_steward</code></li>
-<li><code>fabricops_kit.widgets.shared.agreement_widget_settings</code></li>
 <li><code>fabricops_kit.widgets.shared.collect_custom_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.config_value</code></li>
 <li><code>fabricops_kit.widgets.shared.deserialize_custom_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.form_grid</code></li>
 <li><code>fabricops_kit.widgets.shared.form_page</code></li>
 <li><code>fabricops_kit.widgets.shared.form_section</code></li>
-<li><code>fabricops_kit.widgets.shared.get_widget_visible_fields</code></li>
-<li><code>fabricops_kit.widgets.shared.governance_settings_editor</code></li>
-<li><code>fabricops_kit.widgets.shared.governance_settings_panel</code></li>
 <li><code>fabricops_kit.widgets.shared.list_data_stewards</code></li>
 <li><code>fabricops_kit.widgets.shared.render_custom_fields</code></li>
 <li><code>fabricops_kit.widgets.shared.render_searchable_selector</code></li>

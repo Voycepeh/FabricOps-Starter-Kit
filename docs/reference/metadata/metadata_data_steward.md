@@ -27,7 +27,7 @@ No immediate table relationship is defined in the current implementation.
 ## Column summary
 
 <div class="metadata-column-kpis" aria-label="Column counts by responsibility">
-<div class="metadata-column-kpi metadata-column-kpi--total"><span class="metadata-column-kpi__label">Total columns</span><strong class="metadata-column-kpi__value">15</strong></div>
+<div class="metadata-column-kpi metadata-column-kpi--total"><span class="metadata-column-kpi__label">Total columns</span><strong class="metadata-column-kpi__value">14</strong></div>
 <div class="metadata-column-kpi metadata-column-kpi--engineering"><span class="metadata-column-kpi__label">Engineering columns</span><strong class="metadata-column-kpi__value">0</strong></div>
 <div class="metadata-column-kpi metadata-column-kpi--governance"><span class="metadata-column-kpi__label">Governance columns</span><strong class="metadata-column-kpi__value">6</strong></div>
 <div class="metadata-column-kpi metadata-column-kpi--audit"><span class="metadata-column-kpi__label">Standard audit columns</span><strong class="metadata-column-kpi__value">8</strong></div>
@@ -40,9 +40,9 @@ Blue rows are Engineering columns; purple rows are Governance columns. Neutral r
 <div class="metadata-schema-table">
 <table class="metadata-schema-table"><thead><tr><th scope="col">Column</th><th scope="col">Data type</th><th scope="col">Description</th></tr></thead><tbody>
 <tr class="metadata-column--governance"><td><code>steward_id</code></td><td><code>string</code></td><td>Stable identifier for the steward row.</td></tr>
-<tr class="metadata-column--governance"><td><code>steward_name</code></td><td><code>string</code></td><td>Name of the accountable individual Data Steward; steward_id retains ownership links.</td></tr>
+<tr class="metadata-column--governance"><td><code>steward_name</code></td><td><code>string</code></td><td>Name of the accountable individual Data Steward; steward_id remains stable across updates.</td></tr>
 <tr class="metadata-column--governance"><td><code>steward_role</code></td><td><code>string</code></td><td>Organisation-defined role of this individual Data Steward.</td></tr>
-<tr class="metadata-column--governance"><td><code>contact</code></td><td><code>string</code></td><td>Contact (Fabric sign-in identity for approval checks).</td></tr>
+<tr class="metadata-column--governance"><td><code>contact</code></td><td><code>string</code></td><td>Data Steward contact; must match their Fabric sign-in identity when approving governed decisions.</td></tr>
 <tr class="metadata-column--governance"><td><code>is_active</code></td><td><code>boolean</code></td><td>Whether the row is currently active.</td></tr>
 <tr class="metadata-column--governance"><td><code>custom_fields_json</code></td><td><code>string</code></td><td>JSON payload stored for <code>custom_fields_json</code>.</td></tr>
 <tr class="metadata-column--audit"><td><code>_committed_by</code></td><td><code>string</code></td><td>User principal or runtime identity that committed the metadata row.</td></tr>
@@ -55,3 +55,13 @@ Blue rows are Engineering columns; purple rows are Governance columns. Neutral r
 <tr class="metadata-column--audit"><td><code>_activity_id</code></td><td><code>string</code></td><td>Fabric execution activity identifier for the current notebook or pipeline run.</td></tr>
 </tbody></table>
 </div>
+
+## Automatic column cleanup
+
+`setup_metadata_tables()` removes only the explicitly retired columns below. It preserves canonical rows, all eight audit columns and other extension columns. If a populated value cannot be proved redundant, setup fails for this table with data preserved.
+
+| Retired column | Removal condition |
+| --- | --- |
+| `team_json` | SQL NULL or equal to `custom_fields_json` |
+
+See [`setup_metadata_tables`](../../api/reference/setup_metadata_tables.md) for transaction results and the Delta recovery boundary.

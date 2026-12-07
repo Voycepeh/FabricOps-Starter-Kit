@@ -123,9 +123,10 @@ isolation are validated on repeat setup; existing rows are preserved.
 Setup never manufactures
 approvals, populates business metadata or replaces business targets. Governance definitions and activation are independent workflows.
 
-Compatible missing columns are added automatically. The nullable team_json
-column preserves existing individual records; explicitly assign a Lead and
-Fabric user ID before new team approvals. No identities are guessed. Only columns explicitly
+Compatible missing columns are added automatically. Retired team_json rows
+are converted to individual stewards using their explicit Lead name and
+Fabric identity; the original team is preserved in custom_fields_json.
+Incomplete or conflicting Lead identities block migration without data loss. Only columns explicitly
 declared for retirement are removed, following their table-specific validation. Other extension
 columns are preserved where the table's identity contract permits them.
 Operational file source_id values are copied into the common table_id and
@@ -199,9 +200,9 @@ to roll back a supported upgrade.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/config/setup_metadata_tables.py:663`
+`fabricops_kit/config/setup_metadata_tables.py:704`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/config/setup_metadata_tables.py#L663-L1005">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/config/setup_metadata_tables.py#L704-L1047">View on GitHub</a>
 </div>
 
 
@@ -217,7 +218,7 @@ to roll back a supported upgrade.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 70 |
+| Live-critical dependencies | 71 |
 
 ### Release history
 
@@ -258,6 +259,7 @@ to roll back a supported upgrade.
 <li><code>fabricops_kit.config.setup_metadata_tables._active_steward_presence</code></li>
 <li><code>fabricops_kit.config.setup_metadata_tables._add_missing_metadata_columns</code></li>
 <li><code>fabricops_kit.config.setup_metadata_tables._archive_retired_domain</code></li>
+<li><code>fabricops_kit.config.setup_metadata_tables._archive_retired_steward_team</code></li>
 <li><code>fabricops_kit.config.setup_metadata_tables._enforce_metadata_primary_key</code></li>
 <li><code>fabricops_kit.config.setup_metadata_tables._historical_table_warnings</code></li>
 <li><code>fabricops_kit.config.setup_metadata_tables._migrate_catalogue_rows</code></li>
