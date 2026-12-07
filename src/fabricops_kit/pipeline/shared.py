@@ -19,6 +19,351 @@ from dataclasses import dataclass, field as dataclass_field
 from uuid import uuid4
 from typing import Any, Mapping
 
+from contextvars import ContextVar
+from functools import wraps
+
+
+_EXECUTION_TIMING = ContextVar("fabricops_execution_timing", default=None)
+
+
+class ExecutionTiming:
+    """Measure in-memory notebook phases without changing persisted Run contracts."""
+
+    def __init__(self, name, *, parent=None):
+        """Open one monotonic interval and retain a precise audit timestamp."""
+        self.name, self.parent = name, parent
+        self.started = time.perf_counter()
+        self.started_at = datetime.now(UTC).isoformat()
+        self.ended = self.completed_at = None
+        self.status = "running"
+        self.children = []
+        self.fields = []
+        self.detail_fields = []
+        self.callbacks = []
+        self.operation_key = None
+        if parent is not None:
+            parent.children.append(self)
+
+    def __enter__(self):
+        """Bind nested measurements to this Python execution context."""
+        self.token = _EXECUTION_TIMING.set(self)
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        """Close failures as well as successful or explicitly skipped phases."""
+        self.ended = time.perf_counter()
+        self.completed_at = datetime.now(UTC).isoformat()
+        if exc_type is not None:
+            self.status = "failed"
+        elif self.status == "running":
+            self.status = "completed"
+        _EXECUTION_TIMING.reset(self.token)
+        return False
+
+    @staticmethod
+    def current():
+        """Return the current in-memory phase, if reporting is active."""
+        return _EXECUTION_TIMING.get()
+
+    @property
+    def root(self):
+        """Return the current operation or lifecycle boundary."""
+        node = self
+        while node.parent is not None:
+            node = node.parent
+        return node
+
+    @staticmethod
+    def emit(*args, **kwargs):
+        """Keep notebook stdout failures outside execution and publication outcomes."""
+        try:
+            print(*args, **kwargs)
+        except Exception:
+            pass
+
+    @staticmethod
+    def partition(start, end, intervals):
+        """Partition interval unions; concurrent labels get an explicit shared bucket."""
+        clipped = [(max(start, a), min(end, b), label) for a, b, label in intervals
+                   if a is not None and b is not None and min(end, b) > max(start, a)]
+        points = sorted({start, end, *(v for a, b, _label in clipped for v in (a, b))})
+        totals = {}
+        for a, b in zip(points, points[1:]):
+            labels = {label for left, right, label in clipped if left < b and right > a}
+            label = next(iter(labels)) if len(labels) == 1 else "Concurrent operations" if labels else "Time outside tracked FabricOps operations"
+            totals[label] = totals.get(label, 0.0) + b - a
+        return totals
+
+    @staticmethod
+    def format(seconds):
+        """Use the same millisecond duration notation for every new timing report."""
+        if seconds is None:
+            return "Not captured"
+        ticks = max(0, int(round(seconds * 1000)))
+        hours, ticks = divmod(ticks, 3600000)
+        minutes, ticks = divmod(ticks, 60000)
+        seconds, millis = divmod(ticks, 1000)
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{millis:03d}"
+
+    @staticmethod
+    def display_durations(values):
+        """Allocate displayed milliseconds so rounded exclusive buckets still reconcile."""
+        import math
+        ticks = [math.floor(max(0.0, value) * 1000) for value in values]
+        remainder = round(sum(values) * 1000) - sum(ticks)
+        order = sorted(range(len(values)), key=lambda i: values[i] * 1000 - ticks[i], reverse=True)
+        for index in order[:max(0, remainder)]:
+            ticks[index] += 1
+        return [ExecutionTiming.format(value / 1000) for value in ticks]
+
+    def snapshot(self):
+        """Retain inclusive spans and a mutually exclusive accounting of their union."""
+        end = self.ended if self.ended is not None else time.perf_counter()
+        spans = []
+
+        def visit(node, parent_id=None, depth=0):
+            index = len(spans)
+            spans.append({"id": index, "parent_id": parent_id, "name": node.name, "depth": depth,
+                          "status": node.status, "started_at": node.started_at, "completed_at": node.completed_at,
+                          "start": node.started, "end": min(node.ended if node.ended is not None else end, end),
+                          "duration_seconds": max(0.0, (node.ended if node.ended is not None else end) - node.started),
+                          "exclusive_seconds": 0.0})
+            for child in node.children:
+                visit(child, index, depth + 1)
+        visit(self)
+        points = sorted({self.started, end, *(v for span in spans for v in (max(self.started, span["start"]), min(end, span["end"])))})
+        concurrent = 0.0
+        for left, right in zip(points, points[1:]):
+            active = [span for span in spans if span["start"] < right and span["end"] > left]
+            if active:
+                parents = {span["parent_id"] for span in active}
+                leaves = [span for span in active if span["id"] not in parents]
+                if len(leaves) == 1:
+                    leaves[0]["exclusive_seconds"] += right - left
+                else:
+                    concurrent += right - left
+        if concurrent:
+            spans.append({"id": len(spans), "parent_id": 0, "name": "Concurrent phases", "depth": 1,
+                          "status": "completed", "started_at": None, "completed_at": None,
+                          "start": None, "end": None, "aggregate": True,
+                          "duration_seconds": concurrent, "exclusive_seconds": concurrent})
+        return {"name": self.name, "status": self.status, "start": self.started, "end": end,
+                "started_at": self.started_at, "completed_at": self.completed_at,
+                "duration_seconds": max(0.0, end - self.started), "phases": spans,
+                "operation_key": self.operation_key}
+
+    @staticmethod
+    def status_for(value):
+        """Retain actual outcomes instead of treating a non-raising helper as success."""
+        if not isinstance(value, dict):
+            return "completed"
+        if value.get("can_continue") is False:
+            return "blocked"
+        status = str(value.get("status") or "completed").lower()
+        return {"passed": "completed", "succeeded": "completed", "success": "completed",
+                "not_applicable": "skipped", "skip": "skipped", "not_due": "not_due"}.get(status, status)
+
+    @staticmethod
+    def activity(name):
+        """Instrument an existing helper only inside a tracked execution boundary."""
+        def decorate(function):
+            @wraps(function)
+            def measured(*args, **kwargs):
+                parent = _EXECUTION_TIMING.get()
+                if parent is None:
+                    return function(*args, **kwargs)
+                with ExecutionTiming(kwargs.get("stage", name) if name == "Stage" else name, parent=parent) as phase:
+                    if name == "Profile calculation":
+                        activities = set(kwargs.get("activities") or [])
+                        phase.name = ({"standard": "Standard profiling", "grain": "Grain discovery", "frequency": "Frequency profiling"}[next(iter(activities))]
+                                      if len(activities) == 1 else "Shared profiling calculations")
+                    context = kwargs.get("context") or {}
+                    plan = context.get("execution_plan") or (args[0] if args and hasattr(args[0], "evidence") else getattr(parent.root, "plan", None))
+                    drift_before = getattr(plan, "evidence", {}).get("source_drift_decision")
+                    lineage_before = getattr(plan, "evidence", {}).get("lineage_projection")
+                    cached = set(map(id, (getattr(plan, "evidence", {}).get("_sensitivity_assessments") or {}).values()))
+                    announce = name == "AI sensitivity assessment" and getattr(parent.root, "verbose", False) and (getattr(plan, "evidence", {}).get("profiling_configuration") or {}).get("sensitivity_assessment_enabled", False)
+                    if announce:
+                        ExecutionTiming.emit(f"{name} ... running")
+                    result = function(*args, **kwargs)
+                    try:
+                        if phase.status == "running":
+                            phase.status = ExecutionTiming.status_for(result[0] if name == "Stage" else result)
+                        if name == "Retained profile lookup":
+                            phase.status = "reused" if result is not None or phase.status == "reused" else "unavailable"
+                        if "metadata" in name.lower() or name == "Source Drift baseline acceptance":
+                            phase.status = "disabled" if plan is not None and not getattr(plan, "permits_persistence", True) else "completed"
+                        if name == "Lineage metadata" and phase.status != "disabled":
+                            lineage_after = getattr(plan, "evidence", {}).get("lineage_projection")
+                            phase.status = "skipped" if lineage_after is None else "reused" if lineage_after is lineage_before else "completed"
+                        if name == "Source Drift" and drift_before is not None and result is drift_before:
+                            phase.status = "reused" if result.get("can_continue") is not False else "blocked"
+                        if name == "Stage" and kwargs.get("stage") == "Profile":
+                            ExecutionTiming.profiling_states(result[0])
+                            activities = result[0].get("activities", {}) if isinstance(result[0], dict) else {}
+                            if isinstance(activities, dict) and activities and all(row.get("status") == "skipped" for row in activities.values()):
+                                phase.status = "disabled" if all(row.get("reason") == "disabled" for row in activities.values()) else "not_due"
+                        if name == "AI sensitivity assessment":
+                            assessment = args[0].get("sensitivity_assessment") if args and isinstance(args[0], dict) else None
+                            if assessment is None:
+                                enabled = (getattr(plan, "evidence", {}).get("profiling_configuration") or {}).get("sensitivity_assessment_enabled", False)
+                                phase.status = "skipped" if enabled else "disabled"
+                            elif id(assessment) in cached:
+                                phase.status = "reused"
+                            else:
+                                phase.status = "completed" if assessment.get("assessment_status") == "completed" and assessment.get("ai_status") == "completed" else "incomplete"
+                    except Exception:
+                        phase.status = "unavailable"
+                    if announce:
+                        ExecutionTiming.emit(f"{name} ... {phase.status.replace('_', ' ').title()}")
+                    return result
+            return measured
+        return decorate
+
+    @staticmethod
+    def boundary(name):
+        """Include preparation, rendering and operation-exit metadata in one measured call."""
+        def decorate(function):
+            @wraps(function)
+            def measured(*args, **kwargs):
+                session = _ACTIVE_PIPELINE.get()
+                if name == "Finalization" and args and hasattr(args[0], "plan"):
+                    session = args[0]
+                if name == "Finalization":
+                    session = kwargs.get("pipeline", session)
+                result = None
+                phase = ExecutionTiming(name)
+                phase.plan = getattr(session, "plan", None)
+                phase.verbose = kwargs.get("verbose", False)
+                try:
+                    with phase:
+                        if name in {"READ", "WRITE"} and phase.verbose:
+                            dataset = kwargs.get("relative_path") or kwargs.get("table_name") or "Dataset"
+                            mode = PIPELINE_MODE_NAMES.get(getattr(phase.plan, "execution_mode", None), "")
+                            ExecutionTiming.emit(f"FabricOps {name} · {dataset}" + (f" · {mode}" if mode else ""))
+                        result = function(*args, **kwargs)
+                        if name in {"READ", "WRITE"} and isinstance(result, dict) and isinstance(result.get("profile_result"), dict) and not any(child.name == "Profile" for child in phase.children):
+                            point = ExecutionTiming("Profiling", parent=phase)
+                            point.ended, point.completed_at = point.started, point.started_at
+                            point.status = ExecutionTiming.status_for(result["profile_result"])
+                        if name in {"READ", "WRITE"} and isinstance(result, dict) and (result.get("validation_passed") is False or any(s.get("status") in {"failed", "blocked"} for s in (result.get("orchestration_stages") or []) if isinstance(s, dict))):
+                            phase.status = "blocked"
+                    return result
+                finally:
+                    if name == "Setup" and hasattr(result, "plan"):
+                        session = result
+                    try:
+                        snapshot = phase.snapshot()
+                        if session is not None and hasattr(session, "plan"):
+                            session.plan.evidence.setdefault("_execution_reports", []).append(snapshot)
+                            if name == "Finalization" and isinstance(result, dict) and "operations" in result:
+                                result["execution_timing"] = session.plan.evidence.setdefault(
+                                    "_pipeline_execution_timing", ExecutionTiming.pipeline_report(session.plan, result))
+                        if name in {"READ", "WRITE"}:
+                            if session is not None and hasattr(session, "plan") and not any(label == "Mode" for label, _ in phase.fields):
+                                phase.fields.insert(0, ("Mode", PIPELINE_MODE_NAMES[session.plan.execution_mode]))
+                            if isinstance(result, dict):
+                                result["execution_timing"] = snapshot
+                                result["total_duration_seconds"] = snapshot["duration_seconds"]
+                            ExecutionTiming.render_operation(phase, snapshot, verbose=kwargs.get("verbose", False))
+                        if name == "Finalization" and snapshot["status"] == "failed":
+                            ExecutionTiming.render_operation(phase, snapshot, verbose=False)
+                        rendering_started = time.perf_counter()
+                        for callback in phase.callbacks:
+                            callback()
+                        snapshot["reporting_duration_seconds"] = max(0.0, time.perf_counter() - rendering_started)
+                        if name == "Finalization" and phase.callbacks:
+                            ExecutionTiming.emit("Pipeline report rendering (excluded from Run duration): "
+                                                 + ExecutionTiming.format(snapshot["reporting_duration_seconds"]))
+                    except Exception:
+                        pass  # Reporting never invalidates physical IO or changes its exception.
+            return measured
+        return decorate
+
+    @staticmethod
+    def render_operation(phase, snapshot, *, verbose):
+        """Print one final outcome with an exclusive timing breakdown."""
+        labels = {label for label, _value in phase.fields}
+        fields = [*phase.fields, *[(label, value) for label, value in phase.detail_fields if label not in labels],
+                  ("Execution status", snapshot["status"].replace("_", " ").title())]
+        ExecutionTiming.emit(f"\nFabricOps {phase.name} Summary")
+        if verbose:
+            for label, value in fields:
+                ExecutionTiming.emit(f"   {label:<16}{' ' if len(label) >= 16 else ''}→ {_summary_value(value)}")
+        else:
+            ExecutionTiming.emit(" · ".join(f"{label}: {_summary_value(value)}" for label, value in fields))
+        ExecutionTiming.emit("Execution breakdown (exclusive time; nested work counted once)")
+        grouped = {}
+        for span in snapshot["phases"]:
+            label = span["name"] if span["parent_id"] is not None else "Other operation work"
+            key = (label, span["status"] if span["parent_id"] is not None else "measured")
+            grouped[key] = grouped.get(key, 0.0) + span["exclusive_seconds"]
+        durations = ExecutionTiming.display_durations(list(grouped.values()))
+        for ((label, status), _seconds), duration in zip(grouped.items(), durations):
+            ExecutionTiming.emit(f"   {label:<34} {status.replace('_', ' ').title():<12} {duration}")
+        ExecutionTiming.emit(f"   {'Total duration':<34} {ExecutionTiming.format(snapshot['duration_seconds'])}")
+
+    @staticmethod
+    def pipeline_report(plan, result):
+        """Reconcile the historical Run clock using interval unions, never summed calls."""
+        def instant(value):
+            if value is None:
+                return None
+            try:
+                value = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+                return (value if value.tzinfo is not None else value.replace(tzinfo=UTC)).timestamp()
+            except (ValueError, TypeError, OverflowError):
+                return None
+
+        evidence = plan.evidence
+        start, end = evidence.get("_timing_started"), evidence.get("_timing_completed")
+        intervals = []
+        reports = evidence.get("_execution_reports", [])
+        clock = "monotonic"
+        if start is None or end is None:
+            start, end = instant(result.get("started_at")), instant(result.get("completed_at"))
+            clock = "stored_audit_timestamps"
+            for operation in result.get("operations") or []:
+                left, right = instant(operation.get("started_at")), instant(operation.get("completed_at"))
+                if left is not None and right is not None:
+                    intervals.append((left, right, "Read operations" if operation.get("pipeline_role") == "source" else "Write operations"))
+        else:
+            labels = {"READ": "Read operations", "WRITE": "Write operations", "Setup": "Setup within Run clock", "Finalization": "Finalization within Run clock"}
+            intervals = [(r["start"], r["end"], labels[r["name"]]) for r in reports if r["name"] in labels]
+        if start is None or end is None:
+            return {"clock": clock, "duration_seconds": None, "breakdown": {}, "boundary": "Run started_at to completed_at"}
+        end = max(start, end)
+        breakdown = ExecutionTiming.partition(start, end, intervals)
+        for label in ("Read operations", "Write operations", "Time outside tracked FabricOps operations"):
+            breakdown.setdefault(label, 0.0)
+        return {"clock": clock, "start": start, "end": end, "duration_seconds": end - start,
+                "breakdown": breakdown, "activities": list(reports), "boundary": "Plan creation to Run completed_at; subsequent publication and cleanup excluded"}
+
+    @staticmethod
+    def profiling_states(result):
+        """Expose scheduling outcomes with zero scan time for activities that did not run."""
+        parent = _EXECUTION_TIMING.get()
+        if parent is None or not isinstance(result, dict):
+            return
+        activities = result.get("activities")
+        if not isinstance(activities, dict):
+            settings = getattr(getattr(parent.root, "plan", None), "evidence", {}).get("profiling_configuration") or {}
+            enabled = {"standard": settings.get("profiling_enabled", True),
+                       "grain": settings.get("grain_discovery_enabled", False), "frequency": settings.get("frequency_enabled", False)}
+            activities = {key: {"status": "passed" if key in (activities or []) else "skipped",
+                                "reason": "not_due" if enabled[key] else "disabled"} for key in enabled}
+        for name, outcome in activities.items():
+            status = ExecutionTiming.status_for(outcome)
+            if status == "skipped":
+                reason = outcome.get("reason", "")
+                status = "disabled" if reason == "disabled" else "not_due"
+            if status != "completed":
+                point = ExecutionTiming({"standard": "Standard profiling", "grain": "Grain discovery", "frequency": "Frequency profiling"}[name], parent=parent)
+                point.ended = point.started
+                point.completed_at = point.started_at
+                point.status = status
+
+
 PIPELINE_MODE_NAMES = {
     "dry_run": "Dry Run",
     "ungoverned": "Ungoverned",
@@ -55,6 +400,7 @@ class PipelineExecutionPlan:
                           {"status": "not_started", "stages": []}
                           for identity in json.loads(self.participants_json).values() for role in identity["roles"]}
             self.evidence.update(started_at=datetime.now(UTC), operations=operations, failures=[], sealed=False, persistence_failed=False)
+        self.evidence.setdefault("_timing_started", time.perf_counter())
         if self.execution_mode not in PIPELINE_MODE_NAMES:
             raise ValueError("Execution mode must be dry_run, ungoverned or governed.")
 
@@ -155,11 +501,12 @@ def _orchestration_status(result: Any) -> str:
     return "passed"
 
 
+@ExecutionTiming.activity("Stage")
 def run_orchestration_stage(*, operation: str, name: str, index: int, total: int, stage: str, function, verbose: bool, allow_blocked: bool = False):
     """Run one visible stage while retaining its original exception as the cause."""
     started = time.perf_counter()
     if verbose:
-        print(f"[{index:,}/{total:,}] {stage} ... running")
+        ExecutionTiming.emit(f"[{index:,}/{total:,}] {stage} ... running")
     try:
         try:
             result = function()
@@ -170,7 +517,7 @@ def run_orchestration_stage(*, operation: str, name: str, index: int, total: int
                       "evaluation_status": "not_fully_evaluated", "reason": str(exc)}
         if verbose and stage == "Data Quality" and isinstance(result, dict) and result.get("summary"):
             summary = result["summary"]
-            print(f"  DQ applicable rows: {summary.get('DQ_PASSED_ROW_PERCENT', 0):,.2f}% pass, "
+            ExecutionTiming.emit(f"  DQ applicable rows: {summary.get('DQ_PASSED_ROW_PERCENT', 0):,.2f}% pass, "
                   f"{summary.get('DQ_FAILED_ROW_PERCENT', 0):,.2f}% with violations; "
                   f"{summary.get('DQ_NOT_APPLICABLE_ROW_COUNT', 0):,} not applicable. Tolerances determine continuation.")
         status = _orchestration_status(result)
@@ -204,7 +551,7 @@ def run_orchestration_stage(*, operation: str, name: str, index: int, total: int
             detail = f" Reason: {reason}" if reason else ""
             raise RuntimeError(f"Stage returned blocking status.{detail}")
     except Exception as exc:
-        duration = max(0.01, round(time.perf_counter() - started, 2))
+        duration = max(0.0, time.perf_counter() - started)
         root = exc
         seen = set()
         while id(root) not in seen:
@@ -221,16 +568,16 @@ def run_orchestration_stage(*, operation: str, name: str, index: int, total: int
             origin = traceback.extract_tb(root.__traceback__)[-1]
             location = f" ({origin.filename.rsplit('/', 1)[-1]}:{origin.lineno} in {origin.name})"
         if verbose:
-            print(f"[{index:,}/{total:,}] {stage} ... ✗ Failed ({duration:,.2f}s)")
-            print(f"  Root cause → {reason}{location}")
-            print(f"{operation} {name!r} stopped at {stage}. Later stages did not run.")
+            ExecutionTiming.emit(f"[{index:,}/{total:,}] {stage} ... ✗ Failed ({ExecutionTiming.format(duration)})")
+            ExecutionTiming.emit(f"  Root cause → {reason}{location}")
+            ExecutionTiming.emit(f"{operation} {name!r} stopped at {stage}. Later stages did not run.")
         failure = RuntimeError(f"{operation} {name!r} failed during {stage}. Root cause: {reason}{location}")
         for field_name in ("published", "table_id", "write_metrics", "failed_stage", "persistence_status",
                            "recovery_paths", "resolved_path", "publication_status", "output_layout", "overflow_occurred", "overflow_reason"):
             if hasattr(exc, field_name):
                 setattr(failure, field_name, getattr(exc, field_name))
         raise failure from exc
-    duration = max(0.01, round(time.perf_counter() - started, 2))
+    duration = max(0.0, time.perf_counter() - started)
     if verbose:
         outcomes = {
             "skipped": ("○", "Skipped / not applicable"),
@@ -238,8 +585,12 @@ def run_orchestration_stage(*, operation: str, name: str, index: int, total: int
             "passed": ("✓", "Passed"),
             "blocked": ("✗", "Blocked (diagnostic)"),
         }
-        marker, label = outcomes[status]
-        print(f"[{index:,}/{total:,}] {stage} ... {marker} {label} ({duration:,.2f}s)")
+        display_status = status
+        activities = result.get("activities") if stage == "Profile" and isinstance(result, dict) else None
+        if isinstance(activities, dict) and activities and all(row.get("status") == "skipped" for row in activities.values()):
+            display_status = "skipped"
+        marker, label = outcomes[display_status]
+        ExecutionTiming.emit(f"[{index:,}/{total:,}] {stage} ... {marker} {label} ({ExecutionTiming.format(duration)})")
     record = {"name": name, "stage": stage, "status": status, "duration_seconds": duration}
     details = result if isinstance(result, list) else [result]
     incomplete = next((item for item in details if isinstance(item, dict) and item.get("evaluation_status")), None)
@@ -659,6 +1010,7 @@ FREQUENCY_PROFILE_COLUMNS = [
 ]
 
 
+@ExecutionTiming.activity("Frequency profiling")
 def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | None = None):
     """Return exact value-frequency rows for selected Spark DataFrame columns."""
     from pyspark.sql import functions as F
@@ -774,6 +1126,7 @@ def _profile_percent_expr(numerator, denominator):
     return F.when(denominator == 0, F.lit(0.0)).otherwise(F.round((numerator.cast("double") / denominator.cast("double")) * F.lit(100.0), 3))
 
 
+@ExecutionTiming.activity("Shared profile plan")
 def build_profile_dataframe(df, *, exclude_columns=None):
     """Return structural and statistical profile rows for a Spark DataFrame."""
     from pyspark.sql import functions as F
@@ -1270,6 +1623,7 @@ def source_drift_requires_intervention(result):
         or result.get("removed_count") or result.get("modified_count"))
 
 
+@ExecutionTiming.activity("Source Drift observation")
 def observe_full_source(identity, *, dataframe=None, context):
     """Automatically observe a complete source, never the profiling or query scope."""
     plan = context.get("execution_plan")
@@ -1392,6 +1746,7 @@ def source_drift_investigation_query(plan, source_id, *, evaluation_id=None):
             + ").select('table_name', 'table_id', 'rule_type', 'status', 'can_continue', 'reason', 'result_payload_json', '_committed_at'))")
 
 
+@ExecutionTiming.activity("Source Drift")
 def evaluate_pipeline_source_drift(plan, *, verbose=False, spark_session=None):
     """Close the Read set and consolidate every source before any target publication."""
     policy = validate_source_drift_configuration(plan.evidence.get("source_drift_policy"))
@@ -1441,8 +1796,8 @@ def evaluate_pipeline_source_drift(plan, *, verbose=False, spark_session=None):
         counts = " · ".join(name.removesuffix("_count").title() + ": " +
             (str(decision[name]) if decision[name] is not None else "unknown") for name in
             ("added_count", "removed_count", "modified_count"))
-        print(f"FabricOps SOURCE DRIFT · Sources: {len(source_ids)} · Observed: {decision['observed']} · Skipped: {decision['skipped']}")
-        print(counts + f" · Decision: {decision['status']} · Publication: {'Allowed' if decision['can_continue'] else 'Blocked'}")
+        ExecutionTiming.emit(f"FabricOps SOURCE DRIFT · Sources: {len(source_ids)} · Observed: {decision['observed']} · Skipped: {decision['skipped']}")
+        ExecutionTiming.emit(counts + f" · Decision: {decision['status']} · Publication: {'Allowed' if decision['can_continue'] else 'Blocked'}")
     if not decision["can_continue"]:
         error = RuntimeError("Source Drift blocks publication. Read every source before any Write; review complete-source diagnostics in a new execution.")
         error.result = decision
@@ -1457,6 +1812,7 @@ def record_pipeline_publication(target_table_id, status, *, receipt=None, contex
         plan.evidence.setdefault("publication_outcomes", {})[target_table_id] = {"status": status, "receipt": receipt}
 
 
+@ExecutionTiming.activity("Source Drift baseline acceptance")
 def accept_pipeline_source_snapshots(plan, *, spark_session=None):
     """Conditionally accept all complete source candidates after verified finalization."""
     candidates = plan.evidence.get("source_drift_candidates", {})
@@ -3006,6 +3362,7 @@ def resolve_data_contract_version(
     return row
 
 
+@ExecutionTiming.activity("Preparation")
 def prepare_pipeline_execution(table_ids, *, execution_plan, spark_session=None):
     """Validate explicit run authority and reuse its frozen contract snapshots."""
     if not isinstance(execution_plan, PipelineExecutionPlan):
@@ -3113,13 +3470,13 @@ def print_pipeline_contract(context, table_id, *, operation, guardrails, verbose
         return
     contract = context["_pipeline_contracts"].get(table_id)
     if contract is None and any(context["_pipeline_contracts"].values()):
-        print("No target Data Contract selected; enforcing configured source Guardrails.")
+        ExecutionTiming.emit("No target Data Contract selected; enforcing configured source Guardrails.")
     elif contract is None:
-        print(f"No Data Contract selected; no Guardrails. Continuing with {operation.title()}.")
+        ExecutionTiming.emit(f"No Data Contract selected; no Guardrails. Continuing with {operation.title()}.")
     elif guardrails:
-        print(f"Data Contract v{contract['contract_version']} · Checking {', '.join(guardrails)}.")
+        ExecutionTiming.emit(f"Data Contract v{contract['contract_version']} · Checking {', '.join(guardrails)}.")
     else:
-        print(f"Data Contract v{contract['contract_version']} · No applicable {operation.title()} Guardrails.")
+        ExecutionTiming.emit(f"Data Contract v{contract['contract_version']} · No applicable {operation.title()} Guardrails.")
 
 
 def resolve_pipeline_data_contract(
@@ -5476,6 +5833,7 @@ def _validated_observation_identity(
     return resolved
 
 
+@ExecutionTiming.activity("Source Observation")
 def capture_source_observation(
     *,
     table_id: str,
@@ -5646,21 +6004,28 @@ class ExecutionSummary:
 
     def details(self, fields):
         """Print aligned, explicit unavailable values to notebook stdout."""
-        if self.verbose:
+        current = ExecutionTiming.current()
+        if self.verbose and current is not None and current.root.name in {"READ", "WRITE"}:
+            current.root.detail_fields.extend(fields)
+        elif self.verbose:
             for label, value in fields:
-                print(f"   {label:<16}{' ' if len(label) >= 16 else ''}→ {_summary_value(value)}")
+                ExecutionTiming.emit(f"   {label:<16}{' ' if len(label) >= 16 else ''}→ {_summary_value(value)}")
 
     def finish(self, fields):
         """Print a concise successful summary; expand it when verbose output is enabled."""
+        current = ExecutionTiming.current()
+        if current is not None and current.root.name in {"READ", "WRITE"}:
+            current.root.fields = list(fields)
+            return max(0.0, time.perf_counter() - current.root.started)
         elapsed = round(max(0.01, time.perf_counter() - self.started), 2)
         total = int(round(elapsed))
         hours, remainder = divmod(total, 3600)
         minutes, seconds = divmod(remainder, 60)
         duration = f"{hours:02d}:{minutes:02d}:{seconds:02d}"
         if self.verbose:
-            print(f"\nFabricOps {self.operation} Summary")
-            for label, value in [*fields, ("Total duration", duration)]: print(f"   {label:<16}{' ' if len(label) >= 16 else ''}→ {_summary_value(value)}")  # noqa: E701
-        else: print(f"FabricOps {self.operation} Summary · " + " · ".join(f"{label}: {_summary_value(value)}" for label, value in [*fields, ("Total duration", duration)]))  # noqa: E701, E501
+            ExecutionTiming.emit(f"\nFabricOps {self.operation} Summary")
+            for label, value in [*fields, ("Total duration", duration)]: ExecutionTiming.emit(f"   {label:<16}{' ' if len(label) >= 16 else ''}→ {_summary_value(value)}")  # noqa: E701
+        else: ExecutionTiming.emit(f"FabricOps {self.operation} Summary · " + " · ".join(f"{label}: {_summary_value(value)}" for label, value in [*fields, ("Total duration", duration)]))  # noqa: E701, E501
         return elapsed
 
 
@@ -5719,6 +6084,7 @@ def writer_scheduled_refresh(*, audit: dict[str, Any]) -> dict[str, Any]:
     return {"status": "unavailable", "schedules": []}
 
 
+@ExecutionTiming.activity("File Catalogue metadata")
 def persist_file_catalogue(identity, *, context, profile_summary=None, columns=None, write_mode=None):
     """Upsert the current FILE asset and its latest observed schema."""
     if not persistence_permitted(context):
@@ -5875,6 +6241,7 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
             profile.unpersist()
 
 
+@ExecutionTiming.activity("File profile metadata")
 def _persist_file_profile(identity, *, operation, context):
     plan = context["execution_plan"]
     pending = plan.evidence.get("pending_file_profiles", {}).get((identity["table_id"], operation))
@@ -6717,6 +7084,7 @@ def publish_column_lineage(run, *, context, spark_session=None):
     return {"status": "published", "row_count": len(physical), "source_run_sha256": _metadata_hash(_column_lineage_snapshot(run))}
 
 
+@ExecutionTiming.activity("Lineage metadata")
 def sync_pipeline_lineage(plan, *, spark_session=None):
     """Retry projection independently of the already committed business/Run outcome."""
     run = plan.evidence["final_result"]
@@ -6871,6 +7239,7 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
     plan.evidence["persisted_run_row"] = stored[0]
 
 
+@ExecutionTiming.activity("Run metadata")
 def persist_pipeline_run(plan, *, spark_session=None, status="incomplete", completed_at=None):
     """Persist one authoritative Delta snapshot; confirm lost acknowledgements by read-back."""
     durable = plan.permits_persistence
@@ -6914,6 +7283,7 @@ class PipelineOperation:
         self.record = None
         self.observed_columns = None
 
+    @ExecutionTiming.activity("Admission")
     def __enter__(self):
         """Reserve the operation before iterating inputs or executing any stage."""
         plan = self.plan
@@ -6949,6 +7319,9 @@ class PipelineOperation:
             key = f"{self.role}:{logical}"
             if plan.evidence["operations"][key]["status"] != "not_started":
                 raise ValueError("Duplicate operation: retries require a new pipeline execution plan.")
+            timing = ExecutionTiming.current()
+            if timing is not None:
+                timing.root.operation_key = key
             self.record = {"status": "incomplete", "stages": [],
                            "started_at": datetime.now(UTC).isoformat()}
             plan.evidence["operations"][key] = self.record
@@ -7069,6 +7442,7 @@ class PipelineOperation:
                     error.resolved_path = self.record.get("output_path")
                 raise error from exc
 
+    @ExecutionTiming.activity("Operation metadata and refresh")
     def __exit__(self, exc_type, exc, traceback):
         """Persist the outcome and release the plan even when storage fails."""
         plan = self.plan
@@ -7141,7 +7515,9 @@ def finalize_pipeline_run(plan, *, spark_session=None, failed=False):
             status = "dry_run_completed"
         elif status == "succeeded" and plan.execution_mode == "ungoverned":
             status = "ungoverned_completed"
-        row = persist_pipeline_run(plan, spark_session=spark_session, status=status, completed_at=datetime.now(UTC))
+        completed_at = datetime.now(UTC)
+        plan.evidence.setdefault("_timing_completed", time.perf_counter())
+        row = persist_pipeline_run(plan, spark_session=spark_session, status=status, completed_at=completed_at)
         plan.evidence["final_result"] = row
         if status in {"succeeded", "ungoverned_completed", "dry_run_completed"} and plan.evidence.get("source_drift_policy", {}).get("source_drift_enabled"):
             if not plan.permits_persistence:
@@ -7184,8 +7560,6 @@ def _pipeline_execution_owner():
 
 
 # Each Python context owns an execution instance; names are never used as keys.
-from contextvars import ContextVar
-
 _ACTIVE_PIPELINE = ContextVar("fabricops_pipeline_execution", default=None)
 
 
@@ -7654,6 +8028,7 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
             for row in latest.collect()}
 
 
+@ExecutionTiming.activity("Profiling schedule metadata")
 def record_profiling_outcome(outcome, *, context, spark_session=None):
     """Persist activity status without changing logical pipeline completion status."""
     plan = context["execution_plan"]
@@ -7933,6 +8308,7 @@ def build_profile_presentation_rows(rows, *, title):
             "column_names": names}
 
 
+@ExecutionTiming.activity("Profile preview materialization")
 def capture_profile_presentation(profile, *, scope, dry_run=False, table=None):
     """Detach at most 101 compact aggregate rows while their cache is owned.
 
@@ -8004,6 +8380,7 @@ def profile_presentation_html(presentation):
     )
 
 
+@ExecutionTiming.activity("Profile and AI rendering")
 def display_profile_presentations(presentations):
     """Display profile previews as Fabric-native Spark tables, not ASCII tables."""
     import builtins
@@ -8077,6 +8454,7 @@ def display_profile_presentations(presentations):
                 pass
 
 
+@ExecutionTiming.activity("AI sensitivity assessment")
 def assess_pipeline_profile(profile_result, *, context, presentations, spark_session=None):
     """Assess fresh or retained Standard profiles, retaining only in-session results.
 
@@ -8153,6 +8531,7 @@ def display_sensitivity_assessment(assessment, profile_result):
         print("Sensitivity assessment display unavailable; inspect the returned assessment for recommendations and review flags.")
 
 
+@ExecutionTiming.activity("Retained profile lookup")
 def _show_previous_table_profile(table_id, previous, *, context, spark_session, presentations, reuse_for_assessment=False):
     """Present and optionally reuse one confirmed snapshot without a source scan."""
     snapshot_id = previous.get("profile_snapshot_id")
@@ -8198,6 +8577,9 @@ def _show_previous_table_profile(table_id, previous, *, context, spark_session, 
                     f"[{zone_name}] · " + preview["title"]
                 )
                 presentations.append(preview)
+                timing = ExecutionTiming.current()
+                if timing is not None:
+                    timing.status = "reused"
     except Exception:
         # A missing/unavailable historical preview must not invalidate a successful operation.
         pass
@@ -8238,7 +8620,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
         due = {activity for activity in PROFILING_ACTIVITIES
                if profiling_due(policy[activity], history.get(activity, {}), operation, datetime.now(UTC))}
         if due and verbose:
-            print("Profiling scope → " + scope_message)
+            ExecutionTiming.emit("Profiling scope → " + scope_message)
         profile = (execute_table_profile(table_id=table_id, dataframe=dataframe,
             context={**context, "_profile_trigger": operation, "_profile_scope": profile_scope}, spark_session=spark_session,
             verbose=False, activities=due, presentations=presentations) if due else {})
@@ -8294,7 +8676,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
             record_profiling_outcome({**base, **skipped}, context=context, spark_session=spark_session)
             continue
         if verbose and not scope_reported:
-            print("Profiling scope → " + scope_message)
+            ExecutionTiming.emit("Profiling scope → " + scope_message)
             scope_reported = True
         profile_snapshot_id = str(uuid4())
         outcome = None
@@ -8579,6 +8961,7 @@ def _warehouse_frequency_query(
     return "\nUNION ALL\n".join(branches)
 
 
+@ExecutionTiming.activity("Warehouse profile calculations")
 def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency_columns, threshold_percent, top_n, metrics=None):
     """Calculate compact canonical profile outputs in Fabric Warehouse."""
     from fabricops_kit.pipeline.shared import FREQUENCY_PROFILE_COLUMNS, PROFILE_DATAFRAME_COLUMNS
@@ -8663,6 +9046,7 @@ def _key_candidate_payload(columns: Sequence[str], *, row_count: int) -> dict[st
     }
 
 
+@ExecutionTiming.activity("Grain discovery")
 def _spark_profile_key_candidates(
     dataframe: Any, statistical_profile: Any, *, metrics=None,
     max_columns: int = _KEY_CANDIDATE_MAX_SIZE, max_candidates: int = _KEY_CANDIDATE_MAX_RESULTS
@@ -8731,6 +9115,7 @@ def _spark_profile_key_candidates(
     return []
 
 
+@ExecutionTiming.activity("Grain discovery")
 def _warehouse_profile_key_candidates(
     identity: Mapping[str, Any],
     statistical_profile: Any,
@@ -9171,6 +9556,7 @@ def table_catalogue_observation(identity, *, context, dataframe=None, fields=Non
     }
 
 
+@ExecutionTiming.activity("Catalogue metadata")
 def merge_catalogue_asset(row, *, context, spark_session):
     """Merge one asset, preserving schema when no new full schema was observed."""
     from delta.tables import DeltaTable
@@ -9208,6 +9594,7 @@ def merge_catalogue_asset(row, *, context, spark_session):
         .execute())
 
 
+@ExecutionTiming.activity("Profile calculation")
 def execute_table_profile(
     *,
     dataframe=None,
@@ -9516,6 +9903,7 @@ def execute_table_profile(
             dataframe.unpersist()
 
 
+@ExecutionTiming.activity("Profile materialization and metadata")
 def _persist_profile_observation(observation, *, context, spark_session, emit):
     """Publish already calculated aggregates through the existing metadata boundaries."""
     config, active_workspace_id = context["config"], context["scope_workspace_id"]

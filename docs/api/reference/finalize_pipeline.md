@@ -134,6 +134,17 @@ finalization records whole-run completion. Interrupted runs remain incomplete
 and are never reported as successful finalization. Each target has one owning
 pipeline; schedules must prevent overlapping writes to the same target.
 
+The compact operation table shows Operation, Dataset, Mode, Rows, Status
+and Duration; detailed metrics and stage records remain in the returned Run.
+``execution_timing`` is an in-memory reconciliation of the historical Run
+clock: plan creation through Run completed_at. Setup before that boundary
+and subsequent metadata publication/cleanup are labelled separately.
+Read/Write interval unions and explicit concurrent time prevent double
+counting. Time outside tracked FabricOps operations is uninstrumented;
+it can include user code, Spark execution, Python processing or idle time.
+Repeat finalization retains the first reconciliation and records retry
+durations separately in the session without changing the immutable Run.
+
 </div>
 
 ## See also
@@ -143,9 +154,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/finalize_pipeline.py:221`
+`fabricops_kit/pipeline/finalize_pipeline.py:143`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L221-L354">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L143-L291">View on GitHub</a>
 </div>
 
 

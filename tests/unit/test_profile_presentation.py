@@ -90,7 +90,7 @@ def test_standalone_automatically_presents_once_at_verbose_false(spark_session, 
 
 @pytest.mark.parametrize('mode', ['Dry Run', 'Ungoverned'])
 @pytest.mark.parametrize('operation', ['read', 'write'])
-def test_public_orchestration_summary_precedes_current_profile(runtime, compact_profile, monkeypatch, capsys, mode, operation):
+def test_public_orchestration_summary_includes_current_profile_rendering(runtime, compact_profile, monkeypatch, capsys, mode, operation):
     setup_pipeline(pipeline_mode=mode)
     for owner in (runtime.read, runtime.write):
         monkeypatch.setattr(owner, 'schedule_table_profiling', shared.schedule_table_profiling)
@@ -110,7 +110,7 @@ def test_public_orchestration_summary_precedes_current_profile(runtime, compact_
     else:
         result = orchestrate_write(runtime.frame, store='Bronze', schema='demo', table_name='orders', write_mode='overwrite')
     output = capsys.readouterr().out
-    assert output.index(f'FabricOps {operation.upper()} Summary') < output.index('Statistical profile')
+    assert output.index(f'FabricOps {operation.upper()} Summary') > output.index('Statistical profile')
     assert output.count('Statistical profile') == 1
     assert ('Dry Run (not persisted)' in output) is (mode == 'Dry Run')
     assert ('Complete table' in output) is (mode != 'Dry Run' or operation == 'read')

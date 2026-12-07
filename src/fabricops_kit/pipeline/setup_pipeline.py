@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from fabricops_kit.pipeline.shared import ExecutionTiming
+
 import html
 import json
 
@@ -120,6 +122,7 @@ def _inspector(row, roles, results=()):
     return "".join(sections) + f'<details><summary>Raw frozen definition</summary><pre>{raw}</pre></details>'
 
 
+@ExecutionTiming.boundary("Setup")
 def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
                    profiling_enabled: bool = True, profiling_interval_days: int = 1,
                    profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False,
@@ -133,6 +136,10 @@ def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
     write protected Table IDs or physical destination aliases. Governed requires
     a promoted notebook and independently activated Contracts for all sources
     and targets. It remains fail closed pending signed-in Fabric validation.
+
+    Setup timing remains in memory. The pipeline Run clock begins when the
+    execution plan is created, so initialization before that boundary is
+    reported separately at finalization rather than added to the Run duration.
 
     Parameters
     ----------
