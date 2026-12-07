@@ -438,16 +438,12 @@ def test_public_agreement_and_steward_widgets_render_independent_workflows(monke
     assert agreement_controls["supporting_documents_container"] is documents_container
     assert agreement_controls["supporting_documents"][0]["label"].value == "Second"
     assert steward_controls["identity_context"] is None
-    assert "lead_name" in steward_controls["fields"]
-    assert "lead_principal_id" in steward_controls["fields"]
-    assert "steward_role" not in steward_controls["fields"]
+    assert set(steward_controls["fields"]) == {"steward_name", "steward_role", "contact"}
     assert "effective_from" not in steward_controls["fields"]
     assert "effective_to" not in steward_controls["fields"]
-    steward_banner = steward_controls["container"].children[0]
-    steward_header = steward_banner.children[0].children[0]
+    steward_header = steward_controls["container"].children[0]
     assert "Data Steward" in steward_header.value
     assert "Data Steward Creation Widget" not in steward_header.value
-    assert steward_banner.children[0].children[1].children[0].description == "Settings"
     assert "--form-tint:#f1edf8" in steward_header.value
 
 
@@ -471,7 +467,7 @@ def test_steward_widget_blocks_missing_required_fields_before_persistence(monkey
     controls["fields"]["contact"].value = None
     controls["save_button"].click_callbacks[0](None)
 
-    assert "Team name is required" in controls["status"].value
+    assert "Complete the required fields" in controls["status"].value
 
 
 def test_widget_metadata_write_uses_guarded_team_mutation(monkeypatch):
@@ -484,7 +480,7 @@ def test_widget_metadata_write_uses_guarded_team_mutation(monkeypatch):
     agreement.write_widget_metadata_row(spark=object(), config=config, active_workspace_id="dev", table="CUSTOM_STEWARD", row=prior, expected_row=prior)
     assert captured["expected"] is prior
     assert captured["context"]["config"] is config
-    assert captured["row"]["team_json"] == prior["team_json"]
+    assert captured["row"]["steward_name"] == prior["steward_name"]
 
 
 def test_agreement_widget_always_renders_mandatory_stewards(monkeypatch):
@@ -626,7 +622,7 @@ def test_canonical_steward_schema_identity_and_existing_order():
 
     schema = metadata_table_schema_registry()[agreement.DATA_STEWARD_TABLE]
     assert schema.fieldNames() == [
-        "steward_id", "steward_name", "steward_role", "contact", "team_json", "is_active",
+        "steward_id", "steward_name", "steward_role", "contact", "is_active",
         "custom_fields_json", *agreement.STANDARD_RUNTIME_AUDIT_COLUMNS,
     ]
     assert "effective_from" not in schema.fieldNames()
