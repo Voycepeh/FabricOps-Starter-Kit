@@ -91,6 +91,15 @@ _FORM_STYLE = """<style>
     padding:20px !important; gap:16px;
 }
 .fabricops-form .fabricops-section-heading { font-size:14px; font-weight:650; line-height:1.4; color:var(--form-text); }
+.fabricops-form .fabricops-sharing-terms {
+    width:100%; background:#fff; border:1px solid var(--form-border); border-radius:8px;
+    overflow:visible;
+}
+.fabricops-form .fabricops-sharing-terms .widget-accordion-title {
+    background:var(--form-tint); color:var(--form-text); font-weight:600;
+}
+.fabricops-form .fabricops-sharing-terms .widget-accordion-content { background:#fff; }
+
 .fabricops-form .fabricops-authoring-pane { background:#fff; border:1px solid var(--form-border); border-radius:8px; padding:16px; }
 .fabricops-form input:not([type=checkbox]), .fabricops-form select, .fabricops-form textarea {
     width:100%; min-width:0; max-width:100%; min-height:36px; border:1px solid #b8c5d3;
@@ -251,8 +260,8 @@ def form_page(widgets: Any, *, title: str, description: str, children: Iterable[
         value=(
             _FORM_STYLE
             + ('<div>' if settings is not None else '<div class="fabricops-page-header">')
-            + f'<div class="fabricops-page-title">{_html_escape(title)}</div>'
-            f'<div class="fabricops-page-description">{_html_escape(description)}</div>'
+            + f'<div class="fabricops-page-title" style="font:650 21px/1.3 Segoe UI,Arial,sans-serif;color:#243449;">{_html_escape(title)}</div>'
+            f'<div class="fabricops-page-description" style="font:13px/1.5 Segoe UI,Arial,sans-serif;color:#526477;margin-top:5px;">{_html_escape(description)}</div>'
             "</div>"
         ),
         layout=widgets.Layout(width="100%", height="auto", overflow="visible"),
@@ -271,11 +280,18 @@ def form_page(widgets: Any, *, title: str, description: str, children: Iterable[
         layout=widgets.Layout(
             width="100%", min_width="0", max_width="100%",
             height=_FORM_PAGE_HEIGHT, overflow="auto",
+            border="1px solid #dce4ed", padding="20px", gap="16px",
         ),
+    )
+    # Keep a zero-height but *rendered* stylesheet carrier in the widget tree.
+    # Fabric notebook frontends may discard CSS inside display:none widget views.
+    # The explicit Layout styles above preserve the outer form border if CSS is scoped.
+    page.fabricops_page_style = widgets.HTML(
+        value=_FORM_STYLE,
+        layout=widgets.Layout(width="100%", height="0px", min_height="0px", overflow="hidden"),
     )
     if settings is not None:
         page.fabricops_page_banner = header
-        page.fabricops_page_style = widgets.HTML(value=_FORM_STYLE, layout=widgets.Layout(display="none"))
     page.fabricops_page_header_copy = header_copy
     page.fabricops_page_title = title
     page.fabricops_page_description = description
@@ -397,7 +413,7 @@ class WidgetStartup:
                     f'{subtitle}</div>'
                 )
                 self.ip.update_display(self.ip.HTML(self.banner), display_id=self.display_id + "-banner")
-                root.children[0].layout.display = "none"
+                root.children = (root.fabricops_page_style, *root.children[1:])
             else:
                 # Keep the title and description together in the static banner while
                 # hiding the duplicate header embedded in the returned widget tree.
@@ -418,7 +434,7 @@ class WidgetStartup:
                     f'{subtitle}</div>'
                 )
                 self.ip.update_display(self.ip.HTML(self.banner), display_id=self.display_id + "-banner")
-                root.children[0].layout.display = "none"
+                root.children = (root.fabricops_page_style, *root.children[1:])
             if hasattr(root, "_view_count"):
                 root._view_count = 0
 
