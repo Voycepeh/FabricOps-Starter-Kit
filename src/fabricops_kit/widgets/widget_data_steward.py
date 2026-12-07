@@ -144,11 +144,11 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
         options.extend((f"{name} ({principal})", principal.casefold())
                        for name, principal in entries if name and principal)
         current = str(primary.value or "").casefold()
-        primary.options = options
-        if current in [item[1] for item in options]:
-            primary.value = current
-        else:
-            primary.value = ""
+        if list(primary.options) != options:
+            primary.options = options
+        desired = current if current in [item[1] for item in options] else ""
+        if primary.value != desired:
+            primary.value = desired
         chosen = next((name for name, principal in entries
                        if principal.casefold() == str(primary.value or "")), "")
         group = str(code.value or "").strip()
