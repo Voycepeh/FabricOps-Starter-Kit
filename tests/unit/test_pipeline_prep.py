@@ -975,7 +975,9 @@ def test_orchestration_failure_reports_root_cause_and_preserves_chain(capsys, ve
         assert output == ""
 
 
-def test_orchestration_success_stage_record_remains_unchanged(capsys):
+def test_orchestration_success_stage_record_keeps_status_and_precise_duration(capsys, monkeypatch):
+    clock = iter([10.0, 10.000004])
+    monkeypatch.setattr(shared_module.time, "perf_counter", lambda: next(clock))
     result, record = shared_module.run_orchestration_stage(
         operation="READ",
         name="orders",
@@ -988,7 +990,7 @@ def test_orchestration_success_stage_record_remains_unchanged(capsys):
     assert result == {"status": "skipped"}
     assert record["stage"] == "Read"
     assert record["status"] == "skipped"
-    assert record["duration_seconds"] >= 0.01
+    assert record["duration_seconds"] == pytest.approx(0.000004)
     assert capsys.readouterr().out == ""
 
 
