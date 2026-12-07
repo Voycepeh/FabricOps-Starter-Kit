@@ -73,6 +73,12 @@ def test_form_page_is_a_stable_full_width_scrolling_viewport(monkeypatch):
     assert page.layout.max_width == "100%"
     assert page.layout.height == "720px"
     assert page.layout.overflow == "auto"
+    assert page.layout.border == "1px solid #dce4ed"
+    assert page.layout.padding == "20px"
+    # Style carrier is provided for every shared page, not only settings pages.
+    assert page.fabricops_page_style.layout.height == "0px"
+    assert page.fabricops_page_style.layout.overflow == "hidden"
+    assert "display:none" not in page.fabricops_page_style.value
 
 
 def test_live_widgets_avoid_fabric_unsupported_widget_apis():
