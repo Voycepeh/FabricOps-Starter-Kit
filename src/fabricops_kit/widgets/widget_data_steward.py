@@ -8,7 +8,7 @@ from typing import Any
 import uuid
 
 from fabricops_kit.config.audit import build_runtime_audit_fields
-from fabricops_kit.config.shared import resolve_fabric_context
+from fabricops_kit.config.shared import DEFAULT_CLASSIFICATION_LEVELS, resolve_fabric_context
 from fabricops_kit.data_contract.shared import steward_team_roster
 from fabricops_kit.io.shared import get_spark_session
 from fabricops_kit.widgets.shared import (
@@ -48,7 +48,8 @@ def _create_or_update_data_steward(
     rules = json.loads(rules) if isinstance(rules, str) else rules
     if not isinstance(rules, list):
         raise ValueError("Sensitivity rules must be a list.")
-    allowed = {"Public", "Confidential", "Restricted"}
+    policy = config_value(config, "governance_config", None)
+    allowed = set(getattr(policy, "classification_levels", None) or DEFAULT_CLASSIFICATION_LEVELS)
     for rule in rules:
         if not isinstance(rule, dict) or set(rule) != {"pattern", "classification"}:
             raise ValueError("Each sensitivity rule needs a pattern and classification.")
@@ -134,6 +135,8 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
     discard = widgets.Button(description="Discard and clear", button_style="danger")
     status = status_message(widgets)
     custom = render_custom_fields(widget_config)
+    policy = config_value(config, "governance_config", None)
+    classifications = list(getattr(policy, "classification_levels", None) or DEFAULT_CLASSIFICATION_LEVELS)
     loading = False
 
     def refresh_name(*_: Any) -> None:
@@ -189,9 +192,9 @@ def widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, A
         pattern = widgets.Text(value=str(rule.get("pattern") or ""),
                                description="Column / pattern", layout=widgets.Layout(width="100%"))
         classification = widgets.Dropdown(
-            options=["Public", "Confidential", "Restricted"],
+            options=classifications,
             value=rule.get("classification") if rule.get("classification") in
-            {"Public", "Confidential", "Restricted"} else "Confidential",
+            classifications else classifications[0],
             description="Classification", layout=widgets.Layout(width="100%"),
         )
         remove = widgets.Button(description="Remove")
