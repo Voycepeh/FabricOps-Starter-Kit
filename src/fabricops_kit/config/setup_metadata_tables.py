@@ -321,6 +321,44 @@ def _archive_retired_domain(values, table_name):
     return values
 
 
+def _archive_retired_steward_team(values):
+    """Return an individual steward row and retain the former team bytes safely.
+
+    An explicit Lead is migrated, never inferred from Members or an arbitrary
+    free-text team contact. Any ambiguity blocks the metadata transaction.
+    """
+    import json
+
+    values = dict(values)
+    raw = values.get("team_json")
+    if raw in (None, ""):
+        return values
+    try:
+        team = json.loads(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Invalid retired steward team JSON; existing data preserved.") from exc
+    if not isinstance(team, dict) or not isinstance(team.get("lead"), dict):
+        raise ValueError("Retired steward team has no Lead; existing data preserved.")
+    lead = team["lead"]
+    name = str(lead.get("name") or "").strip()
+    principal = str(lead.get("principal_id") or "").strip()
+    if not name or not principal:
+        raise ValueError("Retired steward team has no complete Lead identity; existing data preserved.")
+    original = values.get("custom_fields_json")
+    archive = parse_metadata_json(original or "{}", field="custom_fields_json")
+    if not isinstance(archive, dict) or "_retired_steward_team" in archive:
+        raise ValueError("Retired steward team archive conflicts; existing data preserved.")
+    archive["_retired_steward_team"] = {
+        "steward_name": values.get("steward_name"),
+        "contact": values.get("contact"),
+        "team_json": raw,
+    }
+    values["custom_fields_json"] = json.dumps(archive, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    values["steward_name"] = name
+    values["contact"] = principal
+    return values
+
+
 def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metadata_schema, context):
     """Upgrade v0.5.0 identities and Catalogue rows atomically.
 
@@ -375,6 +413,8 @@ def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metada
         values = row.asDict(recursive=True)
         if table_name == "METADATA_DATA_AGREEMENT":
             values = _archive_retired_domain(values, table_name)
+        if table_name == "METADATA_DATA_STEWARD":
+            values = _archive_retired_steward_team(values)
         has_legacy_workspace = "workspace_id" in values
         if table_name in {"METADATA_DATA_CONTRACT", "METADATA_DATA_CONTRACT_ACTIVATION", "METADATA_GUARDRAIL_RESULTS"}:
             old_source = values.get("source_id")
@@ -467,9 +507,10 @@ def _upgrade_metadata_table(*, spark, table, table_name, expected_schema, metada
             raise ValueError(f"{table_name}: retired columns require an unsupported partition, mapping or constraint migration; existing data preserved.")
         for name in sorted(retired - set(renames) - agreement_columns - (_LEGACY_CATALOGUE_FIELDS if legacy_catalogue else set())):
             replacement_name = retirements[name]
-            if name == "domain" and (table_name, replacement_name) in {
-                    ("METADATA_DATA_AGREEMENT", "custom_fields_json")}:
-                continue  # Every JSON archive was validated before staging.
+            if (table_name, name, replacement_name) in {
+                    ("METADATA_DATA_AGREEMENT", "domain", "custom_fields_json"),
+                    ("METADATA_DATA_STEWARD", "team_json", "custom_fields_json")}:
+                continue  # The JSON archive was validated before staging.
             column = F.col('`' + name.replace('`', '``') + '`')
             safe = column.isNull()
             if replacement_name is not None:
@@ -716,9 +757,10 @@ def setup_metadata_tables(
     Setup never manufactures
     approvals, populates business metadata or replaces business targets. Governance definitions and activation are independent workflows.
 
-    Compatible missing columns are added automatically. The nullable team_json
-    column preserves existing individual records; explicitly assign a Lead and
-    Fabric user ID before new team approvals. No identities are guessed. Only columns explicitly
+    Compatible missing columns are added automatically. Retired team_json rows
+    are converted to individual stewards using their explicit Lead name and
+    Fabric identity; the original team is preserved in custom_fields_json.
+    Incomplete or conflicting Lead identities block migration without data loss. Only columns explicitly
     declared for retirement are removed, following their table-specific validation. Other extension
     columns are preserved where the table's identity contract permits them.
     Operational file source_id values are copied into the common table_id and
