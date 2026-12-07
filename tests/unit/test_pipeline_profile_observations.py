@@ -53,7 +53,8 @@ def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(r
     assert calculate.call_args_list[1].kwargs['dataframe'] is prepared
     assert all(call.kwargs['activities'] == {'standard', 'grain', 'frequency'} for call in calculate.call_args_list)
     assert not published
-    assert sum("<table" in view for view in rendered) == 2
+    assert sum("aria-label='Column profile'" in view for view in rendered) == 2
+    assert sum("fops-assessment-table'" in view for view in rendered) == (2 if assessment_state == "completed" else 0)
     assert sum("Dataset classification" in view for view in rendered) == (0 if assessment_state == "disabled" else 2)
     assert "PRIVATE_SAMPLE" not in "".join(rendered)
     for result, count in ((read, 3), (write, 2)):

@@ -199,7 +199,7 @@ setup_pipeline(sensitivity_assessment_enabled=True), assess each newly completed
 Standard profile or reuse the confirmed saved snapshot when profiling is not due.
 Saved profiles are labelled as historical; missing profiles leave assessment
 incomplete without triggering a new profiling scan.
-Statistics and provisional sensitivity recommendations share one display;
+Statistics appear alongside a separate AI recommendation table;
 runtime/provider failure leaves assessment incomplete without failing IO.
 No additional profiling scan, assessment persistence or Contract approval is
 performed. Sample-value sharing still requires organisation permission.
