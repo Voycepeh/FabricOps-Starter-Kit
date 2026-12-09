@@ -4672,7 +4672,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)",
+          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)",
           "signature_before": null
         },
         {
@@ -4780,7 +4780,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": null
         },
         {
@@ -4986,28 +4986,16 @@
           ],
           "signature_after": null,
           "signature_before": "widget_select_guardrail_target(*, spark_session: Any, context: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 18,
+        "added": 17,
         "modified": 10,
-        "nonbreaking": 18,
+        "nonbreaking": 17,
         "potentially_breaking": 10,
         "removed": 16,
         "review_required": 16,
-        "total": 44
+        "total": 43
       },
       "target": "main"
     },
@@ -9444,7 +9432,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)",
+          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)",
           "signature_before": null
         },
         {
@@ -9623,7 +9611,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": null
         },
         {
@@ -9745,18 +9733,6 @@
           "signature_before": "widget_select_data_contract(*, spark_session = None, context = None)"
         },
         {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
-          "signature_before": null
-        },
-        {
           "change_type": "removed",
           "classification": "review_required",
           "lifecycle_after": null,
@@ -9770,13 +9746,13 @@
         }
       ],
       "summary": {
-        "added": 15,
+        "added": 14,
         "modified": 11,
-        "nonbreaking": 15,
+        "nonbreaking": 14,
         "potentially_breaking": 16,
         "removed": 15,
         "review_required": 10,
-        "total": 41
+        "total": 40
       },
       "target": "main"
     },
@@ -14244,7 +14220,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)",
+          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)",
           "signature_before": null
         },
         {
@@ -14451,7 +14427,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": null
         },
         {
@@ -14561,18 +14537,6 @@
           "signature_before": "widget_select_data_contract(*, spark_session = None, context = None)"
         },
         {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
-          "signature_before": null
-        },
-        {
           "change_type": "removed",
           "classification": "review_required",
           "lifecycle_after": null,
@@ -14586,13 +14550,13 @@
         }
       ],
       "summary": {
-        "added": 11,
+        "added": 10,
         "modified": 15,
-        "nonbreaking": 11,
+        "nonbreaking": 10,
         "potentially_breaking": 20,
         "removed": 17,
         "review_required": 12,
-        "total": 43
+        "total": 42
       },
       "target": "main"
     },
@@ -17425,7 +17389,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)",
+          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)",
           "signature_before": null
         },
         {
@@ -17524,11 +17488,12 @@
             "Optional parameter added: profiling_enabled.",
             "Optional parameter added: profiling_interval_days.",
             "Optional parameter added: profiling_max_rows.",
+            "Optional parameter added: sensitivity_assessment_enabled.",
             "Optional parameter added: source_drift_block.",
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)"
         },
         {
@@ -17616,28 +17581,16 @@
           ],
           "signature_after": null,
           "signature_before": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 9,
+        "added": 8,
         "modified": 6,
-        "nonbreaking": 10,
+        "nonbreaking": 9,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 7,
-        "total": 23
+        "total": 22
       },
       "target": "main"
     },
@@ -20209,7 +20162,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)",
+          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)",
           "signature_before": null
         },
         {
@@ -20308,11 +20261,12 @@
             "Optional parameter added: profiling_enabled.",
             "Optional parameter added: profiling_interval_days.",
             "Optional parameter added: profiling_max_rows.",
+            "Optional parameter added: sensitivity_assessment_enabled.",
             "Optional parameter added: source_drift_block.",
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)"
         },
         {
@@ -20400,28 +20354,16 @@
           ],
           "signature_after": null,
           "signature_before": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 9,
+        "added": 8,
         "modified": 6,
-        "nonbreaking": 10,
+        "nonbreaking": 9,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 7,
-        "total": 23
+        "total": 22
       },
       "target": "main"
     },
@@ -22945,7 +22887,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)",
+          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)",
           "signature_before": null
         },
         {
@@ -23042,11 +22984,12 @@
             "Optional parameter added: profiling_enabled.",
             "Optional parameter added: profiling_interval_days.",
             "Optional parameter added: profiling_max_rows.",
+            "Optional parameter added: sensitivity_assessment_enabled.",
             "Optional parameter added: source_drift_block.",
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)"
         },
         {
@@ -23096,28 +23039,16 @@
           ],
           "signature_after": null,
           "signature_before": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 8,
+        "added": 7,
         "modified": 4,
-        "nonbreaking": 8,
+        "nonbreaking": 7,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 6,
-        "total": 20
+        "total": 19
       },
       "target": "main"
     },
@@ -25601,7 +25532,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)",
+          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)",
           "signature_before": null
         },
         {
@@ -25698,11 +25629,12 @@
             "Optional parameter added: profiling_enabled.",
             "Optional parameter added: profiling_interval_days.",
             "Optional parameter added: profiling_max_rows.",
+            "Optional parameter added: sensitivity_assessment_enabled.",
             "Optional parameter added: source_drift_block.",
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)"
         },
         {
@@ -25752,28 +25684,16 @@
           ],
           "signature_after": null,
           "signature_before": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 8,
+        "added": 7,
         "modified": 4,
-        "nonbreaking": 8,
+        "nonbreaking": 7,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 6,
-        "total": 20
+        "total": 19
       },
       "target": "main"
     },
@@ -28720,7 +28640,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)",
+          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)",
           "signature_before": null
         },
         {
@@ -28745,32 +28665,21 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
-            "Optional parameter added: data_sample_enabled."
+            "Optional parameter added: data_sample_enabled.",
+            "Optional parameter added: sensitivity_assessment_enabled."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 3,
+        "added": 2,
         "modified": 2,
-        "nonbreaking": 5,
+        "nonbreaking": 4,
         "potentially_breaking": 0,
         "removed": 4,
         "review_required": 4,
-        "total": 9
+        "total": 8
       },
       "target": "main"
     },
@@ -31687,7 +31596,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)",
+          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)",
           "signature_before": null
         },
         {
@@ -31712,32 +31621,21 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
-            "Optional parameter added: data_sample_enabled."
+            "Optional parameter added: data_sample_enabled.",
+            "Optional parameter added: sensitivity_assessment_enabled."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 2,
+        "added": 1,
         "modified": 2,
-        "nonbreaking": 4,
+        "nonbreaking": 3,
         "potentially_breaking": 0,
         "removed": 0,
         "review_required": 0,
-        "total": 4
+        "total": 3
       },
       "target": "main"
     },
@@ -32029,7 +31927,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)"
+          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)"
         },
         {
           "change_type": "added",
@@ -32137,7 +32035,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "added",
@@ -32342,18 +32240,6 @@
           ],
           "signature_after": "widget_select_guardrail_target(*, spark_session: Any, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         }
       ],
       "summary": {
@@ -32361,9 +32247,9 @@
         "modified": 10,
         "nonbreaking": 16,
         "potentially_breaking": 21,
-        "removed": 18,
-        "review_required": 7,
-        "total": 44
+        "removed": 17,
+        "review_required": 6,
+        "total": 43
       },
       "target": "v0.1.0"
     },
@@ -32566,7 +32452,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)"
+          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)"
         },
         {
           "change_type": "added",
@@ -32745,7 +32631,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "modified",
@@ -32866,18 +32752,6 @@
           "signature_before": null
         },
         {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
-        },
-        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
@@ -32895,9 +32769,9 @@
         "modified": 11,
         "nonbreaking": 15,
         "potentially_breaking": 20,
-        "removed": 15,
-        "review_required": 6,
-        "total": 41
+        "removed": 14,
+        "review_required": 5,
+        "total": 40
       },
       "target": "v0.2.0"
     },
@@ -33136,7 +33010,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)"
+          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)"
         },
         {
           "change_type": "added",
@@ -33343,7 +33217,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "modified",
@@ -33452,18 +33326,6 @@
           "signature_before": null
         },
         {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
-        },
-        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
@@ -33481,9 +33343,9 @@
         "modified": 15,
         "nonbreaking": 18,
         "potentially_breaking": 21,
-        "removed": 11,
-        "review_required": 4,
-        "total": 43
+        "removed": 10,
+        "review_required": 3,
+        "total": 42
       },
       "target": "v0.2.5"
     },
@@ -33596,7 +33458,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)"
+          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)"
         },
         {
           "change_type": "modified",
@@ -33690,6 +33552,7 @@
             "Parameter removed: profiling_enabled.",
             "Parameter removed: profiling_interval_days.",
             "Parameter removed: profiling_max_rows.",
+            "Parameter removed: sensitivity_assessment_enabled.",
             "Parameter removed: source_drift_block.",
             "Parameter removed: source_drift_enabled.",
             "Parameter removed: source_drift_interval_days.",
@@ -33699,7 +33562,7 @@
             "Optional parameter added: previous_workspace_id."
           ],
           "signature_after": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -33786,18 +33649,6 @@
           ],
           "signature_after": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         }
       ],
       "summary": {
@@ -33805,9 +33656,9 @@
         "modified": 6,
         "nonbreaking": 8,
         "potentially_breaking": 10,
-        "removed": 9,
-        "review_required": 5,
-        "total": 23
+        "removed": 8,
+        "review_required": 4,
+        "total": 22
       },
       "target": "v0.3.0"
     },
@@ -33920,7 +33771,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)"
+          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)"
         },
         {
           "change_type": "modified",
@@ -34014,6 +33865,7 @@
             "Parameter removed: profiling_enabled.",
             "Parameter removed: profiling_interval_days.",
             "Parameter removed: profiling_max_rows.",
+            "Parameter removed: sensitivity_assessment_enabled.",
             "Parameter removed: source_drift_block.",
             "Parameter removed: source_drift_enabled.",
             "Parameter removed: source_drift_interval_days.",
@@ -34023,7 +33875,7 @@
             "Optional parameter added: previous_workspace_id."
           ],
           "signature_after": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -34110,18 +33962,6 @@
           ],
           "signature_after": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         }
       ],
       "summary": {
@@ -34129,9 +33969,9 @@
         "modified": 6,
         "nonbreaking": 8,
         "potentially_breaking": 10,
-        "removed": 9,
-        "review_required": 5,
-        "total": 23
+        "removed": 8,
+        "review_required": 4,
+        "total": 22
       },
       "target": "v0.3.1"
     },
@@ -34244,7 +34084,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)"
+          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)"
         },
         {
           "change_type": "modified",
@@ -34338,6 +34178,7 @@
             "Parameter removed: profiling_enabled.",
             "Parameter removed: profiling_interval_days.",
             "Parameter removed: profiling_max_rows.",
+            "Parameter removed: sensitivity_assessment_enabled.",
             "Parameter removed: source_drift_block.",
             "Parameter removed: source_drift_enabled.",
             "Parameter removed: source_drift_interval_days.",
@@ -34345,7 +34186,7 @@
             "Optional parameter added: source_observation_days."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -34394,18 +34235,6 @@
           ],
           "signature_after": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         }
       ],
       "summary": {
@@ -34413,9 +34242,9 @@
         "modified": 4,
         "nonbreaking": 8,
         "potentially_breaking": 9,
-        "removed": 8,
-        "review_required": 3,
-        "total": 20
+        "removed": 7,
+        "review_required": 2,
+        "total": 19
       },
       "target": "v0.4.0"
     },
@@ -34528,7 +34357,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)"
+          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)"
         },
         {
           "change_type": "modified",
@@ -34622,6 +34451,7 @@
             "Parameter removed: profiling_enabled.",
             "Parameter removed: profiling_interval_days.",
             "Parameter removed: profiling_max_rows.",
+            "Parameter removed: sensitivity_assessment_enabled.",
             "Parameter removed: source_drift_block.",
             "Parameter removed: source_drift_enabled.",
             "Parameter removed: source_drift_interval_days.",
@@ -34629,7 +34459,7 @@
             "Optional parameter added: source_observation_days."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -34678,18 +34508,6 @@
           ],
           "signature_after": "widget_render_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
         }
       ],
       "summary": {
@@ -34697,9 +34515,9 @@
         "modified": 4,
         "nonbreaking": 8,
         "potentially_breaking": 9,
-        "removed": 8,
-        "review_required": 3,
-        "total": 20
+        "removed": 7,
+        "review_required": 2,
+        "total": 19
       },
       "target": "v0.4.1"
     },
@@ -34776,7 +34594,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)"
+          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)"
         },
         {
           "change_type": "modified",
@@ -34800,22 +34618,11 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
-            "Parameter removed: data_sample_enabled."
+            "Parameter removed: data_sample_enabled.",
+            "Parameter removed: sensitivity_assessment_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -34823,9 +34630,9 @@
         "modified": 2,
         "nonbreaking": 4,
         "potentially_breaking": 2,
-        "removed": 3,
-        "review_required": 3,
-        "total": 9
+        "removed": 2,
+        "review_required": 2,
+        "total": 8
       },
       "target": "v0.5.0"
     },
@@ -34842,7 +34649,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)"
+          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)"
         },
         {
           "change_type": "modified",
@@ -34866,22 +34673,11 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
-            "Parameter removed: data_sample_enabled."
+            "Parameter removed: data_sample_enabled.",
+            "Parameter removed: sensitivity_assessment_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -34889,65 +34685,23 @@
         "modified": 2,
         "nonbreaking": 0,
         "potentially_breaking": 2,
-        "removed": 2,
-        "review_required": 2,
-        "total": 4
+        "removed": 1,
+        "review_required": 1,
+        "total": 3
       },
       "target": "v0.5.1"
     },
     {
       "baseline": "main",
-      "changes": [
-        {
-          "change_type": "modified",
-          "classification": "potentially_breaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
-          "reasons": [
-            "Parameter removed: use_ai.",
-            "Optional parameter added: ai_model.",
-            "Optional parameter added: ai_reasoning_effort.",
-            "Optional parameter added: ai_verbosity.",
-            "Default changed for ai_sample_values: False to None.",
-            "Annotation changed for ai_sample_values: None to bool | None."
-          ],
-          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)",
-          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)"
-        },
-        {
-          "change_type": "modified",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Live",
-          "lifecycle_before": "Live",
-          "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
-          "reasons": [
-            "Optional parameter added: sensitivity_assessment_enabled."
-          ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict"
-        }
-      ],
+      "changes": [],
       "summary": {
         "added": 0,
-        "modified": 2,
-        "nonbreaking": 1,
-        "potentially_breaking": 1,
-        "removed": 1,
-        "review_required": 1,
-        "total": 3
+        "modified": 0,
+        "nonbreaking": 0,
+        "potentially_breaking": 0,
+        "removed": 0,
+        "review_required": 0,
+        "total": 0
       },
       "target": "working-tree"
     },
@@ -37950,57 +37704,15 @@
     },
     {
       "baseline": "working-tree",
-      "changes": [
-        {
-          "change_type": "modified",
-          "classification": "potentially_breaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
-          "reasons": [
-            "Parameter removed: ai_model.",
-            "Parameter removed: ai_reasoning_effort.",
-            "Parameter removed: ai_verbosity.",
-            "Optional parameter added: use_ai.",
-            "Default changed for ai_sample_values: None to False.",
-            "Annotation changed for ai_sample_values: bool | None to None."
-          ],
-          "signature_after": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)",
-          "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)"
-        },
-        {
-          "change_type": "modified",
-          "classification": "potentially_breaking",
-          "lifecycle_after": "Live",
-          "lifecycle_before": "Live",
-          "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
-          "reasons": [
-            "Parameter removed: sensitivity_assessment_enabled."
-          ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
-          "signature_before": null
-        }
-      ],
+      "changes": [],
       "summary": {
-        "added": 1,
-        "modified": 2,
-        "nonbreaking": 1,
-        "potentially_breaking": 2,
+        "added": 0,
+        "modified": 0,
+        "nonbreaking": 0,
+        "potentially_breaking": 0,
         "removed": 0,
         "review_required": 0,
-        "total": 3
+        "total": 0
       },
       "target": "main"
     }
@@ -54494,14 +54206,6 @@
             },
             {
               "annotation": null,
-              "default": "True",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "use_ai",
-              "required": false
-            },
-            {
-              "annotation": null,
               "default": "None",
               "has_default": true,
               "kind": "keyword_only",
@@ -54509,11 +54213,35 @@
               "required": false
             },
             {
-              "annotation": null,
-              "default": "False",
+              "annotation": "bool | None",
+              "default": "None",
               "has_default": true,
               "kind": "keyword_only",
               "name": "ai_sample_values",
+              "required": false
+            },
+            {
+              "annotation": "str | None",
+              "default": "None",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "ai_model",
+              "required": false
+            },
+            {
+              "annotation": "str | None",
+              "default": "None",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "ai_reasoning_effort",
+              "required": false
+            },
+            {
+              "annotation": "str | None",
+              "default": "None",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "ai_verbosity",
               "required": false
             },
             {
@@ -54527,7 +54255,7 @@
           ],
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "return_annotation": null,
-          "signature": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, use_ai = True, sensitive_linkage = None, ai_sample_values = False, context = None)",
+          "signature": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)",
           "source_path": "src/fabricops_kit/pipeline/assess_data_sensitivity.py",
           "source_qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity"
         },
@@ -55021,6 +54749,14 @@
               "default": "False",
               "has_default": true,
               "kind": "keyword_only",
+              "name": "sensitivity_assessment_enabled",
+              "required": false
+            },
+            {
+              "annotation": "bool",
+              "default": "False",
+              "has_default": true,
+              "kind": "keyword_only",
               "name": "source_drift_enabled",
               "required": false
             },
@@ -55043,7 +54779,7 @@
           ],
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "return_annotation": null,
-          "signature": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "source_path": "src/fabricops_kit/pipeline/setup_pipeline.py",
           "source_qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline"
         },
@@ -55226,64 +54962,12 @@
           "signature": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "source_path": "src/fabricops_kit/widgets/widget_data_steward.py",
           "source_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
-        },
-        {
-          "certainty": "certain",
-          "extraction_error": null,
-          "lifecycle": "Preview",
-          "parameters": [
-            {
-              "annotation": null,
-              "default": "None",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "profile_result",
-              "required": false
-            },
-            {
-              "annotation": null,
-              "default": "None",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "context",
-              "required": false
-            },
-            {
-              "annotation": "str | None",
-              "default": "None",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "ai_model",
-              "required": false
-            },
-            {
-              "annotation": "str | None",
-              "default": "None",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "ai_reasoning_effort",
-              "required": false
-            },
-            {
-              "annotation": "str | None",
-              "default": "None",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "ai_verbosity",
-              "required": false
-            }
-          ],
-          "qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings",
-          "return_annotation": "dict",
-          "signature": "widget_sensitivity_settings(*, profile_result = None, context = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None) -> dict",
-          "source_path": "src/fabricops_kit/widgets/widget_sensitivity_settings.py",
-          "source_qualified_name": "fabricops_kit.widgets.widget_sensitivity_settings.widget_sensitivity_settings"
         }
       ],
       "certainty": "certain",
       "lifecycle_source": "public_api_registry",
       "notes": [],
-      "revision": "928af391f51230a6688c09e8035f59e414a9feb7",
+      "revision": "7b10eff2eb4be19eb8187d2b3614e78fddf335ec",
       "source_kind": "git_branch",
       "version": "main"
     },
@@ -57060,7 +56744,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:97f4d842f08871437d73302ee2488fe77c7be3415f473327b448e766cd1ee665",
+      "source_digest": "sha256:efa59af830eebf5c835f64be462af5278cf9c4ce89e11f0cf885024a0a8db747",
       "source_kind": "working_tree",
       "version": "working-tree"
     }
