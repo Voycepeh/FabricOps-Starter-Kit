@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-09
+
 ### Added
 
 - Unify embedded Fabric AI and manual external AI assessment with a versioned response schema, assessment IDs, prompt download/copy and JSON validation. Both methods use one Data Contract review editor. Apply to draft stages provenance; Save draft and Freeze retain it alongside authoritative Enrichment. Retain all 58 teaching examples and document NUS Policy v4.0 as the design basis with organisation policy precedence.
@@ -15,6 +17,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Add Preview `assess_data_sensitivity(profile_result)` to reuse an existing profile and the canonical sensitivity skill. Results display a dataset summary and column recommendations with supplied statistics, AI/sample status and review flags; Assessment is AI-only and incomplete AI never invokes a heuristic fallback. The `ai_model`, `ai_reasoning_effort` and `ai_verbosity` options match Data Contract authoring. Approved matching Metadata samples are included automatically unless opted out. Assessment results and AI usage remain in-session without FabricOps Metadata writes; maintained 02 pipeline variants include optional review cells.
 - Simplify the sensitivity guide and calculator, with eight selectable dataset stories and a portable AI prompt that excludes raw CSV rows and values. Preserve all 58 maintained assessment cases.
 
+### Engineering changes
+
+- Add opt-in bounded Metadata sample snapshots with `data_sample_enabled=True`. Keep samples separate from AI value-sharing permission.
+- Reconcile Read, Write, setup and finalization timing with an in-memory execution breakdown and a shorter operation summary.
+- Use configured workspace names or physical IDs for Catalogue registration without requiring workspace-details REST access.
+- Display retained profiles as historical when scheduled profiling is not due; optional AI assessment may reuse their verified snapshot.
+
 ### Breaking changes
 
 - Retire `METADATA_SENSITIVITY_FEEDBACK` from active setup, reads and writes. Existing physical historical data remains untouched and is not linked speculatively to Contract versions. Supplemental guidance now uses owned frozen Contract history. AI providers must return response schema version 1 and echo the current assessment ID; older response JSON must be regenerated.
@@ -22,7 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Remove the assessment `use_ai` switch and standalone `widget_sensitivity_settings`; manage reviewed sensitivity prompt guidance in Data Steward. Contract classification changes and freeze require resolved ownership and an authorised Governance reviewer. Existing sharing parties do not automatically establish dataset ownership.
 
 - Remove `assess_sensitivity` and `sensitivity_options` from `profile_table()`. Replace combined calls with `profile = profile_table(...)` followed by `assessment = assess_data_sensitivity(profile)`.
-- Read, Write and scheduled profiling no longer assess advisory sensitivity, annotate statistical output with classifications, or publish/reuse advisory assessment payloads. Approved Contract validation and sensitive-data treatments remain active. Historical metadata stays readable.
+- Automatic AI sensitivity assessment is separate from deterministic statistics and runs only when `setup_pipeline(sensitivity_assessment_enabled=True)` opts in. It does not approve Contracts or persist assessment payloads; AI failure leaves recommendations incomplete without failing I/O.
 
 
 ## [0.5.1] - 2026-11-23
