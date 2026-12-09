@@ -42,7 +42,7 @@ See Microsoft's [OneLake security role guide](https://learn.microsoft.com/en-us/
 
 ## Inspect who has access with FabricOps
 
-Run the standard Access Scan helper as a Workspace Admin to inventory observable assignments and publish them for Governance review.
+Run the standard Access Scan helper as a Workspace Admin to inventory observable assignments.
 
 </div>
 </div>
@@ -50,12 +50,10 @@ Run the standard Access Scan helper as a Workspace Admin to inventory observable
 ### Run the Access Scan helper
 
 1. Import [`03_access_scan.ipynb`](https://raw.githubusercontent.com/Voycepeh/FabricOps-Starter-Kit/main/templates/notebooks/03_access_scan.ipynb) into the Engineering workspace and attach its configured Fabric Environment.
-2. Confirm that `00_env_config` includes the current workspace and the shared Metadata Lakehouse. The notebook scans all configured Lakehouse targets by default; set `SCAN_TARGETS` to narrow the scan.
-3. Set `PORTAL_BASE_URL` to the exact HTTPS WABI origin observed in the browser Network panel for the `metadata/access/artifacts` request. Do not copy a bearer token. Optional `GROUP_MEMBERSHIPS` values are caller-supplied and unverified.
-4. Run all cells. Repeat in each Engineering workspace that needs an inventory.
-5. Review source `coverage`, mapped `access`, and `unmatched` observations. Each run appends a new snapshot to `METADATA_DATA_ACCESS`; it does not change permissions.
+2. Run the notebook. It discovers Lakehouses in the current workspace and displays observed assignments and source coverage.
+3. Review coverage: item access requires an optional observed portal origin, and missing observations do not prove absence of access. The default scan does not save a snapshot. See the function reference for optional `METADATA_DATA_ACCESS` mapping and persistence.
 
-The scanner is Preview and does not establish effective access. A failed source or missing row is not evidence of no access. See the [OneLake access inventory reference](../solutions/effective-data-access.md) for prerequisites, limitations, and interpretation.
+The scanner is Preview; its observations are UNVERIFIED and do not establish effective access. A failed source or missing row is not evidence of no access. See the [OneLake access inventory reference](../solutions/effective-data-access.md) for prerequisites, limitations, and interpretation.
 
 <div class="fabricops-section-banner" markdown="1">
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-pointing.png" alt="" loading="lazy">

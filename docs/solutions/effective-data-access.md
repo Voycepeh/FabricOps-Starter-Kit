@@ -1,6 +1,6 @@
 # OneLake access inventory
 
-Use the standard `03_access_scan` helper notebook to inventory observed OneLake roles and workspace assignments for registered Lakehouse tables, then publish snapshots to the shared `METADATA_DATA_ACCESS` table.
+Use the standard `03_access_scan` helper notebook to discover workspace Lakehouses and inventory observed OneLake roles and workspace assignments.
 
 <span class="fabricops-release-status fabricops-release-status--preview">Preview</span>
 
@@ -12,7 +12,7 @@ Workspace roles, item permissions, and OneLake Security roles describe different
 
 ## The solution
 
-**A Workspace Admin runs one standard helper notebook in each Engineering workspace.** The notebook uses the current workspace configuration, scans its configured Lakehouse targets, maps observations to active Catalogue TABLE assets, and appends the results to the central `METADATA_DATA_ACCESS` table. Governance reviews the inventory from shared Metadata.
+**A Workspace Admin runs one standard helper notebook in each Engineering workspace.** The notebook discovers the current workspace’s Lakehouses and displays assignments and coverage. Optional single-Lakehouse Catalogue mapping can append observations to `METADATA_DATA_ACCESS`.
 
 The scanner is an observation tool. It does not grant, revoke, or verify effective data access.
 
@@ -23,8 +23,8 @@ The scanner is an observation tool. It does not grant, revoke, or verify effecti
 | Configure access | Engineering uses native Fabric permissions and OneLake Security roles to grant consumers the required data access. |
 | Run the scan | A Workspace Admin imports and runs `03_access_scan.ipynb` in the Engineering workspace being scanned. |
 | Collect observations | FabricOps reads OneLake role assignments, workspace role assignments, visible item-access names, and optional caller-supplied group membership. |
-| Map and publish | Observed permission paths are mapped to active registered Catalogue TABLE assets and appended to `METADATA_DATA_ACCESS` in the shared Metadata Lakehouse. |
-| Review | Governance inspects the inventory, source coverage, and unmatched observations without querying Engineering data stores. |
+| Map and publish | Optionally map observed paths to active registered Catalogue TABLE assets and append them to `METADATA_DATA_ACCESS`. |
+| Review | Inspect the inventory and source coverage; optional mapped scans also provide unmatched observations. |
 
 ## Under the hood
 
@@ -47,24 +47,16 @@ The scanner is an observation tool. It does not grant, revoke, or verify effecti
     The recommended route is the standard helper rather than a manually assembled scanner call:
 
     1. Import [`03_access_scan.ipynb`](https://raw.githubusercontent.com/Voycepeh/FabricOps-Starter-Kit/main/templates/notebooks/03_access_scan.ipynb) into the Engineering workspace.
-    2. Attach the configured Fabric Environment and confirm that `00_env_config` includes the current workspace and shared Metadata Lakehouse.
-    3. Set the HTTPS WABI portal origin observed in the browser Network panel for the `metadata/access/artifacts` request. Do not copy a browser bearer token.
-    4. Optionally provide direct group membership in `GROUP_MEMBERSHIPS`; leave it empty if group expansion is not available.
-    5. Run all cells. By default, every configured Lakehouse target in the current workspace is scanned. Run the notebook in each Engineering workspace that needs an inventory.
-    6. Review `coverage`, `access`, and `unmatched`. The persisted snapshot is available in `METADATA_DATA_ACCESS`.
-
-    The helper calls the public scanner with the configured target and Catalogue:
+    2. Attach a Fabric Environment with the package installed and run the notebook.
+    3. Review assignments and source coverage. The default call does not persist observations.
 
     ```python
-    saved = scan_onelake_role_members(
-        workspace_id=target_store.workspace_id,
-        item_id=target_store.item_id,
-        portal_base_url=PORTAL_BASE_URL,
-        catalogue_df=catalogue_df,
-        target=target_name,
-        persist=True,
-    )
+    from fabricops_kit import scan_onelake_role_members
+
+    result = scan_onelake_role_members()
     ```
+
+    To include item access, pass `portal_base_url` with the HTTPS WABI origin observed in the browser Network panel for `metadata/access/artifacts`. Do not copy a bearer token. For optional Catalogue mapping and persistence, provide a specific Lakehouse ID, configured target, and Catalogue DataFrame as described in the function reference.
 
 !!! warning "Preview workaround"
 
