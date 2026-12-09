@@ -459,3 +459,30 @@ def test_catalogue_target_must_match_physical_item(monkeypatch, spark_session):
     _sources(monkeypatch)
     with pytest.raises(ValueError, match="physical Lakehouse"):
         _scan(catalogue_df=catalogue, target="Silver")
+
+
+def test_workspace_discovery_preserves_partial_sources(monkeypatch):
+    """A denied role source must not discard other Lakehouses or item access."""
+    other = "00000000-0000-0000-0000-000000000003"
+    def collection(url, token):
+        if url.endswith('/lakehouses'):
+            return [{"id": ITEM, "displayName": "Metadata"}, {"id": other, "displayName": "Data"}]
+        if url.endswith('/roleAssignments'):
+            return [{"role": "Admin", "principal": {"id": "user", "type": "User"}}]
+        if ITEM in url:
+            raise RuntimeError('denied')
+        return []
+    monkeypatch.setattr(m, '_collection', collection)
+    monkeypatch.setattr(m, '_portal_access', lambda url, token: {'detail': [{'objectId': 'user'}]})
+    result = m.scan_onelake_role_members(WORKSPACE, portal_base_url=ORIGIN, access_token='test-token')
+    assert len(result['lakehouses']) == 2
+    assert any(row.get('lakehouse_id') == ITEM and row['permission_source'] == 'ITEM_ACCESS' for row in result['assignments'])
+    assert any(row.get('lakehouse_id') == ITEM and row['source'] == 'ONELAKE_ROLE' and row['status'] == 'UNAVAILABLE' for row in result['coverage'])
+    assert any(row['permission_source'] == 'WORKSPACE_ROLE' for row in result['assignments'])
+
+
+def test_workspace_discovery_without_portal_reports_missing_item_access(monkeypatch):
+    """Report missing portal coverage when no origin was supplied."""
+    monkeypatch.setattr(m, '_collection', lambda url, token: [{'id': ITEM, 'displayName': 'Data'}] if url.endswith('/lakehouses') else [])
+    result = m.scan_onelake_role_members(WORKSPACE, access_token='test-token')
+    assert any(row['source'] == 'PORTAL_ITEM_ACCESS' and row['status'] == 'UNAVAILABLE' for row in result['coverage'])
