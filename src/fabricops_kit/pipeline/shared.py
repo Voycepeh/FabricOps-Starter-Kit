@@ -6097,11 +6097,15 @@ def persist_file_catalogue(identity, *, context, profile_summary=None, columns=N
         raise ValueError("File Catalogue requires a resolved file participant.")
     config, workspace_id, runtime = resolve_fabric_context(context=context)
     audit = build_pipeline_audit_fields(config=config, active_workspace_id=workspace_id, runtime_context=runtime)
+    try:
+        configured_workspace_name = getattr(get_store(config, workspace_id, identity["store"]), "workspace_name", None)
+    except ValueError:
+        configured_workspace_name = None
     asset = {
         "asset_type": "FILE", "table_id": table_id,
         "asset_workspace_id": expected["asset_workspace_id"], "item_id": expected["item_id"],
         "asset_workspace_name": resolve_asset_workspace_name(expected["asset_workspace_id"], context=runtime,
-            configured_name=get_store(config, workspace_id, identity["store"]).workspace_name, allow_id_fallback=True),
+            configured_name=configured_workspace_name, allow_id_fallback=True),
         "columns_json": _catalogue_columns(table_id, None if columns is None else
             [(column.get("column_name"), column.get("data_type")) for column in columns]),
         "layer": identity["store"], "store_type": "lakehouse", "table_name": expected["relative_path"],
@@ -9548,7 +9552,7 @@ def table_catalogue_observation(identity, *, context, dataframe=None, fields=Non
     return {
         "asset_type": "TABLE", "asset_workspace_id": workspace,
         "asset_workspace_name": resolve_asset_workspace_name(workspace, context=runtime,
-            configured_name=store.workspace_name, allow_id_fallback=True), "item_id": store.item_id,
+            configured_name=getattr(store, "workspace_name", None), allow_id_fallback=True), "item_id": store.item_id,
         "table_id": identity["table_id"], "store_type": identity.get("store_kind") or identity["store_type"],
         "layer": identity["store"], "schema_name": identity.get("schema"), "table_name": identity["table_name"],
         "columns_json": _catalogue_columns(identity["table_id"], fields),

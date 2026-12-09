@@ -188,6 +188,7 @@ No related guides documented.
 | Status | Version |
 | --- | --- |
 | Preview | 0.5.1 |
+| Preview | 0.6.0 |
 
 
 </details>

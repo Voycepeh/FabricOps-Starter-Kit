@@ -228,6 +228,7 @@ backed by either the original path or the fallback path.
 | Live | 0.4.1 |
 | Live | 0.5.0 |
 | Live | 0.5.1 |
+| Live | 0.6.0 |
 
 ### Live-critical dependencies
 
