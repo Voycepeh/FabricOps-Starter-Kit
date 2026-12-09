@@ -1,4 +1,4 @@
-<!-- Generated file. Edit docs/releases/manifests/0.5.1.yml or the authoritative source metadata and regenerate. -->
+<!-- Generated file. Edit docs/releases/manifests/0.5.2.yml or the authoritative source metadata and regenerate. -->
 
 # Releases
 
@@ -6,6 +6,7 @@
 
 | Release | Release date | Description |
 | --- | --- | --- |
+| [FabricOps Starter Kit 0.5.2](0.5.2/index.md) | 2026-12-09 | Fix cross-workspace Catalogue registration without requiring workspace REST access. |
 | [FabricOps Starter Kit 0.5.1](0.5.1/index.md) | 2026-11-23 | Backend metadata identity and reliability fixes for governed table and file workflows. |
 | [FabricOps Starter Kit 0.5.0](0.5.0/index.md) | 2026-11-18 | FabricOps 0.5.0 adds Lakehouse SQL query reads, promotes Lakehouse Files writing and Guided Demo reset to Live, and improves notebook display clarity. |
 | [FabricOps Starter Kit 0.4.1](0.4.1/index.md) | 2026-11-07 | FabricOps 0.4.1 fixes concurrency conflicts in metadata Delta mutations across Catalogue, profiling, and configured metadata authoring. |

@@ -5679,7 +5679,8 @@ def persist_file_catalogue(identity, *, context, profile_summary=None, columns=N
     asset = {
         "asset_type": "FILE", "table_id": table_id,
         "asset_workspace_id": expected["asset_workspace_id"], "item_id": expected["item_id"],
-        "asset_workspace_name": resolve_asset_workspace_name(expected["asset_workspace_id"], context=runtime),
+        "asset_workspace_name": resolve_asset_workspace_name(expected["asset_workspace_id"], context=runtime,
+            configured_name=get_store(config, workspace_id, identity["store"]).workspace_name, allow_id_fallback=True),
         "columns_json": _catalogue_columns(table_id, None if columns is None else
             [(column.get("column_name"), column.get("data_type")) for column in columns]),
         "layer": identity["store"], "store_type": "lakehouse", "table_name": expected["relative_path"],
@@ -8734,7 +8735,8 @@ def table_catalogue_observation(identity, *, context, dataframe=None, fields=Non
         fields = [(field.name, field.dataType.simpleString()) for field in dataframe.schema.fields]
     return {
         "asset_type": "TABLE", "asset_workspace_id": workspace,
-        "asset_workspace_name": resolve_asset_workspace_name(workspace, context=runtime), "item_id": store.item_id,
+        "asset_workspace_name": resolve_asset_workspace_name(workspace, context=runtime,
+            configured_name=store.workspace_name, allow_id_fallback=True), "item_id": store.item_id,
         "table_id": identity["table_id"], "store_type": identity.get("store_kind") or identity["store_type"],
         "layer": identity["store"], "schema_name": identity.get("schema"), "table_name": identity["table_name"],
         "columns_json": _catalogue_columns(identity["table_id"], fields),
@@ -8757,6 +8759,13 @@ def merge_catalogue_asset(row, *, context, spark_session):
     validate_metadata_merge(CATALOGUE_TABLE, source, path)
     updates = {name: f"source.{name}" for name in row
                if name not in {"asset_workspace_id", "table_id", "asset_type", "first_observed_at", "first_profiled_at"}}
+    if "asset_workspace_name" in row:
+        updates["asset_workspace_name"] = (
+            "CASE WHEN source.asset_workspace_name = source.asset_workspace_id "
+            "AND target.asset_workspace_name IS NOT NULL "
+            "AND target.asset_workspace_name <> target.asset_workspace_id "
+            "THEN target.asset_workspace_name ELSE source.asset_workspace_name END"
+        )
     if row.get("item_id"):
         updates["item_id"] = (
             "CASE WHEN target.item_id IS NOT NULL AND lower(target.item_id) <> lower(source.item_id) "

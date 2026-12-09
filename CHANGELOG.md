@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-09
+
+### Fixed
+
+- Register cross-workspace table and file sources in the Catalogue using the configured workspace name, or the physical workspace ID when no name is configured. Reads no longer require workspace-details REST permission solely to record a display name.
+
+### Upgrade instructions
+
+- Upgrade the package. In `00_env_config`, keep the Engineering workspace `name` accurate; set `workspace_name` on a store that explicitly targets another workspace if you want its readable name in the Catalogue.
+
 ## [0.5.1] - 2026-11-23
 
 ### Changed
