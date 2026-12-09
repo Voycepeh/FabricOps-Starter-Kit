@@ -184,7 +184,9 @@ def resolve_runtime_context(
     }
 
 
-def resolve_asset_workspace_name(workspace_id: str, *, context: dict[str, Any] | None = None) -> str:
+def resolve_asset_workspace_name(
+    workspace_id: str, *, context: dict[str, Any] | None = None, allow_denied: bool = False
+) -> str:
     """Resolve the display name for a verified physical Fabric workspace ID."""
     from uuid import UUID
 
@@ -205,6 +207,10 @@ def resolve_asset_workspace_name(workspace_id: str, *, context: dict[str, Any] |
         if str(workspace.get("id") or "").lower() == workspace_id.lower() and isinstance(name, str) and name.strip():
             return name.strip()
     except (ValueError, RuntimeError) as exc:
+        # A data reader can have access to an item without permission to inspect
+        # the containing workspace. Keep its verified physical ID in the Catalogue.
+        if allow_denied and "InsufficientPrivileges" in str(exc):
+            return workspace_id
         raise ValueError(
             f"Cannot resolve the display name of physical workspace {workspace_id!r}. "
             "Verify the FabricStore workspace ID and grant the setup or pipeline identity access to that workspace."

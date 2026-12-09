@@ -73,6 +73,30 @@ def test_fabric_store_preserves_physical_name_and_logical_key():
     assert FabricStore("workspace", "item", "warehouse").name is None
 
 
+def test_pipeline_catalogue_name_falls_back_only_for_denied_workspace_lookup(monkeypatch):
+    from fabricops_kit.access_scanner import shared as scanner
+    from fabricops_kit.config import shared as config
+
+    workspace_id = "00000000-0000-4000-8000-000000000001"
+    monkeypatch.setattr(config, "_get_fabric_runtime_metadata", lambda **_kwargs: {})
+    monkeypatch.setattr(scanner, "fabric_access_token", lambda: "test-token")
+
+    def denied(_url, **_kwargs):
+        raise RuntimeError('Fabric REST request failed with HTTP 403: {"errorCode":"InsufficientPrivileges"}')
+
+    monkeypatch.setattr(scanner, "request_fabric_json", denied)
+    assert config.resolve_asset_workspace_name(workspace_id, allow_denied=True) == workspace_id
+    with pytest.raises(ValueError, match="Cannot resolve the display name"):
+        config.resolve_asset_workspace_name(workspace_id)
+
+    def unavailable(_url, **_kwargs):
+        raise RuntimeError("Fabric REST request failed with HTTP 503")
+
+    monkeypatch.setattr(scanner, "request_fabric_json", unavailable)
+    with pytest.raises(ValueError, match="Cannot resolve the display name"):
+        config.resolve_asset_workspace_name(workspace_id, allow_denied=True)
+
+
 
 def test_get_store_requires_exact_canonical_metadata_case():
     """Metadata resolves only when callers use the configured exact-case key."""

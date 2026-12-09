@@ -6100,7 +6100,7 @@ def persist_file_catalogue(identity, *, context, profile_summary=None, columns=N
     asset = {
         "asset_type": "FILE", "table_id": table_id,
         "asset_workspace_id": expected["asset_workspace_id"], "item_id": expected["item_id"],
-        "asset_workspace_name": resolve_asset_workspace_name(expected["asset_workspace_id"], context=runtime),
+        "asset_workspace_name": resolve_asset_workspace_name(expected["asset_workspace_id"], context=runtime, allow_denied=True),
         "columns_json": _catalogue_columns(table_id, None if columns is None else
             [(column.get("column_name"), column.get("data_type")) for column in columns]),
         "layer": identity["store"], "store_type": "lakehouse", "table_name": expected["relative_path"],
@@ -9546,7 +9546,7 @@ def table_catalogue_observation(identity, *, context, dataframe=None, fields=Non
         fields = [(field.name, field.dataType.simpleString()) for field in dataframe.schema.fields]
     return {
         "asset_type": "TABLE", "asset_workspace_id": workspace,
-        "asset_workspace_name": resolve_asset_workspace_name(workspace, context=runtime), "item_id": store.item_id,
+        "asset_workspace_name": resolve_asset_workspace_name(workspace, context=runtime, allow_denied=True), "item_id": store.item_id,
         "table_id": identity["table_id"], "store_type": identity.get("store_kind") or identity["store_type"],
         "layer": identity["store"], "schema_name": identity.get("schema"), "table_name": identity["table_name"],
         "columns_json": _catalogue_columns(identity["table_id"], fields),
