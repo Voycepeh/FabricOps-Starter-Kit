@@ -6,7 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [0.6.0] - 2026-12-09
+## [0.5.2] - 2026-12-10
+
+### Fixed
+
+- Fix HTTP 403 during cross-workspace Catalogue registration when the executing identity can access a Lakehouse or Warehouse but cannot read workspace details. Use the configured workspace name or physical workspace ID without calling the workspace-details REST API, and preserve an existing readable Catalogue workspace name when only the ID is available.
 
 ### Added
 
@@ -21,7 +25,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add opt-in bounded Metadata sample snapshots with `data_sample_enabled=True`. Keep samples separate from AI value-sharing permission.
 - Reconcile Read, Write, setup and finalization timing with an in-memory execution breakdown and a shorter operation summary.
-- Use configured workspace names or physical IDs for Catalogue registration without requiring workspace-details REST access.
 - Display retained profiles as historical when scheduled profiling is not due; optional AI assessment may reuse their verified snapshot.
 
 ### Breaking changes

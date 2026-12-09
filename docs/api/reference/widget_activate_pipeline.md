@@ -120,7 +120,7 @@ No related guides documented.
 | Preview | 0.4.1 |
 | Preview | 0.5.0 |
 | Preview | 0.5.1 |
-| Preview | 0.6.0 |
+| Preview | 0.5.2 |
 
 
 </details>

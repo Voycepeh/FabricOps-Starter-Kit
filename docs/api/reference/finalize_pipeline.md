@@ -184,7 +184,7 @@ No related guides documented.
 | Live | 0.4.1 |
 | Live | 0.5.0 |
 | Live | 0.5.1 |
-| Live | 0.6.0 |
+| Live | 0.5.2 |
 
 ### Live-critical dependencies
 
