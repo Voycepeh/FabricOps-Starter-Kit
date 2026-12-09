@@ -9570,6 +9570,13 @@ def merge_catalogue_asset(row, *, context, spark_session):
     validate_metadata_merge(CATALOGUE_TABLE, source, path)
     updates = {name: f"source.{name}" for name in row
                if name not in {"asset_workspace_id", "table_id", "asset_type", "first_observed_at", "first_profiled_at"}}
+    if "asset_workspace_name" in row:
+        updates["asset_workspace_name"] = (
+            "CASE WHEN source.asset_workspace_name = source.asset_workspace_id "
+            "AND target.asset_workspace_name IS NOT NULL "
+            "AND target.asset_workspace_name <> target.asset_workspace_id "
+            "THEN target.asset_workspace_name ELSE source.asset_workspace_name END"
+        )
     if row.get("item_id"):
         updates["item_id"] = (
             "CASE WHEN target.item_id IS NOT NULL AND lower(target.item_id) <> lower(source.item_id) "
