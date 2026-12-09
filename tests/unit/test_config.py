@@ -73,6 +73,22 @@ def test_fabric_store_preserves_physical_name_and_logical_key():
     assert FabricStore("workspace", "item", "warehouse").name is None
 
 
+def test_catalogue_name_uses_configured_workspace_without_api(monkeypatch):
+    """Cross-workspace catalogue observations use configured names or IDs without REST calls."""
+    from fabricops_kit.config import shared as config
+
+    workspace_id = "00000000-0000-4000-8000-000000000001"
+    monkeypatch.setattr(config, "_get_fabric_runtime_metadata", lambda **_kwargs: {})
+    assert config.resolve_asset_workspace_name(
+        workspace_id, context={"workspace_id": "other"}, configured_name=" HR Workspace ", allow_id_fallback=True
+    ) == "HR Workspace"
+    assert config.resolve_asset_workspace_name(
+        workspace_id, context={"workspace_id": "other"}, allow_id_fallback=True
+    ) == workspace_id
+    store = FabricStore(workspace_id, "item", "warehouse", workspace_name=" HR Workspace ")
+    assert get_store(PathConfig(paths={"other": {"HR": store}}), "other", "HR").workspace_name == "HR Workspace"
+
+
 
 def test_get_store_requires_exact_canonical_metadata_case():
     """Metadata resolves only when callers use the configured exact-case key."""
