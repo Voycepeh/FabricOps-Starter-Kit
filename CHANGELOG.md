@@ -23,9 +23,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Engineering changes
 
-- Add opt-in bounded Metadata sample snapshots with `data_sample_enabled=True`. Keep samples separate from AI value-sharing permission.
-- Reconcile Read, Write, setup and finalization timing with an in-memory execution breakdown and a shorter operation summary.
-- Display retained profiles as historical when scheduled profiling is not due; optional AI assessment may reuse their verified snapshot.
+Configure the optional assessment and sample snapshots through `setup_pipeline()`.
+
+| Previously | In 0.5.2 |
+| --- | --- |
+| Read/Write show the newly produced statistical profile. | They can also show a saved profile, labelled historical, when profiling is not due. |
+| No orchestrator AI assessment opt-in. | `sensitivity_assessment_enabled=True` optionally assesses the profile after Read/Write. |
+| No sample snapshot opt-in. | `data_sample_enabled=True` can create bounded sample snapshots in `METADATA_DATA_SAMPLE`. Sample capture remains separate from AI value-sharing permission. |
+| Reported timings do not account clearly for all work inside the orchestrator. | Read/Write and finalization have a fuller timing breakdown and revised summaries. |
 
 ### Breaking changes
 
