@@ -426,10 +426,11 @@ def test_reintroduced_activation_widget_is_preview_with_unchanged_history(reposi
     assert current.discontinued_in is None
     assert current.release_history == history[qn].release_history
     assert any(row["status"] == "discontinued" for row in current.release_history)
-    assert current.release_history[-3:] == (
+    assert current.release_history[-4:] == (
         {"version": "0.4.1", "status": "live"},
         {"version": "0.5.0", "status": "preview"},
         {"version": "0.5.1", "status": "preview"},
+        {"version": "0.6.0", "status": "preview"},
     )
     row = next(item for item in repository_call_flow_payload["public_functions"] if item["qualified_name"] == qn)
     assert row["lifecycle_status"] == "preview"
@@ -1514,5 +1515,6 @@ def test_renamed_governance_widgets_preserve_live_badges(repository_call_flow_pa
     assert row["release_history"] == [
         {"version": "0.5.0", "status": "live"},
         {"version": "0.5.1", "status": "live"},
+        {"version": "0.6.0", "status": "live"},
     ]
-    assert row["release_versions"] == ["0.5.0", "0.5.1"]
+    assert row["release_versions"] == ["0.5.0", "0.5.1", "0.6.0"]
