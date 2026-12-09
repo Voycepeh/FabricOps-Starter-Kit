@@ -74,6 +74,7 @@ def test_fabric_store_preserves_physical_name_and_logical_key():
 
 
 def test_pipeline_catalogue_name_falls_back_only_for_denied_workspace_lookup(monkeypatch):
+    """A denied name lookup cannot block a pipeline asset observation."""
     from fabricops_kit.access_scanner import shared as scanner
     from fabricops_kit.config import shared as config
 
