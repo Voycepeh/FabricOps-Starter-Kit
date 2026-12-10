@@ -162,7 +162,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/finalize_pipeline.py:118`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L118-L277">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L118-L282">View on GitHub</a>
 </div>
 
 

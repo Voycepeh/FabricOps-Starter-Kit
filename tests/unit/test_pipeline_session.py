@@ -681,3 +681,53 @@ def test_finalize_projects_once_and_closed_retry_does_not_republish_run(runtime,
     assert owner.finalize_pipeline(session) == first
     assert synchronize.call_count == 2
     assert runtime.writes.call_count == committed
+
+
+def test_cell_error_finalization_failure_preserves_original_and_warns(runtime, monkeypatch, capsys):
+    session = setup_pipeline(pipeline_mode='Dry Run')
+    original = ValueError('display failed')
+    monkeypatch.setattr(shared, 'finalize_pipeline_run', Mock(side_effect=RuntimeError('storage unavailable')))
+    session.cell_completed(SimpleNamespace(error_in_exec=original))
+    assert session.closed and shared._ACTIVE_PIPELINE.get() is None
+    assert 'finalization also failed' in original.__notes__[0]
+    output = capsys.readouterr().out
+    assert session.plan.plan_id in output and 'not confirmed' in output
+    assert 'Do not repeat completed Writes' in output
+
+
+def test_close_releases_remaining_caches_and_hook_after_cleanup_errors(runtime, capsys):
+    session = setup_pipeline(pipeline_mode='Dry Run')
+    bad, good = Mock(), Mock()
+    bad.unpersist.side_effect = RuntimeError('executor lost')
+    session.plan.evidence['source_observation_caches'] = [bad, good]
+    session.shell = SimpleNamespace(events=Mock())
+    session.shell.events.unregister.side_effect = ValueError('already unregistered')
+    session.close(failed=True)
+    good.unpersist.assert_called_once()
+    assert session.closed and shared._ACTIVE_PIPELINE.get() is None
+    assert session.plan.run_result['status'] == 'failed'
+    assert capsys.readouterr().out.count('Pipeline cleanup warning') == 2
+
+
+def test_close_preserves_finalization_error_during_cache_cleanup(runtime, monkeypatch):
+    session = setup_pipeline(pipeline_mode='Dry Run')
+    failure = RuntimeError('unconfirmed Run publication')
+    frame = Mock()
+    frame.unpersist.side_effect = ValueError('cache unavailable')
+    session.plan.evidence['source_observation_caches'] = [frame]
+    monkeypatch.setattr(shared, 'finalize_pipeline_run', Mock(side_effect=failure))
+    with pytest.raises(RuntimeError) as caught:
+        session.close(failed=True)
+    assert caught.value is failure and 'cleanup also failed' in failure.__notes__[0]
+    assert session.closed and shared._ACTIVE_PIPELINE.get() is None
+
+
+def test_closed_unconfirmed_run_cannot_flush_catalogue_or_report_success(runtime, monkeypatch):
+    from fabricops_kit import finalize_pipeline
+    session = setup_pipeline(pipeline_mode='Dry Run')
+    session.closed = True
+    projection = Mock()
+    monkeypatch.setattr(shared, 'sync_pipeline_catalogue', projection)
+    with pytest.raises(RuntimeError, match='Run finalization was not confirmed'):
+        finalize_pipeline(session)
+    projection.assert_not_called()

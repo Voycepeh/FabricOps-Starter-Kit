@@ -1976,7 +1976,14 @@ def accept_pipeline_source_snapshots(plan, *, spark_session=None):
 
 
 def materialize_pipeline_write_snapshot(dataframe):
-    """Detach writer input and release both SQL and checkpoint caches on unpersist."""
+    """Freeze writer input, preferring a configured recoverable Spark checkpoint."""
+    spark = getattr(dataframe, "sparkSession", None)
+    directory = spark.sparkContext.getCheckpointDir() if spark is not None else None
+    if isinstance(directory, str) and directory:
+        # Reliable checkpoints retain a filesystem lineage after cache release
+        # or executor loss. Spark owns their lifecycle; unpersist must not delete
+        # the checkpoint files while a returned DataFrame can still reference them.
+        return dataframe.checkpoint(eager=True)
     snapshot = dataframe.localCheckpoint(eager=True)
     checkpoint_rdd = snapshot._jdf.logicalPlan().rdd()
     dataframe_unpersist = snapshot.unpersist
@@ -2167,19 +2174,27 @@ class PublicationBatch:
         self._pending_caller_snapshot = None
         return snapshot
 
-    def __exit__(self, *_exc):
+    def __exit__(self, exc_type, exc, traceback):
         """Release internal caches and any snapshot not transferred to the caller."""
+        frames = []
         if getattr(self, "target_hashes", None) is not None:
-            self.target_hashes.unpersist()
+            frames.append(self.target_hashes)
         if hasattr(self, "filtered_dataframe"):
-            self.filtered_dataframe.unpersist()
+            frames.append(self.filtered_dataframe)
         if self._pending_caller_snapshot is not None:
-            self._pending_caller_snapshot.unpersist()
+            frames.append(self._pending_caller_snapshot)
         for key, captured in self._active_sources.items():
             if _ACTIVE_PUBLICATION_SOURCES.get(key) == captured:
                 _ACTIVE_PUBLICATION_SOURCES.pop(key, None)
         if self._owns_cache:
-            self.dataframe.unpersist()
+            frames.append(self.dataframe)
+        for frame in frames:
+            try:
+                frame.unpersist()
+            except Exception as cleanup_error:
+                if exc is not None:
+                    exc.add_note(f"Write cache cleanup also failed ({type(cleanup_error).__name__}).")
+                ExecutionTiming.emit(f"Write cache cleanup warning ({type(cleanup_error).__name__}); publication outcome is unchanged.")
 
 
 def _source_observation_signature(rows):
@@ -7873,8 +7888,19 @@ class PipelineSession:
         """Use IPython's supported error signal, never its per-cell success as run success."""
         if not self.owns_current_execution():
             return
-        if getattr(result, "error_before_exec", None) is not None or getattr(result, "error_in_exec", None) is not None:
-            self.close(failed=True)
+        error = getattr(result, "error_before_exec", None) or getattr(result, "error_in_exec", None)
+        if error is not None:
+            try:
+                self.close(failed=True)
+            except Exception as finalization_error:
+                error.add_note(f"Pipeline failure finalization also failed ({type(finalization_error).__name__}).")
+                recovery = ("Retry finalize_pipeline(pipeline, failed=True) with the retained session."
+                    if self.plan.evidence.get("sealed") else
+                    "Run finalization was not confirmed; inspect METADATA_PIPELINE_RUN before recovery.")
+                ExecutionTiming.emit(
+                    f"Pipeline failure finalization failed ({type(finalization_error).__name__}); "
+                    f"Run ID: {self.plan.plan_id}. {recovery} Do not repeat completed Writes."
+                )
         else:
             self.refresh()
 
@@ -7882,15 +7908,25 @@ class PipelineSession:
         """Seal failure or an incomplete boundary and discard source references."""
         if self.closed:
             return
+        primary_error = None
         try:
             finalize_pipeline_run(self.plan, spark_session=self.spark, failed=failed)
+        except BaseException as exc:
+            primary_error = exc
+            raise
         finally:
             import atexit
             atexit.unregister(self.close)
-            for frame in self.plan.evidence.pop("source_observation_caches", []):
-                frame.unpersist()
-            self.plan.evidence.pop("pending_file_profiles", None)
             self.closed = True
+            if _ACTIVE_PIPELINE.get() is self:
+                _ACTIVE_PIPELINE.set(None)
+            cleanup_errors = []
+            for frame in self.plan.evidence.pop("source_observation_caches", []):
+                try:
+                    frame.unpersist()
+                except Exception as exc:
+                    cleanup_errors.append(exc)
+            self.plan.evidence.pop("pending_file_profiles", None)
             if failed or not self.plan.evidence.get("boundary_completed") or self.plan.evidence.get("final_result", {}).get("status") not in {"succeeded", "ungoverned_completed", "dry_run_completed"}:
                 self.plan.evidence.pop("profile_observations", None)
             self.sources.clear()
@@ -7902,10 +7938,18 @@ class PipelineSession:
                     if key[:2] == (self.plan.workspace_id, self.plan.plan_id):
                         cache.pop(key, None)
             if self.shell is not None:
-                self.shell.events.unregister("post_run_cell", self.cell_completed)
-            if _ACTIVE_PIPELINE.get() is self:
-                _ACTIVE_PIPELINE.set(None)
-            self.refresh()
+                try:
+                    self.shell.events.unregister("post_run_cell", self.cell_completed)
+                except Exception as exc:
+                    cleanup_errors.append(exc)
+            try:
+                self.refresh()
+            except Exception as exc:
+                cleanup_errors.append(exc)
+            for exc in cleanup_errors:
+                if primary_error is not None:
+                    primary_error.add_note(f"Pipeline cleanup also failed ({type(exc).__name__}).")
+                ExecutionTiming.emit(f"Pipeline cleanup warning ({type(exc).__name__}); Run ID: {self.plan.plan_id}.")
 
 
 def close_current_pipeline_session():

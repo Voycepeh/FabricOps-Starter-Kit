@@ -118,8 +118,14 @@ dict
     Persistent modes return an eagerly materialized, caller-owned snapshot of
     the exact physical writer input. It remains inspectable after publication;
     call ``result["dataframe"].unpersist()`` when inspection is complete.
-    File results instead return the supplied DataFrame without caching or
-    table preparation, a table_id, asset_type=FILE, resolved_path and filesystem write_metrics.
+    A configured Spark checkpoint directory enables a recoverable snapshot;
+    use shared storage with business-data permissions and appropriate retention.
+    Without that configuration the snapshot is local to Spark executors and
+    cannot recover from lost checkpoint blocks. Re-read a committed target
+    for later inspection rather than repeating its Write.
+    Persistent file results likewise return the frozen writer input; Dry Run
+    returns the supplied DataFrame without table preparation. File results
+    include table_id, asset_type=FILE, resolved_path and filesystem write_metrics.
     File output_layout, overflow_occurred and overflow_reason describe the actual
     publication and are retained in file_write_parameters_json on the operation.
     Dry Run leaves actual layout and overflow unknown (None) and returns a
@@ -231,7 +237,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/orchestrate_write.py:44`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L44-L395">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L44-L401">View on GitHub</a>
 </div>
 
 

@@ -340,3 +340,36 @@ exercise the actual methods on both Spark 3 and Spark 4. Compatibility validatio
 also pins its recorded release-tag set as well as its main revision, preventing
 unrelated release snapshots from entering ordinary source PRs; the working-tree
 source digest and generated-content diff remain checked.
+
+## Failed cells and retained Write snapshots
+
+A registered IPython `post_run_cell` hook attempts failed Run finalization when
+execution fails; successful cells never imply whole-pipeline completion. A hard
+kernel termination or a display error outside IPython's execution-error signal
+cannot be guaranteed to invoke this hook. Essential operation records remain
+persisted, but deferred Catalogue observations require finalization.
+
+Cache-release, hook-removal and report-refresh failures no longer stop the
+remaining session cleanup. They are reported separately and cannot replace a
+Run-publication exception or change a completed Write's publication outcome.
+Failed automatic finalization displays the Run ID and recovery guidance. A sealed
+Run can retry pending Catalogue/lineage projections through the retained session.
+A closed session whose Run finalization was not confirmed cannot flush projections
+or claim success; inspect `METADATA_PIPELINE_RUN` before recovery. Never rerun
+completed business Writes merely to repair a display or metadata projection.
+
+Write snapshots prefer Spark's reliable `checkpoint(eager=True)` when
+`spark.sparkContext.setCheckpointDir(...)` has configured a directory. That
+location must be shared filesystem storage accessible to executors, authorized
+for the business data, with retention long enough for returned DataFrames. Spark
+owns checkpoint-file cleanup; `unpersist()` releases caches without deleting the
+reliable checkpoint. This adds filesystem I/O, not Delta transactions. The
+repository does not configure a checkpoint directory. Without one, existing
+executor-local checkpoints remain in use and remain vulnerable to lost blocks;
+this patch does not claim to eliminate executor-loss failures in that mode.
+FabricOps does not copy business rows into the Metadata Lakehouse implicitly.
+After losing a local snapshot, re-read a confirmed committed target for inspection.
+
+The recovery regression uses local Spark: it freezes a Parquet input with a
+reliable checkpoint, overwrites the source, releases the snapshot's caches, and
+verifies the original rows remain available. It is not a Fabric executor-loss test.

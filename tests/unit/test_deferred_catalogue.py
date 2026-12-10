@@ -187,3 +187,27 @@ def test_deferred_failure_preserves_authoritative_write_publication_flag(runtime
         shared.finalize_pipeline_run(plan)
     assert saved[plan.plan_id]['operations'][0]['publication_status'] == 'published'
     assert error.value.published is True and error.value.run_id == plan.plan_id
+
+
+def test_cell_failure_flush_retry_keeps_failed_run_and_never_replays_writes(runtime, monkeypatch, capsys):
+    """Automatic close seals failure before a retryable observational flush."""
+    from types import SimpleNamespace
+    from fabricops_kit import finalize_pipeline
+    make, operation, saved, writes, _failure = runtime
+    plan = make(mode='ungoverned', roles=('source',))
+    operation(plan, 0)
+    plan.evidence['pending_table_observations'] = {('workspace', 'table0', 'TABLE'):
+        {'asset_workspace_id': 'workspace', 'table_id': 'table0', 'asset_type': 'TABLE'}}
+    session = shared.PipelineSession(plan, None)
+    merge = Mock(side_effect=[RuntimeError('temporary conflict'), None])
+    monkeypatch.setattr(shared, 'merge_catalogue_assets', merge)
+    original = ValueError('display failed')
+    session.cell_completed(SimpleNamespace(error_in_exec=original))
+    assert session.closed and plan.evidence['sealed']
+    assert saved[plan.plan_id]['status'] == 'failed'
+    assert plan.evidence['pending_table_observations']
+    assert 'finalize_pipeline(pipeline, failed=True)' in capsys.readouterr().out
+    before = len(writes)
+    result = finalize_pipeline(session, failed=True)
+    assert result['status'] == 'failed' and len(writes) == before
+    assert not plan.evidence['pending_table_observations'] and merge.call_count == 2

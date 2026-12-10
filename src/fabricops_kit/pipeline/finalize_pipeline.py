@@ -242,6 +242,11 @@ def finalize_pipeline(pipeline=None, *, failed=False):
             pipeline.plan.evidence["boundary_completed"] = not failed
             pipeline.close(failed=failed)
         else:
+            if not pipeline.plan.evidence.get("sealed"):
+                raise RuntimeError(
+                    "Run finalization was not confirmed. Inspect METADATA_PIPELINE_RUN "
+                    f"for Run ID {pipeline.plan.plan_id} before recovery; do not repeat completed Writes."
+                )
             # close() already projects a newly finalized Run. Closed sessions
             # retain the explicit projection retry without replaying the Run.
             sync_pipeline_catalogue(pipeline.plan, spark_session=pipeline.spark)

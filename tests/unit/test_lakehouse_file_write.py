@@ -551,3 +551,20 @@ def test_file_snapshot_failure_prevents_publication(files, monkeypatch):
             file_format='csv', write_mode='overwrite')
     writer.assert_not_called()
     assert session.closed
+
+
+def test_file_publication_error_survives_snapshot_cleanup_error(files, monkeypatch):
+    """A missing cache must not hide a physical publisher's original failure."""
+    original = RuntimeError('file publication failed')
+    writer = Mock(side_effect=original)
+    monkeypatch.setattr(importlib.import_module('fabricops_kit.io'), 'write_lakehouse_file', writer)
+    snapshot = files.runtime.frame.localCheckpoint()
+    snapshot.unpersist.side_effect = ValueError('checkpoint already lost')
+    files.runtime.frame.localCheckpoint.side_effect = lambda **kwargs: snapshot
+    session = setup_pipeline(pipeline_mode='Ungoverned')
+    with pytest.raises(RuntimeError) as caught:
+        orchestrate_write(files.runtime.frame, store='Silver', relative_path='orders.csv',
+            file_format='csv', write_mode='overwrite')
+    assert caught.value.__cause__ is original
+    assert 'File Write snapshot cleanup also failed' in caught.value.__notes__[0]
+    assert session.closed and session.plan.run_result['status'] == 'failed'

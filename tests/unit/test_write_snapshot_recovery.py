@@ -1,0 +1,76 @@
+"""Write snapshots retain exact inputs across executor-cache loss when configured."""
+# ruff: noqa: D103
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+from fabricops_kit.pipeline.shared import materialize_pipeline_write_snapshot
+
+
+def test_configured_checkpoint_uses_reliable_storage():
+    frame = Mock()
+    frame.sparkSession.sparkContext.getCheckpointDir.return_value = 'abfss://example/checkpoints'
+    assert materialize_pipeline_write_snapshot(frame) is frame.checkpoint.return_value
+    frame.checkpoint.assert_called_once_with(eager=True)
+    frame.localCheckpoint.assert_not_called()
+
+
+def test_unconfigured_checkpoint_retains_explicit_caller_cleanup():
+    frame = Mock()
+    frame.sparkSession.sparkContext.getCheckpointDir.return_value = None
+    snapshot = materialize_pipeline_write_snapshot(frame)
+    snapshot.unpersist(True)
+    frame.localCheckpoint.assert_called_once_with(eager=True)
+    frame.checkpoint.assert_not_called()
+    snapshot._jdf.logicalPlan().rdd().unpersist.assert_called_once_with(True)
+
+
+def test_reliable_snapshot_survives_cache_release_and_source_overwrite(spark_session, tmp_path):
+    spark = spark_session
+    sc = spark.sparkContext
+    previous = sc.getCheckpointDir()
+    try:
+        sc.setCheckpointDir(str(tmp_path / 'checkpoints'))
+        path = str(tmp_path / 'input')
+        spark.range(3).write.parquet(path)
+        snapshot = materialize_pipeline_write_snapshot(spark.read.parquet(path))
+        spark.range(7, 9).write.mode('overwrite').parquet(path)
+        # Release executor-cached data, retaining only the filesystem checkpoint.
+        snapshot.unpersist(blocking=True)
+        snapshot._jdf.logicalPlan().rdd().unpersist(True)
+        assert sorted(row.id for row in snapshot.collect()) == [0, 1, 2]
+    finally:
+        if previous:
+            sc.setCheckpointDir(previous)
+        else:
+            getattr(sc._jsc.sc(), 'checkpointDir_$eq')(sc._jvm.scala.Option.empty())
+
+
+def test_publication_cleanup_continues_without_changing_outcome(capsys):
+    from fabricops_kit.pipeline.shared import PublicationBatch
+    batch = object.__new__(PublicationBatch)
+    bad, good, transferred = Mock(), Mock(), Mock()
+    bad.unpersist.side_effect = RuntimeError('executor lost')
+    batch.target_hashes = bad
+    batch.filtered_dataframe = good
+    batch._pending_caller_snapshot = None
+    batch._active_sources = {}
+    batch._owns_cache = False
+    batch.dataframe = transferred
+    batch.__exit__(None, None, None)
+    good.unpersist.assert_called_once()
+    transferred.unpersist.assert_not_called()
+    assert 'publication outcome is unchanged' in capsys.readouterr().out
+
+
+def test_publication_cleanup_attaches_secondary_error_to_original():
+    from fabricops_kit.pipeline.shared import PublicationBatch
+    batch = object.__new__(PublicationBatch)
+    frame = Mock()
+    frame.unpersist.side_effect = RuntimeError('cache failed')
+    batch.target_hashes = None
+    batch._pending_caller_snapshot = frame
+    batch._active_sources = {}
+    batch._owns_cache = False
+    original = ValueError('publication failed')
+    batch.__exit__(type(original), original, None)
+    assert 'Write cache cleanup also failed' in original.__notes__[0]
