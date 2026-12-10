@@ -78,24 +78,66 @@ These are source-path counts, not measured Fabric latency improvements. Spark
 may still scan shared logical branches more than once; inspect the physical plan
 and Fabric job history before equating fewer read invocations with fewer scans.
 
+## Why the remaining actions exist
+
+A small metadata payload still triggers distributed Spark execution, Delta
+validation/commit work and storage access. A returned Spark read DataFrame can
+also be lazy; its construction time is not the same boundary as an orchestrator
+that waits for durable execution records. The phase timers identify the expensive
+calls but cannot separate scheduler delays, file work and storage latency without
+Fabric job/stage evidence. Do not interpret a large runtime share as proof of
+waste or extrapolate mocked timings to Fabric.
+
+| Action | Reason to retain it | Cheaper path used |
+| --- | --- | --- |
+| Record operation start | Preserve the admitted attempt before work and reject replay in the same plan. | One start snapshot; unchanged writes already avoid a merge. |
+| Record operation outcome | Confirm success/failure and its decisions before returning. | Inactive profiling decisions share this snapshot instead of two additional publications. |
+| Verify the stored Run | A conditional MERGE can affect zero rows if the Run vanished; acknowledgement alone does not prove the requested content exists. Also recover lost commit acknowledgements. | Keep the targeted Run read-back; do not claim a successful publication from an unchecked acknowledgement. |
+| Update table catalogue | Maintain physical identity, observed schema and observation timestamps. An unchanged schema does not make the new observation timestamp unchanged. | Validate the existing single Python source row without an extra Spark action. Keep target-key/isolation checks and the actual catalogue commit. |
+| Check profiling history | Decide whether profiling is due using confirmed completions and retained snapshots for the physical context. | One shared query per call, restricted to eligible activities; skip it when every activity is disabled. No cross-operation cache of mutable authority. |
+| Record fresh profiling transitions | Distinguish work that started, completed, failed or committed only partial results. | Keep immediate running/completed/failed evidence; only inactive decisions are coalesced. |
+
+For the observed no-scan Read, the implemented reduction is four to two Run
+publications and their normal verification reads, plus one removed catalogue
+source-validation action. Two Run publications, a catalogue update and the
+eligible profiling-history lookup remain. Further reductions need evidence that
+an action is redundant, or an explicitly reviewed change to the persistence
+protocol; removing confirmation or observation timestamps would change correctness.
+
 ## Presentation
 
-READ, WRITE, setup and finalization use native HTML details in a notebook kernel,
+READ, WRITE, setup and finalization use HTML stage tables in a notebook kernel,
 with a terminal fallback. The default view shows total time and a compact table
-of relevant stages,
-ordered by their first execution. Repeated stages are combined. Recording Run
-details, Read/Write, profiling, data quality and sensitivity assessment have
-separate plain-language labels. These durations are not a performance benchmark.
-Expand Details, then a stage, to inspect phase timings; counters have
-separate disclosures. The terminal fallback prints phase details only with
-`verbose=True`. Presentation uses Python facts only. Pipeline operation
+of relevant actions, ordered by their first execution. Repeated actions are
+combined; each configured job and Contract guardrail stage can appear separately. These durations are not a performance benchmark.
+The notebook and terminal show only high-level stage totals. Nested phase timings,
+statuses and counters remain available in returned `execution_timing` data, without
+a diagnostic expansion in the notebook. Action labels come from actual execution
+boundaries: each configured Contract
+stage (Freshness, Schema, Data Quality, Sensitive Data), Standard profiling,
+Frequency profiling, Grain discovery, Source Observation/Source Drift and
+sensitivity assessment can appear independently. Source checks are not DQ rules.
+There is no central renderer list that future jobs must be added to. Stages run
+through `run_orchestration_stage()` automatically declare their actual names;
+other user-facing jobs use `@ExecutionTiming.activity("Job name", action=True)`
+or an explicit action label. Internal helpers inherit the nearest declared action.
+Exclusive attribution prevents nested actions being counted twice. Catalogue
+writes now belong to metadata recording rather than Read/Write; compare total
+time and underlying phase counters when comparing older category labels. Wholly
+inactive stages are omitted from presentation. History lookup remains
+visible as Checking profiling history when no profiling scan ran. Run and
+catalogue updates share Recording run and table details. Preparation and reporting
+includes Python bookkeeping, in-operation rendering and unattributed execution
+time; rendering the final summary occurs outside the measured operation interval.
+Presentation uses Python facts only. Pipeline operation
 rows no longer create or display a Spark DataFrame. Failed phases and failure
 codes remain visible without expansion. Names and values are HTML escaped.
 
 Group times are exclusive. Detailed phase times are inclusive and must not be
 summed. Exact seconds remain in structured results; rounded human labels are not
 an accounting ledger. Sub-second work displays as `Under 1s`. Reused, not-due,
-disabled and skipped outcomes remain distinct in data and display as `Skipped`.
+disabled and skipped outcomes remain distinct in data and are omitted from the
+normal action table.
 Pipeline Run duration and finalization call duration have different boundaries;
 the former excludes subsequent publication and cleanup.
 

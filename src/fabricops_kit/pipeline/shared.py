@@ -30,9 +30,9 @@ _PIPELINE_OPERATION = ContextVar("fabricops_pipeline_operation", default=None)
 class ExecutionTiming:
     """Measure in-memory notebook phases without changing persisted Run contracts."""
 
-    def __init__(self, name, *, parent=None):
+    def __init__(self, name, *, parent=None, action=None):
         """Open one monotonic interval and retain a precise audit timestamp."""
-        self.name, self.parent = name, parent
+        self.name, self.parent, self.action = name, parent, name if action is True else action
         self.started = time.perf_counter()
         self.started_at = datetime.now(UTC).isoformat()
         self.ended = self.completed_at = None
@@ -123,7 +123,7 @@ class ExecutionTiming:
         def visit(node, parent_id=None, depth=0):
             index = len(spans)
             spans.append({"id": index, "parent_id": parent_id, "name": node.name, "depth": depth,
-                          "status": node.status, "started_at": node.started_at, "completed_at": node.completed_at,
+                          "status": node.status, "action": node.action, "started_at": node.started_at, "completed_at": node.completed_at,
                           "start": node.started, "end": min(node.ended if node.ended is not None else end, end),
                           "duration_seconds": max(0.0, (node.ended if node.ended is not None else end) - node.started),
                           "exclusive_seconds": 0.0, "call_count": 1, "counts": dict(node.counts)})
@@ -144,7 +144,7 @@ class ExecutionTiming:
         if concurrent:
             spans.append({"id": len(spans), "parent_id": 0, "name": "Concurrent phases", "depth": 1,
                           "status": "completed", "started_at": None, "completed_at": None,
-                          "start": None, "end": None, "aggregate": True,
+                          "start": None, "end": None, "aggregate": True, "action": "Concurrent actions",
                           "duration_seconds": concurrent, "exclusive_seconds": concurrent})
         return {"name": self.name, "status": self.status, "start": self.started, "end": end,
                 "started_at": self.started_at, "completed_at": self.completed_at,
@@ -171,8 +171,8 @@ class ExecutionTiming:
                 "not_applicable": "skipped", "skip": "skipped", "not_due": "not_due"}.get(status, status)
 
     @staticmethod
-    def activity(name):
-        """Instrument an existing helper only inside a tracked execution boundary."""
+    def activity(name, *, action=None):
+        """Track a helper; declare an action label only for a user-facing job boundary."""
         def decorate(function):
             @wraps(function)
             def measured(*args, **kwargs):
@@ -184,6 +184,9 @@ class ExecutionTiming:
                         activities = set(kwargs.get("activities") or [])
                         phase.name = ({"standard": "Standard profiling", "grain": "Grain discovery", "frequency": "Frequency profiling"}[next(iter(activities))]
                                       if len(activities) == 1 else "Shared profiling calculations")
+                    phase.action = (phase.name if action is True else action)
+                    if name == "Stage" and phase.name != "Profile":
+                        phase.action = phase.name
                     context = kwargs.get("context") or {}
                     plan = context.get("execution_plan") or (args[0] if args and hasattr(args[0], "evidence") else getattr(parent.root, "plan", None))
                     drift_before = getattr(plan, "evidence", {}).get("source_drift_decision")
@@ -298,7 +301,7 @@ class ExecutionTiming:
 
     @staticmethod
     def render_operation(phase, snapshot, *, verbose):
-        """Display native disclosure HTML or the equivalent terminal summary."""
+        """Display a high-level stage table; retain diagnostics only in returned data."""
         from html import escape
 
         inactive = {"reused", "not_due", "disabled", "skipped", "unavailable", "not_applicable"}
@@ -309,18 +312,10 @@ class ExecutionTiming:
         by_id = {row["id"]: row for row in snapshot["phases"]}
         for row in snapshot["phases"]:
             node, group = row, None
-            while node is not None and node["parent_id"] is not None and group is None:
-                name = node["name"].lower()
-                group = ("Sensitivity assessment" if "assessment" in name else
-                         "Sensitive data checks" if name == "sensitive data" else
-                         "Recording run details" if name.startswith("run ") or name in {"operation metadata and refresh", "lineage metadata"} else
-                         "Read/Write" if name in {"read", "write", "catalogue metadata", "file catalogue metadata"} else
-                         "Profiling" if any(word in name for word in ("profil", "grain", "frequency")) else
-                         "Data quality" if any(word in name for word in ("guardrail", "data quality", "source drift")) or name in {"schema", "freshness"} else
-                         "Validating operation" if any(word in name for word in ("admission", "contract", "validation")) else
-                         "Preparing operation" if name in {"preparation", "processing"} else None)
+            while node is not None and group is None:
+                group = node.get("action")
                 node = by_id.get(node["parent_id"])
-            group = group or "Other work"
+            group = group or "Preparation and reporting"
             groups[group] = groups.get(group, 0.0) + row["exclusive_seconds"]
             grouped_phases.setdefault(group, []).append(row)
             if row["start"] is not None and row["parent_id"] is not None:
@@ -338,17 +333,12 @@ class ExecutionTiming:
         details_fields = [f"{key}: {_summary_value(value)}" for key, value in fields]
         failures = [row["name"] + ": " + state(row["status"]) for row in snapshot["phases"] if row["status"] in {"failed", "blocked", "incomplete"}]
         summary += (" · " + "; ".join(failures)) if failures else ""
-        group_lines = [f"{name}: " + (ExecutionTiming.format(seconds) if any(
-                           row["status"] not in inactive for row in grouped_phases[name]) else "Skipped")
-                       for name, seconds in groups.items()]
-        details = []
-        for row in snapshot["phases"]:
-            duration = "Skipped" if row["status"] in inactive else ExecutionTiming.format(row["duration_seconds"])
-            counts = ", ".join(f"{key}: {value}" for key, value in row.get("counts", {}).items())
-            details.append("  " * row["depth"] + f"{row['name']}: {state(row['status'])} · {duration}"
-                           + f" · Exclusive: {ExecutionTiming.format(row['exclusive_seconds'])}"
-                           + f" · Calls: {row.get('call_count', 1)} · Retries: {row.get('counts', {}).get('retries', 0)}"
-                           + (f" · {counts}" if counts else ""))
+        display_groups = {}
+        for name, seconds in groups.items():
+            if not any(row["status"] not in inactive for row in grouped_phases[name]):
+                continue
+            display_groups[name] = seconds
+        group_lines = [f"{name}: {ExecutionTiming.format(seconds)}" for name, seconds in display_groups.items()]
         try:
             from IPython import get_ipython
             from IPython import display as ip
@@ -357,43 +347,12 @@ class ExecutionTiming:
                 cell_style = "padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top"
                 number_style = cell_style + ";text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums"
                 table_style = "width:100%;border-collapse:collapse;font-size:13px;line-height:1.4"
-                group_rows, breakdowns = [], []
-                for name, seconds in groups.items():
-                    duration = (ExecutionTiming.format(seconds) if any(
-                        row["status"] not in inactive for row in grouped_phases[name]) else "Skipped")
+                group_rows = []
+                for name, seconds in display_groups.items():
+                    duration = ExecutionTiming.format(seconds)
                     group_rows.append(
                         f"<tr><th scope='row' style='{cell_style}'>{escape(name)}"
                         + f"</th><td style='{number_style}'>{escape(duration)}</td></tr>")
-                    phase_rows = []
-                    for row in grouped_phases[name]:
-                        skipped = row["status"] in inactive
-                        duration = "Skipped" if skipped else ExecutionTiming.format(row["duration_seconds"])
-                        exclusive = "Skipped" if skipped else ExecutionTiming.format(row["exclusive_seconds"])
-                        counters = "".join(
-                            f"<tr><th scope='row' style='{cell_style}'>{escape(str(key))}</th>"
-                            f"<td style='{number_style}'>{escape(str(value))}</td></tr>"
-                            for key, value in row.get("counts", {}).items() if key != "retries")
-                        diagnostics = ("<details><summary>Counts</summary>"
-                                       + f"<table aria-label='Phase counters' style='{table_style}'>"
-                                       + counters + "</table></details>") if counters else ""
-                        phase_rows.append(
-                            f"<tr><th scope='row' style='{cell_style};padding-left:{8 + 12 * row['depth']}px'>"
-                            + escape(row["name"]) + diagnostics + "</th>"
-                            + f"<td style='{cell_style}'>{escape(state(row['status']))}</td>"
-                            + f"<td style='{number_style}'>{escape(duration)}</td>"
-                            + f"<td style='{number_style}'>{escape(exclusive)}</td>"
-                            + f"<td style='{number_style}'>{escape(str(row.get('call_count', 1)))}</td>"
-                            + f"<td style='{number_style}'>{escape(str(row.get('counts', {}).get('retries', 0)))}</td></tr>")
-                    headers = "".join(f"<th scope='col' style='{cell_style if label in {'Phase', 'Status'} else number_style}'>{label}</th>"
-                                      for label in ("Phase", "Status", "Elapsed", "Own time", "Calls", "Retries"))
-                    breakdowns.append("<details style='margin-top:6px'><summary>"
-                                      + escape(name) + "</summary>"
-                                      + f"<table aria-label='{escape(name)} phases' style='{table_style}'>"
-                                      + "<thead><tr>" + headers + "</tr></thead><tbody>"
-                                      + "".join(phase_rows) + "</tbody></table></details>")
-                field_rows = "".join(
-                    f"<tr><th scope='row' style='{cell_style}'>{escape(str(key))}</th>"
-                    f"<td style='{cell_style}'>{escape(_summary_value(value))}</td></tr>" for key, value in fields)
                 ip.display(ip.HTML(
                     "<section aria-label='Execution timing' style='font-family:Segoe UI,Arial,sans-serif;"
                     "color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:6px;"
@@ -407,11 +366,7 @@ class ExecutionTiming:
                     + "<thead><tr>" + "".join(f"<th scope='col' style='{cell_style if label == 'Stage' else number_style}'>{label}</th>"
                                                           for label in ("Stage", "Duration"))
                     + "</tr></thead><tbody>" + "".join(group_rows) + "</tbody></table>"
-                    + "<details><summary>Details</summary>"
-                    + "<p>Repeated stages are combined. Elapsed includes nested work; own time excludes it. Times are rounded.</p>"
-                    + (f"<details><summary>Operation details</summary><table style='{table_style}'>"
-                       + field_rows + "</table></details>" if field_rows else "")
-                    + "".join(breakdowns) + "</details></section>"))
+                    + "</section>"))
                 return
         except Exception:
             pass
@@ -422,9 +377,6 @@ class ExecutionTiming:
             ExecutionTiming.emit(" · ".join(extra_fields))
         ExecutionTiming.emit("Execution breakdown (exclusive groups)")
         ExecutionTiming.emit(" · ".join(group_lines))
-        if verbose:
-            for line in details:
-                ExecutionTiming.emit(line)
 
     @staticmethod
     def pipeline_report(plan, result):
@@ -1133,7 +1085,7 @@ FREQUENCY_PROFILE_COLUMNS = [
 ]
 
 
-@ExecutionTiming.activity("Frequency profiling")
+@ExecutionTiming.activity("Frequency profiling", action=True)
 def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | None = None):
     """Return exact value-frequency rows for selected Spark DataFrame columns."""
     from pyspark.sql import functions as F
@@ -1746,7 +1698,7 @@ def source_drift_requires_intervention(result):
         or result.get("removed_count") or result.get("modified_count"))
 
 
-@ExecutionTiming.activity("Source Drift observation")
+@ExecutionTiming.activity("Source Drift observation", action='Source Drift')
 def observe_full_source(identity, *, dataframe=None, context):
     """Automatically observe a complete source, never the profiling or query scope."""
     plan = context.get("execution_plan")
@@ -1869,7 +1821,7 @@ def source_drift_investigation_query(plan, source_id, *, evaluation_id=None):
             + ").select('table_name', 'table_id', 'rule_type', 'status', 'can_continue', 'reason', 'result_payload_json', '_committed_at'))")
 
 
-@ExecutionTiming.activity("Source Drift")
+@ExecutionTiming.activity("Source Drift", action='Source Drift')
 def evaluate_pipeline_source_drift(plan, *, verbose=False, spark_session=None):
     """Close the Read set and consolidate every source before any target publication."""
     policy = validate_source_drift_configuration(plan.evidence.get("source_drift_policy"))
@@ -1935,7 +1887,7 @@ def record_pipeline_publication(target_table_id, status, *, receipt=None, contex
         plan.evidence.setdefault("publication_outcomes", {})[target_table_id] = {"status": status, "receipt": receipt}
 
 
-@ExecutionTiming.activity("Source Drift baseline acceptance")
+@ExecutionTiming.activity("Source Drift baseline acceptance", action='Source Drift')
 def accept_pipeline_source_snapshots(plan, *, spark_session=None):
     """Conditionally accept all complete source candidates after verified finalization."""
     candidates = plan.evidence.get("source_drift_candidates", {})
@@ -5963,7 +5915,7 @@ def _validated_observation_identity(
     return resolved
 
 
-@ExecutionTiming.activity("Source Observation")
+@ExecutionTiming.activity("Source Observation", action='Source Observation')
 def capture_source_observation(
     *,
     table_id: str,
@@ -6214,7 +6166,7 @@ def writer_scheduled_refresh(*, audit: dict[str, Any]) -> dict[str, Any]:
     return {"status": "unavailable", "schedules": []}
 
 
-@ExecutionTiming.activity("File Catalogue metadata")
+@ExecutionTiming.activity("File Catalogue metadata", action='Recording run and table details')
 def persist_file_catalogue(identity, *, context, profile_summary=None, columns=None, write_mode=None):
     """Upsert the current FILE asset and its latest observed schema."""
     if not persistence_permitted(context):
@@ -7219,7 +7171,7 @@ def publish_column_lineage(run, *, context, spark_session=None):
     return {"status": "published", "row_count": len(physical), "source_run_sha256": _metadata_hash(_column_lineage_snapshot(run))}
 
 
-@ExecutionTiming.activity("Lineage metadata")
+@ExecutionTiming.activity("Lineage metadata", action='Recording run and table details')
 def sync_pipeline_lineage(plan, *, spark_session=None):
     """Retry projection independently of the already committed business/Run outcome."""
     run = plan.evidence["final_result"]
@@ -7407,7 +7359,7 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
         timing.counts["confirmed_changed_publications"] = int(not unchanged)
 
 
-@ExecutionTiming.activity("Run metadata")
+@ExecutionTiming.activity("Run metadata", action='Recording run and table details')
 def persist_pipeline_run(plan, *, spark_session=None, status="incomplete", completed_at=None):
     """Persist one authoritative Delta snapshot; confirm lost acknowledgements by read-back."""
     durable = plan.permits_persistence
@@ -8157,7 +8109,7 @@ def profiling_context_key(table_id, *, context, spark_session=None):
     return key, descriptor
 
 
-@ExecutionTiming.activity("Profiling history")
+@ExecutionTiming.activity("Profiling history", action='Checking profiling history')
 def profiling_completion_history(table_id, *, context, spark_session=None, activity=None):
     """Aggregate confirmed physical-context completions in Spark before collecting."""
     from pyspark.sql import functions as F
@@ -8224,7 +8176,7 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
             for row in latest.collect()}
 
 
-@ExecutionTiming.activity("Profiling schedule metadata")
+@ExecutionTiming.activity("Profiling schedule metadata", action='Recording run and table details')
 def record_profiling_outcome(outcome, *, context, spark_session=None):
     """Persist activity status without changing logical pipeline completion status."""
     plan = context["execution_plan"]
@@ -8684,7 +8636,7 @@ def display_profile_presentations(presentations):
                 pass
 
 
-@ExecutionTiming.activity("AI sensitivity assessment")
+@ExecutionTiming.activity("AI sensitivity assessment", action='Sensitivity assessment')
 def assess_pipeline_profile(profile_result, *, context, presentations, spark_session=None):
     """Assess fresh or retained Standard profiles, retaining only in-session results.
 
@@ -8761,7 +8713,7 @@ def display_sensitivity_assessment(assessment, profile_result):
         print("Sensitivity assessment display unavailable; inspect the returned assessment for recommendations and review flags.")
 
 
-@ExecutionTiming.activity("Retained profile lookup")
+@ExecutionTiming.activity("Retained profile lookup", action='Checking profiling history')
 def _show_previous_table_profile(table_id, previous, *, context, spark_session, presentations, reuse_for_assessment=False):
     """Present and optionally reuse one confirmed snapshot without a source scan."""
     snapshot_id = previous.get("profile_snapshot_id")
@@ -9219,7 +9171,7 @@ def _warehouse_frequency_query(
     return "\nUNION ALL\n".join(branches)
 
 
-@ExecutionTiming.activity("Warehouse profile calculations")
+@ExecutionTiming.activity("Warehouse profile calculations", action='Standard profiling')
 def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency_columns, threshold_percent, top_n, metrics=None):
     """Calculate compact canonical profile outputs in Fabric Warehouse."""
     from fabricops_kit.pipeline.shared import FREQUENCY_PROFILE_COLUMNS, PROFILE_DATAFRAME_COLUMNS
@@ -9304,7 +9256,7 @@ def _key_candidate_payload(columns: Sequence[str], *, row_count: int) -> dict[st
     }
 
 
-@ExecutionTiming.activity("Grain discovery")
+@ExecutionTiming.activity("Grain discovery", action=True)
 def _spark_profile_key_candidates(
     dataframe: Any, statistical_profile: Any, *, metrics=None,
     max_columns: int = _KEY_CANDIDATE_MAX_SIZE, max_candidates: int = _KEY_CANDIDATE_MAX_RESULTS
@@ -9395,7 +9347,7 @@ def _spark_profile_key_candidates(
     return []
 
 
-@ExecutionTiming.activity("Grain discovery")
+@ExecutionTiming.activity("Grain discovery", action=True)
 def _warehouse_profile_key_candidates(
     identity: Mapping[str, Any],
     statistical_profile: Any,
@@ -9836,7 +9788,7 @@ def table_catalogue_observation(identity, *, context, dataframe=None, fields=Non
     }
 
 
-@ExecutionTiming.activity("Catalogue metadata")
+@ExecutionTiming.activity("Catalogue metadata", action='Recording run and table details')
 def merge_catalogue_asset(row, *, context, spark_session):
     """Merge one asset, preserving schema when no new full schema was observed."""
     from delta.tables import DeltaTable
@@ -9882,7 +9834,7 @@ def merge_catalogue_asset(row, *, context, spark_session):
         .execute())
 
 
-@ExecutionTiming.activity("Profile calculation")
+@ExecutionTiming.activity("Profile calculation", action=True)
 def execute_table_profile(
     *,
     dataframe=None,
