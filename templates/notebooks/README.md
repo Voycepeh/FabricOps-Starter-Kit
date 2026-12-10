@@ -57,8 +57,15 @@ from fabricops_kit import setup_notebook, setup_pipeline, finalize_pipeline
 context = setup_notebook()
 pipeline = setup_pipeline(pipeline_mode="Ungoverned")
 # Read → Transform → Write
-finalize_pipeline()
+pipeline_result = finalize_pipeline()
 ```
+
+Setup and finalization display their own summaries. Keep returned values assigned
+(such as `context` and `pipeline_result`); avoid printing the whole dictionary or
+leaving it as a bare final expression. Direct `00_env_config` runs keep `CONFIG`
+available without displaying the JSON transport payload. Calls from
+`setup_notebook()` still return that payload to the caller. Existing imported
+notebooks need these cell edits; installing a wheel does not update notebook source.
 
 FabricOps derives the logical Pipeline ID from the current Fabric Notebook ID. The Pipeline Registry preserves that identity when a notebook is promoted and maps each promoted physical Notebook ID to the same logical pipeline. Engineers do not declare or manage Pipeline IDs in notebook source. Neither setup function requires a workspace argument.
 

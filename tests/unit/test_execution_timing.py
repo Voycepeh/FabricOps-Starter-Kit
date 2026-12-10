@@ -229,4 +229,4 @@ def test_pipeline_report_rendering_is_measured_outside_the_run_clock(monkeypatch
     assert timing['duration_seconds'] == 1.0
     assert timing['activities'][0]['duration_seconds'] == 2.0
     assert timing['activities'][0]['reporting_duration_seconds'] == 3.0
-    assert '3s' in capsys.readouterr().out
+    assert 'Pipeline report rendering' not in capsys.readouterr().out

@@ -328,9 +328,6 @@ class ExecutionTiming:
                         if name in {"Setup", "Finalization"}:
                             ExecutionTiming.render_operation(phase, snapshot, verbose=False)
                         snapshot["reporting_duration_seconds"] = max(0.0, time.perf_counter() - rendering_started)
-                        if name == "Finalization" and phase.callbacks:
-                            ExecutionTiming.emit("Pipeline report rendering (excluded from Run duration): "
-                                                 + ExecutionTiming.format(snapshot["reporting_duration_seconds"]))
                     except Exception:
                         pass  # Reporting never invalidates physical IO or changes its exception.
             return measured

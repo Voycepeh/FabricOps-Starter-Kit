@@ -815,6 +815,7 @@ def test_finalization_is_one_call_without_manual_observation_profiling(notebook_
     exec(cell.source, namespace)
     assert calls == [pipeline] and namespace["pipeline_result"] is result
     tree = ast.parse(cell.source)
+    assert isinstance(tree.body[-1], ast.Assign)  # No automatic notebook dictionary echo.
     assert [node.func.id for node in ast.walk(tree) if isinstance(node, ast.Call)] == ["finalize_pipeline"]
     source = "\n".join("".join(cell.source) for cell in notebook.cells)
     assert "observation_profiles" not in source
@@ -917,3 +918,31 @@ def test_pipeline_assessment_opt_ins_and_standalone_transform_examples(relative)
                      "incremental_append_all_df": object(), "full_append_new_only_df": object()}
         exec(compile(uncomment(source), relative, "exec"), namespace)
         assert len(profiles) == len(assessments) == 1
+
+
+@pytest.mark.parametrize('caller_workspace_id', ['', 'dev'])
+def test_environment_config_returns_json_only_to_requested_caller(caller_workspace_id, capsys):
+    """Direct runs stay quiet while setup_notebook retains the JSON transport contract."""
+    from dataclasses import asdict, dataclass
+    import json
+    from types import SimpleNamespace
+
+    @dataclass
+    class ConfigValue:
+        value: str = 'configured'
+
+    config, payloads = ConfigValue(), []
+    namespace = {'CONFIG': config, 'WORKSPACE_ID': 'dev', 'caller_workspace_id': caller_workspace_id,
+        'asdict': asdict, 'json': json,
+        'notebookutils': SimpleNamespace(notebook=SimpleNamespace(exit=payloads.append),
+            runtime=SimpleNamespace(context={'currentWorkspaceName': 'Host'}))}
+    cell = _cell_by_id('00_env_config.ipynb', '4ef51f63-6068-4733-811d-fc0f7285f2da')
+    exec(cell.source, namespace)
+    assert namespace['CONFIG'] is config
+    assert capsys.readouterr().out == ''
+    if caller_workspace_id:
+        assert len(payloads) == 1
+        assert json.loads(payloads[0]) == {'workspace_id': 'dev', 'config_workspace_name': 'Host',
+            'config': {'value': 'configured'}}
+    else:
+        assert payloads == []
