@@ -653,3 +653,22 @@ def test_skipped_profile_supplies_saved_aggregates_only_for_opt_in_assessment(me
     assert result.get('assessment_profile') == (saved if enabled else None)
     assert loader.call_args.kwargs['reuse_for_assessment'] is enabled
     metadata.profiler.assert_not_called()
+
+
+def test_enabled_sampling_does_not_force_not_due_standard_profile(metadata, monkeypatch):
+    """Sampling opt-in follows an exact new Standard snapshot rather than a separate scan."""
+    metadata.context['execution_plan'].evidence['profiling_configuration'] = {
+        'data_sample_enabled': True, 'grain_discovery_enabled': False, 'frequency_enabled': False}
+    monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {
+        'standard': {'last_success': datetime.now(UTC).isoformat()}})
+    capture, publish = Mock(), Mock()
+    monkeypatch.setattr(shared, 'capture_data_sample', capture)
+    monkeypatch.setattr(shared, 'publish_profile_sample', publish)
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.schedule_table_profiling('orders', 'read', context=metadata.context)
+    assert result['activities']['standard']['status'] == 'skipped'
+    assert result['activities']['standard']['reason'] == 'interval_not_elapsed'
+    metadata.profiler.assert_not_called()
+    capture.assert_not_called()
+    publish.assert_not_called()
+    assert all(row['action'] != 'Data sampling' for row in root.snapshot()['phases'])

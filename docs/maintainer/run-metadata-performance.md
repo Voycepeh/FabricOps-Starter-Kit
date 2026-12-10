@@ -180,6 +180,22 @@ normal action table.
 Pipeline Run duration and finalization call duration have different boundaries;
 the former excludes subsequent publication and cleanup.
 
+## Sampling visibility
+
+`data_sample_enabled=True` opts into bounded review/assessment sample capture for
+a newly executed Standard profile. It does not reduce the orchestrator's returned
+Read DataFrame, change Data Quality scope, or force a Standard profile that is not
+due. `profiling_max_rows` is the separate opt-in setting for bounded profiling.
+When sampling actually runs, its capture and publication share a Data sampling
+action in the timing table, with exclusive attribution so nested time is counted
+once. The timing data contains row/action counts, never sampled values. Attempts
+that perform work but omit oversized payloads remain timed; no-work omissions
+are hidden. Sample failures stay visible and retain best-effort business behavior.
+A call showing only Checking profiling history may therefore have sampling
+enabled but no new sample capture. Inspect the Standard activity's returned
+reason and any `data_sample.capture_status`/reason to distinguish not-due,
+unversioned-source omissions and capture/publication failures.
+
 ## Repeatable verification
 
 Run:

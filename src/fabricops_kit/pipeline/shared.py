@@ -188,7 +188,8 @@ class ExecutionTiming:
                     if name == "Stage" and phase.name != "Profile":
                         phase.action = phase.name
                     context = kwargs.get("context") or {}
-                    plan = context.get("execution_plan") or (args[0] if args and hasattr(args[0], "evidence") else getattr(parent.root, "plan", None))
+                    plan = context.get("execution_plan") or (args[0] if args and isinstance(
+                        getattr(args[0], "__dict__", {}).get("evidence"), dict) else getattr(parent.root, "plan", None))
                     drift_before = getattr(plan, "evidence", {}).get("source_drift_decision")
                     lineage_before = getattr(plan, "evidence", {}).get("lineage_projection")
                     cached = set(map(id, (getattr(plan, "evidence", {}).get("_sensitivity_assessments") or {}).values()))
@@ -199,6 +200,11 @@ class ExecutionTiming:
                     try:
                         if phase.status == "running":
                             phase.status = ExecutionTiming.status_for(result[0] if name == "Stage" else result)
+                        if name == "Data sample capture":
+                            phase.status = {"captured": "completed", "failed": "failed"}.get(result.get("capture_status"),
+                                "omitted" if phase.counts.get("spark_collect_invocations") else "skipped")
+                            phase.counts.update(sample_rows=result.get("sample_count", 0),
+                                                candidate_rows=result.get("candidate_count", 0))
                         if name == "Run serialization":
                             # The returned status describes the Run lifecycle, not serialization.
                             phase.status = "completed"
@@ -10369,6 +10375,7 @@ def _persist_grain_candidates(identity, candidates, *, max_columns, config, acti
     retry_delta_metadata(lambda: DeltaTable.forPath(spark_session, path).update(condition=condition, set=updates))
 
 
+@ExecutionTiming.activity("Data sample capture", action="Data sampling")
 def capture_data_sample(dataframe):
     """Detach <=32 candidates in one bounded action and select <=8 intact rows locally.
 
@@ -10395,8 +10402,12 @@ def capture_data_sample(dataframe):
         # Limit precedes serialization. Bound bytes returned to the driver, including
         # large values in a single row. No UDF, shuffle, random sort or source count.
         bounded = dataframe.limit(32).select(encoded.alias("row_json"))
-        candidates = bounded.select(F.when(F.length(F.encode("row_json", "UTF-8")) <= 16384,
-                                            F.col("row_json")).alias("row_json")).collect()
+        candidate_frame = bounded.select(F.when(F.length(F.encode("row_json", "UTF-8")) <= 16384,
+                                                F.col("row_json")).alias("row_json"))
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.counts["spark_collect_invocations"] = 1
+        candidates = candidate_frame.collect()
         result["candidate_count"] = len(candidates)
         if any(row["row_json"] is None for row in candidates):
             return {**result, "reason": "row_payload_limit"}
@@ -10432,6 +10443,7 @@ def select_sample_rows(rows):
     return selected
 
 
+@ExecutionTiming.activity("Sample publication", action="Data sampling")
 def publish_profile_sample(dataframe, *, identity, profile_snapshot_id, context, provenance,
                            omission_reason=None, captured=None):
     """Best-effort sample publication after its exact Standard profile succeeds.
@@ -10443,8 +10455,11 @@ def publish_profile_sample(dataframe, *, identity, profile_snapshot_id, context,
     import json
     from fabricops_kit.config.metadata_schemas import metadata_table_schema_registry
 
+    timing = ExecutionTiming.current()
     reference = {"sample_id": None, "capture_status": "omitted", "reason": omission_reason}
     if not identity or not profile_snapshot_id or not persistence_permitted(context):
+        if timing is not None:
+            timing.status = "disabled" if not persistence_permitted(context) else "skipped"
         return {**reference, "reason": omission_reason or "profile_snapshot_not_published"}
     key = "|".join(str(identity[name]) for name in ("asset_workspace_id", "table_id", "asset_type"))
     reference["sample_id"] = str(uuid5(NAMESPACE_URL, f"fabricops-data-sample|{key}|{profile_snapshot_id}"))
@@ -10464,8 +10479,14 @@ def publish_profile_sample(dataframe, *, identity, profile_snapshot_id, context,
         spark = get_spark_session(context=context, dataframe=dataframe)
         frame = spark.createDataFrame([row], metadata_table_schema_registry()["METADATA_DATA_SAMPLE"])
         _require_catalogue_assets(frame, context=context, table_name="METADATA_DATA_SAMPLE")
+        if timing is not None:
+            timing.counts["metadata_publication_invocations"] = 1
         _replace_snapshot_rows(dataframe=frame, table_name="METADATA_DATA_SAMPLE", row_id="sample_id",
             config=config, active_workspace_id=workspace_id, spark_session=spark)
     except Exception as exc:
+        if timing is not None:
+            timing.status = "failed"
         return {**reference, "capture_status": "failed", "reason": "metadata_" + type(exc).__name__}
+    if timing is not None:
+        timing.status = reference["capture_status"] if reference["capture_status"] in {"omitted", "failed"} else "completed"
     return reference

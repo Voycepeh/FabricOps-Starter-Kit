@@ -295,3 +295,108 @@ def test_file_governance_reuses_published_checkpoint_sample(sample_metadata, spa
     assert result['capture_status'] == 'captured'
     assert result['rows'][0] == {'id': 1, 'value': None}
     assert all(arguments['store'] == 'Metadata' for _, arguments in sample_metadata.requests)
+
+
+def test_sampling_has_its_own_action_without_exposing_values(monkeypatch, spark_session):
+    """Enabled capture is visible and counted once even for a column named evidence."""
+    import IPython
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    frame = spark_session.createDataFrame([(1, 'private-sample-value'), (2, 'another-value')],
+                                          'id int, evidence string')
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.capture_data_sample(frame)
+    assert result['capture_status'] == 'captured'
+    snapshot = root.snapshot()
+    sampling = snapshot['phases'][1]
+    assert sampling['action'] == 'Data sampling' and sampling['status'] == 'completed'
+    assert sampling['counts']['spark_collect_invocations'] == 1
+    assert sampling['counts']['candidate_rows'] == 2 and sampling['counts']['sample_rows'] == 2
+    shared.ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    assert 'Data sampling</th>' in displayed[0] and '<details' not in displayed[0]
+    assert 'private-sample-value' not in repr(snapshot) + displayed[0]
+    assert 'rows_json' not in repr(snapshot)
+    assert sum(snapshot['exclusive_groups'].values()) == pytest.approx(snapshot['duration_seconds'])
+
+
+def test_omitted_capture_without_work_is_hidden(monkeypatch):
+    """An unsupported empty schema does not pretend to have executed a sampling job."""
+    import IPython
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.capture_data_sample(SimpleNamespace(schema=SimpleNamespace(fields=[])))
+    snapshot = root.snapshot()
+    shared.ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    assert result['capture_status'] == 'omitted'
+    assert snapshot['phases'][1]['status'] == 'skipped'
+    assert 'Data sampling</th>' not in displayed[0]
+
+
+def test_sample_publication_failure_remains_visible_and_best_effort(monkeypatch):
+    """A failed optional sample cannot fail the read or disappear from timing."""
+    import IPython
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    monkeypatch.setattr(shared, 'resolve_fabric_context', Mock(side_effect=PermissionError('private data')))
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.publish_profile_sample(None,
+            identity={'asset_workspace_id': 'asset', 'table_id': 'orders', 'asset_type': 'TABLE'},
+            profile_snapshot_id='snapshot', context={}, provenance={},
+            captured={'capture_status': 'captured', 'reason': None, 'rows_json': 'private data'})
+    snapshot = root.snapshot()
+    shared.ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    assert result['capture_status'] == 'failed' and root.status == 'completed'
+    assert snapshot['phases'][1]['status'] == 'failed'
+    assert 'Sample publication: Failed' in displayed[0] and 'Data sampling</th>' in displayed[0]
+    assert 'private data' not in displayed[0] + repr(snapshot)
+
+
+def test_missing_sample_snapshot_does_not_create_visible_work(monkeypatch):
+    """No published Standard snapshot means no sample publication action ran."""
+    import IPython
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.publish_profile_sample(None, identity=None, profile_snapshot_id=None,
+                                               context={}, provenance={})
+    snapshot = root.snapshot()
+    shared.ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    assert result['capture_status'] == 'omitted' and snapshot['phases'][1]['status'] == 'skipped'
+    assert 'Data sampling</th>' not in displayed[0]
+
+
+def test_capture_and_publication_share_one_sampling_duration(monkeypatch, spark_session):
+    """Nested capture time is included once in the complete sampling action."""
+    import IPython
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    monkeypatch.setattr(shared, 'resolve_fabric_context', lambda context: ({}, 'scope', context))
+    monkeypatch.setattr(shared, 'build_pipeline_audit_fields', lambda **kw: {})
+    monkeypatch.setattr(shared, 'get_spark_session', Mock(return_value=Mock()))
+    monkeypatch.setattr(shared, '_require_catalogue_assets', Mock())
+    publication = Mock()
+    monkeypatch.setattr(shared, '_replace_snapshot_rows', publication)
+    frame = spark_session.createDataFrame([(1,), (2,)], 'id int')
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.publish_profile_sample(frame,
+            identity={'asset_workspace_id': 'scope', 'table_id': 'orders', 'asset_type': 'TABLE'},
+            profile_snapshot_id='snapshot', context={'_profile_run_id': 'run'}, provenance={})
+    assert result['capture_status'] == 'captured' and publication.call_count == 1
+    snapshot = root.snapshot()
+    shared.ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    assert displayed[0].count('Data sampling</th>') == 1
+    outer = next(row for row in snapshot['phases'] if row['name'] == 'Sample publication')
+    assert snapshot['exclusive_groups']['Data sampling'] == pytest.approx(outer['duration_seconds'])
+    assert outer['counts']['metadata_publication_invocations'] == 1
+    assert sum(snapshot['exclusive_groups'].values()) == pytest.approx(snapshot['duration_seconds'])
