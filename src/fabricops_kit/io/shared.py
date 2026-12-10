@@ -451,12 +451,10 @@ def validate_metadata_primary_key(table, frame, *, on_action=None):
     invalid = reduce(lambda a, b: a | b,
         (F.col(name).isNull() | (F.trim(F.col(name).cast("string")) == "") for name in keys))
     if on_action is not None:
-        on_action("invalid_key_count")
-    if frame.where(invalid).limit(1).count():
-        raise ValueError(error)
-    if on_action is not None:
-        on_action("duplicate_key_count")
-    if frame.groupBy(*keys).count().where(F.col("count") > 1).limit(1).count():
+        on_action("invalid_or_duplicate_key_count")
+    # Grouping is already required for uniqueness. Validate the grouped keys in
+    # that same action instead of scanning the input once more for invalid keys.
+    if frame.groupBy(*keys).count().where(invalid | (F.col("count") > 1)).limit(1).count():
         raise ValueError(error)
 
 

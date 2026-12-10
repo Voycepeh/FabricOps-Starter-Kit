@@ -386,3 +386,48 @@ def test_incremental_assessment_defaults_to_full_table_profiles(runtime, monkeyp
     assert assessor.call_args.args[0] is full_profile
     assert assessor.call_args.args[0]['profile'][0]['ROW_COUNT'] == 200
     assert result['profile_result']['sensitivity_assessment']['assessment_status'] == 'completed'
+
+
+@pytest.mark.parametrize('change', ['none', 'snapshot', 'workspace', 'scope', 'timezone'])
+def test_retained_preview_cache_is_bounded_detached_and_scoped(compact_profile, monkeypatch, change):
+    from pyspark.sql import functions as F
+    frame = (compact_profile.withColumn('table_id', F.lit('orders'))
+        .withColumn('profile_snapshot_id', F.lit('saved')).withColumn('asset_type', F.lit('TABLE'))
+        .withColumn('asset_workspace_id', F.lit('data')))
+    read = Mock(return_value=frame)
+    capture = Mock(side_effect=lambda *a, **kw: {'title': 'Profile', 'headers': ['Column'], 'rows': [['amount']], 'spark_session': frame.sparkSession})
+    descriptor = {'asset_workspace_id': 'data', 'asset_type': 'TABLE'}
+    monkeypatch.setattr(shared, 'read_lakehouse_table', read)
+    monkeypatch.setattr(shared, 'capture_profile_presentation', capture)
+    monkeypatch.setattr(shared, 'profiling_context_key', lambda *a, **kw: ('key', descriptor))
+    context = {'config': {}, 'execution_plan': SimpleNamespace(evidence={})}
+    previous = {'last_success': '2026-12-01T00:00:00+00:00', 'profile_snapshot_id': 'saved'}
+    output = []
+    def show(assessment=False):
+        return shared._show_previous_table_profile('orders', previous, context=context,
+            spark_session=frame.sparkSession, presentations=output, reuse_for_assessment=assessment)
+    show()
+    output[0]['rows'][0][0] = 'changed by UI'
+    if change == 'snapshot':
+        previous['profile_snapshot_id'] = 'new'
+    elif change == 'workspace':
+        descriptor['asset_workspace_id'] = 'other'
+    elif change == 'scope':
+        previous.update(profile_scope='bounded_selection', profiling_max_rows=20)
+    elif change == 'timezone':
+        context['config']['audit_timezone'] = 'Asia/Singapore'
+    show()
+    assert read.call_count == capture.call_count == (1 if change == 'none' else 2)
+    assert output[1]['rows'][0][0] == 'amount'
+    cache = context['execution_plan'].evidence['_retained_profile_preview']
+    assert set(cache) == {'key', 'preview'} and 'spark_session' not in cache['preview']
+    # Assessment always receives a newly resolved frame, even on a preview hit.
+    retained = show(assessment=True)
+    assert retained['profile'] is not None
+    assert read.call_count == (2 if change == 'none' else 3)
+    assert capture.call_count == (1 if change == 'none' else 2)
+    from IPython import display as ip
+    displayed = Mock()
+    monkeypatch.setattr(ip, 'display', displayed)
+    shared.display_profile_presentations([cache['preview']])
+    assert 'amount' in displayed.call_args.args[0].data

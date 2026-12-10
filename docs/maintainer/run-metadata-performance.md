@@ -18,7 +18,7 @@ For a successful call to `persist_pipeline_run`:
 | Path | Mutation | Explicit Spark actions surrounding the mutation |
 | --- | --- | --- |
 | Initial publication | One idempotent append invocation | Identity read-back, Delta properties, append key validation, confirmation read-back |
-| Changed snapshot | One conditional merge, plus confirmed-aborted retries | Three merge-validation actions (properties and two stored-table key checks), then one confirmation collect |
+| Changed snapshot | One conditional merge, plus confirmed-aborted retries | Two merge-validation actions (properties and a combined stored-table key check), then one confirmation collect |
 | Unchanged snapshot | No mutation or merge validation | One authoritative confirmation collect |
 | Dry Run | None | None from Run persistence |
 | Exception recovery | No business replay | Additional Run read-back; unknown outcomes close the plan |
@@ -28,10 +28,10 @@ writes and acknowledged commits. Its transaction reads may perform additional
 Spark work internally. Spark jobs and
 Delta transaction-internal scans are distinct from explicit Python Spark actions.
 Do not interpret invocation counters as Spark job counts or attempted transactions
-as confirmed commits. A failed validation can stop before all three actions. The exact incoming Python
+as confirmed commits. A failed validation can stop before both actions. The exact incoming Python
 row used to construct the merge DataFrame now receives local primary-key
 validation, removing two Spark actions per changed Run snapshot without removing
-either stored-table key check.
+stored-table key validation.
 
 `execution_timing.phases` retains monotonic inclusive and exclusive seconds,
 parent IDs, actual statuses, one call per span, and counters. Run serialization,
@@ -100,3 +100,46 @@ and warm distributions separately. Full unchanged/changed snapshot read-backs,
 full-target key validation, append internals and Fabric-specific connector/session
 costs remain candidates for measurement; this patch does not establish which
 caused the observed 71.031 seconds.
+
+## Follow-up cleanup
+
+The Spark primary-key validator now checks invalid keys and duplicate keys in
+one grouped action. It retains local validation for Python rows, rejects the
+same invalid keys, and keeps the same error. Grouping was already required for
+valid inputs. Invalid input can be slower because it no longer exits after an
+early invalid-row scan. Stored-table validation and transactional concurrency
+fences remain required.
+
+Run this synthetic **local Spark**, non-Delta benchmark against the first PR
+commit (not a Fabric baseline):
+
+```bash
+PYTHONPATH=src python scripts/benchmark_metadata_key_validation.py --rows 10000 --repeats 3
+```
+
+One local run produced these warm medians (three repetitions; baseline first):
+
+| Case | Before | After | Explicit actions |
+| --- | --- | --- | --- |
+| Valid unique keys | 0.546 s | 0.204 s | 2 → 1 |
+| Invalid null key | 0.116 s | 0.204 s | 1 → 1 |
+
+These small synthetic measurements demonstrate the action reduction and invalid
+input tradeoff, not a Fabric latency guarantee. The script reports cold and warm
+results separately. Recheck realistic table sizes and session warmth in Fabric.
+
+Completion history now joins a union of retained snapshot references to a single
+Run-event branch. The previous implementation repeated the Run branch for markers,
+Standard and Frequency. The regression test checks the optimized local Spark plan
+contains one Run source and verifies the same results for all activity selections,
+missing snapshots and bounded scopes. No eager cache or extra materialization is
+introduced for history. Delta's physical plan still needs Fabric validation.
+
+A plan retains at most one detached, bounded historical preview. Exact snapshot,
+physical asset, scope, completion time and timezone must match to reuse it. A hit
+avoids the preview metadata read/collect and uses the existing HTML table renderer
+without constructing a Spark display DataFrame. The cache excludes Spark objects
+and precedes UI annotations; callers receive independent copies. It never caches
+history or assessment DataFrames: scheduling still confirms current history and
+assessment requests resolve a fresh metadata frame. Failed preview loads are not
+cached. A different key replaces the sole cached preview.

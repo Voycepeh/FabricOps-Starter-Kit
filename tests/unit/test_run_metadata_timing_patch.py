@@ -131,12 +131,11 @@ def test_run_source_keys_validate_locally_and_stored_keys_still_validate(monkeyp
     def validate(table, rows, *, on_action=None):
         checked.append(rows)
         if rows is stored:
-            on_action('invalid_key_count')
-            on_action('duplicate_key_count')
+            on_action('invalid_or_duplicate_key_count')
         else:
             validator(table, rows, on_action=on_action)
     monkeypatch.setattr(io, 'validate_metadata_primary_key', validate)
     source = [{'run_id': 'run'}]
     io.validate_metadata_merge('METADATA_PIPELINE_RUN', source, 'configured', spark_session=spark, on_action=actions.append)
     assert checked == [source, stored]
-    assert actions == ['properties_first', 'invalid_key_count', 'duplicate_key_count']
+    assert actions == ['properties_first', 'invalid_or_duplicate_key_count']

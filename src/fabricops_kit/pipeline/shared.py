@@ -8115,16 +8115,28 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
     events = events.filter(sufficient_scope)
     if requested_activities is not None:
         events = events.filter(F.col("activity").isin(*requested_activities))
-    markers = events.filter((F.col("activity") == "grain") |
-        ((F.col("activity") == "frequency") & F.col("empty_result"))).select("activity", "completed_at", "profile_scope", "profiling_max_rows")
-    completed = (markers.withColumn("profile_snapshot_id", F.lit(None).cast("string"))
-                 .withColumn("delta_version", F.lit(None).cast("long")))
+    marker = (F.col("activity") == "grain") | ((F.col("activity") == "frequency") & F.col("empty_result"))
+    references = None
     for kind, table in (("standard", "METADATA_DATA_PROFILED"), ("frequency", "METADATA_DATA_PROFILED_FREQUENCY")):
         if requested_activities is not None and kind not in requested_activities:
             continue
-        snapshots = frame(table).filter(F.col("table_id") == table_id).select("profile_snapshot_id").dropDuplicates()
-        matched = events.filter(F.col("activity") == kind).join(snapshots, "profile_snapshot_id", "left_semi")
-        completed = completed.unionByName(matched.select("activity", "completed_at", "profile_scope", "profiling_max_rows", "profile_snapshot_id", "delta_version"))
+        snapshots = (frame(table).filter(F.col("table_id") == table_id)
+            .select(F.col("profile_snapshot_id").alias("_retained_snapshot_id"))
+            .dropDuplicates().withColumn("_retained_activity", F.lit(kind)))
+        references = snapshots if references is None else references.unionByName(snapshots)
+    if references is not None:
+        # Keep one Run-event branch, rather than repeating its JSON decode and
+        # filters in a marker branch and a branch per snapshot table.
+        completed = events.join(references,
+            (events.profile_snapshot_id == references._retained_snapshot_id)
+            & (events.activity == references._retained_activity), "left")
+        matched = F.col("_retained_snapshot_id").isNotNull()
+        completed = completed.filter(marker | matched)
+    else:
+        completed, matched = events.filter(marker), F.lit(False)
+    completed = completed.select("activity", "completed_at", "profile_scope", "profiling_max_rows",
+        F.when(matched, F.col("profile_snapshot_id")).otherwise(F.lit(None).cast("string")).alias("profile_snapshot_id"),
+        F.when(matched, F.col("delta_version")).otherwise(F.lit(None).cast("long")).alias("delta_version"))
     latest = completed.groupBy("activity").agg(
         F.max(F.struct("completed_at", "profile_snapshot_id", "profile_scope", "profiling_max_rows", "delta_version")).alias("latest")
     )
@@ -8517,6 +8529,11 @@ def display_profile_presentations(presentations):
                 print("No statistical profile rows.")
                 continue
 
+            if presentation.get("spark_session") is None:
+                from IPython import display as ip
+                ip.display(ip.HTML(profile_presentation_html(presentation)))
+                continue
+
             from pyspark.sql.types import StringType, StructField, StructType
 
             schema = StructType([
@@ -8671,6 +8688,24 @@ def _show_previous_table_profile(table_id, previous, *, context, spark_session, 
             instant = instant.replace(tzinfo=UTC)
         local_time = instant.astimezone(ZoneInfo(zone_name))
         timestamp = local_time.strftime("%Y-%m-%d %H:%M:%S %Z (%z)")
+        scope = {"profile_scope": previous.get("profile_scope") or "full_table",
+                 "profiling_max_rows": previous.get("profiling_max_rows")}
+        plan = context.get("execution_plan")
+        descriptor = None
+        if plan is not None:
+            _key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
+        cache_key = _metadata_hash({"table_id": table_id, "snapshot_id": snapshot_id,
+            "completed_at": completed_at, "scope": scope, "timezone": zone_name, "descriptor": descriptor})
+        cached = plan.evidence.get("_retained_profile_preview") if plan is not None else None
+        cached = cached if cached is not None and cached["key"] == cache_key else None
+        if cached is not None and presentations is not None and not reuse_for_assessment:
+            from copy import deepcopy
+            presentations.append(deepcopy(cached["preview"]))
+            timing = ExecutionTiming.current()
+            if timing is not None:
+                timing.status = "reused"
+                timing.counts["preview_collects_avoided"] = 1
+            return None
         profile = read_lakehouse_table(
             "METADATA_DATA_PROFILED",
             store="Metadata",
@@ -8679,22 +8714,24 @@ def _show_previous_table_profile(table_id, previous, *, context, spark_session, 
         ).filter(
             (F.col("table_id") == table_id) & (F.col("profile_snapshot_id") == snapshot_id)
         )
-        if context.get("execution_plan") is not None:
-            _key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
+        if descriptor is not None:
             profile = profile.filter((F.col("asset_workspace_id") == descriptor["asset_workspace_id"])
                                      & (F.col("asset_type") == descriptor["asset_type"]))
-        scope = {"profile_scope": previous.get("profile_scope") or "full_table",
-                 "profiling_max_rows": previous.get("profiling_max_rows")}
         if reuse_for_assessment:
             retained = {"profile": profile, **scope, "profile_snapshot_id": snapshot_id,
                         "profile_reused": True, "delta_version": previous.get("delta_version")}
         if presentations is not None:
-            preview = capture_profile_presentation(profile, scope=scope)
+            from copy import deepcopy
+            preview = deepcopy(cached["preview"]) if cached is not None else capture_profile_presentation(profile, scope=scope)
             if preview and preview["rows"]:
-                preview["title"] = (
-                    f"Profiling skipped; showing previous state as of {timestamp} "
-                    f"[{zone_name}] · " + preview["title"]
-                )
+                if cached is None:
+                    preview["title"] = (
+                        f"Profiling skipped; showing previous state as of {timestamp} "
+                        f"[{zone_name}] · " + preview["title"]
+                    )
+                if plan is not None and cached is None:
+                    plan.evidence["_retained_profile_preview"] = {"key": cache_key,
+                        "preview": deepcopy({key: value for key, value in preview.items() if key != "spark_session"})}
                 presentations.append(preview)
                 timing = ExecutionTiming.current()
                 if timing is not None:

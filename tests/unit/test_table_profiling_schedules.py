@@ -392,7 +392,16 @@ def test_history_filters_and_aggregates_in_spark(metadata, spark_session, monkey
         return tables[table]
     monkeypatch.setattr(shared, 'read_lakehouse_table', reader)
     monkeypatch.setattr(shared, 'metadata_table_physical_schema', lambda *args: 'engineering')
+    from pyspark.sql import DataFrame
+    collect = DataFrame.collect
+    plans = []
+    def collect_plan(frame):
+        plans.append(frame._jdf.queryExecution().optimizedPlan().toString())
+        return collect(frame)
+    monkeypatch.setattr(DataFrame, 'collect', collect_plan)
     actual = REAL_HISTORY('orders', context=metadata.context, spark_session=spark_session, activity=activity)
+    assert len(plans) == 1
+    assert sum('LogicalRDD [run_id' in line for line in plans[0].splitlines()) == 1
     expected = (completed if activity is None else {kind: completed[kind] for kind in ((activity,) if isinstance(activity, str) else activity)})
     assert {kind: {"last_success": row["last_success"]} for kind, row in actual.items()} == expected
     for kind, row in actual.items():
