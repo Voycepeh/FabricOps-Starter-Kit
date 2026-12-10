@@ -194,3 +194,26 @@ distinct sets can increase per-action shuffle/state compared with one set;
 measure memory, spill, physical scans and end-to-end latency in Fabric. Grain
 batching is used only when Grain discovery is enabled. No approximation or
 sampling replaces exact key checks.
+
+## Cache ownership and detached presentation
+
+Token-mapping validation releases only a cache that it created. A caller-owned
+cache and its storage level survive both successful validation and each conflict
+failure. The null and both directional mapping-conflict checks remain unchanged.
+This prevents forced recomputation of caller-owned lookups; it does not cache
+new authority or remove freshness checks.
+
+Standard profiling already collects complete aggregate rows before releasing its
+owned cache, so later assessment cannot replay lazy source work. Presentation now
+formats those detached rows directly: one fewer preview collect, and no Spark
+display DataFrame on that path. The returned assessment DataFrame still contains
+all rows and the original schema. The preview retains its independent 100-row,
+120-character cell limits and exact column identifiers; empty and truncated
+previews keep the same labels. DataFrame-only preview callers still use a bounded
+Spark projection when detached rows are unavailable.
+
+Regression action counters patch the concrete Spark DataFrame class so they
+exercise the actual methods on both Spark 3 and Spark 4. Compatibility validation
+also pins its recorded release-tag set as well as its main revision, preventing
+unrelated release snapshots from entering ordinary source PRs; the working-tree
+source digest and generated-content diff remain checked.

@@ -135,11 +135,11 @@ def test_write_summary_keeps_profile_total_separate_from_committed(mode, profile
     assert result["write_metrics"]["rows_committed"] == (8 if mode in {"append_all", "append_new_only", "overwrite"} else None)
     output = capsys.readouterr().out
     assert "FabricOps WRITE Summary" in output
-    assert "Load status     → Loaded" in output
+    assert "Load status: Loaded" in output
     if mode == "scd1":
-        assert "Rows updated    → Not captured" in output
+        assert "Rows updated: Not captured" in output
     if mode == "scd2":
-        assert "Versions expired → Not captured" in output
+        assert "Versions expired: Not captured" in output
 
 
 @pytest.mark.parametrize(
@@ -196,7 +196,7 @@ def test_write_summary_uses_data_engineering_load_status(
             write_mode="append_all",
         )
     output = capsys.readouterr().out
-    assert f"Load status     → {expected_label}" in output
+    assert f"Load status: {expected_label}" in output
     assert "Publication" not in output
     assert "Published" not in output
 

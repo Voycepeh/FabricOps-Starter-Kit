@@ -248,6 +248,7 @@ def test_skipped_table_standard_never_captures(monkeypatch):
     monkeypatch.setattr(shared, 'profiling_due', lambda *a, **k: False)
     monkeypatch.setattr(shared, '_show_previous_table_profile', lambda *a, **k: {})
     monkeypatch.setattr(shared, 'record_profiling_outcome', Mock())
+    monkeypatch.setattr(shared, 'persist_pipeline_run', Mock())
     profiler = Mock(side_effect=AssertionError('profile must not run'))
     capture = Mock(side_effect=AssertionError('sample must not run'))
     monkeypatch.setattr(shared, 'execute_table_profile', profiler)

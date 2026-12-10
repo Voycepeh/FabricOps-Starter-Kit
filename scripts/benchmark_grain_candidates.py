@@ -7,7 +7,7 @@ import subprocess
 import time
 from unittest.mock import patch
 
-from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import SparkSession
 from fabricops_kit.pipeline import shared
 
 
@@ -25,6 +25,7 @@ def main():
     spark = (SparkSession.builder.master('local[2]').appName('grain-benchmark')
         .config('spark.ui.enabled', 'false').config('spark.sql.shuffle.partitions', '2').getOrCreate())
     spark.sparkContext.setLogLevel('ERROR')
+    DataFrame = type(spark.range(1))
     results = {'environment': 'synthetic local Spark; not Fabric measurements', 'cases': {}}
     try:
         no_key = spark.range(4096).selectExpr(*[f'cast(floor(id / {2 ** i}) % 2 as long) as c{i}' for i in range(6)])

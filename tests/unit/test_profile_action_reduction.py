@@ -10,7 +10,7 @@ from fabricops_kit.pipeline import shared
 
 def test_auto_frequency_selection_uses_schema_and_one_collect(spark_session, monkeypatch):
     """Exclude complex/binary columns and preserve threshold and explicit selection."""
-    from pyspark.sql import DataFrame
+    DataFrame = type(spark_session.range(1))
     source = spark_session.createDataFrame([], 'id long, label string, blob binary, values array<int>')
     profile = spark_session.createDataFrame([
         ('id', 100, 100), ('label', 100, 10), ('blob', 100, 1), ('values', 100, 1),
@@ -33,7 +33,7 @@ def test_auto_frequency_selection_uses_schema_and_one_collect(spark_session, mon
     ([(None, 1), (2, 2), (2, 2)], 'null business keys')])
 def test_scd_validation_preserves_error_priority_in_one_action(spark_session, monkeypatch, strategy, keys, error):
     """Composite keys, empty input and null-first errors remain exact."""
-    from pyspark.sql import DataFrame
+    DataFrame = type(spark_session.range(1))
     frame = spark_session.createDataFrame([(a, b, 'value', datetime(2026, 1, 1)) for a, b in keys],
         'id long, part long, payload string, effective_at timestamp')
     processing = {'load_strategy': strategy, 'key_columns': ['id', 'part']}
@@ -55,7 +55,8 @@ def test_scd_validation_preserves_error_priority_in_one_action(spark_session, mo
 @pytest.mark.parametrize('size,known', [(12, False), (0, False), (12, True)])
 def test_profile_materialization_fills_all_partitions_in_one_action(spark_session, monkeypatch, size, known):
     """Read row count while freezing every cached partition and generated ID."""
-    from pyspark.sql import DataFrame, functions as F
+    from pyspark.sql import functions as F
+    DataFrame = type(spark_session.range(1))
     frame = (spark_session.range(size, numPartitions=4).withColumn('row_count', F.lit(42))
         .withColumn('profile_id', F.expr('uuid()')))
     monkeypatch.setattr(shared, 'get_store', lambda *a, **kw: SimpleNamespace(workspace_id='dev'))
@@ -103,7 +104,7 @@ def test_profile_materialization_fills_all_partitions_in_one_action(spark_sessio
 @pytest.mark.parametrize('case,maximum_actions', [('exhaustive', 12), ('early', 2)])
 def test_grain_batches_preserve_early_exit_and_bound_exhaustive_actions(spark_session, monkeypatch, case, maximum_actions):
     """Use exact full-data checks while avoiding an action per late candidate."""
-    from pyspark.sql import DataFrame
+    DataFrame = type(spark_session.range(1))
     if case == 'exhaustive':
         frame = spark_session.range(4096).selectExpr(*[f'cast(floor(id / {2 ** i}) % 2 as long) as c{i}' for i in range(6)])
     else:

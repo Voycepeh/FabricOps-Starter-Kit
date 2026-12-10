@@ -357,6 +357,7 @@ class ExecutionTiming:
             pass
         ExecutionTiming.emit(title)
         ExecutionTiming.emit(summary)
+        ExecutionTiming.emit("Execution breakdown (exclusive groups)")
         ExecutionTiming.emit(" · ".join(group_lines))
         for line in details:
             ExecutionTiming.emit(line)
@@ -2823,7 +2824,8 @@ def _validate_token_mapping(mapping):
     """Reject missing or conflicting assignments in the supplied lookup scope."""
     from pyspark.sql import functions as F
 
-    checked = mapping.cache()
+    caller_cached = mapping.is_cached
+    checked = mapping if caller_cached else mapping.cache()
     try:
         if checked.where(F.col("original_value").isNull() | F.col("token_value").isNull()).limit(1).count():
             raise ValueError("Existing token mappings must contain non-null original and token values.")
@@ -2832,7 +2834,8 @@ def _validate_token_mapping(mapping):
         if checked.groupBy("token_value").agg(F.countDistinct("original_value").alias("count")).where(F.col("count") > 1).limit(1).count():
             raise ValueError("Existing mapping reuses one token for multiple original values.")
     finally:
-        checked.unpersist()
+        if not caller_cached:
+            checked.unpersist()
 
 
 def _build_token_mapping(dataframe, *, column_name, column_id, table_id, existing_mapping,
@@ -8446,28 +8449,33 @@ def build_profile_presentation_rows(rows, *, title):
 
 @ExecutionTiming.activity("Profile preview materialization")
 def capture_profile_presentation(profile, *, scope, dry_run=False, table=None):
-    """Detach at most 101 compact aggregate rows while their cache is owned.
+    """Format detached aggregate rows or capture a bounded Spark preview.
 
-    One row per profiled column is read, with one sentinel to detect truncation.
+    Detached row sequences require no Spark action. DataFrames read at most one
+    row per profiled column, with one sentinel to detect truncation.
     String projection is bounded in Spark before collection. No source rows,
     frequency values, count action, pandas conversion or metadata read is needed.
     Presentation errors never change the profiling outcome.
     """
     try:
-        from pyspark.sql import functions as F
+        detached = isinstance(profile, (list, tuple))
+        if detached:
+            rows = profile[:_PREVIEW_COLUMNS + 1]
+        else:
+            from pyspark.sql import functions as F
 
-        columns = set(profile.columns)
-        selected = []
-        for raw, persisted, label, kind in _METRICS:
-            name = raw if raw in columns else persisted
-            expression = F.col(name)
-            if kind == "text":
-                expression = F.substring(expression.cast("string"), 1, _CELL_CHARACTERS)
-            selected.append(expression.alias(raw))
-        # Keep exact column identifiers for joining assessment labels after the
-        # bounded preview is detached. Displayed names remain text-bounded.
-        name = "COLUMN_NAME" if "COLUMN_NAME" in columns else "column_name"
-        rows = profile.select(*selected, F.col(name).alias("_column_name")).limit(_PREVIEW_COLUMNS + 1).collect()
+            columns = set(profile.columns)
+            selected = []
+            for raw, persisted, label, kind in _METRICS:
+                name = raw if raw in columns else persisted
+                expression = F.col(name)
+                if kind == "text":
+                    expression = F.substring(expression.cast("string"), 1, _CELL_CHARACTERS)
+                selected.append(expression.alias(raw))
+            # Keep exact column identifiers for joining assessment labels after the
+            # bounded preview is detached. Displayed names remain text-bounded.
+            name = "COLUMN_NAME" if "COLUMN_NAME" in columns else "column_name"
+            rows = profile.select(*selected, F.col(name).alias("_column_name")).limit(_PREVIEW_COLUMNS + 1).collect()
         if scope["profile_scope"] == "bounded_selection":
             coverage = f"Bounded selection (at most {scope['profiling_max_rows']:,} rows); not the entire table"
         elif scope["profile_scope"] == "full_table":
@@ -8482,8 +8490,11 @@ def capture_profile_presentation(profile, *, scope, dry_run=False, table=None):
         if len(rows) > _PREVIEW_COLUMNS:
             title += f" · First {_PREVIEW_COLUMNS} columns shown (presentation limit only)"
         title += f" · Text cells limited to {_CELL_CHARACTERS} characters"
-        presentation = build_profile_presentation_rows([row.asDict() for row in rows], title=title)
-        return {**presentation, "spark_session": profile.sparkSession}
+        presentation = build_profile_presentation_rows([
+            row.asDict() if hasattr(row, "asDict") else row for row in rows], title=title)
+        if not detached:
+            presentation["spark_session"] = profile.sparkSession
+        return presentation
     except Exception:
         return None
 
@@ -10080,14 +10091,16 @@ def execute_table_profile(
             descriptor = {**identity, "asset_type": "TABLE", "asset_workspace_id": identity.get("asset_workspace_id")
                           or get_store(config, active_workspace_id, identity["store"]).workspace_id}
             result.update(scope, assessment_reference=_table_assessment_reference(descriptor, context, operation))
+        detached_profile_rows = None
         if "standard" in selected_activities and result.get("profile") is not None:
             # Detach compact statistical rows while the profiling cache is owned.
             # A later explicit assessment must not replay lazy source aggregates.
             retained_profile = result["profile"]
-            result["profile"] = spark_session.createDataFrame(retained_profile.collect(), retained_profile.schema)
+            detached_profile_rows = retained_profile.collect()
+            result["profile"] = spark_session.createDataFrame(detached_profile_rows, retained_profile.schema)
             retained_profile.unpersist()
         if include_presentation and "standard" in selected_activities and result.get("profile") is not None:
-            presentation = capture_profile_presentation(result["profile"], scope=scope,
+            presentation = capture_profile_presentation(detached_profile_rows, scope=scope,
                 dry_run=not persistence_permitted(context), table=physical_identity if identity is not None else None)
             if presentations is None:
                 display_profile_presentations([presentation])

@@ -431,3 +431,49 @@ def test_retained_preview_cache_is_bounded_detached_and_scoped(compact_profile, 
     monkeypatch.setattr(ip, 'display', displayed)
     shared.display_profile_presentations([cache['preview']])
     assert 'amount' in displayed.call_args.args[0].data
+
+
+def test_detached_profile_preview_matches_spark_without_actions(compact_profile, monkeypatch):
+    """Format already collected rows without Spark or loss of preview limits."""
+    DataFrame = type(compact_profile)
+    scope = {'profile_scope': 'bounded_selection', 'profiling_max_rows': 50}
+    expected = shared.capture_profile_presentation(compact_profile, scope=scope, dry_run=True, table='Example')
+    rows = compact_profile.collect()
+    monkeypatch.setattr(DataFrame, 'collect', Mock(side_effect=AssertionError('extra Spark collect')))
+    actual = shared.capture_profile_presentation(rows, scope=scope, dry_run=True, table='Example')
+    assert actual == {key: value for key, value in expected.items() if key != 'spark_session'}
+    assert 'spark_session' not in actual
+    wide = [rows[0].asDict() for _ in range(101)]
+    wide[0]['COLUMN_NAME'] = 'x' * 200
+    preview = shared.capture_profile_presentation(wide, scope=scope)
+    assert len(preview['rows']) == 100
+    assert len(preview['rows'][0][0]) == 120
+    assert preview['column_names'][0] == 'x' * 200
+    assert 'First 100 columns' in preview['title']
+    assert shared.capture_profile_presentation([], scope=scope)['rows'] == []
+
+
+def test_profile_handoff_collects_once_and_preserves_complete_assessment(compact_profile, monkeypatch):
+    """The bounded preview reuses full detached rows without truncating assessment data."""
+    from pyspark.sql import functions as F
+    DataFrame = type(compact_profile)
+    wide = (compact_profile.crossJoin(compact_profile.sparkSession.range(110))
+        .withColumn('COLUMN_NAME', F.concat(F.lit('column_'), F.col('id'))).drop('id'))
+    monkeypatch.setattr(shared, 'build_profile_dataframe', Mock(return_value=wide))
+    source = compact_profile.sparkSession.createDataFrame([(1,)], ['id'])
+    collected, collect = [], DataFrame.collect
+    def measured(frame):
+        rows = collect(frame)
+        collected.append(len(rows))
+        return rows
+    monkeypatch.setattr(DataFrame, 'collect', measured)
+    displayed = Mock()
+    from importlib import import_module
+    monkeypatch.setattr(import_module('fabricops_kit.pipeline.profile_table'), 'display_profile_presentations', displayed)
+    result = profile_table(dataframe=source, verbose=False)
+    assert collected == [110]
+    assert result['profile'].count() == 110
+    preview = displayed.call_args.args[0][0]
+    assert len(preview['rows']) == 100
+    assert 'First 100 columns' in preview['title']
+    assert 'spark_session' not in preview

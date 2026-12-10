@@ -392,7 +392,7 @@ def test_history_filters_and_aggregates_in_spark(metadata, spark_session, monkey
         return tables[table]
     monkeypatch.setattr(shared, 'read_lakehouse_table', reader)
     monkeypatch.setattr(shared, 'metadata_table_physical_schema', lambda *args: 'engineering')
-    from pyspark.sql import DataFrame
+    DataFrame = type(spark_session.range(1))
     collect = DataFrame.collect
     plans = []
     def collect_plan(frame):

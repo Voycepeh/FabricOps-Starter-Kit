@@ -11,7 +11,7 @@ import subprocess
 import time
 from unittest.mock import patch
 
-from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import SparkSession
 from fabricops_kit.io import shared
 
 
@@ -29,6 +29,7 @@ def main():
     spark = (SparkSession.builder.master('local[2]').appName('metadata-key-benchmark')
         .config('spark.ui.enabled', 'false').config('spark.sql.shuffle.partitions', '2').getOrCreate())
     spark.sparkContext.setLogLevel('ERROR')
+    DataFrame = type(spark.range(1))
     output = {'environment': 'synthetic local Spark; no Fabric/Delta measurements', 'rows': args.rows, 'cases': {}}
     try:
         valid = spark.range(args.rows).selectExpr('cast(id as string) as run_id')

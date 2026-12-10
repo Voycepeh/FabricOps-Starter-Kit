@@ -1,12 +1,25 @@
 """Patch regressions for metadata transactions and action-free presentation."""
 from copy import deepcopy
-from types import SimpleNamespace
+from types import SimpleNamespace, ModuleType
+import sys
 from unittest.mock import Mock
 
 import pytest
 
 from fabricops_kit.pipeline import shared
 from fabricops_kit.pipeline.shared import ExecutionTiming
+
+
+@pytest.fixture
+def delta_table(monkeypatch):
+    """Stub the optional Delta transport while retaining real persistence logic."""
+    package, tables = ModuleType('delta'), ModuleType('delta.tables')
+    table = SimpleNamespace(forPath=Mock())
+    tables.DeltaTable = table
+    package.tables = tables
+    monkeypatch.setitem(sys.modules, 'delta', package)
+    monkeypatch.setitem(sys.modules, 'delta.tables', tables)
+    return table
 
 
 @pytest.mark.parametrize('seconds,expected', [(0, 'Under 1s'), (.9999, 'Under 1s'), (8, '8s'),
@@ -66,9 +79,9 @@ def test_skipped_profiling_batches_one_durable_snapshot(monkeypatch, failed, sel
 
 
 @pytest.mark.parametrize('changed,retry,stale', [(False, False, False), (True, False, False), (True, True, False), (False, False, True)])
-def test_repeated_snapshot_avoids_only_unchanged_merge(monkeypatch, changed, retry, stale):
+def test_repeated_snapshot_avoids_only_unchanged_merge(monkeypatch, changed, retry, stale, delta_table):
     """A no-op avoids a Delta mutation but still checks the authoritative record."""
-    from delta.tables import DeltaTable
+    DeltaTable = delta_table
     from pyspark.sql.types import StructType
     frame = Mock()
     frame.drop.return_value = frame
@@ -116,9 +129,9 @@ def test_inactive_reason_is_preserved(reason, expected):
     assert ExecutionTiming.status_for({'status': 'skipped', 'reason': reason}) == expected
 
 
-def test_run_source_keys_validate_locally_and_stored_keys_still_validate(monkeypatch):
+def test_run_source_keys_validate_locally_and_stored_keys_still_validate(monkeypatch, delta_table):
     """A known Python row avoids two source Spark actions; stored checks remain."""
-    from delta.tables import DeltaTable
+    DeltaTable = delta_table
     from fabricops_kit.io import shared as io
     validator = io.validate_metadata_primary_key
     stored = object()

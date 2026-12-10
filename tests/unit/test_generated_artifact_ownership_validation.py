@@ -132,7 +132,7 @@ def test_compatibility_validation_pins_committed_baseline_and_checks_diff(monkey
         commands.append(command)
         if command[:2] == ["git", "show"]:
             return subprocess.CompletedProcess(
-                command, 0, stdout=json.dumps({"snapshots": [{"version": "main", "revision": "b" * 40}]})
+                command, 0, stdout=json.dumps({"snapshots": [{"version": "v0.5.1", "revision": "a" * 40}, {"version": "main", "revision": "b" * 40}]})
             )
         return subprocess.CompletedProcess(command, diff_status if command[:2] == ["git", "diff"] else 0)
 
@@ -141,7 +141,7 @@ def test_compatibility_validation_pins_committed_baseline_and_checks_diff(monkey
 
     assert validation.run_check(validation.COMPATIBILITY_CHECK) == diff_status
     assert commands[0] == ["git", "show", "HEAD:docs/reference/_data/public-api-compatibility.json"]
-    assert commands[1] == (*validation.COMPATIBILITY_CHECK.command, "--main-ref", "b" * 40)
+    assert commands[1] == (*validation.COMPATIBILITY_CHECK.command, "--main-ref", "b" * 40, "--tag", "v0.5.1")
 
 
 def test_compatibility_validation_rejects_non_commit_baseline(monkeypatch) -> None:

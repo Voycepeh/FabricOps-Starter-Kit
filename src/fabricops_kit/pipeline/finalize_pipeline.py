@@ -102,6 +102,15 @@ def _print_pipeline_summary(pipeline, result):
                                          for row in _operation_summary_rows(result, pipeline=pipeline))
     else:
         ExecutionTiming.emit(f"FabricOps Pipeline Summary · {status} · Total duration: {_format_duration(timing['duration_seconds'])}")
+        ExecutionTiming.emit(f"Mode: {mode} | Reads: {reads:,} | Writes: {writes:,}")
+        ExecutionTiming.emit(f"Pipeline ID: {result.get('pipeline_id') or pipeline.pipeline_id}")
+        ExecutionTiming.emit(f"Run ID: {result.get('run_id') or pipeline.plan.plan_id}")
+        ExecutionTiming.emit(f"Pipeline duration: {_format_duration(timing['duration_seconds'])}")
+        for label, seconds in timing["breakdown"].items():
+            ExecutionTiming.emit(f"{label}: {_format_duration(seconds)}")
+        for row in _operation_summary_rows(result, pipeline=pipeline):
+            ExecutionTiming.emit(" · ".join(map(str, row)))
+
 
 
 @ExecutionTiming.boundary("Finalization")
