@@ -167,6 +167,7 @@ Spark transformations; Delta can push these into the eventual scan.
 | Live | 0.5.0 |
 | Live | 0.5.1 |
 | Live | 0.5.2 |
+| Live | 0.5.3 |
 
 ### Live-critical dependencies
 

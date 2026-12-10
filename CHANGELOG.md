@@ -6,6 +6,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-10
+
+### Changed
+
+- Reduce repeated orchestrator metadata work: coalesce inactive profiling decisions into the required operation outcome, skip unchanged Run mutations, share eligible profiling-history queries, and remove redundant Spark actions from metadata validation, profiling and Grain checks. Operation start/outcome confirmation, fresh profiling transitions and write/replay safeguards remain durable.
+- Batch observational table Catalogue updates at pipeline finalization. A single Read mainly moves this work; repeated Reads can share one final Catalogue MERGE. Write dependencies and new profiling parent records remain immediate.
+- Replace verbose timing output with compact notebook summaries showing executed actions, elapsed time and available row/column counts. Hide inactive actions and duplicate progress messages; retain precise timing, call and retry data in returned results, with a plaintext fallback outside rich notebooks.
+
+### Fixed
+
+- Confirm sparse column-lineage coverage-gap records against Spark's NULL-filled physical schema, avoiding false finalization failures after a successful lineage append. Keep exact missing, duplicate and changed-record checks and allow projection retries without replaying business Writes.
+- Preserve primary operation errors and completed-write outcomes through cleanup failures. Use reliable write checkpoints when a shared Spark checkpoint directory is configured, and keep failure/recovery guidance visible.
+- Suppress raw configuration JSON during direct `00_env_config` runs while retaining the child-notebook configuration handoff. Keep finalization examples assigned without printing the full Run dictionary.
+
+### Upgrade instructions
+
+- Install the 0.5.3 wheel and restart the Fabric session. When replacing an earlier 0.5.3 test wheel, force reinstall it.
+- Import the matching `00_env_config.ipynb` and `02_pipeline.ipynb` release snapshots, or apply their cell changes to existing notebooks. Package installation does not edit notebook source. Keep `pipeline_result = finalize_pipeline(pipeline)` and remove any full-result print.
+- Always finalize the pipeline, including failed runs, to flush pending Catalogue observations. A hard kernel loss before finalization can lose those queued observations; essential Run and write-publication records remain durable. Without a configured shared checkpoint directory, executor-local write snapshots can still be lost with their executor.
+- If business Writes committed but a prior finalization failed during lineage confirmation, retry finalization with the retained session or rebuild lineage from the saved finalized Run as documented in the maintainer recovery guide. Do not replay business Writes to repair a projection.
+
+### Validation limits
+
+- Local regression tests cover native Delta confirmation, retry and batching behavior. Mocked timing benchmarks are diagnostic only; this release does not claim a measured end-to-end Microsoft Fabric speedup. Compare whole-pipeline time, including finalization, in your workspace.
+
 ## [0.5.2] - 2026-12-10
 
 ### Fixed
