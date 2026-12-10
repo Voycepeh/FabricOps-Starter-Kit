@@ -67,7 +67,7 @@ def test_standalone_observation_is_published_immediately(monkeypatch):
     merge.assert_called_once_with([row], context={}, spark_session=None)
 
 
-def test_catalogue_batch_executes_once_and_fences_newer_observations(monkeypatch):
+def test_catalogue_batch_executes_once_and_fences_newer_observations(monkeypatch, spark_session):
     """Several sources use one native MERGE and cannot overwrite newer catalogue state."""
     import sys
     from types import ModuleType
@@ -84,15 +84,43 @@ def test_catalogue_batch_executes_once_and_fences_newer_observations(monkeypatch
     monkeypatch.setattr(shared, 'validate_metadata_merge', validation)
     spark = Mock()
     rows = [{'asset_workspace_id': 'workspace', 'table_id': f'table{i}', 'asset_type': 'TABLE',
-             '_committed_at': datetime(2026, 1, 1, tzinfo=UTC)} for i in range(3)]
+             '_committed_at': datetime(2026, 1, 1, tzinfo=UTC),
+             'columns_json': [], 'last_observed_at': datetime(2026, 1, 1, tzinfo=UTC),
+             'item_id': 'lakehouse', 'is_active': True} for i in range(3)]
     shared.merge_catalogue_assets(rows, context={'config': {}}, spark_session=spark, observations_only=True)
     assert spark.createDataFrame.call_count == 1
     assert len(spark.createDataFrame.call_args.args[0]) == 3
     assert len(validation.call_args.args[1]) == 3
     assert builder.execute.call_count == 1
-    condition = builder.whenMatchedUpdate.call_args.kwargs['condition']
-    assert 'source._committed_at >= target._committed_at' in condition
-    assert 'source.item_id' in condition  # Identity conflicts still reach the guarded update.
+    updates = builder.whenMatchedUpdate.call_args.kwargs['set']
+    assert 'source._committed_at >= target._committed_at' in updates['_committed_at']
+    assert 'source.last_observed_at >= target.last_observed_at' in updates['columns_json']
+    assert 'raise_error' in updates['item_id']
+    assert 'source._committed_at >= target._committed_at' in updates['is_active']
+    assert '_committed_at' not in updates['columns_json']  # Newer profile audit is not a newer schema observation.
+    # Execute the actual generated update expressions in Spark (no Delta runtime).
+    from pyspark.sql import functions as F, types as T
+    shape = T.StructType([T.StructField('_committed_at', T.TimestampType()),
+        T.StructField('last_observed_at', T.TimestampType()), T.StructField('columns_json', T.StringType()),
+        T.StructField('item_id', T.StringType()), T.StructField('is_active', T.BooleanType())])
+    d1, d2, d3 = [datetime(2026, 1, day, tzinfo=UTC) for day in (1, 2, 3)]
+    source = {'_committed_at': d2, 'last_observed_at': d2, 'columns_json': 'new',
+              'item_id': 'lakehouse', 'is_active': True}
+    target = {'_committed_at': d3, 'last_observed_at': d1, 'columns_json': 'old',
+              'item_id': 'lakehouse', 'is_active': False}
+    expression_frame = spark_session.createDataFrame([{'source': source, 'target': target}],
+        T.StructType([T.StructField('source', shape), T.StructField('target', shape)]))
+    observed = expression_frame.select(*[(F.unix_micros(F.expr(updates[key]))
+        if key == '_committed_at' else F.expr(updates[key])).alias(key)
+        for key in ('columns_json', '_committed_at', 'is_active')]).first()
+    assert observed['columns_json'] == 'new'  # Later profile/audit did not observe a newer schema.
+    assert observed['_committed_at'] == int(d3.timestamp() * 1_000_000)
+    assert observed['is_active'] is False  # A newer administrative change is preserved.
+    target['last_observed_at'] = d3
+    target['columns_json'] = 'newest'
+    expression_frame = spark_session.createDataFrame([{'source': source, 'target': target}],
+        T.StructType([T.StructField('source', shape), T.StructField('target', shape)]))
+    assert expression_frame.select(F.expr(updates['columns_json'])).first()[0] == 'newest'
     from types import SimpleNamespace
     earlier, later = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 1, 2, tzinfo=UTC)
     old = {**rows[0], 'first_observed_at': earlier}

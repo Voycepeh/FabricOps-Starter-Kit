@@ -110,8 +110,10 @@ Within an admitted pipeline operation, table Reads queue captured Catalogue
 observations. Finalization publishes the authoritative Run first, then applies
 one Catalogue MERGE for all pending table observations. Standalone reads retain
 immediate publication. Original observation/audit timestamps are preserved;
-deferred observations cannot overwrite a newer committed Catalogue row, and
-physical item conflicts still fail. An immediate profile/write update that fully
+deferred observations cannot revert newer schema observations or audit stamps,
+and physical item conflicts still fail. Observation and profile/audit timestamps
+are fenced independently, so profile-only metadata updates do not suppress a
+valid deferred schema observation. An immediate profile/write update that fully
 supersedes a queued observation removes it after successful publication.
 Write processing settings, file metadata dependencies, guardrail results, fresh
 profiling transitions and Run start/outcome records remain on the execution path.

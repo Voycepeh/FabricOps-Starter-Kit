@@ -9879,13 +9879,18 @@ def merge_catalogue_assets(rows, *, context, spark_session, observations_only=Fa
             "THEN source.columns_json ELSE target.columns_json END"
         )
         updates["last_observed_at"] = "greatest(target.last_observed_at, source.last_observed_at)"
+    if observations_only:
+        # Observation freshness and profile/audit freshness are different clocks.
+        # A newer profile-only update must not suppress a newly observed schema.
+        for name, expression in list(updates.items()):
+            if name in {"item_id", "columns_json", "last_observed_at", "first_observed_at", "first_profiled_at"}:
+                continue
+            fresh = "target._committed_at IS NULL OR source._committed_at >= target._committed_at"
+            updates[name] = f"CASE WHEN {fresh} THEN {expression} ELSE target.`{name}` END"
     retry_delta_metadata(lambda: DeltaTable.forPath(spark_session, path).alias("target")
         .merge(source.alias("source"), "target.asset_workspace_id = source.asset_workspace_id "
                "AND target.table_id = source.table_id AND target.asset_type = source.asset_type")
-        .whenMatchedUpdate(condition=(
-            "target._committed_at IS NULL OR source._committed_at >= target._committed_at "
-            "OR (source.item_id IS NOT NULL AND target.item_id IS NOT NULL AND lower(source.item_id) <> lower(target.item_id))"
-            if observations_only else "true"), set=updates)
+        .whenMatchedUpdate(set=updates)
         .whenNotMatchedInsert(values={name: f"source.{name}" for name in schema.fieldNames()})
         .execute())
 
