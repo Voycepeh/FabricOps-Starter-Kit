@@ -440,3 +440,65 @@ exceptions retain their publication/recovery attributes. Outside rich notebooks,
 `verbose` retains its console-progress behavior; rich-display failure falls back
 to a text summary with the same workload counts. The 3-column table was rendered
 at 1120 and 320 pixels without horizontal page overflow.
+
+## Lineage confirmation and recovery
+
+A reproduced confirmation defect affected sparse `CAPTURE_GAP` facts, emitted
+when column tracing hits a capture limit or cannot inspect a plan. Their omitted
+optional fields become SQL NULL in Spark, but the previous comparison retained
+absent Python keys. A successful append could therefore fail exact read-back.
+The fix fills the canonical physical row shape before writing/comparing; fact
+identities and the immutable Run remain unchanged. Unknown lineage coverage
+remains unknown, rather than being presented as a complete dependency graph.
+
+Missing, duplicate, unexpected or changed facts still fail confirmation. Error
+diagnostics now include row counts and differing field names, without values,
+in the chained exception and `pipeline.plan.evidence['lineage_projection']`.
+No Spark action is added to calculate these diagnostics.
+
+Native Delta reproduced the capture-gap failure before the fix. Five lineage
+regressions passed after it, covering complete/unknown graphs, capture gaps,
+lost acknowledgements, projection retries and idempotency. The capture-gap
+regression verifies repeated repair leaves only one append after table creation.
+Unit checks also reject wrong rows, unexpected non-null source fields and
+metadata permission failures. These are local Spark/Delta checks, not Fabric
+acceptance results.
+
+With patched code loaded and the original session retained, retry
+`finalize_pipeline(pipeline)`. Installing a replacement wheel and restarting
+Python discards that session. After restarting, rerun the notebook's existing
+`setup_notebook(...)` configuration cell, then rebuild only the derived lineage
+projection from the saved Run using this maintainer recovery recipe. Do not
+rerun `setup_pipeline`, business Reads or Writes for this repair:
+
+```python
+from pyspark.sql import functions as F
+from fabricops_kit import read_lakehouse_table
+from fabricops_kit.config.shared import get_default_fabric_context
+from fabricops_kit.config.metadata_schemas import metadata_table_physical_schema
+from fabricops_kit.pipeline.shared import (
+    _collect_pipeline_metadata_rows,
+    publish_column_lineage,
+)
+
+finalized_run_id = "replace-with-finalized-run-id"
+runtime_context = get_default_fabric_context(require_notebook_setup=True)
+run_frame = read_lakehouse_table(
+    "METADATA_PIPELINE_RUN", store="Metadata",
+    schema=metadata_table_physical_schema(runtime_context["config"], "METADATA_PIPELINE_RUN"),
+    context=runtime_context,
+)
+run_rows = _collect_pipeline_metadata_rows(
+    run_frame.where(F.col("run_id") == finalized_run_id).limit(2)
+)
+if len(run_rows) != 1:
+    raise RuntimeError("Expected one authoritative saved Run; no repair was attempted.")
+lineage_repair = publish_column_lineage(run_rows[0], context=runtime_context)
+print(lineage_repair)
+```
+
+The publisher requires an exact finalized Run, confirms it against shared
+storage, and uses the existing idempotent transaction identity. It never
+replays a business Write or modifies the saved Run's execution status. A genuine
+stored-row mismatch still requires inspection; do not delete metadata or change
+transaction identities to force confirmation.

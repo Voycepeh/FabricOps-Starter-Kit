@@ -555,3 +555,24 @@ def test_retained_column_concurrent_mutation_is_fenced(retained_run_columns, col
     assert plan.evidence['persistence_failed']
     with pytest.raises(RuntimeError, match='persistence failed'):
         shared.finalize_pipeline_run(plan, spark_session=r.spark)
+
+
+def test_lineage_capture_gap_confirms_nullable_fields_and_retry(runs_delta, monkeypatch):
+    """A bounded capture publishes its explicit gap row and can confirm it exactly."""
+    r = runs_delta
+    plan = _lineage_plan(r)
+    monkeypatch.setattr(shared, '_LINEAGE_MAX_OUTPUTS', 1)
+    rebuilt = r.spark.createDataFrame([(1, 12)], 'id long, amount long')
+    shared.capture_write_lineage(rebuilt, context={'execution_plan': plan}, table_id='table1', write_mode='overwrite')
+    shared.finalize_pipeline_run(plan, spark_session=r.spark)
+    rows = r.spark.read.format('delta').load(r.paths['METADATA_DATA_LINEAGE']).collect()
+    assert len(rows) == 2
+    assert {row.record_type for row in rows} == {'GAP', 'CAPTURE_GAP'}
+    gap = next(row for row in rows if row.record_type == 'CAPTURE_GAP')
+    assert gap.source_column_id is None and gap.target_column_id is None
+    first = shared.publish_column_lineage(r.rows()[0], context=r.context, spark_session=r.spark)
+    second = shared.publish_column_lineage(r.rows()[0], context=r.context, spark_session=r.spark)
+    assert first == second and first['row_count'] == 2
+    from delta.tables import DeltaTable
+    history = DeltaTable.forPath(r.spark, r.paths['METADATA_DATA_LINEAGE']).history()
+    assert history.where("operation = 'WRITE'").count() == 2  # initial empty table plus one append

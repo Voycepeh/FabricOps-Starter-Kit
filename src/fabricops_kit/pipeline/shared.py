@@ -7223,7 +7223,9 @@ def publish_column_lineage(run, *, context, spark_session=None):
     spark = get_spark_session(spark_session, context=context)
     table = "METADATA_DATA_LINEAGE"
     schema = metadata_table_schema_registry()[table]
-    physical = [coerce_metadata_row_types(table, row) for row in rows]
+    # Spark materializes omitted nullable columns as SQL NULL. Compare the same
+    # physical shape, including sparse CAPTURE_GAP rows, without dropping fields.
+    physical = [coerce_metadata_row_types(table, {**dict.fromkeys(schema.fieldNames()), **row}) for row in rows]
     expected = {row["lineage_id"]: pipeline_record_content(row) for row in physical}
     if len(expected) != len(physical):
         raise ValueError("Column lineage contains duplicate fact identities.")
@@ -7239,11 +7241,19 @@ def publish_column_lineage(run, *, context, spark_session=None):
     if "delta.setTransactionRetentionDuration" in properties:
         raise RuntimeError("Column lineage requires unbounded Delta transaction identity retention.")
 
+    confirmation = {}
     def confirmed():
         observed = (spark.read.format("delta").load(path).where((F.col("run_id") == run["run_id"])
             & (F.col("lineage_version") == 1)).select(*schema.fieldNames()))
         values = [pipeline_record_content(row) for row in _collect_pipeline_metadata_rows(observed)]
-        return len(values) == len(expected) and {row["lineage_id"]: row for row in values} == expected
+        actual = {row["lineage_id"]: row for row in values}
+        different = {key for key in expected.keys() & actual.keys() if expected[key] != actual[key]}
+        fields = sorted({name for key in different for name in expected[key].keys() | actual[key].keys()
+                         if name not in expected[key] or name not in actual[key] or expected[key][name] != actual[key][name]})
+        confirmation.update(expected_rows=len(expected), observed_rows=len(values),
+            missing_rows=len(expected.keys() - actual.keys()), unexpected_rows=len(actual.keys() - expected.keys()),
+            duplicate_rows=len(values) - len(actual), mismatched_rows=len(different), differing_fields=fields)
+        return len(values) == len(expected) and actual == expected
 
     frame = spark.createDataFrame(physical, schema)
     try:
@@ -7252,7 +7262,10 @@ def publish_column_lineage(run, *, context, spark_session=None):
         if not confirmed():
             raise
     if not confirmed():
-        raise RuntimeError("Column lineage projection was not confirmed; inspect the Run and projection before retrying.")
+        error = RuntimeError("Column lineage projection was not confirmed; inspect the Run and projection before retrying. "
+                             "Confirmation: " + canonical_pipeline_json(confirmation))
+        error.lineage_confirmation = dict(confirmation)
+        raise error
     return {"status": "published", "row_count": len(physical), "source_run_sha256": _metadata_hash(_column_lineage_snapshot(run))}
 
 
@@ -7270,6 +7283,8 @@ def sync_pipeline_lineage(plan, *, spark_session=None):
             context={**plan.runtime_context, "execution_plan": plan}, spark_session=spark_session)
     except Exception as exc:
         plan.evidence["lineage_projection"] = {"status": "failed", "error_type": type(exc).__name__}
+        if getattr(exc, "lineage_confirmation", None) is not None:
+            plan.evidence["lineage_projection"]["confirmation"] = dict(exc.lineage_confirmation)
         error = RuntimeError(f"Run {run['run_id']} is committed, but column lineage projection failed. Retry finalize_pipeline(pipeline) "
                              "or rebuild from the finalized Run; do not replay business Writes.")
         error.run_id = run["run_id"]
