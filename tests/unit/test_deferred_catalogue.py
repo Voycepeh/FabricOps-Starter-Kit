@@ -162,3 +162,12 @@ def test_wall_clock_includes_metadata_finalization_without_changing_run_clock():
     assert report['duration_seconds'] == 10
     assert report['end_to_end_duration_seconds'] == 17
     assert sum(report['breakdown'].values()) == 10
+
+
+def test_dry_run_has_no_catalogue_finalization_action():
+    """A disabled publication does not appear as work performed in Dry Run."""
+    from types import SimpleNamespace
+    plan = SimpleNamespace(evidence={}, permits_persistence=False)
+    with shared.ExecutionTiming('Finalization') as root:
+        shared.sync_pipeline_catalogue(plan)
+    assert root.children[0].status == 'disabled'

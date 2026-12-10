@@ -9805,7 +9805,7 @@ def record_table_observation(row, *, context, spark_session):
     plan.evidence.setdefault("pending_table_observations", {})[key] = deepcopy(row)
 
 
-@ExecutionTiming.activity("Catalogue finalization", action="Recording run and table details")
+@ExecutionTiming.activity("Catalogue metadata finalization", action="Recording run and table details")
 def sync_pipeline_catalogue(plan, *, spark_session=None):
     """Publish queued observations after Run commit; retry without replaying business IO."""
     pending = plan.evidence.get("pending_table_observations", {})
