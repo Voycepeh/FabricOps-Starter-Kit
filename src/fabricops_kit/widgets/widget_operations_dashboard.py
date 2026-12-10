@@ -219,8 +219,8 @@ def _measured(frame):
     return frame.withColumn("bytes", F.udf(_byte_pair, "struct<read:long,write:long>")(_bounded_json("operations"), F.col("run_schema_version")))
 
 
-def _load_overview(context, filters, limit, page=0, selected_day=None):
-    from pyspark.sql import functions as F
+def _load_overview(context, filters, limit, page=0, selected_day=None, workspace_sort=None, focus_workspace=None):
+    from pyspark.sql import Window, functions as F
     frame = _runs(context, **filters).cache()
     try:
         zone = ZoneInfo(filters["timezone_name"])
@@ -245,11 +245,28 @@ def _load_overview(context, filters, limit, page=0, selected_day=None):
             days.append({"day": day, "counts": counts, "total": sum(counts)})
             day -= timedelta(days=1)
         latest_day = _latest(frame.where(_local_day("started_at", filters["timezone_name"]) == selected_day.isoformat()))
-        summaries = _rows(_measured(latest_day).select(*_RUN_COLUMNS, "outcome", "duration_seconds", "bytes", _bounded_json("operations"))
+        failed_first = [key for key, enabled in (workspace_sort or {}).items() if enabled]
+        order = [F.col("_committed_at").desc_nulls_last(), F.col("run_id").desc()]
+        if failed_first or focus_workspace:
+            # Retain each workspace's global positions, replacing only its own
+            # local ordering. Sorting remains correct before global pagination.
+            slots = latest_day.select("workspace_id", "_committed_at", "run_id").withColumn(
+                "_global_slot", F.row_number().over(Window.orderBy(*order))).withColumn(
+                "_workspace_rank", F.row_number().over(Window.partitionBy("workspace_id").orderBy(*order)))
+            if focus_workspace:
+                first_slot = slots.where(F.col("workspace_id") == focus_workspace).agg(F.min("_global_slot")).first()[0]
+                page = (first_slot-1)//limit if first_slot is not None else 0
+        if failed_first:
+            local_order = [F.when(F.col("workspace_id").isin(failed_first) & (F.col("outcome") == "Failing"), 0).otherwise(1), *order]
+            ranked = latest_day.withColumn("_workspace_rank", F.row_number().over(Window.partitionBy("workspace_id").orderBy(*local_order)))
+            latest_day = ranked.join(slots.select("workspace_id", "_workspace_rank", "_global_slot"), ["workspace_id", "_workspace_rank"])
+            order = [F.col("_global_slot")]
+        summaries = _rows(_measured(latest_day).select(*_RUN_COLUMNS, "outcome", "duration_seconds", "bytes", _bounded_json("operations"),
+                *(["_global_slot"] if failed_first else []))
             .withColumn("started_at", F.col("started_at").cast("double"))
             .withColumn("completed_at", F.col("completed_at").cast("double"))
             .withColumn("_committed_at", F.col("_committed_at").cast("double"))
-            .orderBy(F.col("_committed_at").desc_nulls_last(), F.col("run_id").desc()), limit, page*limit)
+            .orderBy(*order).drop("_global_slot"), limit, page*limit)
         for row in summaries["rows"]:
             try:
                 row.update(_operation_counts(_operations(row)))
@@ -705,16 +722,15 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
             wid=group['workspace_id']
             rows=[r for r in data['pipelines']['rows'] if r['workspace_id']==wid]
             if not rows:continue
-            if state['workspace_sort'].get(wid):rows.sort(key=lambda r:(r['outcome']!='Failing',-(r.get('_committed_at') or 0),r['run_id']))
             fail=widgets.Button(description=f'× {group["failing"]} fail',tooltip='Sort failures first; click again to restore committed order')
             restore=widgets.Button(description='Latest committed ↓',tooltip='Run-metadata commit time; not business publication')
             def sort_group(wid=wid):
                 state['workspace_sort'][wid]=not state['workspace_sort'].get(wid,False)
-                render_workspaces();_browser_support(scope)
+                load_overview(False,focus_workspace=wid)
             fail.on_click(event(sort_group))
             def restore_group(wid=wid):
                 state['workspace_sort'][wid]=False
-                render_workspaces();_browser_support(scope)
+                load_overview(False,focus_workspace=wid)
             restore.on_click(event(restore_group))
             body=[]
             lines=[native_row([html('<b>Pipeline</b>'),html('<b>Result</b>'),restore,html('<b>Elapsed</b>'),html('<b>Bytes in</b>'),html('<b>Bytes out</b>')],heading=True)]
@@ -739,7 +755,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
             groups.append(panel)
         workspaces.children=[html(_wrap(f'<h3>Pipelines · {_text(data["selected_day"])}</h3>')),*groups] if groups else [html(_wrap('<p>No pipeline Runs on the selected day.</p>'))]
     def render_overview_data(data,search=None):
-        state['snapshot']=data;report.value=_render_overview(data)
+        state['snapshot']=data;state['page']=data['page'];report.value=_render_overview(data)
         if search is not None:
             state['updating']=True
             try:quick['selector'].refresh_rows(search['rows'],selected='')
@@ -760,7 +776,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         dates_label.value=_wrap(f'<p>{start.value} through {end.value} · {_text(state["timezone_name"])}</p>')
         tabs.selected_index=0;_browser_support(scope)
         return data
-    def load_overview(reset=True):
+    def load_overview(reset=True,focus_workspace=None):
         state['generation']+=1;generation=state['generation']
         state['snapshot']=None;state['pipeline']=None
         clear_details();report.value='';daily.children=workspaces.children=[]
@@ -782,7 +798,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
                 if pipeline.value:wid,pid=json.loads(pipeline.value)
                 state['filters']={'start':datetime.combine(start.value,time.min,zone),'end':datetime.combine(end.value+timedelta(days=1),time.min,zone),'workspace_id':wid,'pipeline_id':pid,'timezone_name':state['timezone_name']}
                 state['selected_day']=end.value
-            data=_load_overview(routed,state['filters'],row_limit,state['page'],state['selected_day'])
+            data=_load_overview(routed,state['filters'],row_limit,state['page'],state['selected_day'],workspace_sort=dict(state['workspace_sort']),focus_workspace=focus_workspace)
             search=_load_search(routed,state['filters'])
             if generation!=state['generation']:return None
             return render_overview_data(data,search)
@@ -886,7 +902,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         snapshot=state['snapshot']
         if snapshot and snapshot['selected_day']!=state['selected_day']:
             state['generation']+=1;generation=state['generation'];state['page']=0
-            data=_load_overview(routed,state['filters'],row_limit,0,state['selected_day'])
+            data=_load_overview(routed,state['filters'],row_limit,0,state['selected_day'],workspace_sort=dict(state['workspace_sort']))
             if generation!=state['generation']:return
             render_overview_data(data)
         tabs.selected_index=0

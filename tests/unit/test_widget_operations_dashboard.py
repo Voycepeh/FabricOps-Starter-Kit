@@ -177,7 +177,7 @@ def test_native_navigation_latest_inline_tabs_and_explicit_saved_sample(monkeypa
     names=[dict(workspace_id='w',pipeline_id='p',_workspace_name='Engineering',_notebook_name='Orders')]
     monkeypatch.setattr(m,'_load_names',lambda *a:names)
     seen=[]
-    def overview(ctx,filters,*a):seen.append(filters);return _snapshot(filters)
+    def overview(ctx,filters,*a,**kwargs):seen.append(filters);return _snapshot(filters)
     monkeypatch.setattr(m,'_load_overview',overview)
     monkeypatch.setattr(m,'_load_search',lambda *a:{'rows':[{**names[0],'run_id':'r','operation_key':'source:orders','label':'demo.orders · Orders · Engineering'}],'truncated':False})
     op=_sized();run={**_record(),'operations':[op,_sized('target',20)],'started_at':NOW.timestamp(),'completed_at':NOW.timestamp()+30,'_committed_at':NOW.timestamp()+31,'profiling':[],'failures':[]}
@@ -215,7 +215,7 @@ def test_native_navigation_latest_inline_tabs_and_explicit_saved_sample(monkeypa
     monkeypatch.setattr(m,'_load_details',stale)
     next(x for x in descendants(ui['widget']) if isinstance(x,widgets.Button) and x.description=='demo.orders').click()
     assert ui['state']['asset'] is None
-    def failure(*a):raise RuntimeError('private storage token')
+    def failure(*a,**kwargs):raise RuntimeError('private storage token')
     monkeypatch.setattr(m,'_load_overview',failure)
     with pytest.raises(RuntimeError):ui['refresh']()
     assert ui['state']['snapshot'] is None and ui['state']['asset'] is None
@@ -259,3 +259,24 @@ def test_timing_categories_inherit_main_activity_and_exclude_not_due_work():
     html=m._timing_popover(op,{'started_at':0,'completed_at':20})
     assert 'Main activity: 6 sec' in html and 'Supporting activities: 4 sec' in html
     assert 'Profiling: 3 sec' not in html
+
+
+@pytest.mark.spark
+def test_workspace_failure_sort_precedes_pagination_and_preserves_other_slots(metadata_frames):
+    """A failure beyond page one takes its workspace's first slot, without filtering."""
+    make,_=metadata_frames
+    records=[_record('new-pass','new','w1',committed=NOW+timedelta(seconds=100)),
+        _record('other','p','w2',committed=NOW+timedelta(seconds=99)),
+        _record('old-fail','old','w1',status='failed',committed=NOW+timedelta(seconds=1))]
+    make('METADATA_PIPELINE_RUN',records,(*m._RUN_COLUMNS,'operations','failures','profiling'))
+    ctx={'config':{'engineering_metadata_schema':'custom_engineering','governance_metadata_schema':'custom_governance'}}
+    default=m._load_overview(ctx,FILTERS,2,selected_day=NOW.date())
+    assert [r['run_id'] for r in default['pipelines']['rows']]==['new-pass','other']
+    sorted_data=m._load_overview(ctx,FILTERS,2,selected_day=NOW.date(),workspace_sort={'w1':True})
+    assert [r['run_id'] for r in sorted_data['pipelines']['rows']]==['old-fail','other']
+    next_page=m._load_overview(ctx,FILTERS,2,page=1,selected_day=NOW.date(),workspace_sort={'w1':True})
+    assert [r['run_id'] for r in next_page['pipelines']['rows']]==['new-pass']
+    assert sorted_data['totals']==default['totals']
+    assert '_global_slot' not in sorted_data['pipelines']['rows'][0]
+    focused=m._load_overview(ctx,FILTERS,1,selected_day=NOW.date(),workspace_sort={'w1':True},focus_workspace='w2')
+    assert focused['page']==1 and focused['pipelines']['rows'][0]['run_id']=='other'
