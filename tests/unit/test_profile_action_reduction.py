@@ -138,3 +138,11 @@ def test_late_grain_batch_preserves_order_limits_and_null_exclusion(spark_sessio
     assert counts['statistical_aggregate_actions'] == 1
     assert counts['candidate_sets_checked'] >= len(result)
     assert counts['candidate_check_actions'] <= 3
+
+
+def test_grain_first_candidate_uses_literal_dotted_and_backtick_names(spark_session):
+    """The early-exit branch resolves identifiers exactly as the batched branch."""
+    frame = spark_session.createDataFrame([(0, 0), (0, 1), (1, 0), (1, 1)], ['a.b', 'c`d'])
+    result = shared._spark_profile_key_candidates(frame, None, max_columns=2, max_candidates=1)
+    assert len(result) == 1
+    assert result[0]['columns'] == ['a.b', 'c`d']

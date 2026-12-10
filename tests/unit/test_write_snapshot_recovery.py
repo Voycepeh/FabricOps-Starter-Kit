@@ -74,3 +74,19 @@ def test_publication_cleanup_attaches_secondary_error_to_original():
     original = ValueError('publication failed')
     batch.__exit__(type(original), original, None)
     assert 'Write cache cleanup also failed' in original.__notes__[0]
+
+
+def test_local_checkpoint_cleanup_runs_after_sql_cache_failure():
+    frame = Mock()
+    frame.sparkSession.sparkContext.getCheckpointDir.return_value = None
+    native_unpersist = frame.localCheckpoint.return_value.unpersist
+    original = RuntimeError('SQL cache unavailable')
+    native_unpersist.side_effect = original
+    snapshot = materialize_pipeline_write_snapshot(frame)
+    checkpoint = snapshot._jdf.logicalPlan().rdd()
+    checkpoint.unpersist.side_effect = ValueError('checkpoint unavailable')
+    import pytest
+    with pytest.raises(RuntimeError) as caught:
+        snapshot.unpersist(True)
+    checkpoint.unpersist.assert_called_once_with(True)
+    assert caught.value is original and 'Checkpoint cleanup also failed' in original.__notes__[0]

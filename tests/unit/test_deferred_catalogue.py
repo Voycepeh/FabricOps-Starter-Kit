@@ -211,3 +211,79 @@ def test_cell_failure_flush_retry_keeps_failed_run_and_never_replays_writes(runt
     result = finalize_pipeline(session, failed=True)
     assert result['status'] == 'failed' and len(writes) == before
     assert not plan.evidence['pending_table_observations'] and merge.call_count == 2
+
+
+@pytest.mark.parametrize('second_first', [None, datetime(2026, 1, 2, tzinfo=UTC)])
+def test_repeated_reads_keep_first_observation_and_latest_schema(second_first):
+    """Coalescing a physical asset preserves its earliest captured timestamp."""
+    from types import SimpleNamespace
+    plan = SimpleNamespace(evidence={})
+    first = datetime(2026, 1, 1, tzinfo=UTC)
+    later = datetime(2026, 1, 2, tzinfo=UTC)
+    row = {'asset_workspace_id': 'workspace', 'table_id': 'table', 'asset_type': 'TABLE',
+        'item_id': 'ITEM', 'first_observed_at': first, 'last_observed_at': first,
+        'columns_json': [{'name': 'before'}]}
+    token = shared._PIPELINE_OPERATION.set(plan)
+    try:
+        shared.record_table_observation(row, context={'execution_plan': plan}, spark_session=None)
+        shared.record_table_observation({**row, 'item_id': 'item', 'first_observed_at': second_first,
+            'last_observed_at': later, 'columns_json': [{'name': 'after'}]},
+            context={'execution_plan': plan}, spark_session=None)
+        row['columns_json'][0]['name'] = 'caller mutation'
+        pending = next(iter(plan.evidence['pending_table_observations'].values()))
+        assert pending['first_observed_at'] == first
+        assert pending['last_observed_at'] == later
+        assert pending['columns_json'] == [{'name': 'after'}]
+        assert len(plan.evidence['pending_table_observations']) == 1
+    finally:
+        shared._PIPELINE_OPERATION.reset(token)
+
+
+def test_deferred_reads_reject_conflicting_item_without_discarding_previous():
+    """Batching cannot hide an earlier conflicting physical Fabric item."""
+    from types import SimpleNamespace
+    plan = SimpleNamespace(evidence={})
+    row = {'asset_workspace_id': 'workspace', 'table_id': 'table', 'asset_type': 'TABLE', 'item_id': 'first'}
+    token = shared._PIPELINE_OPERATION.set(plan)
+    try:
+        shared.record_table_observation(row, context={'execution_plan': plan}, spark_session=None)
+        with pytest.raises(ValueError, match='different Fabric item'):
+            shared.record_table_observation({**row, 'item_id': 'second'},
+                context={'execution_plan': plan}, spark_session=None)
+        assert next(iter(plan.evidence['pending_table_observations'].values())) == row
+    finally:
+        shared._PIPELINE_OPERATION.reset(token)
+
+
+def test_immediate_profile_cannot_discard_pending_conflicting_item():
+    """A stronger immediate observation must validate the queued asset binding."""
+    from types import SimpleNamespace
+    first = {'asset_workspace_id': 'workspace', 'table_id': 'table', 'asset_type': 'TABLE', 'item_id': 'first'}
+    pending = {('workspace', 'table', 'TABLE'): first}
+    plan = SimpleNamespace(evidence={'pending_table_observations': pending})
+    spark = Mock()
+    with pytest.raises(ValueError, match='different Fabric item'):
+        shared.merge_catalogue_assets([{**first, 'item_id': 'second'}],
+            context={'execution_plan': plan, 'config': {}}, spark_session=spark)
+    spark.createDataFrame.assert_not_called()
+    assert pending == {('workspace', 'table', 'TABLE'): first}
+
+
+@pytest.mark.parametrize('new_observed', [None, datetime(2026, 1, 1, tzinfo=UTC)])
+def test_query_or_older_observation_cannot_discard_pending_physical_schema(new_observed):
+    """A query lacks authoritative schema; delayed observations keep the latest one."""
+    from types import SimpleNamespace
+    plan = SimpleNamespace(evidence={})
+    latest = datetime(2026, 1, 2, tzinfo=UTC)
+    row = {'asset_workspace_id': 'workspace', 'table_id': 'table', 'asset_type': 'TABLE',
+        'columns_json': '[{"name":"physical"}]', 'last_observed_at': latest}
+    token = shared._PIPELINE_OPERATION.set(plan)
+    try:
+        shared.record_table_observation(row, context={'execution_plan': plan}, spark_session=None)
+        shared.record_table_observation({**row, 'columns_json': None if new_observed is None else '[{"name":"older"}]',
+            'last_observed_at': new_observed}, context={'execution_plan': plan}, spark_session=None)
+        pending = next(iter(plan.evidence['pending_table_observations'].values()))
+        assert pending['columns_json'] == row['columns_json']
+        assert pending['last_observed_at'] == latest
+    finally:
+        shared._PIPELINE_OPERATION.reset(token)

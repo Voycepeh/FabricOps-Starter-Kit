@@ -1989,8 +1989,19 @@ def materialize_pipeline_write_snapshot(dataframe):
     dataframe_unpersist = snapshot.unpersist
 
     def release_snapshot(blocking=False):
-        dataframe_unpersist(blocking)
-        checkpoint_rdd.unpersist(blocking)
+        error = None
+        try:
+            dataframe_unpersist(blocking)
+        except Exception as exc:
+            error = exc
+        try:
+            checkpoint_rdd.unpersist(blocking)
+        except Exception as exc:
+            if error is None:
+                raise
+            error.add_note(f"Checkpoint cleanup also failed ({type(exc).__name__}).")
+        if error is not None:
+            raise error
         return snapshot
 
     # DataFrame.unpersist() only addresses SQL cache-manager entries; a local
@@ -7864,25 +7875,28 @@ class PipelineSession:
         """Refresh a compact report using status text as well as mode color."""
         if self.report is None:
             return
-        import html
-        mode = PIPELINE_MODE_NAMES[self.plan.execution_mode]
-        color = {"Dry Run": "#986f0b", "Ungoverned": "#0078d4", "Governed": "#107c10"}[mode]
-        result = self.plan.evidence.get("final_result", {})
-        status = result.get("status") or ("failed" if self.plan.evidence["failures"] else "incomplete")
-        operations = "".join(f"<li>{html.escape(key)}: {html.escape(item['status'])}</li>"
-                             for key, item in self.plan.evidence["operations"].items())
-        checks = "".join(f"<li>{html.escape(str(row.get('guardrail_type', 'Guardrail')))}: "
-                         f"{html.escape(str(row.get('status', 'unknown')))}</li>" for row in self.plan.results)
-        failures = "".join(f"<li>{html.escape(str(row.get('code', 'execution_failed')))}</li>"
-                           for row in self.plan.evidence["failures"])
-        self.report.value = (f'<div style="font:13px Segoe UI, sans-serif;color:#243449;border-left:4px solid {color};padding:10px 14px">'
-            f'<b>{html.escape(self.plan.pipeline_id)}</b> · {mode} · {html.escape(status)}'
-            '<p>Source associations describe pipeline participation.</p>'
-            f'<ul>{operations}</ul><details><summary>Guardrail results and diagnostics</summary><ul>{checks}{failures}</ul></details></div>')
-        for table_id, (detail, row) in self.reviews.items():
-            detail.value = self.inspector(row, ("source", "target"), self.plan.results)
-        for control in self.controls:
-            control.disabled = self.closed or bool(self.plan.evidence["operations"])
+        try:
+            import html
+            mode = PIPELINE_MODE_NAMES[self.plan.execution_mode]
+            color = {"Dry Run": "#986f0b", "Ungoverned": "#0078d4", "Governed": "#107c10"}[mode]
+            result = self.plan.evidence.get("final_result", {})
+            status = result.get("status") or ("failed" if self.plan.evidence["failures"] else "incomplete")
+            operations = "".join(f"<li>{html.escape(key)}: {html.escape(item['status'])}</li>"
+                                 for key, item in self.plan.evidence["operations"].items())
+            checks = "".join(f"<li>{html.escape(str(row.get('guardrail_type', 'Guardrail')))}: "
+                             f"{html.escape(str(row.get('status', 'unknown')))}</li>" for row in self.plan.results)
+            failures = "".join(f"<li>{html.escape(str(row.get('code', 'execution_failed')))}</li>"
+                               for row in self.plan.evidence["failures"])
+            self.report.value = (f'<div style="font:13px Segoe UI, sans-serif;color:#243449;border-left:4px solid {color};padding:10px 14px">'
+                f'<b>{html.escape(self.plan.pipeline_id)}</b> · {mode} · {html.escape(status)}'
+                '<p>Source associations describe pipeline participation.</p>'
+                f'<ul>{operations}</ul><details><summary>Guardrail results and diagnostics</summary><ul>{checks}{failures}</ul></details></div>')
+            for table_id, (detail, row) in self.reviews.items():
+                detail.value = self.inspector(row, ("source", "target"), self.plan.results)
+            for control in self.controls:
+                control.disabled = self.closed or bool(self.plan.evidence["operations"])
+        except Exception as exc:
+            ExecutionTiming.emit(f"Pipeline report unavailable ({type(exc).__name__}); Run ID: {self.plan.plan_id}. Execution outcome is unchanged.")
 
     def cell_completed(self, result):
         """Use IPython's supported error signal, never its per-cell success as run success."""
@@ -9383,7 +9397,8 @@ def _spark_profile_key_candidates(
                 timing.counts["candidate_check_actions"] = timing.counts.get("candidate_check_actions", 0) + 1
                 timing.counts["candidate_sets_checked"] = timing.counts.get("candidate_sets_checked", 0) + len(batch)
             if len(batch) == 1:
-                counts = [int(dataframe.select(*batch[0]).dropDuplicates().count())]
+                counts = [int(dataframe.select(*[F.col("`" + name.replace("`", "``") + "`")
+                                               for name in batch[0]]).dropDuplicates().count())]
             else:
                 distinct = dataframe.agg(*[
                     F.count_distinct(F.struct(*[F.col("`" + name.replace("`", "``") + "`") for name in columns]))
@@ -9852,7 +9867,23 @@ def record_table_observation(row, *, context, spark_session):
         return
     key = (row["asset_workspace_id"], row["table_id"], row["asset_type"])
     from copy import deepcopy
-    plan.evidence.setdefault("pending_table_observations", {})[key] = deepcopy(row)
+    pending = plan.evidence.setdefault("pending_table_observations", {})
+    previous = pending.get(key, {})
+    if (previous.get("item_id") and row.get("item_id")
+            and str(previous["item_id"]).lower() != str(row["item_id"]).lower()):
+        raise ValueError("Catalogue asset key is already registered to a different Fabric item")
+    observation = deepcopy(row)
+    first = previous.get("first_observed_at")
+    if first is not None:
+        current = observation.get("first_observed_at")
+        observation["first_observed_at"] = min(first, current) if current is not None else first
+    old_observed, new_observed = previous.get("last_observed_at"), observation.get("last_observed_at")
+    if previous.get("columns_json") is not None and (observation.get("columns_json") is None
+            or new_observed is None or old_observed is not None and old_observed > new_observed):
+        observation["columns_json"] = deepcopy(previous["columns_json"])
+    if old_observed is not None:
+        observation["last_observed_at"] = max(old_observed, new_observed) if new_observed is not None else old_observed
+    pending[key] = observation
 
 
 @ExecutionTiming.activity("Catalogue metadata finalization", action="Recording run and table details")
@@ -9881,8 +9912,6 @@ def sync_pipeline_catalogue(plan, *, spark_session=None):
 @ExecutionTiming.activity("Catalogue metadata", action='Recording run and table details')
 def merge_catalogue_assets(rows, *, context, spark_session, observations_only=False):
     """Merge one homogeneous batch, preserving schema and newer observations."""
-    from delta.tables import DeltaTable
-
     config = context["config"]
     schema = metadata_table_schema_registry()[CATALOGUE_TABLE]
     rows = [dict(row) for row in rows]
@@ -9893,6 +9922,9 @@ def merge_catalogue_assets(rows, *, context, spark_session, observations_only=Fa
     for item in rows:
         key = tuple(item.get(name) for name in ("asset_workspace_id", "table_id", "asset_type"))
         previous = pending.get(key) or {}
+        if (previous.get("item_id") and item.get("item_id")
+                and str(previous["item_id"]).lower() != str(item["item_id"]).lower()):
+            raise ValueError("Catalogue asset key is already registered to a different Fabric item")
         first, observed = previous.get("first_observed_at"), item.get("first_observed_at")
         if isinstance(first, datetime) and isinstance(observed, datetime):
             item["first_observed_at"] = min(first, observed)
@@ -9900,6 +9932,8 @@ def merge_catalogue_assets(rows, *, context, spark_session, observations_only=Fa
     if any(set(item) != set(row) for item in rows):
         raise ValueError("Catalogue batches require the same fields for every asset.")
     physical = [encode_metadata_row(CATALOGUE_TABLE, item) for item in rows]
+    from delta.tables import DeltaTable
+
     source = spark_session.createDataFrame(physical, schema=schema)
     _, _, _, path = resolve_configured_lakehouse_table(
         "Metadata", CATALOGUE_TABLE, metadata_table_physical_schema(config, CATALOGUE_TABLE), context=context,

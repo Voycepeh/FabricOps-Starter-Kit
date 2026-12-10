@@ -731,3 +731,20 @@ def test_closed_unconfirmed_run_cannot_flush_catalogue_or_report_success(runtime
     with pytest.raises(RuntimeError, match='Run finalization was not confirmed'):
         finalize_pipeline(session)
     projection.assert_not_called()
+
+
+def test_broken_report_cannot_fail_completed_operation_or_cell(runtime, monkeypatch, capsys):
+    """Widget transport is optional even when metadata publication succeeded."""
+    from unittest.mock import PropertyMock
+    from fabricops_kit import finalize_pipeline
+    session = setup_pipeline(pipeline_mode='Ungoverned')
+    widget = Mock()
+    type(widget).value = PropertyMock(side_effect=RuntimeError('widget disconnected'))
+    session.report = widget
+    source = orchestrate_read(store='Bronze', schema='demo', table_name='orders')
+    assert source['dataframe'] is runtime.frame
+    assert not session.closed
+    session.cell_completed(SimpleNamespace(error_in_exec=None))
+    result = finalize_pipeline(session)
+    assert result['status'] == 'ungoverned_completed'
+    assert 'Execution outcome is unchanged' in capsys.readouterr().out

@@ -373,3 +373,44 @@ After losing a local snapshot, re-read a confirmed committed target for inspecti
 The recovery regression uses local Spark: it freezes a Parquet input with a
 reliable checkpoint, overwrites the source, releases the snapshot's caches, and
 verifies the original rows remain available. It is not a Fabric executor-loss test.
+
+## Review fixes before the 0.5.3 test build
+
+Repeated Read observations for the same physical asset retain the earliest
+`first_observed_at` while keeping the latest schema and last-observed timestamp.
+Conflicting Fabric item IDs are rejected before queue replacement, so batching
+cannot hide an earlier physical-binding conflict. Both checks use Python values
+and add no Spark actions or Delta transactions.
+
+SQL-cache cleanup and local-checkpoint cleanup are attempted independently;
+secondary release failures cannot mask the original error. Live widget refresh
+is best effort and reports failures without changing operation publication or
+Run completion. Exact Grain checks quote literal column names consistently in
+both early-exit and batched branches, including dots and backticks.
+
+Six native Delta regressions also passed locally on Spark 3.5.3/Delta 3.2.1:
+stale Run replacement rejection, lost-acknowledgement recovery with immutable
+finalization, concurrent Catalogue key preservation, repeated-Read/query
+coalescing, exact-batch retry after physical publication, and rejection of
+unconfirmed physical writes before checkpoint advancement. These executed actual
+Delta transactions, with Fabric routing isolated; they are correctness checks,
+not Fabric latency or executor-loss measurements. The native selection is:
+
+```bash
+PYTHONPATH=src pytest -q \
+  tests/integration/test_pipeline_run_delta.py::test_stale_writer_cannot_replace_a_newer_run_or_operation_array \
+  tests/integration/test_pipeline_run_delta.py::test_lost_acknowledgement_recovers_complete_snapshot_and_final_is_immutable \
+  tests/integration/test_metadata_primary_keys_delta.py::test_native_catalogue_merge_preserves_composite_key_under_contention \
+  tests/integration/test_metadata_primary_keys_delta.py::test_coalesced_read_observations_keep_earliest_time_and_latest_physical_schema \
+  tests/integration/test_publication_batches.py::test_exact_batch_retry_finalizes_after_physical_success \
+  tests/integration/test_publication_batches.py::test_silent_physical_skip_cannot_advance_checkpoint
+```
+
+Run with matching Spark/Delta jars, `DeltaSparkSessionExtension` and
+`DeltaCatalog` enabled; otherwise these tests skip. Local executors also require
+an advertised driver address matching its bind address (`127.0.0.1` here).
+
+The repeated-Read/query regression compares actual Delta history: three
+per-Read Catalogue MERGE commits versus one coalesced MERGE, with identical
+final physical schema and first/last observation times. This measures local
+transaction counts, not Fabric latency.
