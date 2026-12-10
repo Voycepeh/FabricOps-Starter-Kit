@@ -249,3 +249,15 @@ def test_persisted_operation_uses_versioned_bounded_real_clock(monkeypatch):
     assert next(p for p in result['phases'] if p['name']=='Read')['inclusive_seconds']==10
     assert all(0<=p['start_seconds']<=p['end_seconds']<=19 for p in result['phases'])
     assert all('start' not in p and 'workload' not in p for p in result['phases'])
+
+
+def test_over_budget_timing_keeps_total_without_misclassifying_omitted_children(monkeypatch):
+    """An oversized tree omits its optional breakdown instead of inventing self time."""
+    monkeypatch.setattr(shared.time,'perf_counter',lambda:0.0)
+    root=ExecutionTiming('WRITE')
+    root.ended=1.0
+    for _ in range(256):
+        child=ExecutionTiming('Profile calculation',parent=root)
+        child.ended=1.0
+    assert root.persisted_operation(0.0) is None
+    assert root.snapshot()['duration_seconds']==1.0

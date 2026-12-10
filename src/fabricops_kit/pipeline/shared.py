@@ -173,9 +173,13 @@ class ExecutionTiming:
         spans and exclusive child allocations are retained separately.
         """
         snapshot = self.snapshot()
+        if sum(span.get("start") is not None for span in snapshot["phases"]) > 256:
+            # Do not reassign omitted children to a parent's exclusive time.
+            # Keep the measured operation total; omit the optional breakdown.
+            return None
         end = snapshot["end"]
         phases = []
-        for span in snapshot["phases"][:256]:
+        for span in snapshot["phases"]:
             if span.get("start") is None:
                 continue
             a, b = max(start, span["start"]), min(end, span["end"])
@@ -197,7 +201,7 @@ class ExecutionTiming:
                 phase["status"] = "failed" if self.status == "failed" else "boundary_captured"
             phase["exclusive_seconds"] = min(phase["exclusive_seconds"], phase["inclusive_seconds"])
         return {"version": 1, "boundary": "accepted_operation_to_pre_persistence", "duration_seconds": end-start,
-                "coverage": "partial" if len(snapshot["phases"]) > 256 else "complete", "phases": phases}
+                "coverage": "complete", "phases": phases}
 
     @staticmethod
     def status_for(value):
