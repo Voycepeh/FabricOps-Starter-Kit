@@ -171,3 +171,19 @@ def test_dry_run_has_no_catalogue_finalization_action():
     with shared.ExecutionTiming('Finalization') as root:
         shared.sync_pipeline_catalogue(plan)
     assert root.children[0].status == 'disabled'
+
+
+def test_deferred_failure_preserves_authoritative_write_publication_flag(runtime, monkeypatch):
+    """Projection failure cannot suggest that an already published target may be replayed."""
+    make, operation, saved, _writes, _failure = runtime
+    plan = make(mode='ungoverned', roles=('target',))
+    plan.evidence['publication_outcomes'] = {'table0': {'status': 'published'}}
+    operation(plan, 0)
+    plan.evidence['boundary_completed'] = True
+    plan.evidence['pending_table_observations'] = {('workspace', 'table0', 'TABLE'):
+        {'asset_workspace_id': 'workspace', 'table_id': 'table0', 'asset_type': 'TABLE'}}
+    monkeypatch.setattr(shared, 'merge_catalogue_assets', Mock(side_effect=OSError('unavailable')))
+    with pytest.raises(RuntimeError, match='do not replay') as error:
+        shared.finalize_pipeline_run(plan)
+    assert saved[plan.plan_id]['operations'][0]['publication_status'] == 'published'
+    assert error.value.published is True and error.value.run_id == plan.plan_id

@@ -9821,7 +9821,8 @@ def sync_pipeline_catalogue(plan, *, spark_session=None):
                              "Retry finalize_pipeline(pipeline); do not replay business Writes.")
         error.run_id = plan.plan_id
         error.failed_stage = "Catalogue finalization"
-        error.published = any(op.get("publication_status") == "published" for op in plan.evidence.get("operations", {}).values())
+        error.published = any(op.get("publication_status") == "published"
+                              for op in plan.evidence.get("final_result", {}).get("operations", []))
         raise error from exc
     plan.evidence["catalogue_projection"] = {"status": "published", "row_count": len(pending)}
     pending.clear()
