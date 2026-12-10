@@ -1479,7 +1479,7 @@ PUBLIC_SYMBOL_DOCS = [
  {'kind': 'function', 'module': 'widgets.widget_operations_dashboard', 'function_type': 'callable',
   'symbol_name': 'widget_operations_dashboard', 'summary_override': 'Display a read-only operational overview in a Fabric notebook.',
   'template_notebook': '01_governance', 'template_segment': 'Operational overview',
-  'use_when': 'Review pipeline duration and recorded Read/Write rows, then open Catalogue, profile, saved sample and Contract details.',
+  'use_when': 'Find pipelines needing attention by workspace, inspect a Run timeline and recorded Read/Write rows, then open operation, profile, sample and Contract details.',
   'related_functions': ['setup_notebook', 'finalize_pipeline']},
  {'kind': 'function', 'module': 'widgets.widget_activate_pipeline', 'function_type': 'callable',
   'summary_override': 'Select saved Engineering submissions and independently approve, reject or revoke them.',

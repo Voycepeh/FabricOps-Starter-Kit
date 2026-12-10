@@ -14,7 +14,7 @@ Display a read-only operational overview in a Fabric notebook.
 
 ## Usage notes
 
-Review pipeline duration and recorded Read/Write rows, then open Catalogue, profile, saved sample and Contract details.
+Find pipelines needing attention by workspace, inspect a Run timeline and recorded Read/Write rows, then open operation, profile, sample and Contract details.
 
 
 ## Example usage
@@ -90,15 +90,20 @@ The Today KPI counts each pipeline once, independently of the history dates
 and status toggle, but respects workspace and pipeline selections.
 Governed and Ungoverned use separate daily lines. Duration statistics retain
 all attempts of the selected pipelines. Missing measurements stay unavailable.
-The overview charts count latest Passing/Failing pipelines and group latest
-Run durations by recorded workload: Read rows plus Write input rows, or
-distinct Read/Write dataset counts. Repeated rows count again across operations;
-missing measurements have an Unknown bin, never an estimated zero.
+Workspace groups contain ranked, clickable pipeline rows. Read rows and Write
+input rows stay separate. Prior median excludes the latest Run and uses only
+earlier passing Runs of the same version/mode in the selected period.
+Optional distributions group latest Run durations by recorded workload.
+Missing measurements have an Unknown bin, never an estimated zero.
+The selected Run timeline uses recorded operation boundaries on a shared
+elapsed-time axis; overlapping operations count once for untracked time.
+Stage outcomes are retained; individual stage durations are not available.
 Distinct TABLE/FILE counts use started operations in the latest matching Run.
 Per-operation rows follow Finalize: returned rows for Reads, committed rows
 for Writes, or explicitly labelled input rows when commits are unavailable.
-Catalogue, Contracts, activations and latest profile are current metadata,
-displayed separately from the historical Contract pinned to an operation.
+Catalogue, Contracts and activations are current metadata, displayed separately
+from the historical Contract pinned to an operation. Profiles prefer the
+selected Run, falling back to the latest saved snapshot with clear provenance.
 Saved sample values load only on request, using the existing exact-snapshot
 sample validator. Never queries the underlying dataset or captures new data.
 Optional source failures are labelled unavailable. Refresh clears old details.
@@ -113,9 +118,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_operations_dashboard.py:559`
+`fabricops_kit/widgets/widget_operations_dashboard.py:720`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_operations_dashboard.py#L559-L919">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_operations_dashboard.py#L720-L1154">View on GitHub</a>
 </div>
 
 

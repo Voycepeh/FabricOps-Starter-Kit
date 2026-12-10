@@ -159,6 +159,30 @@ def _workload_bands(raw, version):
     return row_band, dataset_band
 
 
+
+def _operation_summary(raw, version):
+    try:
+        ops = _operations({"operations": raw, "run_schema_version": version})
+    except (ValueError, TypeError, KeyError):
+        return dict.fromkeys((*_operation_counts([]), "read_rows", "write_input_rows", "committed_rows", "output_bytes"))
+    result = _operation_counts(ops)
+    def total(role, key, fallback=None):
+        selected = [op for op in ops if op["pipeline_role"] == role]
+        values = []
+        for op in selected:
+            value = op.get(fallback) if fallback else None
+            if value is None:
+                value = (op.get("metrics") or {}).get(key)
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                return None
+            values.append(value)
+        return sum(values)
+    result.update(read_rows=total("source", "rows_read", "rows_read"),
+                  write_input_rows=total("target", "input_rows"),
+                  committed_rows=total("target", "rows_committed", "rows_written"),
+                  output_bytes=total("target", "output_bytes"))
+    return result
+
 def _workload_distribution(latest):
     from pyspark.sql import functions as F
     bands = F.udf(_workload_bands, "struct<rows:string,datasets:string>")
@@ -171,7 +195,7 @@ def _workload_distribution(latest):
             .groupBy("duration_band", "rows", "datasets").count().collect()]
 
 
-def _load_overview(context, filters, limit, page=0, now=None):
+def _load_overview(context, filters, limit, page=0, now=None, sort="attention"):
     from pyspark.sql import functions as F
     frame = _runs(context, **filters).cache()
     today_frame = None
@@ -186,16 +210,32 @@ def _load_overview(context, filters, limit, page=0, now=None):
                               F.countDistinct("workspace_id").alias("workspaces")).first().asDict()
         workload = _workload_distribution(latest)
         grouped = selected.groupBy("workspace_id", "pipeline_id").agg(*_aggregates())
-        latest = latest.select("workspace_id", "pipeline_id", "run_id", "outcome", "execution_mode", "_notebook_name",
-                               "_workspace_name", "run_schema_version", _bounded_json("operations"))
-        summaries = _rows(grouped.join(latest, ["workspace_id", "pipeline_id"])
-                          .orderBy("outcome", "_workspace_name", "_notebook_name", "workspace_id", "pipeline_id"), limit, page * limit)
-        for row in summaries["rows"]:
-            try:
-                row.update(_operation_counts(_operations(row)))
-            except (ValueError, TypeError, KeyError):
-                row.update({k: None for k in ("tables_read", "tables_written", "files_read", "files_written")})
-            row.pop("operations", None)
+        prior = frame.alias("prior").join(latest.alias("last"),
+            (F.col("prior.workspace_id") == F.col("last.workspace_id"))
+            & (F.col("prior.pipeline_id") == F.col("last.pipeline_id"))
+            & (F.col("prior.started_at") < F.col("last.started_at"))
+            & (F.col("prior.execution_mode") == F.col("last.execution_mode"))
+            & F.col("prior.pipeline_version").eqNullSafe(F.col("last.pipeline_version")))
+        baseline = prior.where(F.col("prior.outcome") == "Passing").select(
+            "prior.workspace_id", "prior.pipeline_id", F.col("prior.duration_seconds").alias("seconds"))
+        baseline = baseline.groupBy("workspace_id", "pipeline_id").agg(
+            F.percentile_approx("seconds", 0.5, 10000).alias("usual_seconds"), F.count("seconds").alias("baseline_runs"))
+        summary_type = "struct<tables_read:long,tables_written:long,files_read:long,files_written:long,read_rows:long,write_input_rows:long,committed_rows:long,output_bytes:long>"
+        measured = latest.withColumn("measure", F.udf(_operation_summary, summary_type)(_bounded_json("operations"), F.col("run_schema_version")))
+        measured = measured.select(*[c for c in latest.columns if c != "operations"], "measure.*")
+        measured = measured.join(grouped, ["workspace_id", "pipeline_id"]).join(baseline, ["workspace_id", "pipeline_id"], "left")
+        measured = measured.withColumn("duration_ratio", F.when(F.col("usual_seconds") > 0, F.col("duration_seconds") / F.col("usual_seconds")))
+        quantities = ("read_rows", "write_input_rows", "output_bytes")
+        workspace_summary = measured.groupBy("workspace_id").agg(F.max_by("_workspace_name", F.struct("started_at", "run_id")).alias("_workspace_name"),
+            F.count("*").alias("pipelines"), F.count(F.when(F.col("outcome") == "Failing", 1)).alias("failing"),
+            *[F.when(F.count(k) == F.count("*"), F.sum(k)).alias(k) for k in quantities])
+        workspaces = [r.asDict() for r in workspace_summary.orderBy(F.col("failing").desc(), "_workspace_name", "workspace_id").collect()]
+        ordering = {"attention": [F.col("outcome").asc(), F.col("duration_ratio").desc_nulls_last(), F.col("duration_seconds").desc_nulls_last()],
+                    "duration": [F.col("duration_seconds").desc_nulls_last()],
+                    "rows": [F.col("read_rows").desc_nulls_last(), F.col("write_input_rows").desc_nulls_last()]}
+        summaries = _rows(measured.withColumn("started_at", F.col("started_at").cast("double"))
+                          .withColumn("completed_at", F.col("completed_at").cast("double"))
+                          .orderBy(*ordering[sort], "_workspace_name", "_notebook_name", "workspace_id", "pipeline_id"), limit, page * limit)
         timezone_name = filters["timezone_name"]
         zone = ZoneInfo(timezone_name)
         now = (now or datetime.now(UTC)).astimezone(zone)
@@ -204,7 +244,7 @@ def _load_overview(context, filters, limit, page=0, now=None):
         today = _latest(today_frame).agg(F.count("*").alias("pipelines"),
                  F.count(F.when(F.col("outcome") == "Passing", 1)).alias("passing"),
                  F.count(F.when(F.col("outcome") == "Failing", 1)).alias("failing")).first().asDict()
-        return {"totals": totals, "health": health, "workload": workload, "today": {**today, "date": now.date().isoformat()}, "pipelines": summaries,
+        return {"totals": totals, "health": health, "workspaces": workspaces, "workload": workload, "today": {**today, "date": now.date().isoformat()}, "pipelines": summaries,
                 "series": _series(selected, filters["start"], filters["end"], timezone_name),
                 "filters": filters, "generated_at": now, "page": page}
     finally:
@@ -214,11 +254,15 @@ def _load_overview(context, filters, limit, page=0, now=None):
 
 
 def _load_pipeline(context, filters, workspace_id, pipeline_id, limit, page=0):
-    from pyspark.sql import functions as F
+    from pyspark.sql import Window, functions as F
     selected = {**filters, "workspace_id": workspace_id, "pipeline_id": pipeline_id}
     frame = _runs(context, **selected).cache()
     try:
-        runs = _rows(frame.select(*_RUN_COLUMNS, "outcome", "duration_seconds")
+        prior = Window.partitionBy("workspace_id", "pipeline_id", "execution_mode", "pipeline_version").orderBy(F.unix_micros("started_at")).rangeBetween(Window.unboundedPreceding, -1)
+        passed = F.when(F.col("outcome") == "Passing", F.col("duration_seconds"))
+        measured = frame.withColumn("usual_seconds", F.percentile_approx(passed, 0.5, 10000).over(prior))
+        measured = measured.withColumn("baseline_runs", F.count(passed).over(prior))
+        runs = _rows(measured.select(*_RUN_COLUMNS, "outcome", "duration_seconds", "usual_seconds", "baseline_runs")
                      .withColumn("started_at", F.col("started_at").cast("double"))
                      .withColumn("completed_at", F.col("completed_at").cast("double"))
                      .orderBy(F.col("started_at").desc(), F.col("run_id").desc()), limit, page * limit)
@@ -275,7 +319,7 @@ def _asset_frame(table, columns, context, asset):
     return frame
 
 
-def _load_asset(context, asset):
+def _load_asset(context, asset, selected_run_id=None):
     from pyspark.sql import functions as F
     result = {"asset": asset, "unavailable": []}
     requests = {
@@ -298,7 +342,7 @@ def _load_asset(context, asset):
         columns = (*_ASSET_KEY, "profile_snapshot_id", "run_id", "column_name", "data_type", "row_count", "null_percent", "distinct_count",
                    "mean_value", "min_value", "max_value", "profile_scope", "profiling_max_rows", "_committed_at")
         profiles = _asset_frame("METADATA_DATA_PROFILED", columns, context, asset)
-        latest = profiles.orderBy(F.col("_committed_at").desc(), F.col("profile_snapshot_id").desc()).select("profile_snapshot_id").first()
+        latest = profiles.orderBy(F.when(F.col("run_id") == selected_run_id, 0).otherwise(1), F.col("_committed_at").desc(), F.col("profile_snapshot_id").desc()).select("profile_snapshot_id").first()
         result["profile"] = _rows(profiles.where(F.col("profile_snapshot_id") == latest[0])
                                   .withColumn("_committed_at", F.col("_committed_at").cast("double")).orderBy("column_name"), 100) if latest else {"rows": [], "truncated": False}
     except Exception:
@@ -323,7 +367,14 @@ def _time(value, timezone_name="UTC"):
 
 
 def _duration(value):
-    return "Not captured" if value is None else f"{value / 60:,.2f} min"
+    if value is None or value < 0 or not math.isfinite(value):
+        return "Not captured"
+    if value < 1:
+        return "Under 1 second"
+    seconds = int(value)
+    hours, seconds = divmod(seconds, 3600)
+    minutes, seconds = divmod(seconds, 60)
+    return " ".join(f"{n} {unit}" for n, unit in ((hours, "hr"), (minutes, "min"), (seconds, "sec")) if n)
 
 
 def _table(title, headers, rows, *, note="", truncated=False):
@@ -353,6 +404,17 @@ _STYLE = """<style>
 .fo-ops-field .widget-label{text-align:left;width:auto!important;margin:0 0 4px}
 .fo-ops-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:12px;width:100%}
 .fo-ops-pipeline-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border-bottom:1px solid #DDE3F3;padding:8px 0}
+.fo-ops-native-row{display:grid;grid-template-columns:minmax(160px,1.5fr) minmax(0,4fr);gap:12px;padding:8px 0;border-bottom:1px solid #DDE3F3;width:100%;align-items:center}
+.fo-ops-native-row>.widget-button{color:#2563EB;text-align:left;background:transparent;border:0;white-space:normal;height:auto;min-height:36px}
+.fo-ops-row-values{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:center}
+.fo-ops-pipeline-values{grid-template-columns:repeat(6,minmax(0,1fr))}
+.fo-ops-row-values small{display:block;color:#52627A;font-size:11px}.fo-ops-row-values strong{font-size:13px}
+.fo-ops .fo-ops-timeline{min-width:680px}.fo-ops .fo-ops-time-row{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center;min-height:36px}
+.fo-ops .fo-ops-track{position:relative;height:24px;background:#F6F8FF;border-inline:1px solid #DDE3F3}
+.fo-ops .fo-ops-track span{position:absolute;top:4px;height:16px;min-width:2px;background:#52627A;border-radius:3px}
+.fo-ops .fo-ops-axis{display:flex;justify-content:space-between;color:#52627A;font-size:11px;margin-left:122px}
+.fo-ops .fo-ops-fail{color:#B91C1C}.fo-ops .fo-ops-pass{color:#15803D}
+@media(max-width:720px){.fo-ops-native-row{grid-template-columns:minmax(0,1fr)}.fo-ops-row-values,.fo-ops-pipeline-values{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>"""
 
 
@@ -455,8 +517,8 @@ def _render_overview(data):
     timezone_name = data["filters"]["timezone_name"]
     percent = f'{100 * today["passing"] / today["pipelines"]:.0f}%' if today["pipelines"] else "No Runs yet"
     html = '<div class="fo-ops-metrics">' + ''.join(f'<div>{_text(k)}<strong>{_text(v)}</strong></div>' for k, v in (
-        ("Passing today", percent), ("Passing", today["passing"]), ("Failing", today["failing"]),
-        ("Pipelines in period", t["pipelines"]), ("Runs in period", t["runs"]))) + '</div>'
+        ("Pipelines passing today", percent), ("Workspaces in period", t["workspaces"]),
+        ("Pipelines in period", t["pipelines"]), ("Run attempts in period", t["runs"]))) + '</div>'
     html += f'<p>Today: {_text(today["date"])} · {_text(timezone_name)}. Latest Run per pipeline; incomplete counts as failing.</p>'
     first_day = data["filters"]["start"].astimezone(ZoneInfo(timezone_name)).date()
     last_day = (data["filters"]["end"].astimezone(ZoneInfo(timezone_name)) - timedelta(microseconds=1)).date()
@@ -464,13 +526,30 @@ def _render_overview(data):
     return _wrap(html)
 
 
-def _render_pipelines(data):
-    html = _table("Pipelines", ("Pipeline", "Workspace", "Latest status", "Runs", "Median", "P95", "Tables read / written¹"),
-        [(_pipeline_name(r), _workspace_name(r), r["outcome"], r["runs"], _duration((r["percentiles"] or [None, None])[0]),
-          _duration((r["percentiles"] or [None, None])[1]), f'{r["tables_read"]} / {r["tables_written"]}' if r["tables_read"] is not None else "Unavailable")
-         for r in data["pipelines"]["rows"]], truncated=data["pipelines"]["truncated"],
-        note="¹ Tables in the latest Run. Status uses the latest Run; median/P95 include all Runs in the period.")
-    return _wrap(html)
+
+def _quantity(value):
+    return "Not captured" if value is None else f"{value:,}"
+
+
+def _comparison(row):
+    ratio = row.get("duration_ratio")
+    count = row.get("baseline_runs") or 0
+    if ratio is None:
+        return "No prior baseline"
+    return f"{ratio:.1f}× prior median · {count} Runs"
+
+
+def _render_pipeline_values(row):
+    values = (("Latest status", row["outcome"]), ("Elapsed", _duration(row.get("duration_seconds"))),
+              ("Vs prior Runs", _comparison(row)), ("Rows read", _quantity(row.get("read_rows"))), ("Write input rows", _quantity(row.get("write_input_rows"))),
+              ("Inputs / outputs", _quantity(None if row.get("tables_read") is None else row["tables_read"] + (row.get("files_read") or 0)) + " / " + _quantity(None if row.get("tables_written") is None else row["tables_written"] + (row.get("files_written") or 0))))
+    return _wrap('<div class="fo-ops-row-values fo-ops-pipeline-values">' + ''.join(f'<div><small>{_text(k)}</small><strong class="{"fo-ops-fail" if v == "Failing" else ""}">{_text(v)}</strong></div>' for k, v in values) + '</div>')
+
+
+def _render_workspace(row):
+    return _wrap('<p>' + f'{row["pipelines"]:,} pipelines · {row["failing"]:,} failing · ' +
+        f'Rows read: {_quantity(row.get("read_rows"))} · Write input rows: {_quantity(row.get("write_input_rows"))} · ' +
+        f'Recorded output bytes: {_quantity(row.get("output_bytes"))}' + '</p>')
 
 
 def _operation_duration(op):
@@ -498,29 +577,119 @@ def _row_measure(op):
 
 def _asset_label(op):
     destination = op.get("destination") or {}
-    return '.'.join(str(v) for v in (destination.get("schema"), destination.get("table_name")) if v) or op.get("table_id") or "Unknown"
+    return (destination.get("relative_path") if op.get("asset_type") == "FILE" else None) or '.'.join(str(v) for v in (destination.get("schema"), destination.get("table_name")) if v) or op.get("table_id") or "Unknown"
+
+
+def _instant(value):
+    try:
+        if isinstance(value, (float, int)):
+            return float(value)
+        if isinstance(value, datetime):
+            return value.timestamp() if value.tzinfo else None
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return parsed.timestamp() if parsed.tzinfo else None
+    except (ValueError, TypeError):
+        return None
+
+
+def _timeline(run, timezone_name):
+    start, end = _instant(run.get("started_at")), _instant(run.get("completed_at"))
+    if start is None or end is None or end < start:
+        return '<h3>Operation timeline</h3><p>Complete Run boundaries not captured.</p>'
+    span = max(end - start, 1)
+    html = '<h3>Operation timeline</h3><p>Shared elapsed-time axis. Read / Write includes its child activities.</p><div class="fo-ops-scroll" tabindex="0" role="region" aria-label="Operation timeline"><div class="fo-ops-timeline">'
+    html += '<div class="fo-ops-axis">' + ''.join(f'<span>{"0 sec" if i == 0 else _duration((end-start) * i / 4)}</span>' for i in range(5)) + '</div>'
+    intervals = []
+    for i, op in enumerate(run["operations"]):
+        a, b = _instant(op.get("started_at")), _instant(op.get("completed_at"))
+        role = "Read" if op["pipeline_role"] == "source" else "Write"
+        html += f'<div class="fo-ops-time-row"><span>{role} {i+1}</span><div class="fo-ops-track">'
+        if a is not None and b is not None and start <= a <= b <= end:
+            intervals.append((a, b))
+            color = '#B91C1C' if op.get("status") in {"failed", "blocked"} else '#2563EB' if role == "Write" else '#52627A'
+            title = f'{_asset_label(op)} · {_duration(b-a)} · {_time(a, timezone_name)} → {_time(b, timezone_name)}'
+            html += f'<span style="left:{100*(a-start)/span:.4f}%;width:{100*(b-a)/span:.4f}%;background:{color}" title="{_text(title)}"></span>'
+        else:
+            html += '<small>Timing not captured or outside Run boundaries</small>'
+        html += '</div></div>'
+    covered, right = 0, start
+    for a, b in sorted(intervals):
+        covered += max(0, b - max(a, right))
+        right = max(right, b)
+    html += '</div></div>'
+    if len(intervals) == len(run["operations"]):
+        html += f'<p>Other / untracked time: {_duration(max(0, end-start-covered))}. Overlapping operations count once.</p>'
+    else:
+        html += '<p>Other / untracked time unavailable: some operation timings are missing.</p>'
+    return html
 
 
 def _render_run(run, timezone_name="UTC", workspace_names=None):
-    ops = run["operations"]
-    counts = _operation_counts(ops)
+    counts = _operation_counts(run["operations"])
     label = "Passing" if run["status"] in {"succeeded", "ungoverned_completed"} and run.get("boundary_completed") and run.get("completed_at") is not None else "Failing"
-    html = f'<p>Run {_text(run["run_id"])} · {label} · {_text(run["execution_mode"])} · {_time(run["started_at"], timezone_name)}</p>'
-    html += '<p>' + ' · '.join(f'{k.replace("_", " ").capitalize()}: {v}' for k, v in counts.items()) + '</p>'
-    html += _table("Read / Write summary", ("Operation", "Dataset", "Asset workspace", "Mode", "Rows", "Status", "Duration", "Contract used"),
-                   [("Read" if o["pipeline_role"] == "source" else "Write", _asset_label(o), (workspace_names or {}).get(o.get("asset_workspace_id"), "Name not recorded"), o.get("read_mode") or o.get("write_mode"),
-                     _row_measure(o), o.get("status"), _duration(_operation_duration(o)),
-                     f'{o["contract_id"]} v{o.get("contract_version")}' if o.get("contract_id") else "None recorded") for o in ops])
-    failures = run.get("failures")
-    if failures:
-        html += _table("Recorded failures", ("Code", "Exception type"), [(r.get("code"), r.get("exception_type")) for r in failures])
+    start, end = _instant(run.get("started_at")), _instant(run.get("completed_at"))
+    elapsed = end-start if start is not None and end is not None and end >= start else None
+    summary = _operation_summary(json.dumps(run["operations"], default=str), run.get("run_schema_version"))
+    html = '<div class="fo-ops-metrics">' + ''.join(f'<div>{_text(k)}<strong>{_text(v)}</strong></div>' for k, v in (
+        ("Selected Run", label), ("Elapsed", _duration(elapsed)), ("Rows read", _quantity(summary["read_rows"])),
+        ("Write input rows", _quantity(summary["write_input_rows"])),
+        ("Inputs → outputs", f'{counts["tables_read"]+counts["files_read"]} → {counts["tables_written"]+counts["files_written"]}'))) + '</div>'
+    html += f'<p>{_time(run["started_at"], timezone_name)} · {_text(run["execution_mode"])}</p>'
+    html += '<p>Vs prior passing Runs: ' + _text(_comparison(run)) + '</p>'
+    html += _timeline(run, timezone_name)
+    if run.get("failures"):
+        html += _table("Recorded failures", ("Code", "Exception type"), [(r.get("code"), r.get("exception_type")) for r in run["failures"]])
     return _wrap(html)
 
 
-def _render_asset(data, timezone_name="UTC"):
+def _render_operation(op, run, timezone_name):
+    metrics = op.get("metrics") or {}
+    source = op["pipeline_role"] == "source"
+    role = "Read" if source else "Write"
+    html = f'<h3>{role} · {_text(_asset_label(op))} · {_duration(_operation_duration(op))}</h3>'
+    html += _table("This operation", ("Measure", "Recorded value"), [
+        ("Outcome", op.get("status")), ("Mode", op.get("read_mode") if source else op.get("write_mode")),
+        ("Rows", _row_measure(op)), ("Write input rows", metrics.get("input_rows")),
+        ("Columns" if source else "Input columns", metrics.get("columns") if source else metrics.get("input_columns")),
+        ("Output bytes", metrics.get("output_bytes")), ("Started", _time(_instant(op.get("started_at")), timezone_name)),
+        ("Completed", _time(_instant(op.get("completed_at")), timezone_name))],
+        note="Rows and columns describe shape; output bytes, where captured, describe physical file output.")
+    return _wrap(html)
+
+
+def _render_operation_checks(op):
+    stages = op.get("stages") or []
+    if not stages:
+        return ""
+    opened = ' open' if any(r.get("status") in {"failed", "blocked"} for r in stages) else ''
+    return _wrap('<details' + opened + '><summary>Profiling and checks</summary>' + _table("Recorded stages", ("Stage", "Outcome", "Evaluation"),
+        [(r["stage"], r["status"], r.get("evaluation_status")) for r in stages], note="Stage durations are not retained in Run metadata.") + '</details>')
+
+
+def _render_operation_identifiers(op, run):
+    return _wrap('<details><summary>Contract used and technical identifiers</summary>' + _table("Selected operation identifiers", ("Field", "Value"),
+        [(k, op.get(k)) for k in (*_ASSET_KEY, "contract_id", "contract_version", "payload_sha256", "operation_key")] + [("run_id", run["run_id"])]) + '</details>')
+
+
+def _render_asset(data, timezone_name="UTC", selected_run_id=None):
     html = ''
+    profiles = data.get("profile", {}).get("rows", [])
+    if profiles:
+        profile = profiles[0]
+        origin = "Selected Run" if profile["run_id"] == selected_run_id else "Different Run — latest available snapshot"
+        html += f'<p><strong>{origin}</strong> · {_time(profile["_committed_at"], timezone_name)} · Run {_text(profile["run_id"])}</p>'
     for name in data["unavailable"]:
         html += f'<p role="alert">{_text(name.capitalize())} unavailable. Check metadata access and schema.</p>'
+    profiles = data.get("profile", {}).get("rows", [])
+    if "profile" in data:
+        note = "No saved profile."
+        if profiles:
+            first = profiles[0]
+            note = f'Saved snapshot {first["profile_snapshot_id"]}; Run {first["run_id"]}; scope {first["profile_scope"]}; row limit {first.get("profiling_max_rows") if first.get("profiling_max_rows") is not None else "none recorded"}; committed {_time(first["_committed_at"], timezone_name)}.'
+        html += _table("Saved profile", ("Column", "Type", "Profiled rows", "Null %", "Distinct", "Mean", "Min", "Max"),
+                       [(r["column_name"], r["data_type"], r["row_count"], r["null_percent"], r["distinct_count"], r["mean_value"], r["min_value"], r["max_value"]) for r in profiles],
+                       note=note, truncated=data["profile"]["truncated"])
+    html += '<details><summary>Catalogue, schema and configured Contracts</summary>'
     catalogue = data.get("catalogue", {}).get("rows", [])
     if catalogue:
         row = catalogue[0]
@@ -544,15 +713,7 @@ def _render_asset(data, timezone_name="UTC"):
     if "activations" in data:
         html += _table("Latest Contract activation revision", ("Contract", "Version", "Status", "Activated"),
                        [(r["contract_id"], r["contract_version"], r["status"], _time(r["activated_at"], timezone_name)) for r in data["activations"]["rows"]])
-    profiles = data.get("profile", {}).get("rows", [])
-    if "profile" in data:
-        note = "No saved profile."
-        if profiles:
-            first = profiles[0]
-            note = f'Latest saved snapshot {first["profile_snapshot_id"]}; Run {first["run_id"]}; scope {first["profile_scope"]}; row limit {first.get("profiling_max_rows") if first.get("profiling_max_rows") is not None else "none recorded"}; committed {_time(first["_committed_at"], timezone_name)}. Not necessarily the selected Run.'
-        html += _table("Latest saved profile", ("Column", "Type", "Profiled rows", "Null %", "Distinct", "Mean", "Min", "Max"),
-                       [(r["column_name"], r["data_type"], r["row_count"], r["null_percent"], r["distinct_count"], r["mean_value"], r["min_value"], r["max_value"]) for r in profiles],
-                       note=note, truncated=data["profile"]["truncated"])
+    html += '</details>'
     return _wrap(html)
 
 
@@ -597,15 +758,20 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
     and status toggle, but respects workspace and pipeline selections.
     Governed and Ungoverned use separate daily lines. Duration statistics retain
     all attempts of the selected pipelines. Missing measurements stay unavailable.
-    The overview charts count latest Passing/Failing pipelines and group latest
-    Run durations by recorded workload: Read rows plus Write input rows, or
-    distinct Read/Write dataset counts. Repeated rows count again across operations;
-    missing measurements have an Unknown bin, never an estimated zero.
+    Workspace groups contain ranked, clickable pipeline rows. Read rows and Write
+    input rows stay separate. Prior median excludes the latest Run and uses only
+    earlier passing Runs of the same version/mode in the selected period.
+    Optional distributions group latest Run durations by recorded workload.
+    Missing measurements have an Unknown bin, never an estimated zero.
+    The selected Run timeline uses recorded operation boundaries on a shared
+    elapsed-time axis; overlapping operations count once for untracked time.
+    Stage outcomes are retained; individual stage durations are not available.
     Distinct TABLE/FILE counts use started operations in the latest matching Run.
     Per-operation rows follow Finalize: returned rows for Reads, committed rows
     for Writes, or explicitly labelled input rows when commits are unavailable.
-    Catalogue, Contracts, activations and latest profile are current metadata,
-    displayed separately from the historical Contract pinned to an operation.
+    Catalogue, Contracts and activations are current metadata, displayed separately
+    from the historical Contract pinned to an operation. Profiles prefer the
+    selected Run, falling back to the latest saved snapshot with clear provenance.
     Saved sample values load only on request, using the existing exact-snapshot
     sample validator. Never queries the underlying dataset or captures new data.
     Optional source failures are labelled unavailable. Refresh clears old details.
@@ -652,7 +818,12 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
     previous, next_button = widgets.Button(description="Previous pipelines"), widgets.Button(description="Next pipelines")
     failing_today = widgets.Button(description="View today’s failing pipelines")
     report, status, trends = widgets.HTML(), widgets.HTML(), widgets.HTML()
-    health_report, workload_report, pipeline_table = widgets.HTML(), widgets.HTML(), widgets.HTML()
+    health_report, workload_report = widgets.HTML(), widgets.HTML()
+    rank = widgets.Dropdown(options=[("Needs attention", "attention"), ("Longest duration", "duration"), ("Most rows read", "rows")], value="attention", description="Order", layout=widgets.Layout(width="100%"))
+    back_overview = widgets.Button(description="All workspaces")
+    back_pipeline = widgets.Button(description="Pipeline", disabled=True)
+    breadcrumb = widgets.HTML()
+    navigation = widgets.HBox([back_overview, back_pipeline, breadcrumb], layout=widgets.Layout(flex_flow="row wrap"))
     workload_metric = widgets.ToggleButtons(options=[("Rows handled", "rows"), ("Datasets read / written", "datasets")], value="rows")
     def workload_changed(_change):
         if state["snapshot"]:
@@ -660,22 +831,29 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
     workload_metric.observe(workload_changed, names="value")
     pipeline_buttons = widgets.VBox(layout=widgets.Layout(width="100%"))
     detail, run_report, asset_report, sample_report, history_report, pipeline_trends = (widgets.HTML() for _ in range(6))
+    operation_report, origin_report, checks_report, identifiers_report = (widgets.HTML() for _ in range(4))
+    operation_buttons = widgets.VBox(layout=widgets.Layout(width="100%"))
     run_picker = widgets.Dropdown(options=[], description="Run", layout=widgets.Layout(width="100%"))
     previous_runs, next_runs = widgets.Button(description="Previous Runs"), widgets.Button(description="Next Runs")
     operation_picker = widgets.Dropdown(options=[], description="Dataset", layout=widgets.Layout(width="100%"))
     asset_button, compare_button = widgets.Button(description="Open dataset", disabled=True), widgets.Button(description="Compare operation", disabled=True)
     sample_button = widgets.Button(description="Load saved sample", disabled=True)
-    overview_tab = widgets.VBox([report, health_report, failing_today, workload_metric, workload_report, pipeline_table, pipeline_buttons, widgets.HBox([previous, next_button]), trends], layout=widgets.Layout(width="100%"))
-    pipeline_tab = widgets.VBox([detail, run_picker, widgets.HBox([previous_runs, next_runs]), run_report, operation_picker,
-                                widgets.HBox([asset_button, compare_button]), history_report, pipeline_trends], layout=widgets.Layout(width="100%"))
-    dataset_tab = widgets.VBox([asset_report, sample_button, sample_report], layout=widgets.Layout(width="100%"))
+    distribution = widgets.Accordion(children=[widgets.VBox([health_report, workload_metric, workload_report])], selected_index=None)
+    distribution.set_title(0, "Outcome and workload distributions")
+    overview_tab = widgets.VBox([report, failing_today, rank, widgets.HTML(_wrap('<h3>Workspaces → pipelines</h3><p>Latest Run workload. Prior median uses earlier passing Runs in this period with the same version and execution mode.</p>')), pipeline_buttons, widgets.HBox([previous, next_button]), trends, distribution], layout=widgets.Layout(width="100%"))
+    pipeline_tab = widgets.VBox([detail, run_picker, widgets.HBox([previous_runs, next_runs]), run_report,
+                                operation_buttons, pipeline_trends], layout=widgets.Layout(width="100%"))
+    dataset_tab = widgets.VBox([operation_report, origin_report, sample_button, sample_report, checks_report, asset_report, identifiers_report, compare_button, history_report], layout=widgets.Layout(width="100%"))
     tabs = widgets.Tab(children=[overview_tab, pipeline_tab, dataset_tab], layout=widgets.Layout(width="100%"))
     for i, label in enumerate(("Overview", "Pipeline", "Dataset")):
         tabs.set_title(i, label)
     state = {"snapshot": None, "filters": None, "pipeline": None, "run": None, "asset": None, "page": 0, "run_page": 0, "updating": False, "timezone_name": timezone_name, "names": [], "date_updating": False}
     def clear_details():
         state.update(pipeline=None, run=None, asset=None)
-        detail.value = run_report.value = asset_report.value = sample_report.value = history_report.value = pipeline_trends.value = ""
+        detail.value = run_report.value = operation_report.value = origin_report.value = checks_report.value = identifiers_report.value = asset_report.value = sample_report.value = history_report.value = pipeline_trends.value = ""
+        operation_buttons.children = []
+        back_pipeline.disabled = True
+        breadcrumb.value = ""
         run_picker.options = []
         operation_picker.options = []
         sample_button.disabled = asset_button.disabled = compare_button.disabled = True
@@ -701,9 +879,23 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
             except Exception:
                 pass  # A visible error replaces failed results; public actions raise.
         return clicked
+    def update_breadcrumb():
+        run = state["run"]
+        if not run:
+            return
+        filters = state["pipeline"]["filters"]
+        row = next((r for r in state["names"] if (r["workspace_id"], r["pipeline_id"]) == (filters["workspace_id"], filters["pipeline_id"])), filters)
+        back_pipeline.description = _pipeline_name(row)
+        back_pipeline.disabled = False
+        label = _workspace_name(row) + " → " + _time(run["started_at"], state["timezone_name"])
+        if state["asset"]:
+            label += " → " + _asset_label(selected_operation())
+        breadcrumb.value = _wrap('<p>' + _text(label) + '</p>')
+    back_overview.on_click(lambda _: setattr(tabs, "selected_index", 0))
+    back_pipeline.on_click(lambda _: setattr(tabs, "selected_index", 1))
     def operation_changed(_change):
         state["asset"] = None
-        asset_report.value = sample_report.value = history_report.value = ""
+        operation_report.value = origin_report.value = checks_report.value = identifiers_report.value = asset_report.value = sample_report.value = history_report.value = ""
         sample_button.disabled = True
     operation_picker.observe(operation_changed, names="value")
     def selected_operation():
@@ -712,18 +904,40 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
         return state["run"]["operations"][operation_picker.value]
     def load_run():
         state.update(run=None, asset=None)
-        run_report.value = asset_report.value = sample_report.value = history_report.value = ""
+        run_report.value = operation_report.value = origin_report.value = checks_report.value = identifiers_report.value = asset_report.value = sample_report.value = history_report.value = ""
         sample_button.disabled = asset_button.disabled = compare_button.disabled = True
         operation_picker.options = []
         if run_picker.value is None:
             return
         run = _load_run(routed, run_picker.value, state["pipeline"]["filters"]["workspace_id"])
         state["run"] = run
+        baseline = next((r for r in state["pipeline"]["runs"]["rows"] if r["run_id"] == run["run_id"]), {})
+        run.update({k: baseline.get(k) for k in ("usual_seconds", "baseline_runs")})
+        run["duration_ratio"] = (baseline["duration_seconds"] / baseline["usual_seconds"]
+                                 if baseline.get("usual_seconds") and baseline.get("duration_seconds") is not None else None)
         run_report.value = _render_run(run, state["timezone_name"], {r["workspace_id"]: _workspace_name(r) for r in state["names"]})
         operation_picker.options = [(f'{"Read" if o["pipeline_role"] == "source" else "Write"} · {_asset_label(o)} · {o.get("read_mode") or o.get("write_mode") or "Unknown mode"}', i)
                                     for i, o in enumerate(run["operations"])]
         operation_picker.value = 0 if run["operations"] else None
         asset_button.disabled = compare_button.disabled = not bool(run["operations"])
+        buttons = []
+        for i, op in enumerate(run["operations"]):
+            role = "Read" if op["pipeline_role"] == "source" else "Write"
+            button = widgets.Button(description=_asset_label(op), tooltip=f"{role} {i+1} · Open operation details", layout=widgets.Layout(width="100%"))
+            def select_operation(i=i):
+                operation_picker.value = i
+                open_asset()
+            button.on_click(event(select_operation))
+            metrics = op.get("metrics") or {}
+            columns = metrics.get("columns" if role == "Read" else "input_columns")
+            values = (("Activity", f"{role} {i+1}"), ("Rows", _row_measure(op) + (f' · {_quantity(metrics["input_rows"])} input' if role == "Write" and metrics.get("input_rows") is not None else "")), ("Columns", _quantity(columns)),
+                      ("Duration", _duration(_operation_duration(op))), ("Mode / outcome", f'{op.get("read_mode") or op.get("write_mode") or "Not captured"} · {op.get("status")}'))
+            summary = widgets.HTML(_wrap('<div class="fo-ops-row-values">' + ''.join(f'<div><small>{_text(k)}</small><strong>{_text(v)}</strong></div>' for k, v in values) + '</div>'))
+            line = widgets.Box([button, summary], layout=widgets.Layout(width="100%"))
+            line.add_class("fo-ops-native-row")
+            buttons.append(line)
+        operation_buttons.children = [widgets.HTML(_wrap('<h3>Operations</h3><p>Select a table or file to inspect this operation.</p>')), *buttons]
+        update_breadcrumb()
     def open_pipeline(row, run_page=0):
         clear_details()
         state["run_page"] = run_page
@@ -733,8 +947,8 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
             state["pipeline"] = loaded
             row = next((r for r in state["names"] if (r["workspace_id"], r["pipeline_id"]) == (row["workspace_id"], row["pipeline_id"])), row)
             detail.value = _wrap(f'<h3>{_text(_pipeline_name(row))}</h3><p>{_text(_workspace_name(row))}</p>')
-            pipeline_trends.value = _wrap(_render_series(loaded["series"], state["timezone_name"]))
-            run_picker.options = [(f'{_time(r["started_at"], state["timezone_name"])} · {r["outcome"]} · {r["execution_mode"]} · {r["run_id"]}', r["run_id"]) for r in loaded["runs"]["rows"]]
+            pipeline_trends.value = _wrap('<details><summary>Daily pipeline trends</summary>' + _render_series(loaded["series"], state["timezone_name"]) + '</details>')
+            run_picker.options = [(f'{_time(r["started_at"], state["timezone_name"])} · {r["outcome"]} · {r["execution_mode"]}', r["run_id"]) for r in loaded["runs"]["rows"]]
             run_picker.value = loaded["runs"]["rows"][0]["run_id"] if loaded["runs"]["rows"] else None
             previous_runs.disabled = run_page == 0
             next_runs.disabled = not loaded["runs"]["truncated"]
@@ -764,7 +978,7 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
         pipeline.refresh_rows([r for r in state["names"] if not workspace.value or r["workspace_id"] == workspace.value], selected=selected_pipeline)
     def apply_overview(reset=True):
         state["snapshot"] = None
-        report.value = trends.value = health_report.value = workload_report.value = pipeline_table.value = ""
+        report.value = trends.value = health_report.value = workload_report.value = ""
         pipeline_buttons.children = []
         state["updating"] = True
         try:
@@ -774,7 +988,7 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
         finally:
             state["updating"] = False
         state["snapshot"] = None
-        report.value = trends.value = health_report.value = workload_report.value = pipeline_table.value = ""
+        report.value = trends.value = health_report.value = workload_report.value = ""
         pipeline_buttons.children = []
         if reset:
             state["page"] = 0
@@ -791,24 +1005,29 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
                 selected_workspace, selected_pipeline = json.loads(pipeline.value)
             state["filters"] = {"start": first, "end": last, "workspace_id": selected_workspace, "pipeline_id": selected_pipeline,
                                 "status": outcome.value, "timezone_name": state["timezone_name"]}
-        data = _load_overview(routed, state["filters"], row_limit, state["page"])
+        data = _load_overview(routed, state["filters"], row_limit, state["page"], sort=rank.value)
         state["snapshot"] = data
         report.value = _render_overview(data)
-        pipeline_table.value = _render_pipelines(data)
         health_report.value = _wrap(_render_health(data["health"]))
         workload_report.value = _wrap(_render_workload(data["workload"], workload_metric.value))
         trends.value = _wrap('<details><summary>Daily trends</summary>' + _render_series(data["series"], state["timezone_name"]) + '</details>')
         failing_today.disabled = not data["today"]["failing"]
-        buttons = []
-        for row in data["pipelines"]["rows"]:
-            button = widgets.Button(description=_pipeline_name(row), tooltip=_workspace_name(row),
-                                    layout=widgets.Layout(width="280px", max_width="100%"))
-            button.on_click(event(lambda row=row: open_pipeline(row)))
-            label = widgets.HTML(_wrap(f'<p>{_text(_workspace_name(row))} · {_text(row["outcome"])}</p>'))
-            line = widgets.GridBox([button, label], layout=widgets.Layout(display="grid", width="100%", grid_template_columns="minmax(150px,280px) minmax(0,1fr)", grid_gap="12px"))
-            line.add_class("fo-ops-pipeline-row")
-            buttons.append(line)
-        pipeline_buttons.children = [widgets.HTML('<h3>Open a pipeline</h3>'), *buttons] if buttons else []
+        groups = []
+        for workspace_summary in data["workspaces"]:
+            rows = [r for r in data["pipelines"]["rows"] if r["workspace_id"] == workspace_summary["workspace_id"]]
+            if not rows:
+                continue
+            children = [widgets.HTML(_render_workspace(workspace_summary))]
+            for row in rows:
+                button = widgets.Button(description=_pipeline_name(row), tooltip="Open pipeline", layout=widgets.Layout(width="100%"))
+                button.on_click(event(lambda row=row: open_pipeline(row)))
+                line = widgets.Box([button, widgets.HTML(_render_pipeline_values(row))], layout=widgets.Layout(width="100%"))
+                line.add_class("fo-ops-native-row")
+                children.append(line)
+            group = widgets.Accordion(children=[widgets.VBox(children)], selected_index=0)
+            group.set_title(0, _workspace_name(workspace_summary))
+            groups.append(group)
+        pipeline_buttons.children = groups or [widgets.HTML(_wrap('<p>No matching pipelines. Change the timeframe or filters.</p>'))]
         previous.disabled = state["page"] == 0
         next_button.disabled = not data["pipelines"]["truncated"]
         tabs.selected_index = 0
@@ -820,14 +1039,25 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
         return apply_overview(False)
     def open_asset():
         state["asset"] = None
-        asset_report.value = sample_report.value = ""
+        operation_report.value = origin_report.value = checks_report.value = identifiers_report.value = asset_report.value = sample_report.value = ""
         sample_button.disabled = True
         op = selected_operation()
         if any(not op.get(k) for k in _ASSET_KEY):
             raise ValueError("This historical operation has no complete physical asset key.")
-        loaded = _load_asset(routed, {k: op[k] for k in _ASSET_KEY})
+        loaded = _load_asset(routed, {k: op[k] for k in _ASSET_KEY}, selected_run_id=state["run"]["run_id"])
         state["asset"] = loaded
-        asset_report.value = _render_asset(loaded, state["timezone_name"])
+        operation_report.value = _render_operation(op, state["run"], state["timezone_name"])
+        checks_report.value = _render_operation_checks(op)
+        identifiers_report.value = _render_operation_identifiers(op, state["run"])
+        profiles = loaded.get("profile", {}).get("rows", [])
+        if profiles:
+            first = profiles[0]
+            origin = "Selected Run" if first["run_id"] == state["run"]["run_id"] else "Different Run — latest available snapshot"
+            origin_report.value = _wrap(f'<p><strong>Sample / profile: {origin}</strong> · {_time(first["_committed_at"], state["timezone_name"])} · Run {_text(first["run_id"])}</p>')
+        else:
+            origin_report.value = _wrap('<p>No saved sample / profile available.</p>')
+        asset_report.value = _render_asset(loaded, state["timezone_name"], state["run"]["run_id"])
+        update_breadcrumb()
         sample_button.disabled = not bool(loaded.get("profile", {}).get("rows"))
         tabs.selected_index = 2
     def compare():
@@ -860,7 +1090,7 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
             else:
                 columns = [c["name"] for c in loaded["columns"]]
                 sample_report.value = _wrap(_table("Saved sample", columns, [[r.get(c) for c in columns] for r in loaded["rows"]],
-                                                   note=f'Snapshot {loaded["profile_snapshot_id"]}. Saved sample, not a live dataset preview.'))
+                                                   note=f'{"Selected Run" if profile["run_id"] == state["run"]["run_id"] else "Different Run"} · Run {profile["run_id"]} · Captured {_time(loaded.get("captured_at"), state["timezone_name"])} · Snapshot {loaded["profile_snapshot_id"]}. Saved sample.'))
         finally:
             sample_button.disabled = False
     def select_run(_change):
@@ -894,6 +1124,11 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
         finally:
             state["updating"] = False
         apply_overview()
+    def rank_changed(_change):
+        if not state["updating"] and state["snapshot"]:
+            state["page"] = 0
+            event(lambda: apply_overview(False))(None)
+    rank.observe(rank_changed, names="value")
     failing_today.on_click(event(show_failing_today))
     run_picker.observe(select_run, names="value")
     refresh_button.on_click(event(apply_overview))
@@ -910,10 +1145,10 @@ def widget_operations_dashboard(*, days: int = 1, workspace_id: str | None = Non
     custom_dates.add_class("fo-ops-filters")
     filters.add_class("fo-ops-filters")
     page = shared.form_page(widgets, title="Operational overview", tone="engineering",
-                            description="Pipelines, Run duration and recorded dataset details.", children=[widgets.HTML(_STYLE), filters, custom_dates, outcome, refresh_button, status, tabs])
+                            description="Pipelines, Run duration and recorded dataset details.", children=[widgets.HTML(_STYLE), filters, custom_dates, outcome, refresh_button, status, navigation, tabs])
     ip.display(page)
     refresh()
-    return {"widget": page, "controls": {"period": period, "start": start, "end": end, "workspace": workspace_selector,
+    return {"widget": page, "controls": {"rank": rank, "back_overview": back_overview, "back_pipeline": back_pipeline, "period": period, "start": start, "end": end, "workspace": workspace_selector,
             "pipeline": pipeline_selector, "outcome": outcome, "failing_today": failing_today, "workload_metric": workload_metric, "refresh": refresh_button, "run": run_picker,
             "operation": operation_picker, "open_asset": asset_button, "compare": compare_button, "sample": sample_button, "tabs": tabs},
             "state": state, "refresh": refresh}

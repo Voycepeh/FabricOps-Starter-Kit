@@ -26,7 +26,7 @@ def _operation(role='source', *, count=120, kind='TABLE', status='succeeded'):
 def _snapshot(filters=None):
     return {'totals': {'pipelines': 1, 'workspaces': 1, 'runs': 4, 'completed': 2, 'failed': 1, 'incomplete': 1,
                        'percentiles': [0.0, 24.0]},
-            'series': [], 'pipelines': {'rows': [], 'truncated': False}, 'filters': filters or FILTERS,
+            'workspaces': [], 'series': [], 'pipelines': {'rows': [], 'truncated': False}, 'filters': filters or FILTERS,
             'generated_at': NOW, 'page': 0, 'health': {'pipelines': 2, 'passing': 1, 'failing': 1}, 'workload': [], 'today': {'pipelines': 2, 'passing': 1, 'failing': 1, 'date': '2026-12-10'}}
 
 
@@ -43,9 +43,9 @@ def test_html_escaping_zero_and_finalize_row_semantics():
     data['pipelines']['rows'] = [{'_notebook_name': '<img src=x onerror=alert(1)>', 'pipeline_id': 'p', '_workspace_name': None,
                                 'workspace_id': 'w', 'runs': 1, 'failed': 0, 'total_seconds': 0,
                                 'percentiles': [0, 0], 'tables_read': 1, 'tables_written': 1, 'outcome': 'Passing'}]
-    html = m._render_overview(data) + m._render_pipelines(data)
+    html = m._render_overview(data) + m._text(m._pipeline_name(data['pipelines']['rows'][0])) + m._render_pipeline_values(data['pipelines']['rows'][0])
     assert '<img' not in html and '&lt;img' in html
-    assert '0.00 min' in html
+    assert m._duration(0) == 'Under 1 second'
     assert 'Total duration' not in html and 'Total minutes' not in html
     assert '50%' in html
     points = [(NOW.timestamp(), [0]), (NOW.timestamp() + 1, [None]), (NOW.timestamp() + 2, [3])]
@@ -85,9 +85,10 @@ def test_widget_drilldown_and_samples_are_explicit_and_refresh_clears_them(monke
     summary = {'_notebook_name': 'Orders', 'pipeline_id': 'p', '_workspace_name': 'Engineering', 'workspace_id': 'w',
                'execution_mode': 'ungoverned', 'outcome': 'Passing', 'runs': 1, 'failed': 0, 'total_seconds': 0,
                'percentiles': [0, 0], 'tables_read': 1, 'tables_written': 0}
-    def overview(context, filters, limit, page=0):
+    def overview(context, filters, limit, page=0, **kwargs):
         data = _snapshot(filters)
         data['pipelines']['rows'] = [summary]
+        data['workspaces'] = [{**summary, 'pipelines': 1, 'failing': 0}]
         return data
     monkeypatch.setattr(m, '_load_overview', overview)
     monkeypatch.setattr(m, '_load_names', lambda ctx: [{**summary, 'started_at': NOW.timestamp()}])
@@ -101,7 +102,7 @@ def test_widget_drilldown_and_samples_are_explicit_and_refresh_clears_them(monke
                'null_percent': 0, 'distinct_count': 120, 'mean_value': None, 'min_value': '1', 'max_value': '120',
                'profile_scope': 'full_table', '_committed_at': NOW.timestamp()}
     calls = []
-    monkeypatch.setattr(m, '_load_asset', lambda ctx, asset: {'asset': asset, 'unavailable': [], 'profile': {'rows': [profile], 'truncated': False}})
+    monkeypatch.setattr(m, '_load_asset', lambda ctx, asset, **kwargs: {'asset': asset, 'unavailable': [], 'profile': {'rows': [profile], 'truncated': False}})
     monkeypatch.setattr(m, 'get_spark_session', lambda **k: object())
     def sample(**kwargs):
         calls.append(kwargs)
@@ -126,11 +127,16 @@ def test_widget_drilldown_and_samples_are_explicit_and_refresh_clears_them(monke
     ui['controls']['sample'].click()
     assert calls[0]['active_workspace_id'] == 'asset-space'
     assert calls[0]['profile_snapshot_id'] == 's' and calls[0]['run_id'] == 'r'
+    saved_filters = dict(ui['state']['filters'])
+    ui['controls']['back_overview'].click()
+    assert ui['controls']['tabs'].selected_index == 0 and ui['state']['filters'] == saved_filters
+    ui['controls']['back_pipeline'].click()
+    assert ui['controls']['tabs'].selected_index == 1 and ui['state']['run'] is run
     rendered = ''.join(x.value for x in descendants(ui['widget']) if isinstance(x, widgets.HTML))
     assert '&lt;script&gt;' in rendered and '<script>bad' not in rendered
     ui['refresh']()
     assert ui['state']['asset'] is None and ui['state']['run'] is None
-    def fail(*a):
+    def fail(*a, **kwargs):
         raise RuntimeError('private storage path')
     monkeypatch.setattr(m, '_load_overview', fail)
     with pytest.raises(RuntimeError):
@@ -243,6 +249,8 @@ def test_asset_drilldown_uses_exact_keys_latest_snapshot_and_activation_revision
         {**other, 'profile_snapshot_id': 'foreign', 'column_name': 'id', '_committed_at': NOW, 'row_count': 999},
     ], cols)
     ctx = {'config': {'engineering_metadata_schema': 'custom_engineering', 'governance_metadata_schema': 'custom_governance'}}
+    preferred = m._load_asset(ctx, asset, selected_run_id='r1')
+    assert preferred['profile']['rows'][0]['profile_snapshot_id'] == 'old'
     data = m._load_asset(ctx, asset)
     assert data['unavailable'] == []
     assert data['catalogue']['rows'][0]['table_name'] == 'orders'
@@ -344,7 +352,7 @@ def test_name_selectors_and_dynamic_configured_timezone(monkeypatch):
     names=[{'workspace_id':w,'pipeline_id':'p','_workspace_name':'Engineering','_notebook_name':'Orders','started_at':NOW.timestamp()} for w in ('w1','w2')]
     monkeypatch.setattr(m,'_load_names',lambda ctx:names)
     seen=[]
-    def load(ctx,filters,limit,page=0):
+    def load(ctx,filters,limit,page=0,**kwargs):
         seen.append(filters)
         return _snapshot(filters)
     monkeypatch.setattr(m,'_load_overview',load)
@@ -381,3 +389,67 @@ def test_workload_bands_are_recorded_work_and_never_substitute_profile_counts():
     missing=m._render_workload([{'duration_band':'Unknown','rows':'Unknown','datasets':'1–2','count':1}])
     assert '<th scope="col">Unknown</th>' in missing
     assert '<th scope="row">Unknown</th>' in missing
+
+
+def test_recorded_quantities_are_separate_and_unknown_is_not_zero():
+    """Separate returned, input, committed and physical-byte quantities."""
+    read, write = _operation(count=100), _operation('target', count=80)
+    result = m._operation_summary(json.dumps([read, write]), 4)
+    assert result['read_rows'] == 100 and result['write_input_rows'] == 80
+    assert result['committed_rows'] == 0 and result['output_bytes'] is None
+    write['metrics']['output_bytes'] = 2048
+    assert m._operation_summary(json.dumps([read, write]), 4)['output_bytes'] == 2048
+    read['metrics']['rows_read'] = None
+    assert m._operation_summary(json.dumps([read, write]), 4)['read_rows'] is None
+    assert m._operation_summary(None, 4)['tables_read'] is None
+
+
+def test_shared_timeline_uses_overlap_union_and_never_invents_stage_durations():
+    """Overlapping intervals leave only actual uncovered time as untracked."""
+    start = NOW.timestamp()
+    first, second = _operation(), _operation('target')
+    first.update(started_at=NOW.isoformat(), completed_at=(NOW + timedelta(seconds=60)).isoformat())
+    second.update(started_at=(NOW + timedelta(seconds=30)).isoformat(), completed_at=(NOW + timedelta(seconds=90)).isoformat())
+    run = {'started_at': start, 'completed_at': start+120, 'operations': [first, second]}
+    html = m._timeline(run, 'Asia/Singapore')
+    assert 'Other / untracked time: 30 sec' in html
+    assert 'left:25.0000%' in html and 'width:50.0000%' in html
+    second['completed_at'] = None
+    assert 'some operation timings are missing' in m._timeline(run, 'UTC')
+    assert 'Other / untracked time: 30 sec' not in m._timeline(run, 'UTC')
+    first['stages'] = [{'stage': 'profile', 'status': 'failed'}]
+    html = m._render_operation_checks(first)
+    assert '<details open>' in html and 'Stage durations are not retained' in html
+    assert m._duration(3898) == '1 hr 4 min 58 sec'
+    assert m._duration(0.17) == 'Under 1 second'
+
+
+@pytest.mark.spark
+def test_workspace_totals_and_prior_success_baseline_cover_all_pages(metadata_frames):
+    """Compare prior successes of one version and aggregate beyond the page."""
+    make, frames = metadata_frames
+    records = []
+    for i, (pipeline, status, duration, version) in enumerate([
+        ('p', 'succeeded', 60, 1), ('p', 'succeeded', 60, 1),
+        ('p', 'failed', 9000, 1), ('p', 'succeeded', 999, 2),
+        ('p', 'succeeded', 120, 1), ('q', 'incomplete', None, 1)]):
+        start = NOW-timedelta(hours=8-i)
+        records.append({'run_id': f'r{i}', 'pipeline_id': pipeline, 'workspace_id': 'w', 'started_at': start,
+                        'completed_at': start+timedelta(seconds=duration) if duration is not None else None,
+                        'status': status, 'boundary_completed': status == 'succeeded', 'execution_mode': 'governed',
+                        'pipeline_version': version, 'run_schema_version': 4, '_notebook_name': pipeline,
+                        '_workspace_name': 'Engineering', 'operations': json.dumps([_operation(), _operation('target')])})
+    make('METADATA_PIPELINE_RUN', records, (*m._RUN_COLUMNS, 'operations'))
+    ctx = {'config': {'engineering_metadata_schema': 'custom_engineering', 'governance_metadata_schema': 'custom_governance'}}
+    data = m._load_overview(ctx, FILTERS, 1, now=NOW, sort='duration')
+    row = data['pipelines']['rows'][0]
+    assert row['pipeline_id'] == 'p' and row['usual_seconds'] == 60
+    assert row['baseline_runs'] == 2 and row['duration_ratio'] == 2
+    pipeline = m._load_pipeline(ctx, FILTERS, 'w', 'p', 1)
+    assert pipeline['runs']['rows'][0]['usual_seconds'] == 60
+    assert pipeline['runs']['rows'][0]['baseline_runs'] == 2
+    assert data['pipelines']['truncated']
+    workspace = data['workspaces'][0]
+    assert workspace['pipelines'] == 2 and workspace['failing'] == 1
+    assert workspace['read_rows'] == 240 and workspace['write_input_rows'] == 240
+    assert workspace['output_bytes'] is None and 'total_seconds' not in workspace
