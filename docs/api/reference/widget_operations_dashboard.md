@@ -38,7 +38,7 @@ dashboard["refresh"]()
 ```python
 def widget_operations_dashboard(
     *,
-    days: int=7,
+    days: int=1,
     workspace_id: str | None=None,
     row_limit: int=25,
     context: dict | None=None,
@@ -57,7 +57,7 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `days` | `int` | No | `7` | Initial history window, from 1 to 90 days. Controls also allow a custom UTC interval up to 366 days, grouped by hour, day or week. |
+| `days` | `int` | No | `1` | Initial calendar-day window, from 1 to 90 days; 1 means Today. Dates, daily buckets and labels follow the configured audit_timezone. Controls also allow a custom inclusive date range up to 366 days. |
 | `workspace_id` | `str \| None` | No | `None` | Exact execution workspace filter. None includes accessible workspaces. |
 | `row_limit` | `int` | No | `25` | Pipelines and Runs per page, from 1 to 100. Aggregates cover the full selected timeframe independently of pagination. |
 | `context` | `dict \| None` | No | `None` | Context from setup_notebook, including the configured Metadata store. |
@@ -73,7 +73,7 @@ dict
 ## Raises / Errors
 
 ValueError
-    If arguments or the selected UTC interval are invalid.
+    If arguments or the selected date range are invalid.
 RuntimeError
     If configuration, Spark or notebook widget support is unavailable.
 
@@ -83,9 +83,17 @@ RuntimeError
 
 Preview API. Reads existing Metadata tables without creating reporting
 tables or scanning business data. Run start time determines timeframe
-membership; the end is exclusive. Durations derive from stored timestamps;
-cumulative duration includes overlapping Runs and is not compute cost.
-Incomplete does not mean running. Missing measurements remain unavailable.
+membership. Each date uses midnight boundaries in the configured timezone.
+Latest Run per execution workspace/Pipeline ID determines Passing/Failing;
+incomplete and failed are Failing. A later pass clears earlier failures.
+The Today KPI counts each pipeline once, independently of the history dates
+and status toggle, but respects workspace and pipeline selections.
+Governed and Ungoverned use separate daily lines. Duration statistics retain
+all attempts of the selected pipelines. Missing measurements stay unavailable.
+The overview charts count latest Passing/Failing pipelines and group latest
+Run durations by recorded workload: Read rows plus Write input rows, or
+distinct Read/Write dataset counts. Repeated rows count again across operations;
+missing measurements have an Unknown bin, never an estimated zero.
 Distinct TABLE/FILE counts use started operations in the latest matching Run.
 Per-operation rows follow Finalize: returned rows for Reads, committed rows
 for Writes, or explicitly labelled input rows when commits are unavailable.
@@ -105,9 +113,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_operations_dashboard.py:414`
+`fabricops_kit/widgets/widget_operations_dashboard.py:559`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_operations_dashboard.py#L414-L701">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_operations_dashboard.py#L559-L919">View on GitHub</a>
 </div>
 
 

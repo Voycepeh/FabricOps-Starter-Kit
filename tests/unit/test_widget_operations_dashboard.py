@@ -9,7 +9,7 @@ import pytest
 m = import_module("fabricops_kit.widgets.widget_operations_dashboard")
 NOW = datetime(2026, 12, 10, 12, tzinfo=UTC)
 FILTERS = dict(start=NOW - timedelta(days=7), end=NOW + timedelta(seconds=1), workspace_id='', pipeline_id='',
-               mode='', outcome='', granularity='Day')
+               status='', timezone_name='UTC')
 
 
 def _operation(role='source', *, count=120, kind='TABLE', status='succeeded'):
@@ -25,9 +25,9 @@ def _operation(role='source', *, count=120, kind='TABLE', status='succeeded'):
 
 def _snapshot(filters=None):
     return {'totals': {'pipelines': 1, 'workspaces': 1, 'runs': 4, 'completed': 2, 'failed': 1, 'incomplete': 1,
-                       'percentiles': [0.0, 24.0], 'total_seconds': 24},
+                       'percentiles': [0.0, 24.0]},
             'series': [], 'pipelines': {'rows': [], 'truncated': False}, 'filters': filters or FILTERS,
-            'generated_at': NOW, 'page': 0}
+            'generated_at': NOW, 'page': 0, 'health': {'pipelines': 2, 'passing': 1, 'failing': 1}, 'workload': [], 'today': {'pipelines': 2, 'passing': 1, 'failing': 1, 'date': '2026-12-10'}}
 
 
 def test_html_escaping_zero_and_finalize_row_semantics():
@@ -42,10 +42,12 @@ def test_html_escaping_zero_and_finalize_row_semantics():
     data = _snapshot()
     data['pipelines']['rows'] = [{'_notebook_name': '<img src=x onerror=alert(1)>', 'pipeline_id': 'p', '_workspace_name': None,
                                 'workspace_id': 'w', 'runs': 1, 'failed': 0, 'total_seconds': 0,
-                                'percentiles': [0, 0], 'tables_read': 1, 'tables_written': 1}]
-    html = m._render_overview(data)
+                                'percentiles': [0, 0], 'tables_read': 1, 'tables_written': 1, 'outcome': 'Passing'}]
+    html = m._render_overview(data) + m._render_pipelines(data)
     assert '<img' not in html and '&lt;img' in html
     assert '0.00 min' in html
+    assert 'Total duration' not in html and 'Total minutes' not in html
+    assert '50%' in html
     points = [(NOW.timestamp(), [0]), (NOW.timestamp() + 1, [None]), (NOW.timestamp() + 2, [3])]
     chart = m._chart('Duration', points, unit='Minutes', series_labels=('Duration',))
     assert chart.count('<polyline') == 2  # Missing values break lines.
@@ -81,19 +83,20 @@ def test_widget_drilldown_and_samples_are_explicit_and_refresh_clears_them(monke
     monkeypatch.setattr(ip, 'display', lambda *a, **k: None)
     monkeypatch.setattr(m, 'resolve_fabric_context', lambda **k: ({}, 'governance', {}))
     summary = {'_notebook_name': 'Orders', 'pipeline_id': 'p', '_workspace_name': 'Engineering', 'workspace_id': 'w',
-               'execution_mode': 'ungoverned', 'outcome': 'Completed', 'runs': 1, 'failed': 0, 'total_seconds': 0,
+               'execution_mode': 'ungoverned', 'outcome': 'Passing', 'runs': 1, 'failed': 0, 'total_seconds': 0,
                'percentiles': [0, 0], 'tables_read': 1, 'tables_written': 0}
     def overview(context, filters, limit, page=0):
         data = _snapshot(filters)
         data['pipelines']['rows'] = [summary]
         return data
     monkeypatch.setattr(m, '_load_overview', overview)
+    monkeypatch.setattr(m, '_load_names', lambda ctx: [{**summary, 'started_at': NOW.timestamp()}])
     run = {'run_id': 'r', 'status': 'ungoverned_completed', 'execution_mode': 'ungoverned', 'started_at': NOW.timestamp(),
            'operations': [_operation()], 'failures': [], 'pipeline_version': None}
     monkeypatch.setattr(m, '_load_run', lambda *a: run)
     monkeypatch.setattr(m, '_load_pipeline', lambda ctx, filters, w, p, limit, page=0: {
         'filters': {**filters, 'workspace_id': w, 'pipeline_id': p}, 'series': [],
-        'runs': {'rows': [{**run, 'outcome': 'Completed'}], 'truncated': False}})
+        'runs': {'rows': [{**run, 'outcome': 'Passing'}], 'truncated': False}})
     profile = {'profile_snapshot_id': 's', 'run_id': 'r', 'column_name': 'id', 'data_type': 'int', 'row_count': 120,
                'null_percent': 0, 'distinct_count': 120, 'mean_value': None, 'min_value': '1', 'max_value': '120',
                'profile_scope': 'full_table', '_committed_at': NOW.timestamp()}
@@ -107,6 +110,9 @@ def test_widget_drilldown_and_samples_are_explicit_and_refresh_clears_them(monke
     monkeypatch.setattr(m, 'load_profile_sample', sample)
     ui = widget_operations_dashboard()
     assert not calls and ui['state']['run'] is None
+    assert 'mode' not in ui['controls'] and 'granularity' not in ui['controls']
+    assert ui['controls']['workspace']['search'].options == ('All workspaces', 'Engineering')
+    assert 'Orders · Engineering' in ui['controls']['pipeline']['search'].options
     def descendants(root):
         yield root
         for child in getattr(root, 'children', ()):
@@ -181,16 +187,16 @@ def test_spark_timeframe_pagination_operations_and_volume(metadata_frames, spark
         data = m._load_overview(ctx, FILTERS, 1)
         assert data['totals']['pipelines'] == 3
         assert data['totals']['runs'] == 5
-        assert data['totals']['total_seconds'] == 90
+        assert 'total_seconds' not in data['totals']
         assert data['totals']['timed_runs'] == 3
         assert data['pipelines']['truncated']
         row = data['pipelines']['rows'][0]
-        assert row['workspace_id'] == 'w1' and row['tables_read'] == 1 and row['tables_written'] == 1
+        assert row['tables_read'] == 1 and row['tables_written'] == 1
         assert 'operations' not in row
         assert sum(r['runs'] for r in data['series']) == 5
         assert data['series'][-1]['bucket'] == int(NOW.timestamp() // 86400) * 86400
         page2 = m._load_overview(ctx, FILTERS, 1, 1)
-        assert page2['pipelines']['rows'][0]['workspace_id'] != 'w1' or page2['pipelines']['rows'][0]['pipeline_id'] != 'p'
+        assert (page2['pipelines']['rows'][0]['workspace_id'], page2['pipelines']['rows'][0]['pipeline_id']) != (row['workspace_id'], row['pipeline_id'])
         details = m._load_pipeline(ctx, FILTERS, 'w1', 'p', 1)
         assert details['runs']['rows'][0]['run_id'] == 'r2'
         assert details['runs']['truncated']
@@ -204,9 +210,9 @@ def test_spark_timeframe_pagination_operations_and_volume(metadata_frames, spark
         from pyspark.sql import functions as F
         frames['METADATA_PIPELINE_RUN'] = frames['METADATA_PIPELINE_RUN'].withColumn('status', F.when(F.col('run_id') == 'r3', 'failed').otherwise(F.col('status')))
         updated = m._load_overview(ctx, {**FILTERS, 'workspace_id': 'w1', 'pipeline_id': 'q'}, 25)
-        assert updated['totals']['runs'] == 1 and updated['totals']['failed'] == 1
+        assert updated['totals']['runs'] == 1 and updated['pipelines']['rows'][0]['outcome'] == 'Failing'
         empty = m._load_overview(ctx, {**FILTERS, 'workspace_id': 'absent'}, 25)
-        assert empty['totals']['runs'] == 0 and empty['totals']['total_seconds'] is None
+        assert empty['totals']['runs'] == 0 and empty['today']['pipelines'] == 0
         assert all(r['runs'] == 0 for r in empty['series'])
     finally:
         spark_session.conf.set('spark.sql.session.timeZone', original)
@@ -249,3 +255,129 @@ def test_asset_drilldown_uses_exact_keys_latest_snapshot_and_activation_revision
     unavailable = m._load_asset(ctx, asset)
     assert set(unavailable['unavailable']) == {'contracts', 'profile'}
     assert 'contracts' not in unavailable and 'profile' not in unavailable
+
+
+@pytest.mark.spark
+def test_latest_status_recovery_incomplete_and_today_kpi(metadata_frames):
+    """Nine failures then a pass is one passing pipeline; incomplete is failing."""
+    make, _ = metadata_frames
+    from zoneinfo import ZoneInfo
+    zone = ZoneInfo('Asia/Singapore')
+    rows = []
+    def add(identity, pipeline, workspace, when, status, mode='ungoverned'):
+        rows.append({'run_id': identity, 'pipeline_id': pipeline, 'workspace_id': workspace, 'started_at': when,
+                     'completed_at': when + timedelta(seconds=30) if status != 'incomplete' else None,
+                     'status': status, 'boundary_completed': status in {'succeeded', 'ungoverned_completed'}, 'execution_mode': mode,
+                     'pipeline_version': None, 'run_schema_version': 4, '_notebook_name': 'Orders', '_workspace_name': workspace,
+                     'operations': json.dumps([_operation()]), 'failures': '[]'})
+    for i in range(9):
+        add(f'failure-{i}', 'recovered', 'w1', NOW - timedelta(hours=3, minutes=10-i), 'failed', 'governed')
+    add('latest-pass', 'recovered', 'w1', NOW - timedelta(minutes=1), 'ungoverned_completed')
+    add('unfinished', 'unfinished', 'w1', NOW - timedelta(minutes=5), 'incomplete', 'governed')
+    add('other-workspace', 'recovered', 'w2', NOW - timedelta(hours=1), 'failed')
+    add('yesterday-only', 'old', 'w1', NOW - timedelta(days=1), 'succeeded', 'governed')
+    make('METADATA_PIPELINE_RUN', rows, (*m._RUN_COLUMNS, 'operations', 'failures'))
+    ctx = {'config': {'engineering_metadata_schema': 'custom_engineering', 'audit_timezone': 'Asia/Singapore'}}
+    filters = {**FILTERS, 'timezone_name': 'Asia/Singapore', 'start': datetime(2026,12,9,tzinfo=zone), 'end': datetime(2026,12,11,tzinfo=zone)}
+    data = m._load_overview(ctx, filters, 25, now=NOW)
+    assert data['today'] == {'pipelines': 3, 'passing': 1, 'failing': 2, 'date': '2026-12-10'}
+    recovered = next(r for r in data['pipelines']['rows'] if r['pipeline_id'] == 'recovered' and r['workspace_id'] == 'w1')
+    assert recovered['runs'] == 10 and recovered['outcome'] == 'Passing'
+    failing = m._load_overview(ctx, {**filters, 'status': 'Failing'}, 25, now=NOW)
+    assert {(r['workspace_id'],r['pipeline_id']) for r in failing['pipelines']['rows']} == {('w1','unfinished'),('w2','recovered')}
+    assert sum(r['count'] for r in data['workload']) == 4
+    assert sum(r['count'] for r in failing['workload']) == 2
+    assert data['health'] == {'pipelines': 4, 'passing': 2, 'failing': 2}
+    assert failing['today'] == data['today']  # Toggle must not turn the KPI denominator into failing-only.
+    passing = m._load_overview(ctx, {**filters, 'status': 'Passing'}, 25, now=NOW)
+    assert passing['totals']['runs'] == 11  # Includes recovered failures; filters apply after selecting latest status.
+    today_modes = {r['execution_mode']: r['pipelines'] for r in data['series'] if datetime.fromtimestamp(r['bucket'],zone).date() == NOW.astimezone(zone).date()}
+    assert today_modes == {'governed': 1, 'ungoverned': 2}
+    assert '33%' in m._render_overview(data)
+    assert 'Total duration' not in m._render_overview(data)
+
+
+@pytest.mark.spark
+def test_local_midnight_and_dst_buckets_ignore_spark_session_zone(metadata_frames, spark_session):
+    """Local calendar days and a 23-hour DST day preserve exact UTC instants."""
+    from zoneinfo import ZoneInfo
+    make, _ = metadata_frames
+    singapore = ZoneInfo('Asia/Singapore')
+    boundary = datetime(2026,12,10,tzinfo=singapore)
+    rows = []
+    for i, when in enumerate((boundary-timedelta(seconds=1), boundary)):
+        rows.append({'run_id': str(i), 'pipeline_id': 'p', 'workspace_id': 'w', 'started_at': when,
+                     'completed_at': when+timedelta(seconds=1), 'status': 'ungoverned_completed', 'boundary_completed': True,
+                     'execution_mode': 'ungoverned', 'run_schema_version': 4, '_notebook_name': 'Orders', '_workspace_name': 'Engineering',
+                     'operations': json.dumps([_operation()]), 'failures': '[]'})
+    make('METADATA_PIPELINE_RUN', rows, (*m._RUN_COLUMNS,'operations','failures'))
+    ctx={'config':{'engineering_metadata_schema':'custom_engineering','audit_timezone':'Asia/Singapore'}}
+    filters={**FILTERS,'start':boundary-timedelta(days=1),'end':boundary+timedelta(days=1),'timezone_name':'Asia/Singapore'}
+    previous=spark_session.conf.get('spark.sql.session.timeZone')
+    spark_session.conf.set('spark.sql.session.timeZone','Pacific/Honolulu')
+    try:
+        data=m._load_overview(ctx,filters,25,now=boundary+timedelta(hours=1))
+        assert data['today']['pipelines']==1 and data['today']['passing']==1
+        assert [(datetime.fromtimestamp(r['bucket'],singapore).date().isoformat(),r['runs']) for r in data['series'] if r['execution_mode']=='ungoverned'] == [('2026-12-09',1),('2026-12-10',1)]
+        ny=ZoneInfo('America/New_York')
+        empty=m._runs(ctx,**{**filters,'workspace_id':'absent'})
+        series=m._series(empty,datetime(2026,3,7,tzinfo=ny),datetime(2026,3,10,tzinfo=ny),'America/New_York')
+        buckets=sorted({r['bucket'] for r in series})
+        assert [b-a for a,b in zip(buckets,buckets[1:])]==[86400,82800]
+        assert '20:00' in m._time(NOW,'Asia/Singapore')
+        assert spark_session.conf.get('spark.sql.session.timeZone')=='Pacific/Honolulu'
+    finally:
+        spark_session.conf.set('spark.sql.session.timeZone',previous)
+
+
+def test_name_selectors_and_dynamic_configured_timezone(monkeypatch):
+    """Names select stable identities and Today advances in the configured zone."""
+    from IPython import display as ip
+    config={'audit_timezone':'Asia/Singapore'}
+    class Clock(datetime):
+        @classmethod
+        def now(cls,tz=None):
+            return datetime(2026,12,10,23,30,tzinfo=UTC).astimezone(tz or UTC)
+    monkeypatch.setattr(m,'datetime',Clock)
+    monkeypatch.setattr(ip,'display',lambda *a,**k:None)
+    monkeypatch.setattr(m,'resolve_fabric_context',lambda **kw:(config,'g',{}))
+    names=[{'workspace_id':w,'pipeline_id':'p','_workspace_name':'Engineering','_notebook_name':'Orders','started_at':NOW.timestamp()} for w in ('w1','w2')]
+    monkeypatch.setattr(m,'_load_names',lambda ctx:names)
+    seen=[]
+    def load(ctx,filters,limit,page=0):
+        seen.append(filters)
+        return _snapshot(filters)
+    monkeypatch.setattr(m,'_load_overview',load)
+    ui=m.widget_operations_dashboard()
+    controls=ui['controls']
+    assert controls['start'].value.isoformat()=='2026-12-11'
+    assert controls['workspace']['search'].options==('All workspaces','Engineering','Engineering · 2')
+    controls['workspace']['search'].value='Engineering · 2'
+    controls['pipeline']['search'].value='Orders · Engineering'
+    ui['refresh']()
+    assert seen[-1]['workspace_id']=='w2' and seen[-1]['pipeline_id']=='p'
+    assert 'w2' not in controls['workspace']['search'].value
+    controls['outcome'].value='Failing'
+    assert seen[-1]['status']=='Failing'
+    controls['start'].value=controls['start'].value-timedelta(days=10)
+    assert controls['period'].value==0
+    config['audit_timezone']='America/New_York'
+    controls['failing_today'].click()
+    assert seen[-1]['start'].date().isoformat()=='2026-12-10'
+    assert seen[-1]['timezone_name']=='America/New_York'
+    assert seen[-1]['status']=='Failing'
+
+
+def test_workload_bands_are_recorded_work_and_never_substitute_profile_counts():
+    """Use Read rows plus Write inputs; incomplete measurement is Unknown."""
+    assert m._workload_bands(json.dumps([_operation(),_operation('target')]),4)==('1–10k','1–2')
+    assert m._workload_bands(json.dumps([_operation(count=0),_operation('target',count=0)]),4)==('0','1–2')
+    assert m._workload_bands(json.dumps([_operation(count=None),_operation('target')]),4)==('Unknown','1–2')
+    assert m._workload_bands('[',4)==('Unknown','Unknown')
+    assert m._workload_bands('[]',4)==('0','0')
+    chart=m._render_workload([{'duration_band':'1–5 min','rows':'1–10k','datasets':'1–2','count':3}])
+    assert '>3</td>' in chart
+    assert 'Read rows + Write input rows' in chart
+    missing=m._render_workload([{'duration_band':'Unknown','rows':'Unknown','datasets':'1–2','count':1}])
+    assert '<th scope="col">Unknown</th>' in missing
+    assert '<th scope="row">Unknown</th>' in missing
