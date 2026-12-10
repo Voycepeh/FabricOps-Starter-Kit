@@ -53,7 +53,7 @@ def metadata(monkeypatch):
                     continue
                 if event.get('context_key') != key or event['status'] != 'passed' or not event.get('results_persisted'):
                     continue
-                if activity is not None and activity != kind:
+                if activity is not None and kind not in ((activity,) if isinstance(activity, str) else activity):
                     continue
                 if kind != 'grain' and not (kind == 'frequency' and event.get('empty_result')) and event.get('profile_snapshot_id') not in result_ids[kind]:
                     continue
@@ -358,14 +358,14 @@ def test_failed_journal_write_cannot_leak_into_a_later_snapshot(metadata, monkey
 
 def test_scheduler_checks_history_once_per_activity_and_not_for_mismatched_triggers(metadata):
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
-    assert metadata.history_reads == ['standard', 'grain', 'frequency']
+    assert metadata.history_reads == [('standard', 'grain', 'frequency')]
     metadata.history_reads.clear()
     metadata.context['execution_plan'].evidence['profiling_configuration']['profiling_enabled'] = False
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
-    assert metadata.history_reads == ['grain', 'frequency']
+    assert metadata.history_reads == [('grain', 'frequency')]
 
 
-@pytest.mark.parametrize('activity', [None, 'standard', 'grain', 'frequency'])
+@pytest.mark.parametrize('activity', [None, 'standard', 'grain', 'frequency', ('standard', 'frequency'), ('grain', 'frequency')])
 def test_history_filters_and_aggregates_in_spark(metadata, spark_session, monkeypatch, activity):
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
     completed = shared.profiling_completion_history('orders', context=metadata.context)
@@ -393,7 +393,7 @@ def test_history_filters_and_aggregates_in_spark(metadata, spark_session, monkey
     monkeypatch.setattr(shared, 'read_lakehouse_table', reader)
     monkeypatch.setattr(shared, 'metadata_table_physical_schema', lambda *args: 'engineering')
     actual = REAL_HISTORY('orders', context=metadata.context, spark_session=spark_session, activity=activity)
-    expected = ({activity: completed[activity]} if activity is not None else completed)
+    expected = (completed if activity is None else {kind: completed[kind] for kind in ((activity,) if isinstance(activity, str) else activity)})
     assert {kind: {"last_success": row["last_success"]} for kind, row in actual.items()} == expected
     for kind, row in actual.items():
         assert row["profile_scope"] == "full_table"
@@ -402,7 +402,8 @@ def test_history_filters_and_aggregates_in_spark(metadata, spark_session, monkey
             assert row["profile_snapshot_id"] is None
         else:
             assert row["profile_snapshot_id"]
-    assert len(reads) == (3 if activity is None else 1 if activity == 'grain' else 2)
+    selected = shared.PROFILING_ACTIVITIES if activity is None else (activity,) if isinstance(activity, str) else activity
+    assert len(reads) == 1 + int('standard' in selected) + int('frequency' in selected)
 
 
 def test_test_activity_selection_and_supplied_frame_do_not_override_policy(metadata):

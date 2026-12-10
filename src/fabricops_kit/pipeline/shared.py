@@ -41,6 +41,7 @@ class ExecutionTiming:
         self.detail_fields = []
         self.callbacks = []
         self.operation_key = None
+        self.counts = {}
         if parent is not None:
             parent.children.append(self)
 
@@ -96,25 +97,22 @@ class ExecutionTiming:
 
     @staticmethod
     def format(seconds):
-        """Use the same millisecond duration notation for every new timing report."""
+        """Format elapsed time for people; snapshots retain precise seconds."""
         if seconds is None:
             return "Not captured"
-        ticks = max(0, int(round(seconds * 1000)))
-        hours, ticks = divmod(ticks, 3600000)
-        minutes, ticks = divmod(ticks, 60000)
-        seconds, millis = divmod(ticks, 1000)
-        return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{millis:03d}"
+        if seconds < 1:
+            return "Under 1s"
+        ticks = int(seconds + 0.5)
+        hours, ticks = divmod(ticks, 3600)
+        minutes, seconds = divmod(ticks, 60)
+        return " ".join(value for value in (
+            f"{hours}h" if hours else "", f"{minutes}m" if minutes else "",
+            f"{seconds}s" if seconds or not (hours or minutes) else "") if value)
 
     @staticmethod
     def display_durations(values):
-        """Allocate displayed milliseconds so rounded exclusive buckets still reconcile."""
-        import math
-        ticks = [math.floor(max(0.0, value) * 1000) for value in values]
-        remainder = round(sum(values) * 1000) - sum(ticks)
-        order = sorted(range(len(values)), key=lambda i: values[i] * 1000 - ticks[i], reverse=True)
-        for index in order[:max(0, remainder)]:
-            ticks[index] += 1
-        return [ExecutionTiming.format(value / 1000) for value in ticks]
+        """Format precise buckets; rounded labels are not an accounting ledger."""
+        return [ExecutionTiming.format(value) for value in values]
 
     def snapshot(self):
         """Retain inclusive spans and a mutually exclusive accounting of their union."""
@@ -127,7 +125,7 @@ class ExecutionTiming:
                           "status": node.status, "started_at": node.started_at, "completed_at": node.completed_at,
                           "start": node.started, "end": min(node.ended if node.ended is not None else end, end),
                           "duration_seconds": max(0.0, (node.ended if node.ended is not None else end) - node.started),
-                          "exclusive_seconds": 0.0})
+                          "exclusive_seconds": 0.0, "call_count": 1, "counts": dict(node.counts)})
             for child in node.children:
                 visit(child, index, depth + 1)
         visit(self)
@@ -150,7 +148,9 @@ class ExecutionTiming:
         return {"name": self.name, "status": self.status, "start": self.started, "end": end,
                 "started_at": self.started_at, "completed_at": self.completed_at,
                 "duration_seconds": max(0.0, end - self.started), "phases": spans,
-                "operation_key": self.operation_key}
+                "operation_key": self.operation_key,
+                "invocation_counts": {name: sum(span["name"] == name for span in spans if not span.get("aggregate"))
+                                      for name in {span["name"] for span in spans}}}
 
     @staticmethod
     def status_for(value):
@@ -160,6 +160,12 @@ class ExecutionTiming:
         if value.get("can_continue") is False:
             return "blocked"
         status = str(value.get("status") or "completed").lower()
+        if status in {"skip", "skipped"}:
+            reason = value.get("reason")
+            if reason == "disabled":
+                return "disabled"
+            if reason in {"not_due", "already_completed", "interval_not_elapsed", "Not due for this operation"}:
+                return "not_due"
         return {"passed": "completed", "succeeded": "completed", "success": "completed",
                 "not_applicable": "skipped", "skip": "skipped", "not_due": "not_due"}.get(status, status)
 
@@ -242,6 +248,8 @@ class ExecutionTiming:
                             mode = PIPELINE_MODE_NAMES.get(getattr(phase.plan, "execution_mode", None), "")
                             ExecutionTiming.emit(f"FabricOps {name} · {dataset}" + (f" · {mode}" if mode else ""))
                         result = function(*args, **kwargs)
+                        if name == "Finalization" and isinstance(result, dict):
+                            phase.status = ExecutionTiming.status_for(result)
                         if name in {"READ", "WRITE"} and isinstance(result, dict) and isinstance(result.get("profile_result"), dict) and not any(child.name == "Profile" for child in phase.children):
                             point = ExecutionTiming("Profiling", parent=phase)
                             point.ended, point.completed_at = point.started, point.started_at
@@ -266,11 +274,15 @@ class ExecutionTiming:
                                 result["execution_timing"] = snapshot
                                 result["total_duration_seconds"] = snapshot["duration_seconds"]
                             ExecutionTiming.render_operation(phase, snapshot, verbose=kwargs.get("verbose", False))
-                        if name == "Finalization" and snapshot["status"] == "failed":
-                            ExecutionTiming.render_operation(phase, snapshot, verbose=False)
                         rendering_started = time.perf_counter()
-                        for callback in phase.callbacks:
-                            callback()
+                        token = _EXECUTION_TIMING.set(phase)
+                        try:
+                            for callback in phase.callbacks:
+                                callback()
+                        finally:
+                            _EXECUTION_TIMING.reset(token)
+                        if name in {"Setup", "Finalization"}:
+                            ExecutionTiming.render_operation(phase, snapshot, verbose=False)
                         snapshot["reporting_duration_seconds"] = max(0.0, time.perf_counter() - rendering_started)
                         if name == "Finalization" and phase.callbacks:
                             ExecutionTiming.emit("Pipeline report rendering (excluded from Run duration): "
@@ -282,26 +294,72 @@ class ExecutionTiming:
 
     @staticmethod
     def render_operation(phase, snapshot, *, verbose):
-        """Print one final outcome with an exclusive timing breakdown."""
+        """Display native disclosure HTML or the equivalent terminal summary."""
+        from html import escape
+
+        inactive = {"reused", "not_due", "disabled", "skipped", "unavailable", "not_applicable"}
+        def state(value):
+            return "Skipped" if value in inactive else value.replace("_", " ").title()
+
+        groups = {}
+        by_id = {row["id"]: row for row in snapshot["phases"]}
+        for row in snapshot["phases"]:
+            ancestry, node = [], row
+            while node is not None:
+                ancestry.append(node["name"].lower())
+                node = by_id.get(node["parent_id"])
+            names = " ".join(ancestry[:-1])
+            group = ("Metadata" if "metadata" in names or "run " in names else
+                     "Profiling" if any(word in names for word in ("profil", "grain", "frequency")) else
+                     "Guardrails" if any(word in names for word in ("guardrail", "contract", "validation")) else
+                     "Read/Write" if row["name"].lower() in {"read", "write"} and row["parent_id"] is not None else
+                     "Other work")
+            groups[group] = groups.get(group, 0.0) + row["exclusive_seconds"]
+        snapshot["exclusive_groups"] = groups
         labels = {label for label, _value in phase.fields}
-        fields = [*phase.fields, *[(label, value) for label, value in phase.detail_fields if label not in labels],
-                  ("Execution status", snapshot["status"].replace("_", " ").title())]
-        ExecutionTiming.emit(f"\nFabricOps {phase.name} Summary")
-        if verbose:
-            for label, value in fields:
-                ExecutionTiming.emit(f"   {label:<16}{' ' if len(label) >= 16 else ''}→ {_summary_value(value)}")
-        else:
-            ExecutionTiming.emit(" · ".join(f"{label}: {_summary_value(value)}" for label, value in fields))
-        ExecutionTiming.emit("Execution breakdown (exclusive time; nested work counted once)")
-        grouped = {}
-        for span in snapshot["phases"]:
-            label = span["name"] if span["parent_id"] is not None else "Other operation work"
-            key = (label, span["status"] if span["parent_id"] is not None else "measured")
-            grouped[key] = grouped.get(key, 0.0) + span["exclusive_seconds"]
-        durations = ExecutionTiming.display_durations(list(grouped.values()))
-        for ((label, status), _seconds), duration in zip(grouped.items(), durations):
-            ExecutionTiming.emit(f"   {label:<34} {status.replace('_', ' ').title():<12} {duration}")
-        ExecutionTiming.emit(f"   {'Total duration':<34} {ExecutionTiming.format(snapshot['duration_seconds'])}")
+        fields = [*phase.fields, *[(label, value) for label, value in phase.detail_fields if label not in labels]]
+        total = snapshot["duration_seconds"]
+        display_name = "Pipeline" if phase.name == "Finalization" else phase.name
+        duration_label = "Finalization elapsed" if phase.name == "Finalization" else "Total duration"
+        title = f"FabricOps {display_name} Summary · {state(snapshot['status']).upper() if phase.name == 'Finalization' else state(snapshot['status'])} · {duration_label}: {ExecutionTiming.format(total)}"
+        summary = " · ".join(f"{key}: {_summary_value(value)}" for key, value in fields
+                             if key.lower() in {"mode", "source", "target", "dataset", "table", "execution mode", "pipeline duration", "run id", "pipeline id"})
+        details_fields = [f"{key}: {_summary_value(value)}" for key, value in fields]
+        failures = [row["name"] + ": " + state(row["status"]) for row in snapshot["phases"] if row["status"] in {"failed", "blocked", "incomplete"}]
+        summary += (" · " + "; ".join(failures)) if failures else ""
+        group_lines = [f"{name}: {ExecutionTiming.format(seconds)}" +
+                       (" (High cost)" if seconds >= 1 and seconds >= total * .5 else "")
+                       for name, seconds in groups.items()]
+        details = list(details_fields)
+        for row in snapshot["phases"]:
+            duration = "Skipped" if row["status"] in inactive else ExecutionTiming.format(row["duration_seconds"])
+            counts = ", ".join(f"{key}: {value}" for key, value in row.get("counts", {}).items())
+            details.append("  " * row["depth"] + f"{row['name']}: {state(row['status'])} · {duration}"
+                           + f" · Exclusive: {ExecutionTiming.format(row['exclusive_seconds'])}"
+                           + f" · Calls: {row.get('call_count', 1)} · Retries: {row.get('counts', {}).get('retries', 0)}"
+                           + (f" · {counts}" if counts else ""))
+        try:
+            from IPython import get_ipython
+            from IPython import display as ip
+            shell = get_ipython()
+            if shell is not None and getattr(shell, "kernel", None) is not None:
+                rows = "".join("<li style='overflow-wrap:anywhere;white-space:pre-wrap'>" + escape(line) + "</li>" for line in details)
+                ip.display(ip.HTML(
+                    "<section aria-label='Execution timing' style='font-family:Segoe UI,Arial,sans-serif;"
+                    "color:#0f172a;border:1px solid #cbd5e1;padding:12px;overflow-wrap:anywhere'>"
+                    + "<strong>" + escape(title) + "</strong><p>" + escape(summary) + "</p><p>"
+                    + escape(" · ".join(group_lines)) + "</p><details><summary>Detailed timing breakdown</summary>"
+                    + "<p>Phase times are inclusive; group times are exclusive and count each instant once. "
+                    "Displayed durations are rounded; precise seconds remain in execution_timing.</p><ul>"
+                    + rows + "</ul></details></section>"))
+                return
+        except Exception:
+            pass
+        ExecutionTiming.emit(title)
+        ExecutionTiming.emit(summary)
+        ExecutionTiming.emit(" · ".join(group_lines))
+        for line in details:
+            ExecutionTiming.emit(line)
 
     @staticmethod
     def pipeline_report(plan, result):
@@ -356,7 +414,7 @@ class ExecutionTiming:
             status = ExecutionTiming.status_for(outcome)
             if status == "skipped":
                 reason = outcome.get("reason", "")
-                status = "disabled" if reason == "disabled" else "not_due"
+                status = "disabled" if reason == "disabled" else "not_due" if reason in {"not_due", "already_completed", "interval_not_elapsed", "Not due for this operation"} else "skipped"
             if status != "completed":
                 point = ExecutionTiming({"standard": "Standard profiling", "grain": "Grain discovery", "frequency": "Frequency profiling"}[name], parent=parent)
                 point.ended = point.started
@@ -7111,6 +7169,7 @@ def sync_pipeline_lineage(plan, *, spark_session=None):
         raise error from exc
 
 
+@ExecutionTiming.activity("Run serialization")
 def pipeline_run_row(plan, *, status, completed_at=None, durable=False):
     """Capture actual table/contract participation and governed settings."""
     identities, contracts = json.loads(plan.participants_json), json.loads(plan.contracts_json)
@@ -7177,10 +7236,14 @@ def _collect_pipeline_metadata_rows(frame):
     return rows
 
 
+@ExecutionTiming.activity("Run read-back")
 def _read_pipeline_run_rows(plan, *, spark_session=None):
     frame = read_lakehouse_table("METADATA_PIPELINE_RUN", store="Metadata",
         schema=metadata_table_physical_schema(plan.runtime_context["config"], "METADATA_PIPELINE_RUN"),
         context={**(plan.runtime_context or {}), "_spark_session": spark_session, "_fabricops_suppress_io_log": True})
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.counts["spark_collect_actions"] = 1
     return _collect_pipeline_metadata_rows(frame.filter(
         "`run_id` = '" + plan.plan_id.replace("'", "''") + "'").limit(2))
 
@@ -7192,6 +7255,7 @@ def _pipeline_run_publication_content(row):
             if not (name in retirements and retirements[name] is None and value is None)}
 
 
+@ExecutionTiming.activity("Run publication")
 def _merge_pipeline_run_row(plan, row, *, spark_session=None):
     from delta.tables import DeltaTable
     from pyspark.sql.types import StructField, StructType
@@ -7203,21 +7267,38 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
     expected = plan.evidence.get("persisted_run_row")
     if expected is not None:
         expected = encode_metadata_row(table, expected)
-    frame = spark.createDataFrame([{**physical, "_expected": expected}], StructType([
+    unchanged = expected is not None and _pipeline_run_publication_content(expected) == _pipeline_run_publication_content(physical)
+    frame = None if unchanged else spark.createDataFrame([{**physical, "_expected": expected}], StructType([
         *schema.fields, StructField("_expected", schema, True)]))
     _store, _table, _schema, path = resolve_configured_lakehouse_table(
         "Metadata", table, metadata_table_physical_schema(plan.runtime_context["config"], table), context=plan.runtime_context)
-    if expected is None:
+    if unchanged:
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.counts["unchanged_writes_avoided"] = 1
+    elif expected is None:
         if _read_pipeline_run_rows(plan, spark_session=spark_session):
             raise RuntimeError("Pipeline Run identity already exists; create a new plan.")
-        properties = DeltaTable.forPath(spark, path).detail().select("properties").first()["properties"]
+        with ExecutionTiming("Run Delta properties", parent=ExecutionTiming.current()) as timing:
+            timing.counts["spark_first_actions"] = 1
+            properties = DeltaTable.forPath(spark, path).detail().select("properties").first()["properties"]
         if "delta.setTransactionRetentionDuration" in properties:
             raise RuntimeError("Pipeline Run requires unbounded Delta transaction identity retention.")
-        write_metadata_frame(frame.drop("_expected"), path, table, options={"txnAppId": "fabricops-pipeline-run:" + plan.plan_id, "txnVersion": 0})
+        with ExecutionTiming("Run Delta append", parent=ExecutionTiming.current()) as timing:
+            timing.counts["delta_write_invocations"] = 1
+            def count_action(name):
+                timing.counts[name] = timing.counts.get(name, 0) + 1
+                if name == "delta_attempts":
+                    timing.counts["retries"] = timing.counts[name] - 1
+            write_metadata_frame(frame.drop("_expected"), path, table,
+                options={"txnAppId": "fabricops-pipeline-run:" + plan.plan_id, "txnVersion": 0}, on_action=count_action)
     else:
         # Compare the complete previous row inside the transaction. No physical
         # token column or per-update table metadata mutation is needed.
-        validate_metadata_merge(table, frame.drop("_expected"), path)
+        with ExecutionTiming("Run merge validation", parent=ExecutionTiming.current()) as timing:
+            def count_action(name):
+                timing.counts[name] = timing.counts.get(name, 0) + 1
+            validate_metadata_merge(table, [physical], path, on_action=count_action, spark_session=spark)
         previous = "struct(" + ",".join("target.`" + name + "`" for name in schema.fieldNames()) + ")"
         changes = {name: "source.`" + name + "`" for name in schema.fieldNames()}
         # Newly published Runs leave retained retired columns NULL. Fence those
@@ -7227,8 +7308,15 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
         changes["run_id"] = ("CASE WHEN target.completed_at IS NULL AND "
             "(target.status <> 'failed' OR source.status = 'failed') AND (" + previous + " <=> source._expected) " + retired_nulls + " "
             "THEN source.run_id ELSE CAST(raise_error('Stale or terminal Pipeline Run') AS STRING) END")
-        retry_delta_metadata(lambda: DeltaTable.forPath(spark, path).alias("target")
-            .merge(frame.alias("source"), "target.run_id = source.run_id").whenMatchedUpdate(set=changes).execute())
+        timing = ExecutionTiming.current()
+        def attempt():
+            if timing is not None:
+                timing.counts["delta_attempts"] = timing.counts.get("delta_attempts", 0) + 1
+                timing.counts["retries"] = timing.counts["delta_attempts"] - 1
+            with ExecutionTiming("Run Delta merge", parent=timing):
+                return DeltaTable.forPath(spark, path).alias("target").merge(
+                    frame.alias("source"), "target.run_id = source.run_id").whenMatchedUpdate(set=changes).execute()
+        retry_delta_metadata(attempt)
     stored = _read_pipeline_run_rows(plan, spark_session=spark_session)
     observed = validate_pipeline_run(stored[0]) if len(stored) == 1 else {}
     wanted = validate_pipeline_run(physical)
@@ -7242,6 +7330,9 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
                            + ("Differing fields: " + ", ".join(differing) if len(stored) == 1
                               else f"Expected one Run row; observed {len(stored)}."))
     plan.evidence["persisted_run_row"] = stored[0]
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.counts["confirmed_changed_publications"] = int(not unchanged)
 
 
 @ExecutionTiming.activity("Run metadata")
@@ -7255,6 +7346,13 @@ def persist_pipeline_run(plan, *, spark_session=None, status="incomplete", compl
             status = "failed"
         row = pipeline_run_row(plan, status=status, completed_at=completed_at, durable=durable)
         if durable:
+            previous = plan.evidence.get("persisted_run_row")
+            if previous is not None:
+                before, after = (_pipeline_run_publication_content(value) for value in (previous, row))
+                before.pop("_committed_at", None)
+                after.pop("_committed_at", None)
+                if before == after:
+                    row["_committed_at"] = previous.get("_committed_at")
             _merge_pipeline_run_row(plan, row, spark_session=spark_session)
         return row
     except Exception as exc:
@@ -7985,13 +8083,18 @@ def profiling_context_key(table_id, *, context, spark_session=None):
     return key, descriptor
 
 
+@ExecutionTiming.activity("Profiling history")
 def profiling_completion_history(table_id, *, context, spark_session=None, activity=None):
     """Aggregate confirmed physical-context completions in Spark before collecting."""
     from pyspark.sql import functions as F
 
     config, active_workspace_id, _runtime = resolve_fabric_context(context=context)
     key, _descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
+    requested_activities = None if activity is None else (activity,) if isinstance(activity, str) else tuple(activity)
+    timing = ExecutionTiming.current()
     def frame(table):
+        if timing is not None:
+            timing.counts["metadata_table_read_invocations"] = timing.counts.get("metadata_table_read_invocations", 0) + 1
         return read_lakehouse_table(table, store="Metadata",
             schema=metadata_table_physical_schema(config, table),
             context={**(context or {}), "_spark_session": spark_session, "_fabricops_suppress_io_log": True})
@@ -8010,14 +8113,14 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
         sufficient_scope = sufficient_scope | ((F.col("profile_scope") == "bounded_selection")
             & (F.col("profiling_max_rows") >= requested_limit))
     events = events.filter(sufficient_scope)
-    if activity is not None:
-        events = events.filter(F.col("activity") == activity)
+    if requested_activities is not None:
+        events = events.filter(F.col("activity").isin(*requested_activities))
     markers = events.filter((F.col("activity") == "grain") |
         ((F.col("activity") == "frequency") & F.col("empty_result"))).select("activity", "completed_at", "profile_scope", "profiling_max_rows")
     completed = (markers.withColumn("profile_snapshot_id", F.lit(None).cast("string"))
                  .withColumn("delta_version", F.lit(None).cast("long")))
     for kind, table in (("standard", "METADATA_DATA_PROFILED"), ("frequency", "METADATA_DATA_PROFILED_FREQUENCY")):
-        if activity is not None and activity != kind:
+        if requested_activities is not None and kind not in requested_activities:
             continue
         snapshots = frame(table).filter(F.col("table_id") == table_id).select("profile_snapshot_id").dropDuplicates()
         matched = events.filter(F.col("activity") == kind).join(snapshots, "profile_snapshot_id", "left_semi")
@@ -8025,6 +8128,8 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
     latest = completed.groupBy("activity").agg(
         F.max(F.struct("completed_at", "profile_snapshot_id", "profile_scope", "profiling_max_rows", "delta_version")).alias("latest")
     )
+    if timing is not None:
+        timing.counts["spark_collect_actions"] = 1
     return {row["activity"]: {"last_success": row["latest"]["completed_at"],
                               "profile_snapshot_id": row["latest"]["profile_snapshot_id"],
                               "profile_scope": row["latest"]["profile_scope"],
@@ -8048,16 +8153,25 @@ def record_profiling_outcome(outcome, *, context, spark_session=None):
         raise
 
 
-def skip_table_profiling(table_id, operation, reason, *, context, spark_session=None):
+def skip_table_profiling(table_id, operation, reason, *, context, spark_session=None, selected_activities=None):
     """Journal all activities when a target has no successful publication."""
     key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
-    activities = {}
-    for activity in PROFILING_ACTIVITIES:
+    activities, events = {}, []
+    for activity in PROFILING_ACTIVITIES if selected_activities is None else selected_activities:
         outcome = {"status": "skipped", "reason": reason}
-        record_profiling_outcome({**descriptor, **outcome, "context_key": key, "activity": activity,
+        events.append({**descriptor, **outcome, "context_key": key, "activity": activity,
             "trigger": operation, "pipeline_run_id": context["execution_plan"].plan_id,
-            "executed_at": datetime.now(UTC).isoformat()}, context=context, spark_session=spark_session)
+            "executed_at": datetime.now(UTC).isoformat()})
         activities[activity] = outcome
+    plan = context["execution_plan"]
+    journal = plan.evidence.setdefault("profiling", [])
+    previous_length = len(journal)
+    journal.extend(events)
+    try:
+        persist_pipeline_run(plan, spark_session=spark_session)
+    except BaseException:
+        del journal[previous_length:]
+        raise
     return {"status": "skipped", "reason": reason, "activities": activities,
             "assessment_reference": _table_assessment_reference(descriptor, context, operation)}
 
@@ -8655,19 +8769,27 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
                 "row_count": profile.get("row_count") if scope != "bounded_selection" else None, **profile_scope,
                 "profiled_row_count": profile.get("row_count"),
                 "assessment_reference": _table_assessment_reference(descriptor, context, operation)}
-    key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
     policy = pipeline_profiling_policy(context=context)
+    if all(not policy[activity].get("enabled", True) or policy[activity]["trigger"] not in {operation, "read_or_write"}
+           for activity in PROFILING_ACTIVITIES):
+        skipped = skip_table_profiling(table_id, operation, "disabled", context=context, spark_session=spark_session)
+        return {**skipped, "status": "passed", "row_count": None, **profile_scope, "profiled_row_count": None}
+    key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
+    eligible = tuple(activity for activity in PROFILING_ACTIVITIES
+                     if policy[activity].get("enabled", True) and policy[activity]["trigger"] in {operation, "read_or_write"})
+    disabled = tuple(activity for activity in PROFILING_ACTIVITIES if activity not in eligible)
+    if disabled:
+        skipped = skip_table_profiling(table_id, operation, "disabled", context=context,
+            spark_session=spark_session, selected_activities=disabled)
+        outcomes.update(skipped["activities"])
+    history = profiling_completion_history(table_id, context=context, spark_session=spark_session,
+        activity=eligible[0] if len(eligible) == 1 else eligible)
     for activity in PROFILING_ACTIVITIES:
         base = {**descriptor, "context_key": key, "activity": activity, "trigger": operation,
                 "pipeline_run_id": context["execution_plan"].plan_id, "executed_at": datetime.now(UTC).isoformat()}
         settings = policy[activity]
         if not settings.get("enabled", True) or settings["trigger"] not in {operation, "read_or_write"}:
-            skipped = {"status": "skipped", "reason": "disabled"}
-            outcomes[activity] = skipped
-            record_profiling_outcome({**base, **skipped}, context=context, spark_session=spark_session)
             continue
-        history = profiling_completion_history(
-            table_id, context=context, spark_session=spark_session, activity=activity)
         if not profiling_due(settings, history.get(activity, {}), operation, datetime.now(UTC)):
             skipped = {"status": "skipped", "reason": (
                 "already_completed" if settings["frequency"] == "first" else "interval_not_elapsed")}
