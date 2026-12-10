@@ -24,6 +24,7 @@ from functools import wraps
 
 
 _EXECUTION_TIMING = ContextVar("fabricops_execution_timing", default=None)
+_PIPELINE_OPERATION = ContextVar("fabricops_pipeline_operation", default=None)
 
 
 class ExecutionTiming:
@@ -7547,6 +7548,7 @@ class PipelineOperation:
                 from fabricops_kit.activated_pipeline.shared import guard_ungoverned_write
                 guard_ungoverned_write(plan, table_id, actual_binding, spark_session=args.get("spark_session"))
             persist_pipeline_run(plan, spark_session=args.get("spark_session"))
+            self.profiling_token = _PIPELINE_OPERATION.set(plan)
             return self
         except BaseException as exc:
             try:
@@ -7646,6 +7648,7 @@ class PipelineOperation:
                     persistence_error.failed_stage = "Run evidence"
                 raise
         finally:
+            _PIPELINE_OPERATION.reset(self.profiling_token)
             plan.lock.release()
             session = plan.evidence.get("session")
             if session is not None:
@@ -8228,6 +8231,13 @@ def record_profiling_outcome(outcome, *, context, spark_session=None):
     journal = plan.evidence.setdefault("profiling", [])
     event = dict(outcome)
     journal.append(event)
+    if event.get("status") == "skipped" and _PIPELINE_OPERATION.get() is plan:
+        # No work started: the operation's mandatory exit snapshot records this
+        # decision before returning, including when a later stage raises.
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.counts["decisions_coalesced_with_operation"] = 1
+        return
     try:
         persist_pipeline_run(plan, spark_session=spark_session)
     except BaseException:
@@ -8250,11 +8260,16 @@ def skip_table_profiling(table_id, operation, reason, *, context, spark_session=
     journal = plan.evidence.setdefault("profiling", [])
     previous_length = len(journal)
     journal.extend(events)
-    try:
-        persist_pipeline_run(plan, spark_session=spark_session)
-    except BaseException:
-        del journal[previous_length:]
-        raise
+    if _PIPELINE_OPERATION.get() is not plan:
+        try:
+            persist_pipeline_run(plan, spark_session=spark_session)
+        except BaseException:
+            del journal[previous_length:]
+            raise
+    else:
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.counts["decisions_coalesced_with_operation"] = len(events)
     return {"status": "skipped", "reason": reason, "activities": activities,
             "assessment_reference": _table_assessment_reference(descriptor, context, operation)}
 
@@ -9828,11 +9843,12 @@ def merge_catalogue_asset(row, *, context, spark_session):
 
     config = context["config"]
     schema = metadata_table_schema_registry()[CATALOGUE_TABLE]
-    source = spark_session.createDataFrame([encode_metadata_row(CATALOGUE_TABLE, row)], schema=schema)
+    physical = encode_metadata_row(CATALOGUE_TABLE, row)
+    source = spark_session.createDataFrame([physical], schema=schema)
     _, _, _, path = resolve_configured_lakehouse_table(
         "Metadata", CATALOGUE_TABLE, metadata_table_physical_schema(config, CATALOGUE_TABLE), context=context,
     )
-    validate_metadata_merge(CATALOGUE_TABLE, source, path)
+    validate_metadata_merge(CATALOGUE_TABLE, [physical], path, spark_session=spark_session)
     updates = {name: f"source.{name}" for name in row
                if name not in {"asset_workspace_id", "table_id", "asset_type", "first_observed_at", "first_profiled_at"}}
     if "asset_workspace_name" in row:

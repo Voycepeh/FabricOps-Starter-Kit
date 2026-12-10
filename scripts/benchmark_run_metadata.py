@@ -42,6 +42,33 @@ def main():
                 elapsed.append(time.perf_counter() - started)
             calls.append(len(committed))
         output[label] = {'persistence_invocations_per_operation': statistics.median(calls), 'median_seconds': statistics.median(elapsed)}
+    output['inactive_operation'] = {}
+    for coalesce in (False, True):
+        calls, elapsed = [], []
+        for _ in range(args.iterations):
+            committed = []
+            def persist(plan, **kwargs):
+                committed.append(len(plan.evidence.get('profiling', [])))
+                time.sleep(max(0, args.latency_ms) / 1000)
+            plan = SimpleNamespace(evidence={}, plan_id='benchmark')
+            with patch.object(shared, 'persist_pipeline_run', persist), patch.object(shared, 'profiling_context_key', return_value=('key', {})), patch.object(shared, '_table_assessment_reference', return_value={}):
+                started = time.perf_counter()
+                persist(plan)  # Mandatory operation start.
+                token = shared._PIPELINE_OPERATION.set(plan if coalesce else None)
+                try:
+                    shared.skip_table_profiling('table', 'read', 'disabled', context={'execution_plan': plan},
+                        selected_activities=('grain', 'frequency'))
+                    shared.record_profiling_outcome({'activity': 'standard', 'status': 'skipped',
+                        'reason': 'interval_not_elapsed'}, context={'execution_plan': plan})
+                    persist(plan)  # Mandatory operation completion, including all decisions.
+                finally:
+                    shared._PIPELINE_OPERATION.reset(token)
+                elapsed.append(time.perf_counter() - started)
+                assert committed[-1] == 3
+            calls.append(len(committed))
+        output['inactive_operation']['coalesced' if coalesce else 'uncoalesced'] = {
+            'persistence_invocations_per_operation': statistics.median(calls),
+            'median_seconds': statistics.median(elapsed)}
     print(json.dumps(output, indent=2))
 
 

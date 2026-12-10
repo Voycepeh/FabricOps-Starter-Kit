@@ -640,7 +640,8 @@ def test_supplied_dataframe_with_warehouse_identity_stays_in_spark(spark_session
 def test_profile_catalogue_refresh_preserves_target_processing(monkeypatch):
     """Keep table processing fields when structural profiling supplies null values."""
     module = importlib.import_module("fabricops_kit.pipeline.shared")
-    monkeypatch.setattr(module, "validate_metadata_merge", lambda *a, **kw: None)
+    validation = Mock()
+    monkeypatch.setattr(module, "validate_metadata_merge", validation)
     updates = []
 
     class Merge:
@@ -690,6 +691,9 @@ def test_profile_catalogue_refresh_preserves_target_processing(monkeypatch):
         {"asset_workspace_id": "dev", "table_id": "target-id", "asset_type": "TABLE",
          "columns_json": [], "last_observed_at": None}, context={"config": {}}, spark_session=spark,
     )
+    assert isinstance(validation.call_args.args[1], list)
+    assert validation.call_args.args[1][0]["table_id"] == "target-id"
+    assert validation.call_args.kwargs["spark_session"] is spark
     assert "load_strategy" not in updates[0]
     assert "load_strategy_parameters_json" not in updates[0]
     assert "profile_key_candidates_json" not in updates[0]

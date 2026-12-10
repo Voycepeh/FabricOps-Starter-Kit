@@ -664,3 +664,67 @@ def test_lost_acknowledgement_checks_retained_run_columns(runtime, monkeypatch, 
         with pytest.raises(RuntimeError, match='persistence failed'):
             finalize_pipeline_run(plan)
         assert plan.evidence['persistence_failed'] and not plan.evidence.get('sealed')
+
+
+@pytest.mark.parametrize('mode', ['ungoverned', 'governed'])
+@pytest.mark.parametrize('role', ['source', 'target'])
+@pytest.mark.parametrize('failed', [False, True])
+def test_inactive_profiling_uses_operation_exit_snapshot(runtime, monkeypatch, mode, role, failed):
+    """Skipped decisions remain durable before return or failure with two Run writes."""
+    from contextlib import nullcontext
+    make, _operation, saved, writes, _failure = runtime
+    plan = make(mode=mode, roles=(role,))
+    before = len(writes)
+    monkeypatch.setattr(shared, 'profiling_context_key', lambda *a, **kw: ('key', {}))
+    monkeypatch.setattr(shared, '_table_assessment_reference', lambda *a: {})
+    args = {'store': 'Bronze' if role == 'source' else 'Silver', 'schema': 'physical',
+            'table_name': 'table0', **({'read_mode': 'full'} if role == 'source' else {'write_mode': 'overwrite', 'sources': []})}
+    with pytest.raises(ValueError, match='later stage failed') if failed else nullcontext():
+        with shared.PipelineOperation(plan, role, args) as operation:
+            context = {'execution_plan': plan}
+            shared.skip_table_profiling('table0', 'read' if role == 'source' else 'write', 'disabled',
+                context=context, selected_activities=('grain', 'frequency'))
+            shared.record_profiling_outcome({'context_key': 'key', 'table_id': 'table0',
+                'activity': 'standard', 'status': 'skipped', 'reason': 'interval_not_elapsed'}, context=context)
+            assert len(writes) - before == 1
+            assert not saved[plan.plan_id].get('profiling')
+            if failed:
+                raise ValueError('later stage failed')
+            operation.complete([{'stage': 'Read' if role == 'source' else 'Write', 'status': 'passed'}])
+    assert len(writes) - before == 2
+    assert len(saved[plan.plan_id]['profiling']) == 3
+    assert all(row['status'] == 'skipped' for row in saved[plan.plan_id]['profiling'])
+    assert shared._PIPELINE_OPERATION.get() is None
+    assert saved[plan.plan_id]['operations'][0]['status'] == ('failed' if failed else 'succeeded')
+
+
+def test_fresh_profiling_still_records_running_and_completed_before_work_continues(runtime):
+    """Coalescing inactive decisions cannot delay fresh-profile lifecycle evidence."""
+    make, _operation, saved, writes, _failure = runtime
+    plan = make(mode='ungoverned', roles=('source',))
+    before = len(writes)
+    with shared.PipelineOperation(plan, 'source', {'store': 'Bronze', 'schema': 'physical',
+            'table_name': 'table0', 'read_mode': 'full'}) as operation:
+        for status in ['running', 'passed']:
+            shared.record_profiling_outcome({'context_key': 'key', 'table_id': 'table0',
+                'activity': 'standard', 'status': status}, context={'execution_plan': plan})
+            assert saved[plan.plan_id]['profiling'][-1]['status'] == status
+        assert len(writes) - before == 3
+        operation.complete([{'stage': 'Read', 'status': 'passed'}])
+    assert len(writes) - before == 4
+
+
+def test_coalesced_decisions_cannot_return_success_when_exit_persistence_fails(runtime):
+    """Exit failures close the plan and restore execution context without losing the error."""
+    make, _operation, saved, _writes, failure = runtime
+    plan = make(mode='ungoverned', roles=('source',))
+    with pytest.raises(RuntimeError, match='persistence failed'):
+        with shared.PipelineOperation(plan, 'source', {'store': 'Bronze', 'schema': 'physical',
+                'table_name': 'table0', 'read_mode': 'full'}) as operation:
+            shared.record_profiling_outcome({'context_key': 'key', 'table_id': 'table0',
+                'activity': 'standard', 'status': 'skipped', 'reason': 'disabled'}, context={'execution_plan': plan})
+            operation.complete([{'stage': 'Read', 'status': 'passed'}])
+            failure['enabled'] = True
+    assert plan.evidence['persistence_failed']
+    assert shared._PIPELINE_OPERATION.get() is None
+    assert saved[plan.plan_id]['operations'][0]['status'] == 'incomplete'

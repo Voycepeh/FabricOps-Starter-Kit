@@ -42,9 +42,28 @@ only after successful confirmation. Retry backoff remains in publication's
 exclusive time. The full operation retains all spans, including failed calls.
 
 Three precomputed skipped profiling decisions now persist as one snapshot,
-including the fully disabled scheduling path. Disabled activities in mixed
-schedules also commit together before history lookup and active profiling. If publication fails, all newly
-added decisions roll back together. Fresh profiling transitions are not batched.
+including the fully disabled scheduling path. During an admitted operation,
+inactive decisions are included in the mandatory operation-exit snapshot, before
+the orchestrator returns or propagates a later-stage failure. This removes both
+intermediate publications for a disabled grain/frequency plus not-due Standard
+profile: four Run publications become two (start and operation outcome).
+These decisions describe work that never started. Fresh profiling still persists
+running and completed/failed transitions immediately, before work continues.
+Standalone scheduling persists decisions immediately and rolls back failed
+publications. Operation-exit persistence failure still raises and closes the plan;
+no successful return can leave its decisions unconfirmed. This does not defer
+operation evidence to pipeline finalization.
+
+Catalogue single-row source keys are validated from the already encoded Python
+row, removing one Spark validation action per catalogue merge. Stored-key checks,
+Serializable isolation, catalogue timestamps and retry behavior remain intact.
+
+`PYTHONPATH=src python scripts/benchmark_run_metadata.py` also compares the inactive
+operation boundary with and without coalescing. With an injected 1 ms persistence
+delay, ten local repetitions measured median 4.38 ms / four invocations versus
+2.19 ms / two invocations. These are mocked persistence invocations, not measured
+Fabric transactions or latency. Catalogue commits, Run read-backs and profiling
+history queries remain real costs that require signed-in Fabric measurement.
 An otherwise identical snapshot preserves its original `_committed_at` and skips
 the merge, but still confirms the stored content; a changed or missing stored row
 fails confirmation. Other audit values remain part of the comparison.
