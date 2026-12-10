@@ -9171,7 +9171,7 @@ def _warehouse_frequency_query(
     return "\nUNION ALL\n".join(branches)
 
 
-@ExecutionTiming.activity("Warehouse profile calculations", action='Standard profiling')
+@ExecutionTiming.activity("Warehouse profile calculations")
 def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency_columns, threshold_percent, top_n, metrics=None):
     """Calculate compact canonical profile outputs in Fabric Warehouse."""
     from fabricops_kit.pipeline.shared import FREQUENCY_PROFILE_COLUMNS, PROFILE_DATAFRAME_COLUMNS
