@@ -195,6 +195,9 @@ class ExecutionTiming:
                     try:
                         if phase.status == "running":
                             phase.status = ExecutionTiming.status_for(result[0] if name == "Stage" else result)
+                        if name == "Run serialization":
+                            # The returned status describes the Run lifecycle, not serialization.
+                            phase.status = "completed"
                         if name == "Retained profile lookup":
                             phase.status = "reused" if result is not None or phase.status == "reused" else "unavailable"
                         if "metadata" in name.lower() or name == "Source Drift baseline acceptance":
@@ -301,20 +304,27 @@ class ExecutionTiming:
         def state(value):
             return "Skipped" if value in inactive else value.replace("_", " ").title()
 
-        groups = {}
+        groups, grouped_phases, first_seen = {}, {}, {}
         by_id = {row["id"]: row for row in snapshot["phases"]}
         for row in snapshot["phases"]:
-            ancestry, node = [], row
-            while node is not None:
-                ancestry.append(node["name"].lower())
+            node, group = row, None
+            while node is not None and node["parent_id"] is not None and group is None:
+                name = node["name"].lower()
+                group = ("Sensitivity assessment" if "assessment" in name else
+                         "Sensitive data checks" if name == "sensitive data" else
+                         "Recording run details" if name.startswith("run ") or name in {"operation metadata and refresh", "lineage metadata"} else
+                         "Read/Write" if name in {"read", "write", "catalogue metadata", "file catalogue metadata"} else
+                         "Profiling" if any(word in name for word in ("profil", "grain", "frequency")) else
+                         "Data quality" if any(word in name for word in ("guardrail", "data quality", "source drift")) or name in {"schema", "freshness"} else
+                         "Validating operation" if any(word in name for word in ("admission", "contract", "validation")) else
+                         "Preparing operation" if name in {"preparation", "processing"} else None)
                 node = by_id.get(node["parent_id"])
-            names = " ".join(ancestry[:-1])
-            group = ("Metadata" if "metadata" in names or "run " in names else
-                     "Profiling" if any(word in names for word in ("profil", "grain", "frequency")) else
-                     "Guardrails" if any(word in names for word in ("guardrail", "contract", "validation")) else
-                     "Read/Write" if row["name"].lower() in {"read", "write"} and row["parent_id"] is not None else
-                     "Other work")
+            group = group or "Other work"
             groups[group] = groups.get(group, 0.0) + row["exclusive_seconds"]
+            grouped_phases.setdefault(group, []).append(row)
+            if row["start"] is not None and row["parent_id"] is not None:
+                first_seen[group] = min(first_seen.get(group, float("inf")), row["start"])
+        groups = dict(sorted(groups.items(), key=lambda item: first_seen.get(item[0], float("inf"))))
         snapshot["exclusive_groups"] = groups
         labels = {label for label, _value in phase.fields}
         fields = [*phase.fields, *[(label, value) for label, value in phase.detail_fields if label not in labels]]
@@ -327,10 +337,10 @@ class ExecutionTiming:
         details_fields = [f"{key}: {_summary_value(value)}" for key, value in fields]
         failures = [row["name"] + ": " + state(row["status"]) for row in snapshot["phases"] if row["status"] in {"failed", "blocked", "incomplete"}]
         summary += (" · " + "; ".join(failures)) if failures else ""
-        group_lines = [f"{name}: {ExecutionTiming.format(seconds)}" +
-                       (" (High cost)" if seconds >= 1 and seconds >= total * .5 else "")
+        group_lines = [f"{name}: " + (ExecutionTiming.format(seconds) if any(
+                           row["status"] not in inactive for row in grouped_phases[name]) else "Skipped")
                        for name, seconds in groups.items()]
-        details = list(details_fields)
+        details = []
         for row in snapshot["phases"]:
             duration = "Skipped" if row["status"] in inactive else ExecutionTiming.format(row["duration_seconds"])
             counts = ", ".join(f"{key}: {value}" for key, value in row.get("counts", {}).items())
@@ -343,24 +353,77 @@ class ExecutionTiming:
             from IPython import display as ip
             shell = get_ipython()
             if shell is not None and getattr(shell, "kernel", None) is not None:
-                rows = "".join("<li style='overflow-wrap:anywhere;white-space:pre-wrap'>" + escape(line) + "</li>" for line in details)
+                cell_style = "padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top"
+                number_style = cell_style + ";text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums"
+                table_style = "width:100%;border-collapse:collapse;font-size:13px;line-height:1.4"
+                group_rows, breakdowns = [], []
+                for name, seconds in groups.items():
+                    duration = (ExecutionTiming.format(seconds) if any(
+                        row["status"] not in inactive for row in grouped_phases[name]) else "Skipped")
+                    group_rows.append(
+                        f"<tr><th scope='row' style='{cell_style}'>{escape(name)}"
+                        + f"</th><td style='{number_style}'>{escape(duration)}</td></tr>")
+                    phase_rows = []
+                    for row in grouped_phases[name]:
+                        skipped = row["status"] in inactive
+                        duration = "Skipped" if skipped else ExecutionTiming.format(row["duration_seconds"])
+                        exclusive = "Skipped" if skipped else ExecutionTiming.format(row["exclusive_seconds"])
+                        counters = "".join(
+                            f"<tr><th scope='row' style='{cell_style}'>{escape(str(key))}</th>"
+                            f"<td style='{number_style}'>{escape(str(value))}</td></tr>"
+                            for key, value in row.get("counts", {}).items() if key != "retries")
+                        diagnostics = ("<details><summary>Counts</summary>"
+                                       + f"<table aria-label='Phase counters' style='{table_style}'>"
+                                       + counters + "</table></details>") if counters else ""
+                        phase_rows.append(
+                            f"<tr><th scope='row' style='{cell_style};padding-left:{8 + 12 * row['depth']}px'>"
+                            + escape(row["name"]) + diagnostics + "</th>"
+                            + f"<td style='{cell_style}'>{escape(state(row['status']))}</td>"
+                            + f"<td style='{number_style}'>{escape(duration)}</td>"
+                            + f"<td style='{number_style}'>{escape(exclusive)}</td>"
+                            + f"<td style='{number_style}'>{escape(str(row.get('call_count', 1)))}</td>"
+                            + f"<td style='{number_style}'>{escape(str(row.get('counts', {}).get('retries', 0)))}</td></tr>")
+                    headers = "".join(f"<th scope='col' style='{cell_style if label in {'Phase', 'Status'} else number_style}'>{label}</th>"
+                                      for label in ("Phase", "Status", "Elapsed", "Own time", "Calls", "Retries"))
+                    breakdowns.append("<details style='margin-top:6px'><summary>"
+                                      + escape(name) + "</summary>"
+                                      + f"<table aria-label='{escape(name)} phases' style='{table_style}'>"
+                                      + "<thead><tr>" + headers + "</tr></thead><tbody>"
+                                      + "".join(phase_rows) + "</tbody></table></details>")
+                field_rows = "".join(
+                    f"<tr><th scope='row' style='{cell_style}'>{escape(str(key))}</th>"
+                    f"<td style='{cell_style}'>{escape(_summary_value(value))}</td></tr>" for key, value in fields)
                 ip.display(ip.HTML(
                     "<section aria-label='Execution timing' style='font-family:Segoe UI,Arial,sans-serif;"
-                    "color:#0f172a;border:1px solid #cbd5e1;padding:12px;overflow-wrap:anywhere'>"
-                    + "<strong>" + escape(title) + "</strong><p>" + escape(summary) + "</p><p>"
-                    + escape(" · ".join(group_lines)) + "</p><details><summary>Detailed timing breakdown</summary>"
-                    + "<p>Phase times are inclusive; group times are exclusive and count each instant once. "
-                    "Displayed durations are rounded; precise seconds remain in execution_timing.</p><ul>"
-                    + rows + "</ul></details></section>"))
+                    "color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:6px;"
+                    "padding:12px;overflow-wrap:anywhere'>"
+                    + "<strong>" + escape(display_name) + " · " + escape(state(snapshot["status"])) + "</strong>"
+                    + "<div style='font-size:24px;font-weight:600;margin:4px 0'>"
+                    + escape(ExecutionTiming.format(total)) + " <small style='font-size:12px;font-weight:400'>"
+                    + escape(duration_label) + "</small></div>"
+                    + ("<p style='margin:6px 0'>" + escape(summary) + "</p>" if summary else "")
+                    + f"<table aria-label='Exclusive duration by stage' style='{table_style}'>"
+                    + "<thead><tr>" + "".join(f"<th scope='col' style='{cell_style if label == 'Stage' else number_style}'>{label}</th>"
+                                                          for label in ("Stage", "Duration"))
+                    + "</tr></thead><tbody>" + "".join(group_rows) + "</tbody></table>"
+                    + "<details><summary>Details</summary>"
+                    + "<p>Repeated stages are combined. Elapsed includes nested work; own time excludes it. Times are rounded.</p>"
+                    + (f"<details><summary>Operation details</summary><table style='{table_style}'>"
+                       + field_rows + "</table></details>" if field_rows else "")
+                    + "".join(breakdowns) + "</details></section>"))
                 return
         except Exception:
             pass
         ExecutionTiming.emit(title)
         ExecutionTiming.emit(summary)
+        extra_fields = [line for line in details_fields if line not in summary]
+        if extra_fields:
+            ExecutionTiming.emit(" · ".join(extra_fields))
         ExecutionTiming.emit("Execution breakdown (exclusive groups)")
         ExecutionTiming.emit(" · ".join(group_lines))
-        for line in details:
-            ExecutionTiming.emit(line)
+        if verbose:
+            for line in details:
+                ExecutionTiming.emit(line)
 
     @staticmethod
     def pipeline_report(plan, result):

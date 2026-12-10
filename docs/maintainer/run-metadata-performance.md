@@ -62,7 +62,14 @@ and Fabric job history before equating fewer read invocations with fewer scans.
 ## Presentation
 
 READ, WRITE, setup and finalization use native HTML details in a notebook kernel,
-with a terminal fallback. Presentation uses Python facts only. Pipeline operation
+with a terminal fallback. The default view shows total time and a compact table
+of relevant stages,
+ordered by their first execution. Repeated stages are combined. Recording Run
+details, Read/Write, profiling, data quality and sensitivity assessment have
+separate plain-language labels. These durations are not a performance benchmark.
+Expand Details, then a stage, to inspect phase timings; counters have
+separate disclosures. The terminal fallback prints phase details only with
+`verbose=True`. Presentation uses Python facts only. Pipeline operation
 rows no longer create or display a Spark DataFrame. Failed phases and failure
 codes remain visible without expansion. Names and values are HTML escaped.
 

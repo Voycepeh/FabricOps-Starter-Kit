@@ -47,11 +47,15 @@ def test_html_escape_disclosure_and_text_fallback(monkeypatch, capsys):
     html = displayed[0]
     assert '<script>' not in html and '&lt;script&gt;' in html
     assert '<details>' in html and 'Guardrails: Failed' in html.split('<details>')[0]
-    assert 'Profiling: Skipped' in html
+    assert 'Profiling</th>' in html and '>Skipped</td>' in html
     assert sum(snapshot['exclusive_groups'].values()) == pytest.approx(snapshot['duration_seconds'])
     monkeypatch.setattr(IPython, 'get_ipython', lambda: None)
     ExecutionTiming.render_operation(root, snapshot, verbose=False)
-    assert 'Total duration:' in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert 'Total duration:' in output and 'Guardrails: Failed' in output
+    assert 'Calls:' not in output
+    ExecutionTiming.render_operation(root, snapshot, verbose=True)
+    assert 'Calls:' in capsys.readouterr().out
 
 
 @pytest.mark.parametrize('failed', [False, True])
@@ -152,3 +156,107 @@ def test_run_source_keys_validate_locally_and_stored_keys_still_validate(monkeyp
     io.validate_metadata_merge('METADATA_PIPELINE_RUN', source, 'configured', spark_session=spark, on_action=actions.append)
     assert checked == [source, stored]
     assert actions == ['properties_first', 'invalid_or_duplicate_key_count']
+
+
+@pytest.mark.parametrize('operation', ['READ', 'WRITE', 'Finalization'])
+@pytest.mark.parametrize('duration', [0, .001, 69])
+def test_compact_html_hides_repeated_phases_and_counters(monkeypatch, operation, duration):
+    """Default tables stay bounded as metadata calls grow; details remain available."""
+    from html.parser import HTMLParser
+    import IPython
+    from IPython import display as ip
+
+    class VisibleTable(HTMLParser):
+        """Count rows outside native disclosures as a notebook would initially show them."""
+
+        def __init__(self):
+            super().__init__()
+            self.depth = 0
+            self.visible_rows = 0
+            self.visible_text = []
+
+        def handle_starttag(self, tag, attrs):
+            if tag == 'details':
+                assert 'open' not in dict(attrs)
+                self.depth += 1
+            if tag == 'tr' and self.depth == 0:
+                self.visible_rows += 1
+
+        def handle_endtag(self, tag):
+            if tag == 'details':
+                self.depth -= 1
+
+        def handle_data(self, text):
+            if self.depth == 0:
+                self.visible_text.append(text)
+
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    with ExecutionTiming(operation) as root:
+        root.fields = [('Source', '<orders>'), ('Mode', 'Ungoverned')]
+        for _ in range(30):
+            with ExecutionTiming('Run metadata', parent=root) as metadata:
+                with ExecutionTiming('Run read-back', parent=metadata) as child:
+                    child.counts = {'spark_collect_actions': 1, '<unsafe>': '<value>', 'retries': 2}
+        with ExecutionTiming('Guardrails', parent=root) as child:
+            child.status = 'disabled'
+    snapshot = root.snapshot()
+    snapshot['duration_seconds'] = duration
+    before = deepcopy(snapshot['phases'])
+    ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    html = displayed[0]
+    parsed = VisibleTable()
+    parsed.feed(html)
+    visible = ' '.join(parsed.visible_text)
+    assert parsed.depth == 0
+    assert parsed.visible_rows <= 6  # Only the relevant groups and the header.
+    assert 'Run read-back' not in visible and 'spark_collect_actions' not in visible
+    assert '<ul' not in html and '<script' not in html
+    assert 'Run read-back' in html and 'spark_collect_actions' in html
+    assert '&lt;unsafe&gt;' in html and '&lt;value&gt;' in html
+    assert '>Calls</th>' in html and '>Retries</th>' in html
+    assert 'Skipped' in visible and 'Ungoverned' in visible and '<orders>' in visible
+    assert ExecutionTiming.format(duration) in visible
+    assert snapshot['phases'] == before
+
+
+def test_stage_groups_use_plain_names_and_first_execution_order(monkeypatch):
+    """Separate actual activities and repeated recording without a relative cost verdict."""
+    import IPython
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    with ExecutionTiming('READ') as root:
+        with ExecutionTiming('Admission', parent=root):
+            pass
+        # Real measurements use distinct increasing starts in this sequence.
+        for name in ['Run metadata', 'Read', 'Data Quality', 'Profile', 'AI sensitivity assessment', 'Run metadata']:
+            with ExecutionTiming(name, parent=root):
+                pass
+    snapshot = root.snapshot()
+    ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    groups = snapshot['exclusive_groups']
+    assert list(groups) == ['Validating operation', 'Recording run details', 'Read/Write',
+                            'Data quality', 'Profiling', 'Sensitivity assessment', 'Other work']
+    assert sum(groups.values()) == pytest.approx(snapshot['duration_seconds'])
+    assert 'High cost' not in displayed[0]
+    assert displayed[0].count('Recording run details</th>') == 1
+
+
+def test_run_serialization_reports_helper_outcome_not_run_lifecycle():
+    """A running or incomplete Run payload does not mean serialization failed."""
+    @ExecutionTiming.activity('Run serialization')
+    def serialize():
+        return {'status': 'incomplete'}
+
+    @ExecutionTiming.activity('Run serialization')
+    def fail():
+        raise ValueError('cannot serialize')
+
+    with ExecutionTiming('READ') as root:
+        assert serialize()['status'] == 'incomplete'
+        with pytest.raises(ValueError, match='cannot serialize'):
+            fail()
+    assert [row.status for row in root.children] == ['completed', 'failed']
