@@ -122,7 +122,10 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
     monotonic phase intervals, statuses and exclusive durations. The full call
     clock includes preparation, profiling, AI assessment, rendering and exit
     metadata. ``total_duration_seconds`` uses that clock. The final summary is
-    emitted after exit metadata; live stage progress follows ``verbose``.
+    emitted after exit metadata. Rich notebooks show one compact report with
+    available workload counts; routine console progress is suppressed. Outside
+    rich notebooks, live stage progress follows ``verbose``. No extra Spark
+    action is performed to measure rows or columns for presentation.
     Profiling children and concurrent work are counted once in the exclusive
     breakdown. Persisted operation timestamps retain their existing boundaries.
 
@@ -158,7 +161,7 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
         this before staging: small output coalesces to one file; distributed
         overflow and append_all preserve the requested partition count.
     verbose : bool
-        Print concise stages and outcome when True; the execution widget reports automatically by default.
+        Print concise stages outside rich notebooks when True; rich output avoids duplicate console progress.
     dq_diagnostics : {"sample", "none", "full"}
         Exact metrics with bounded samples, no samples or lazy full violations.
 
@@ -181,8 +184,14 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
         Persistent modes return an eagerly materialized, caller-owned snapshot of
         the exact physical writer input. It remains inspectable after publication;
         call ``result["dataframe"].unpersist()`` when inspection is complete.
-        File results instead return the supplied DataFrame without caching or
-        table preparation, a table_id, asset_type=FILE, resolved_path and filesystem write_metrics.
+        A configured Spark checkpoint directory enables a recoverable snapshot;
+        use shared storage with business-data permissions and appropriate retention.
+        Without that configuration the snapshot is local to Spark executors and
+        cannot recover from lost checkpoint blocks. Re-read a committed target
+        for later inspection rather than repeating its Write.
+        Persistent file results likewise return the frozen writer input; Dry Run
+        returns the supplied DataFrame without table preparation. File results
+        include table_id, asset_type=FILE, resolved_path and filesystem write_metrics.
         File output_layout, overflow_occurred and overflow_reason describe the actual
         publication and are retained in file_write_parameters_json on the operation.
         Dry Run leaves actual layout and overflow unknown (None) and returns a
@@ -493,7 +502,10 @@ def _write_file(dataframe, *, operation, execution_plan, sources, store, relativ
             "source_association": "pipeline_participation", "source_guardrail_results": checks,
             "source_drift_decision": drift, "profile_result": profile, "write_metrics": metrics,
             "orchestration_stages": stages, "total_duration_seconds": duration}
-    except BaseException:
+    except BaseException as exc:
         if snapshot is not None:
-            snapshot.unpersist()
+            try:
+                snapshot.unpersist()
+            except Exception as cleanup_error:
+                exc.add_note(f"File Write snapshot cleanup also failed ({type(cleanup_error).__name__}).")
         raise

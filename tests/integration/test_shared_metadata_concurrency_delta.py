@@ -55,7 +55,7 @@ def test_parallel_workspaces_keep_runs_profiles_catalogue_and_processing_state(r
         shared.persist_pipeline_run(plan, spark_session=r.spark)
         catalogue = {**audit, 'asset_workspace_id': workspace, 'asset_workspace_name': workspace, 'table_id': 'orders', 'asset_type': 'TABLE',
                      'table_name': 'orders', 'is_active': True, 'last_profiled_at': datetime(2026, 1, 1)}
-        shared.merge_catalogue_asset(catalogue, context=plan.runtime_context, spark_session=r.spark)
+        shared.merge_catalogue_assets([catalogue], context=plan.runtime_context, spark_session=r.spark)
         profile = {'profile_id': workspace, 'profile_snapshot_id': workspace, 'table_id': 'orders',
                    'asset_workspace_id': workspace, 'row_count': 7}
         for table, identity in [('METADATA_DATA_PROFILED', 'profile_id'), ('METADATA_DATA_PROFILED_FREQUENCY', 'frequency_id')]:

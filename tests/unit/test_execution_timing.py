@@ -49,12 +49,12 @@ def test_overlapping_children_and_pipeline_calls_are_not_summed(monkeypatch):
     assert sum(p['exclusive_seconds'] for p in root.snapshot()['phases']) == 20
 
 
-def test_rounding_allocates_displayed_milliseconds_without_changing_measurements():
-    """The displayed exclusive parts add up to the displayed total."""
+def test_subsecond_display_does_not_change_precise_measurements():
+    """Subsecond labels remain compact while precise input measurements survive."""
     values = [0.0006, 0.0006, 0.0006]
     formatted = ExecutionTiming.display_durations(values)
-    assert formatted == ['00:00:00.001', '00:00:00.001', '00:00:00.000']
-    assert ExecutionTiming.format(sum(values)) == '00:00:00.002'
+    assert formatted == ['Under 1s', 'Under 1s', 'Under 1s']
+    assert ExecutionTiming.format(sum(values)) == 'Under 1s'
     assert values == [0.0006, 0.0006, 0.0006]
 
 
@@ -229,4 +229,4 @@ def test_pipeline_report_rendering_is_measured_outside_the_run_clock(monkeypatch
     assert timing['duration_seconds'] == 1.0
     assert timing['activities'][0]['duration_seconds'] == 2.0
     assert timing['activities'][0]['reporting_duration_seconds'] == 3.0
-    assert '00:00:03.000' in capsys.readouterr().out
+    assert 'Pipeline report rendering' not in capsys.readouterr().out

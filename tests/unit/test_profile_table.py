@@ -253,7 +253,7 @@ def test_dataframe_plus_identity_does_not_reread(spark_session, monkeypatch, cap
     monkeypatch.setattr(module, "_stage_catalogue_profile_retry", lambda **k: None)
     monkeypatch.setattr(module, "table_catalogue_observation", lambda *a, **kw: {"_committed_at": None})
     monkeypatch.setattr(module, "get_store", lambda *a, **kw: Mock(workspace_id="remote", item_id="item"))
-    monkeypatch.setattr(module, "merge_catalogue_asset", lambda *a, **k: None)
+    monkeypatch.setattr(module, "merge_catalogue_assets", lambda *a, **k: None)
 
     result = profile_table(dataframe=source, table_id=identity["table_id"], frequency_columns=[])
 
@@ -326,7 +326,7 @@ def test_physical_warehouse_uses_compact_sql_profilers(spark_session, monkeypatc
     monkeypatch.setattr(module, "_stage_catalogue_profile_retry", lambda **k: None)
     monkeypatch.setattr(module, "table_catalogue_observation", lambda *a, **kw: {"_committed_at": None})
     monkeypatch.setattr(module, "get_store", lambda *a, **kw: Mock(workspace_id="dev", item_id="item"))
-    monkeypatch.setattr(module, "merge_catalogue_asset", lambda *a, **k: None)
+    monkeypatch.setattr(module, "merge_catalogue_assets", lambda *a, **k: None)
 
     result = profile_table(table_id=identity["table_id"], frequency_enabled=True, frequency_columns=["status"], frequency_top_n=2)
 
@@ -630,7 +630,7 @@ def test_supplied_dataframe_with_warehouse_identity_stays_in_spark(spark_session
     monkeypatch.setattr(module, "_stage_catalogue_profile_retry", lambda **k: None)
     monkeypatch.setattr(module, "table_catalogue_observation", lambda *a, **kw: {"_committed_at": None})
     monkeypatch.setattr(module, "get_store", lambda *a, **kw: Mock(workspace_id="dev", item_id="item"))
-    monkeypatch.setattr(module, "merge_catalogue_asset", lambda *a, **k: None)
+    monkeypatch.setattr(module, "merge_catalogue_assets", lambda *a, **k: None)
 
     result = profile_table(dataframe=source, table_id=identity["table_id"], frequency_columns=[])
 
@@ -640,7 +640,8 @@ def test_supplied_dataframe_with_warehouse_identity_stays_in_spark(spark_session
 def test_profile_catalogue_refresh_preserves_target_processing(monkeypatch):
     """Keep table processing fields when structural profiling supplies null values."""
     module = importlib.import_module("fabricops_kit.pipeline.shared")
-    monkeypatch.setattr(module, "validate_metadata_merge", lambda *a, **kw: None)
+    validation = Mock()
+    monkeypatch.setattr(module, "validate_metadata_merge", validation)
     updates = []
 
     class Merge:
@@ -650,7 +651,7 @@ def test_profile_catalogue_refresh_preserves_target_processing(monkeypatch):
         def merge(self, *_args):
             return self
 
-        def whenMatchedUpdate(self, *, set):
+        def whenMatchedUpdate(self, *, set, condition=None):
             updates.append(set)
             return self
 
@@ -686,10 +687,13 @@ def test_profile_catalogue_refresh_preserves_target_processing(monkeypatch):
 
     spark = Mock()
     spark.createDataFrame.return_value = Catalogue()
-    module.merge_catalogue_asset(
-        {"asset_workspace_id": "dev", "table_id": "target-id", "asset_type": "TABLE",
-         "columns_json": [], "last_observed_at": None}, context={"config": {}}, spark_session=spark,
+    module.merge_catalogue_assets(
+        [{"asset_workspace_id": "dev", "table_id": "target-id", "asset_type": "TABLE",
+         "columns_json": [], "last_observed_at": None}], context={"config": {}}, spark_session=spark,
     )
+    assert isinstance(validation.call_args.args[1], list)
+    assert validation.call_args.args[1][0]["table_id"] == "target-id"
+    assert validation.call_args.kwargs["spark_session"] is spark
     assert "load_strategy" not in updates[0]
     assert "load_strategy_parameters_json" not in updates[0]
     assert "profile_key_candidates_json" not in updates[0]
@@ -795,7 +799,7 @@ def test_first_profile_activity_is_not_reported_as_retry(spark_session, monkeypa
     monkeypatch.setattr(module, "metadata_table_physical_schema", lambda *_a: None)
 
     register = Mock()
-    monkeypatch.setattr(module, "merge_catalogue_asset", register)
+    monkeypatch.setattr(module, "merge_catalogue_assets", register)
     is_retry = module._stage_catalogue_profile_retry(
         catalogue_asset={"asset_workspace_id": "dev", "table_id": "table-1", "item_id": "item", "_activity_id": "activity-2"},
         context={"config": {}}, spark_session=spark_session,
@@ -844,7 +848,7 @@ def test_failed_governed_profile_removes_uncommitted_snapshot(
     monkeypatch.setattr(module, "get_store", lambda *a, **kw: Mock(workspace_id="dev", item_id="item"))
     monkeypatch.setattr(
         module,
-        "merge_catalogue_asset",
+        "merge_catalogue_assets",
         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("catalogue failed"))
         if failure_stage == "catalogue" else events.append("catalogue"),
     )
@@ -926,6 +930,7 @@ def test_grain_discovery_can_be_disabled_and_reenabled_independently(
     profile.cache.return_value = profile
     profile.first.return_value = None
     profile.select.return_value.first.return_value = {"row_count": 2}
+    profile.agg.return_value.first.return_value = {"_columns": 1, "row_count": 2}
     monkeypatch.setattr(module, "resolve_fabric_context", lambda: ({}, "dev", {}))
     monkeypatch.setattr(module, "resolve_catalogue_table_identity", lambda *a, **k: dict(identity))
     monkeypatch.setattr(module, "build_profile_dataframe", Mock(return_value=profile))
@@ -942,7 +947,7 @@ def test_grain_discovery_can_be_disabled_and_reenabled_independently(
     monkeypatch.setattr(module, "_canonical_profiled_dataframe", lambda *a, **k: profile)
     monkeypatch.setattr(module, "_profile_snapshot_id", lambda **k: "snapshot")
     for name in ("_stage_catalogue_profile_retry", "_replace_snapshot_rows",
-                 "_replace_frequency_rows", "_frequency_metadata_dataframe", "merge_catalogue_asset"):
+                 "_replace_frequency_rows", "_frequency_metadata_dataframe", "merge_catalogue_assets"):
         monkeypatch.setattr(module, name, Mock())
     monkeypatch.setattr(module, "get_store", lambda *a, **k: Mock(workspace_id="dev", item_id="item"))
     monkeypatch.setattr(module, "table_catalogue_observation", lambda *args, **kwargs: {"_committed_at": None})
@@ -956,7 +961,7 @@ def test_grain_discovery_can_be_disabled_and_reenabled_independently(
         assert result["profile"] is spark.createDataFrame.return_value
         assert spark.createDataFrame.call_args.args == (profile.collect.return_value, profile.schema)
         assert discovery.call_count == int(enabled)
-        evidence = module.merge_catalogue_asset.call_args.args[0].get("profile_key_candidates_json")
+        evidence = module.merge_catalogue_assets.call_args.args[0][0].get("profile_key_candidates_json")
         if enabled:
             assert evidence["candidates"] == candidates
             assert evidence["status"] == "resolved"

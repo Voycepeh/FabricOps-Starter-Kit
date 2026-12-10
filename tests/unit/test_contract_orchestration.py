@@ -102,8 +102,8 @@ def runtime(monkeypatch, spark_session):
     # Every mutation reachable from Read, validation, recovery and Write is observed.
     spies = {}
     for owner, names in ((shared, ["write_lakehouse_table"]),
-                         (profile_module, ["_replace_snapshot_rows", "_replace_frequency_rows", "merge_catalogue_asset", "_delete_profile_snapshot", "_stage_catalogue_profile_retry"]),
-                         (read_module, ["merge_catalogue_asset"]),
+                         (profile_module, ["_replace_snapshot_rows", "_replace_frequency_rows", "merge_catalogue_assets", "_delete_profile_snapshot", "_stage_catalogue_profile_retry"]),
+                         (read_module, ["record_table_observation"]),
                          (write_module, ["_persist_target_processing"]),
                          (importlib.import_module("fabricops_kit.io"), ["write_lakehouse_table", "write_warehouse_table"]),
                          (importlib.import_module("fabricops_kit.io.shared"), ["execute_warehouse_processing"])):

@@ -80,7 +80,7 @@ Required describes the Python signature. An optional parameter may still be need
 | `target_store` | `str \| None` | No | `None` | Configured target store key; required for incremental reads. |
 | `target_schema` | `str \| None` | No | `None` | Physical target schema; omit for a schemaless store or configured default. |
 | `target_table_name` | `str \| None` | No | `None` | Physical target table name; required for incremental reads. The resolved target must be an authorized target participant in the active plan. Source and target stores may route to different workspaces. |
-| `verbose` | `bool` | No | `False` | Print concise stage outcomes and summary. |
+| `verbose` | `bool` | No | `False` | Print concise stage outcomes outside rich notebooks; rich output avoids duplicate console progress. |
 | `dq_diagnostics` | `str` | No | `'sample'` | Rule metrics plus bounded examples, no examples, or lazy full failures. |
 | `relative_path` | `str \| None` | No | `None` | File, folder or wildcard selector beneath the configured Lakehouse Files root. Brace expansion is unsupported because alternatives can escape that root. Mutually exclusive with table_name, schema, query and target coordinates. |
 | `file_format` | `str \| None` | No | `None` | Required for file reads. Uses the corresponding foundational reader. |
@@ -180,9 +180,16 @@ Execution timing is in-memory only. ``execution_timing`` retains precise
 monotonic phase intervals, statuses and exclusive durations. The full call
 clock includes preparation, profiling, AI assessment, rendering and exit
 metadata. ``total_duration_seconds`` uses that clock. The final summary is
-emitted after exit metadata; live stage progress follows ``verbose``.
+emitted after exit metadata. Rich notebooks show one compact report with
+available workload counts; routine console progress is suppressed. Outside
+rich notebooks, live stage progress follows ``verbose``. No extra Spark
+action is performed to measure rows or columns for presentation.
 Profiling children and concurrent work are counted once in the exclusive
 breakdown. Persisted operation timestamps retain their existing boundaries.
+Table Catalogue observations are batched by ``finalize_pipeline``; a hard
+kernel loss before finalization can lose these observational updates.
+Essential Run outcomes and fresh profiling evidence remain durable before
+return. Deferred Catalogue work is included in finalization timing.
 
 </div>
 
@@ -195,7 +202,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/orchestrate_read.py:31`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L31-L271">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L31-L278">View on GitHub</a>
 </div>
 
 
@@ -211,7 +218,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 353 |
+| Live-critical dependencies | 355 |
 
 ### Release history
 
@@ -526,7 +533,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.freshness_check_core</code></li>
 <li><code>fabricops_kit.pipeline.shared.get_current_freshness_evidence</code></li>
 <li><code>fabricops_kit.pipeline.shared.load_table_guardrail_rules</code></li>
-<li><code>fabricops_kit.pipeline.shared.merge_catalogue_asset</code></li>
+<li><code>fabricops_kit.pipeline.shared.merge_catalogue_assets</code></li>
 <li><code>fabricops_kit.pipeline.shared.observation_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.observe_full_source</code></li>
 <li><code>fabricops_kit.pipeline.shared.participant_id</code></li>
@@ -551,6 +558,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.read_file_participant</code></li>
 <li><code>fabricops_kit.pipeline.shared.read_processing_state</code></li>
 <li><code>fabricops_kit.pipeline.shared.record_profiling_outcome</code></li>
+<li><code>fabricops_kit.pipeline.shared.record_table_observation</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_catalogue_table_identity</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_file_participant</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_incremental_source_scope</code></li>
@@ -566,6 +574,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.select_sample_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.select_table_guardrail_rule</code></li>
 <li><code>fabricops_kit.pipeline.shared.sensitivity_presentation</code></li>
+<li><code>fabricops_kit.pipeline.shared.skip_table_profiling</code></li>
 <li><code>fabricops_kit.pipeline.shared.source_drift_investigation_query</code></li>
 <li><code>fabricops_kit.pipeline.shared.source_drift_requires_intervention</code></li>
 <li><code>fabricops_kit.pipeline.shared.source_observation_run_id</code></li>

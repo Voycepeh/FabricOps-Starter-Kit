@@ -24,14 +24,15 @@ from functools import wraps
 
 
 _EXECUTION_TIMING = ContextVar("fabricops_execution_timing", default=None)
+_PIPELINE_OPERATION = ContextVar("fabricops_pipeline_operation", default=None)
 
 
 class ExecutionTiming:
     """Measure in-memory notebook phases without changing persisted Run contracts."""
 
-    def __init__(self, name, *, parent=None):
+    def __init__(self, name, *, parent=None, action=None):
         """Open one monotonic interval and retain a precise audit timestamp."""
-        self.name, self.parent = name, parent
+        self.name, self.parent, self.action = name, parent, name if action is True else action
         self.started = time.perf_counter()
         self.started_at = datetime.now(UTC).isoformat()
         self.ended = self.completed_at = None
@@ -41,6 +42,8 @@ class ExecutionTiming:
         self.detail_fields = []
         self.callbacks = []
         self.operation_key = None
+        self.counts = {}
+        self.workload = {}
         if parent is not None:
             parent.children.append(self)
 
@@ -82,6 +85,16 @@ class ExecutionTiming:
             pass
 
     @staticmethod
+    def notebook_display():
+        """Detect rich notebook output without starting Spark work."""
+        try:
+            from IPython import get_ipython
+            shell = get_ipython()
+            return shell is not None and getattr(shell, "kernel", None) is not None
+        except Exception:
+            return False
+
+    @staticmethod
     def partition(start, end, intervals):
         """Partition interval unions; concurrent labels get an explicit shared bucket."""
         clipped = [(max(start, a), min(end, b), label) for a, b, label in intervals
@@ -96,25 +109,22 @@ class ExecutionTiming:
 
     @staticmethod
     def format(seconds):
-        """Use the same millisecond duration notation for every new timing report."""
+        """Format elapsed time for people; snapshots retain precise seconds."""
         if seconds is None:
             return "Not captured"
-        ticks = max(0, int(round(seconds * 1000)))
-        hours, ticks = divmod(ticks, 3600000)
-        minutes, ticks = divmod(ticks, 60000)
-        seconds, millis = divmod(ticks, 1000)
-        return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{millis:03d}"
+        if seconds < 1:
+            return "Under 1s"
+        ticks = int(seconds + 0.5)
+        hours, ticks = divmod(ticks, 3600)
+        minutes, seconds = divmod(ticks, 60)
+        return " ".join(value for value in (
+            f"{hours}h" if hours else "", f"{minutes}m" if minutes else "",
+            f"{seconds}s" if seconds or not (hours or minutes) else "") if value)
 
     @staticmethod
     def display_durations(values):
-        """Allocate displayed milliseconds so rounded exclusive buckets still reconcile."""
-        import math
-        ticks = [math.floor(max(0.0, value) * 1000) for value in values]
-        remainder = round(sum(values) * 1000) - sum(ticks)
-        order = sorted(range(len(values)), key=lambda i: values[i] * 1000 - ticks[i], reverse=True)
-        for index in order[:max(0, remainder)]:
-            ticks[index] += 1
-        return [ExecutionTiming.format(value / 1000) for value in ticks]
+        """Format precise buckets; rounded labels are not an accounting ledger."""
+        return [ExecutionTiming.format(value) for value in values]
 
     def snapshot(self):
         """Retain inclusive spans and a mutually exclusive accounting of their union."""
@@ -124,10 +134,11 @@ class ExecutionTiming:
         def visit(node, parent_id=None, depth=0):
             index = len(spans)
             spans.append({"id": index, "parent_id": parent_id, "name": node.name, "depth": depth,
-                          "status": node.status, "started_at": node.started_at, "completed_at": node.completed_at,
+                          "status": node.status, "action": node.action, "started_at": node.started_at, "completed_at": node.completed_at,
                           "start": node.started, "end": min(node.ended if node.ended is not None else end, end),
                           "duration_seconds": max(0.0, (node.ended if node.ended is not None else end) - node.started),
-                          "exclusive_seconds": 0.0})
+                          "exclusive_seconds": 0.0, "call_count": 1, "counts": dict(node.counts),
+                          "workload": dict(node.workload)})
             for child in node.children:
                 visit(child, index, depth + 1)
         visit(self)
@@ -145,12 +156,14 @@ class ExecutionTiming:
         if concurrent:
             spans.append({"id": len(spans), "parent_id": 0, "name": "Concurrent phases", "depth": 1,
                           "status": "completed", "started_at": None, "completed_at": None,
-                          "start": None, "end": None, "aggregate": True,
+                          "start": None, "end": None, "aggregate": True, "action": "Concurrent actions",
                           "duration_seconds": concurrent, "exclusive_seconds": concurrent})
         return {"name": self.name, "status": self.status, "start": self.started, "end": end,
                 "started_at": self.started_at, "completed_at": self.completed_at,
                 "duration_seconds": max(0.0, end - self.started), "phases": spans,
-                "operation_key": self.operation_key}
+                "operation_key": self.operation_key,
+                "invocation_counts": {name: sum(span["name"] == name for span in spans if not span.get("aggregate"))
+                                      for name in {span["name"] for span in spans}}}
 
     @staticmethod
     def status_for(value):
@@ -160,12 +173,18 @@ class ExecutionTiming:
         if value.get("can_continue") is False:
             return "blocked"
         status = str(value.get("status") or "completed").lower()
+        if status in {"skip", "skipped"}:
+            reason = value.get("reason")
+            if reason == "disabled":
+                return "disabled"
+            if reason in {"not_due", "already_completed", "interval_not_elapsed", "Not due for this operation"}:
+                return "not_due"
         return {"passed": "completed", "succeeded": "completed", "success": "completed",
                 "not_applicable": "skipped", "skip": "skipped", "not_due": "not_due"}.get(status, status)
 
     @staticmethod
-    def activity(name):
-        """Instrument an existing helper only inside a tracked execution boundary."""
+    def activity(name, *, action=None):
+        """Track a helper; declare an action label only for a user-facing job boundary."""
         def decorate(function):
             @wraps(function)
             def measured(*args, **kwargs):
@@ -177,8 +196,12 @@ class ExecutionTiming:
                         activities = set(kwargs.get("activities") or [])
                         phase.name = ({"standard": "Standard profiling", "grain": "Grain discovery", "frequency": "Frequency profiling"}[next(iter(activities))]
                                       if len(activities) == 1 else "Shared profiling calculations")
+                    phase.action = (phase.name if action is True else action)
+                    if name == "Stage" and phase.name != "Profile":
+                        phase.action = phase.name
                     context = kwargs.get("context") or {}
-                    plan = context.get("execution_plan") or (args[0] if args and hasattr(args[0], "evidence") else getattr(parent.root, "plan", None))
+                    plan = context.get("execution_plan") or (args[0] if args and isinstance(
+                        getattr(args[0], "__dict__", {}).get("evidence"), dict) else getattr(parent.root, "plan", None))
                     drift_before = getattr(plan, "evidence", {}).get("source_drift_decision")
                     lineage_before = getattr(plan, "evidence", {}).get("lineage_projection")
                     cached = set(map(id, (getattr(plan, "evidence", {}).get("_sensitivity_assessments") or {}).values()))
@@ -188,7 +211,16 @@ class ExecutionTiming:
                     result = function(*args, **kwargs)
                     try:
                         if phase.status == "running":
-                            phase.status = ExecutionTiming.status_for(result[0] if name == "Stage" else result)
+                            phase.status = ExecutionTiming.status_for(result[1] if name == "Stage" else result)
+                        if name == "Data sample capture":
+                            phase.status = {"captured": "completed", "failed": "failed"}.get(result.get("capture_status"),
+                                "omitted" if phase.counts.get("spark_collect_invocations") else "skipped")
+                            phase.counts.update(sample_rows=result.get("sample_count", 0),
+                                                candidate_rows=result.get("candidate_count", 0))
+                            phase.workload = {"rows": result.get("sample_count"), "row_label": "sample rows"}
+                        if name == "Run serialization":
+                            # The returned status describes the Run lifecycle, not serialization.
+                            phase.status = "completed"
                         if name == "Retained profile lookup":
                             phase.status = "reused" if result is not None or phase.status == "reused" else "unavailable"
                         if "metadata" in name.lower() or name == "Source Drift baseline acceptance":
@@ -235,6 +267,11 @@ class ExecutionTiming:
                 phase = ExecutionTiming(name)
                 phase.plan = getattr(session, "plan", None)
                 phase.verbose = kwargs.get("verbose", False)
+                if name in {"READ", "WRITE"} and ExecutionTiming.notebook_display():
+                    # One rich result replaces routine console progress. Warnings,
+                    # exceptions and the statistical-profile table remain visible.
+                    kwargs = {**kwargs, "verbose": False}
+                    phase.verbose = False
                 try:
                     with phase:
                         if name in {"READ", "WRITE"} and phase.verbose:
@@ -242,6 +279,21 @@ class ExecutionTiming:
                             mode = PIPELINE_MODE_NAMES.get(getattr(phase.plan, "execution_mode", None), "")
                             ExecutionTiming.emit(f"FabricOps {name} · {dataset}" + (f" · {mode}" if mode else ""))
                         result = function(*args, **kwargs)
+                        if name in {"READ", "WRITE"} and isinstance(result, dict):
+                            metrics = result.get("read_metrics" if name == "READ" else "write_metrics") or {}
+                            committed = metrics.get("rows_committed")
+                            rows = metrics.get("rows_read") if name == "READ" else committed if committed is not None else metrics.get("input_rows")
+                            workload = {"rows": rows,
+                                "input_rows": metrics.get("input_rows") if name == "WRITE" else None,
+                                "columns": metrics.get("columns" if name == "READ" else "input_columns"),
+                                "row_label": "rows read" if name == "READ" else "rows committed" if committed is not None else "input rows",
+                                "column_label": "columns" if name == "READ" else "input columns"}
+                            for child in phase.children:
+                                if child.action in {name.title(), "Processing"}:
+                                    child.workload = workload
+                                    break
+                        if name == "Finalization" and isinstance(result, dict):
+                            phase.status = ExecutionTiming.status_for(result)
                         if name in {"READ", "WRITE"} and isinstance(result, dict) and isinstance(result.get("profile_result"), dict) and not any(child.name == "Profile" for child in phase.children):
                             point = ExecutionTiming("Profiling", parent=phase)
                             point.ended, point.completed_at = point.started, point.started_at
@@ -266,15 +318,16 @@ class ExecutionTiming:
                                 result["execution_timing"] = snapshot
                                 result["total_duration_seconds"] = snapshot["duration_seconds"]
                             ExecutionTiming.render_operation(phase, snapshot, verbose=kwargs.get("verbose", False))
-                        if name == "Finalization" and snapshot["status"] == "failed":
-                            ExecutionTiming.render_operation(phase, snapshot, verbose=False)
                         rendering_started = time.perf_counter()
-                        for callback in phase.callbacks:
-                            callback()
+                        token = _EXECUTION_TIMING.set(phase)
+                        try:
+                            for callback in phase.callbacks:
+                                callback()
+                        finally:
+                            _EXECUTION_TIMING.reset(token)
+                        if name in {"Setup", "Finalization"}:
+                            ExecutionTiming.render_operation(phase, snapshot, verbose=False)
                         snapshot["reporting_duration_seconds"] = max(0.0, time.perf_counter() - rendering_started)
-                        if name == "Finalization" and phase.callbacks:
-                            ExecutionTiming.emit("Pipeline report rendering (excluded from Run duration): "
-                                                 + ExecutionTiming.format(snapshot["reporting_duration_seconds"]))
                     except Exception:
                         pass  # Reporting never invalidates physical IO or changes its exception.
             return measured
@@ -282,26 +335,102 @@ class ExecutionTiming:
 
     @staticmethod
     def render_operation(phase, snapshot, *, verbose):
-        """Print one final outcome with an exclusive timing breakdown."""
+        """Display a high-level stage table; retain diagnostics only in returned data."""
+        from html import escape
+
+        inactive = {"reused", "not_due", "disabled", "skipped", "unavailable", "not_applicable"}
+        def state(value):
+            return "Skipped" if value in inactive else value.replace("_", " ").title()
+
+        groups, grouped_phases, first_seen, workloads = {}, {}, {}, {}
+        by_id = {row["id"]: row for row in snapshot["phases"]}
+        for row in snapshot["phases"]:
+            node, group = row, None
+            while node is not None and group is None:
+                group = node.get("action")
+                node = by_id.get(node["parent_id"])
+            group = group or "Preparation and reporting"
+            groups[group] = groups.get(group, 0.0) + row["exclusive_seconds"]
+            grouped_phases.setdefault(group, []).append(row)
+            if row.get("workload"):
+                work = workloads.setdefault(group, {})
+                for key, value in row["workload"].items():
+                    if value is not None and work.get(key) is None:
+                        work[key] = value
+            if row["start"] is not None and row["parent_id"] is not None:
+                first_seen[group] = min(first_seen.get(group, float("inf")), row["start"])
+        groups = dict(sorted(groups.items(), key=lambda item: first_seen.get(item[0], float("inf"))))
+        snapshot["exclusive_groups"] = groups
+        snapshot["action_workloads"] = workloads
         labels = {label for label, _value in phase.fields}
-        fields = [*phase.fields, *[(label, value) for label, value in phase.detail_fields if label not in labels],
-                  ("Execution status", snapshot["status"].replace("_", " ").title())]
-        ExecutionTiming.emit(f"\nFabricOps {phase.name} Summary")
-        if verbose:
-            for label, value in fields:
-                ExecutionTiming.emit(f"   {label:<16}{' ' if len(label) >= 16 else ''}→ {_summary_value(value)}")
-        else:
-            ExecutionTiming.emit(" · ".join(f"{label}: {_summary_value(value)}" for label, value in fields))
-        ExecutionTiming.emit("Execution breakdown (exclusive time; nested work counted once)")
-        grouped = {}
-        for span in snapshot["phases"]:
-            label = span["name"] if span["parent_id"] is not None else "Other operation work"
-            key = (label, span["status"] if span["parent_id"] is not None else "measured")
-            grouped[key] = grouped.get(key, 0.0) + span["exclusive_seconds"]
-        durations = ExecutionTiming.display_durations(list(grouped.values()))
-        for ((label, status), _seconds), duration in zip(grouped.items(), durations):
-            ExecutionTiming.emit(f"   {label:<34} {status.replace('_', ' ').title():<12} {duration}")
-        ExecutionTiming.emit(f"   {'Total duration':<34} {ExecutionTiming.format(snapshot['duration_seconds'])}")
+        fields = [*phase.fields, *[(label, value) for label, value in phase.detail_fields if label not in labels]]
+        total = snapshot["duration_seconds"]
+        display_name = "Pipeline" if phase.name == "Finalization" else phase.name
+        duration_label = "Finalization elapsed" if phase.name == "Finalization" else "Total duration"
+        title = f"FabricOps {display_name} Summary · {state(snapshot['status']).upper() if phase.name == 'Finalization' else state(snapshot['status'])} · {duration_label}: {ExecutionTiming.format(total)}"
+        summary = " · ".join(f"{key}: {_summary_value(value)}" for key, value in fields
+                             if key.lower() in {"mode", "source", "target", "dataset", "table", "execution mode", "pipeline duration", "run id", "pipeline id"})
+        details_fields = [f"{key}: {_summary_value(value)}" for key, value in fields]
+        notices = [row["name"] + ": " + state(row["status"]) for row in snapshot["phases"]
+                   if row["status"] in {"failed", "blocked", "incomplete", "warning", "warn"}]
+        summary += (" · " + "; ".join(notices)) if notices else ""
+        display_groups = {}
+        for name, seconds in groups.items():
+            if not any(row["status"] not in inactive for row in grouped_phases[name]):
+                continue
+            display_groups[name] = seconds
+        def work_label(name):
+            work = workloads.get(name, {})
+            parts = [f"{work[key]:,} {work.get(key[:-1] + '_label', key)}" for key in ("rows", "columns")
+                     if isinstance(work.get(key), int) and not isinstance(work[key], bool) and work[key] >= 0]
+            if (isinstance(work.get("input_rows"), int) and not isinstance(work["input_rows"], bool)
+                    and work["input_rows"] >= 0 and work["input_rows"] != work.get("rows")):
+                parts.insert(0, f"{work['input_rows']:,} input rows")
+            scope = {"bounded_selection": "bounded selection", "full_table": "full table",
+                     "supplied_dataframe": "input data", "file_selection": "file selection"}.get(work.get("scope"))
+            if scope:
+                parts.append(scope)
+            return " · ".join(parts)
+        group_lines = [f"{name}: " + (work_label(name) + " · " if work_label(name) else "")
+                       + ExecutionTiming.format(seconds) for name, seconds in display_groups.items()]
+        has_work = any(work_label(name) for name in display_groups)
+        try:
+            from IPython import display as ip
+            if ExecutionTiming.notebook_display():
+                cell_style = "padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top"
+                number_style = cell_style + ";text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums"
+                table_style = "width:100%;border-collapse:collapse;font-size:13px;line-height:1.4"
+                group_rows = []
+                for name, seconds in display_groups.items():
+                    duration = ExecutionTiming.format(seconds)
+                    group_rows.append(
+                        f"<tr><th scope='row' style='{cell_style}'>{escape(name)}"
+                        + "</th>" + (f"<td style='{cell_style}'>{escape(work_label(name))}</td>" if has_work else "")
+                        + f"<td style='{number_style}'>{escape(duration)}</td></tr>")
+                ip.display(ip.HTML(
+                    "<section aria-label='Execution timing' style='font-family:Segoe UI,Arial,sans-serif;"
+                    "color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:6px;"
+                    "padding:12px;overflow-wrap:anywhere'>"
+                    + "<strong>" + escape(display_name) + " · " + escape(state(snapshot["status"])) + "</strong>"
+                    + "<div style='font-size:24px;font-weight:600;margin:4px 0'>"
+                    + escape(ExecutionTiming.format(total)) + " <small style='font-size:12px;font-weight:400'>"
+                    + escape(duration_label) + "</small></div>"
+                    + ("<p style='margin:6px 0'>" + escape(summary) + "</p>" if summary else "")
+                    + f"<table aria-label='Exclusive duration by stage' style='{table_style}'>"
+                    + "<thead><tr>" + "".join(f"<th scope='col' style='{number_style if label == 'Duration' else cell_style}'>{label}</th>"
+                                                          for label in (("Stage", "Work done", "Duration") if has_work else ("Stage", "Duration")))
+                    + "</tr></thead><tbody>" + "".join(group_rows) + "</tbody></table>"
+                    + "</section>"))
+                return
+        except Exception:
+            pass
+        ExecutionTiming.emit(title)
+        ExecutionTiming.emit(summary)
+        extra_fields = [line for line in details_fields if line not in summary]
+        if extra_fields:
+            ExecutionTiming.emit(" · ".join(extra_fields))
+        ExecutionTiming.emit("Execution breakdown (exclusive groups)")
+        ExecutionTiming.emit(" · ".join(group_lines))
 
     @staticmethod
     def pipeline_report(plan, result):
@@ -337,6 +466,8 @@ class ExecutionTiming:
         for label in ("Read operations", "Write operations", "Time outside tracked FabricOps operations"):
             breakdown.setdefault(label, 0.0)
         return {"clock": clock, "start": start, "end": end, "duration_seconds": end - start,
+                **({"end_to_end_duration_seconds": max(0.0, evidence["_timing_finalized"] - start)}
+                   if clock == "monotonic" and "_timing_finalized" in evidence else {}),
                 "breakdown": breakdown, "activities": list(reports), "boundary": "Plan creation to Run completed_at; subsequent publication and cleanup excluded"}
 
     @staticmethod
@@ -356,7 +487,7 @@ class ExecutionTiming:
             status = ExecutionTiming.status_for(outcome)
             if status == "skipped":
                 reason = outcome.get("reason", "")
-                status = "disabled" if reason == "disabled" else "not_due"
+                status = "disabled" if reason == "disabled" else "not_due" if reason in {"not_due", "already_completed", "interval_not_elapsed", "Not due for this operation"} else "skipped"
             if status != "completed":
                 point = ExecutionTiming({"standard": "Standard profiling", "grain": "Grain discovery", "frequency": "Frequency profiling"}[name], parent=parent)
                 point.ended = point.started
@@ -1010,7 +1141,7 @@ FREQUENCY_PROFILE_COLUMNS = [
 ]
 
 
-@ExecutionTiming.activity("Frequency profiling")
+@ExecutionTiming.activity("Frequency profiling", action=True)
 def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | None = None):
     """Return exact value-frequency rows for selected Spark DataFrame columns."""
     from pyspark.sql import functions as F
@@ -1623,7 +1754,7 @@ def source_drift_requires_intervention(result):
         or result.get("removed_count") or result.get("modified_count"))
 
 
-@ExecutionTiming.activity("Source Drift observation")
+@ExecutionTiming.activity("Source Drift observation", action='Source Drift')
 def observe_full_source(identity, *, dataframe=None, context):
     """Automatically observe a complete source, never the profiling or query scope."""
     plan = context.get("execution_plan")
@@ -1746,7 +1877,7 @@ def source_drift_investigation_query(plan, source_id, *, evaluation_id=None):
             + ").select('table_name', 'table_id', 'rule_type', 'status', 'can_continue', 'reason', 'result_payload_json', '_committed_at'))")
 
 
-@ExecutionTiming.activity("Source Drift")
+@ExecutionTiming.activity("Source Drift", action='Source Drift')
 def evaluate_pipeline_source_drift(plan, *, verbose=False, spark_session=None):
     """Close the Read set and consolidate every source before any target publication."""
     policy = validate_source_drift_configuration(plan.evidence.get("source_drift_policy"))
@@ -1812,7 +1943,7 @@ def record_pipeline_publication(target_table_id, status, *, receipt=None, contex
         plan.evidence.setdefault("publication_outcomes", {})[target_table_id] = {"status": status, "receipt": receipt}
 
 
-@ExecutionTiming.activity("Source Drift baseline acceptance")
+@ExecutionTiming.activity("Source Drift baseline acceptance", action='Source Drift')
 def accept_pipeline_source_snapshots(plan, *, spark_session=None):
     """Conditionally accept all complete source candidates after verified finalization."""
     candidates = plan.evidence.get("source_drift_candidates", {})
@@ -1893,14 +2024,32 @@ def accept_pipeline_source_snapshots(plan, *, spark_session=None):
 
 
 def materialize_pipeline_write_snapshot(dataframe):
-    """Detach writer input and release both SQL and checkpoint caches on unpersist."""
+    """Freeze writer input, preferring a configured recoverable Spark checkpoint."""
+    spark = getattr(dataframe, "sparkSession", None)
+    directory = spark.sparkContext.getCheckpointDir() if spark is not None else None
+    if isinstance(directory, str) and directory:
+        # Reliable checkpoints retain a filesystem lineage after cache release
+        # or executor loss. Spark owns their lifecycle; unpersist must not delete
+        # the checkpoint files while a returned DataFrame can still reference them.
+        return dataframe.checkpoint(eager=True)
     snapshot = dataframe.localCheckpoint(eager=True)
     checkpoint_rdd = snapshot._jdf.logicalPlan().rdd()
     dataframe_unpersist = snapshot.unpersist
 
     def release_snapshot(blocking=False):
-        dataframe_unpersist(blocking)
-        checkpoint_rdd.unpersist(blocking)
+        error = None
+        try:
+            dataframe_unpersist(blocking)
+        except Exception as exc:
+            error = exc
+        try:
+            checkpoint_rdd.unpersist(blocking)
+        except Exception as exc:
+            if error is None:
+                raise
+            error.add_note(f"Checkpoint cleanup also failed ({type(exc).__name__}).")
+        if error is not None:
+            raise error
         return snapshot
 
     # DataFrame.unpersist() only addresses SQL cache-manager entries; a local
@@ -2084,19 +2233,27 @@ class PublicationBatch:
         self._pending_caller_snapshot = None
         return snapshot
 
-    def __exit__(self, *_exc):
+    def __exit__(self, exc_type, exc, traceback):
         """Release internal caches and any snapshot not transferred to the caller."""
+        frames = []
         if getattr(self, "target_hashes", None) is not None:
-            self.target_hashes.unpersist()
+            frames.append(self.target_hashes)
         if hasattr(self, "filtered_dataframe"):
-            self.filtered_dataframe.unpersist()
+            frames.append(self.filtered_dataframe)
         if self._pending_caller_snapshot is not None:
-            self._pending_caller_snapshot.unpersist()
+            frames.append(self._pending_caller_snapshot)
         for key, captured in self._active_sources.items():
             if _ACTIVE_PUBLICATION_SOURCES.get(key) == captured:
                 _ACTIVE_PUBLICATION_SOURCES.pop(key, None)
         if self._owns_cache:
-            self.dataframe.unpersist()
+            frames.append(self.dataframe)
+        for frame in frames:
+            try:
+                frame.unpersist()
+            except Exception as cleanup_error:
+                if exc is not None:
+                    exc.add_note(f"Write cache cleanup also failed ({type(cleanup_error).__name__}).")
+                ExecutionTiming.emit(f"Write cache cleanup warning ({type(cleanup_error).__name__}); publication outcome is unchanged.")
 
 
 def _source_observation_signature(rows):
@@ -2765,7 +2922,8 @@ def _validate_token_mapping(mapping):
     """Reject missing or conflicting assignments in the supplied lookup scope."""
     from pyspark.sql import functions as F
 
-    checked = mapping.cache()
+    caller_cached = mapping.is_cached
+    checked = mapping if caller_cached else mapping.cache()
     try:
         if checked.where(F.col("original_value").isNull() | F.col("token_value").isNull()).limit(1).count():
             raise ValueError("Existing token mappings must contain non-null original and token values.")
@@ -2774,7 +2932,8 @@ def _validate_token_mapping(mapping):
         if checked.groupBy("token_value").agg(F.countDistinct("original_value").alias("count")).where(F.col("count") > 1).limit(1).count():
             raise ValueError("Existing mapping reuses one token for multiple original values.")
     finally:
-        checked.unpersist()
+        if not caller_cached:
+            checked.unpersist()
 
 
 def _build_token_mapping(dataframe, *, column_name, column_id, table_id, existing_mapping,
@@ -3874,9 +4033,14 @@ def validate_processing_input(dataframe, processing):
     keys = list(definition["key_columns"])
     if len(columns) != len(set(columns)) or set(keys) - set(columns):
         raise ValueError("SCD input must have unique named columns and all business keys.")
-    if dataframe.where(reduce(lambda a, b: a | b, [F.col(key).isNull() for key in keys])).limit(1).count():
+    invalid_keys = reduce(lambda a, b: a | b, [F.col(key).isNull() for key in keys])
+    checks = dataframe.groupBy(*keys).count().agg(
+        F.max(F.when(invalid_keys, 1).otherwise(0)).alias("has_null"),
+        F.max(F.when(F.col("count") > 1, 1).otherwise(0)).alias("has_duplicate"),
+    ).first()
+    if checks["has_null"]:
         raise ValueError("Incoming target scope contains null business keys.")
-    if dataframe.groupBy(*keys).count().where(F.col("count") > 1).limit(1).count():
+    if checks["has_duplicate"]:
         raise ValueError("Incoming target scope contains duplicate business keys.")
     if strategy == "scd2":
         if definition["effective_column"] not in columns:
@@ -5833,7 +5997,7 @@ def _validated_observation_identity(
     return resolved
 
 
-@ExecutionTiming.activity("Source Observation")
+@ExecutionTiming.activity("Source Observation", action='Source Observation')
 def capture_source_observation(
     *,
     table_id: str,
@@ -6084,7 +6248,7 @@ def writer_scheduled_refresh(*, audit: dict[str, Any]) -> dict[str, Any]:
     return {"status": "unavailable", "schedules": []}
 
 
-@ExecutionTiming.activity("File Catalogue metadata")
+@ExecutionTiming.activity("File Catalogue metadata", action='Recording run and table details')
 def persist_file_catalogue(identity, *, context, profile_summary=None, columns=None, write_mode=None):
     """Upsert the current FILE asset and its latest observed schema."""
     if not persistence_permitted(context):
@@ -6121,7 +6285,7 @@ def persist_file_catalogue(identity, *, context, profile_summary=None, columns=N
     if profile_summary and "grain" in profile_summary.get("activities", []):
         asset["profile_key_candidates_json"] = {"status": "resolved", "max_combination_width": 3,
             **profile_summary["scope"], "candidates": profile_summary["grain_candidates"]}
-    merge_catalogue_asset(asset, context=runtime, spark_session=get_spark_session(context=runtime))
+    merge_catalogue_assets([asset], context=runtime, spark_session=get_spark_session(context=runtime))
     return table_id
 
 
@@ -6281,9 +6445,9 @@ def _persist_file_profile(identity, *, operation, context):
         if "standard" in pending["activities"]:
             audit = build_pipeline_audit_fields(config=context["config"], active_workspace_id=plan.workspace_id,
                                                 runtime_context=context)
-            merge_catalogue_asset({"asset_type": "FILE", "asset_workspace_id": identity["asset_workspace_id"],
+            merge_catalogue_assets([{"asset_type": "FILE", "asset_workspace_id": identity["asset_workspace_id"],
                 "table_id": identity["table_id"], "first_profiled_at": audit["_committed_at"],
-                "last_profiled_at": audit["_committed_at"], **audit}, context=context, spark_session=spark)
+                "last_profiled_at": audit["_committed_at"], **audit}], context=context, spark_session=spark)
         if pending.get("data_sample") is not None:
             pending["result"]["data_sample"] = publish_profile_sample(
                 None, identity=identity, profile_snapshot_id=snapshot, context={**runtime, "_spark_session": spark},
@@ -7056,7 +7220,9 @@ def publish_column_lineage(run, *, context, spark_session=None):
     spark = get_spark_session(spark_session, context=context)
     table = "METADATA_DATA_LINEAGE"
     schema = metadata_table_schema_registry()[table]
-    physical = [coerce_metadata_row_types(table, row) for row in rows]
+    # Spark materializes omitted nullable columns as SQL NULL. Compare the same
+    # physical shape, including sparse CAPTURE_GAP rows, without dropping fields.
+    physical = [coerce_metadata_row_types(table, {**dict.fromkeys(schema.fieldNames()), **row}) for row in rows]
     expected = {row["lineage_id"]: pipeline_record_content(row) for row in physical}
     if len(expected) != len(physical):
         raise ValueError("Column lineage contains duplicate fact identities.")
@@ -7072,11 +7238,19 @@ def publish_column_lineage(run, *, context, spark_session=None):
     if "delta.setTransactionRetentionDuration" in properties:
         raise RuntimeError("Column lineage requires unbounded Delta transaction identity retention.")
 
+    confirmation = {}
     def confirmed():
         observed = (spark.read.format("delta").load(path).where((F.col("run_id") == run["run_id"])
             & (F.col("lineage_version") == 1)).select(*schema.fieldNames()))
         values = [pipeline_record_content(row) for row in _collect_pipeline_metadata_rows(observed)]
-        return len(values) == len(expected) and {row["lineage_id"]: row for row in values} == expected
+        actual = {row["lineage_id"]: row for row in values}
+        different = {key for key in expected.keys() & actual.keys() if expected[key] != actual[key]}
+        fields = sorted({name for key in different for name in expected[key].keys() | actual[key].keys()
+                         if name not in expected[key] or name not in actual[key] or expected[key][name] != actual[key][name]})
+        confirmation.update(expected_rows=len(expected), observed_rows=len(values),
+            missing_rows=len(expected.keys() - actual.keys()), unexpected_rows=len(actual.keys() - expected.keys()),
+            duplicate_rows=len(values) - len(actual), mismatched_rows=len(different), differing_fields=fields)
+        return len(values) == len(expected) and actual == expected
 
     frame = spark.createDataFrame(physical, schema)
     try:
@@ -7085,11 +7259,14 @@ def publish_column_lineage(run, *, context, spark_session=None):
         if not confirmed():
             raise
     if not confirmed():
-        raise RuntimeError("Column lineage projection was not confirmed; inspect the Run and projection before retrying.")
+        error = RuntimeError("Column lineage projection was not confirmed; inspect the Run and projection before retrying. "
+                             "Confirmation: " + canonical_pipeline_json(confirmation))
+        error.lineage_confirmation = dict(confirmation)
+        raise error
     return {"status": "published", "row_count": len(physical), "source_run_sha256": _metadata_hash(_column_lineage_snapshot(run))}
 
 
-@ExecutionTiming.activity("Lineage metadata")
+@ExecutionTiming.activity("Lineage metadata", action='Recording run and table details')
 def sync_pipeline_lineage(plan, *, spark_session=None):
     """Retry projection independently of the already committed business/Run outcome."""
     run = plan.evidence["final_result"]
@@ -7103,6 +7280,8 @@ def sync_pipeline_lineage(plan, *, spark_session=None):
             context={**plan.runtime_context, "execution_plan": plan}, spark_session=spark_session)
     except Exception as exc:
         plan.evidence["lineage_projection"] = {"status": "failed", "error_type": type(exc).__name__}
+        if getattr(exc, "lineage_confirmation", None) is not None:
+            plan.evidence["lineage_projection"]["confirmation"] = dict(exc.lineage_confirmation)
         error = RuntimeError(f"Run {run['run_id']} is committed, but column lineage projection failed. Retry finalize_pipeline(pipeline) "
                              "or rebuild from the finalized Run; do not replay business Writes.")
         error.run_id = run["run_id"]
@@ -7111,6 +7290,7 @@ def sync_pipeline_lineage(plan, *, spark_session=None):
         raise error from exc
 
 
+@ExecutionTiming.activity("Run serialization")
 def pipeline_run_row(plan, *, status, completed_at=None, durable=False):
     """Capture actual table/contract participation and governed settings."""
     identities, contracts = json.loads(plan.participants_json), json.loads(plan.contracts_json)
@@ -7177,10 +7357,14 @@ def _collect_pipeline_metadata_rows(frame):
     return rows
 
 
+@ExecutionTiming.activity("Run read-back")
 def _read_pipeline_run_rows(plan, *, spark_session=None):
     frame = read_lakehouse_table("METADATA_PIPELINE_RUN", store="Metadata",
         schema=metadata_table_physical_schema(plan.runtime_context["config"], "METADATA_PIPELINE_RUN"),
         context={**(plan.runtime_context or {}), "_spark_session": spark_session, "_fabricops_suppress_io_log": True})
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.counts["spark_collect_actions"] = 1
     return _collect_pipeline_metadata_rows(frame.filter(
         "`run_id` = '" + plan.plan_id.replace("'", "''") + "'").limit(2))
 
@@ -7192,6 +7376,7 @@ def _pipeline_run_publication_content(row):
             if not (name in retirements and retirements[name] is None and value is None)}
 
 
+@ExecutionTiming.activity("Run publication")
 def _merge_pipeline_run_row(plan, row, *, spark_session=None):
     from delta.tables import DeltaTable
     from pyspark.sql.types import StructField, StructType
@@ -7203,21 +7388,38 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
     expected = plan.evidence.get("persisted_run_row")
     if expected is not None:
         expected = encode_metadata_row(table, expected)
-    frame = spark.createDataFrame([{**physical, "_expected": expected}], StructType([
+    unchanged = expected is not None and _pipeline_run_publication_content(expected) == _pipeline_run_publication_content(physical)
+    frame = None if unchanged else spark.createDataFrame([{**physical, "_expected": expected}], StructType([
         *schema.fields, StructField("_expected", schema, True)]))
     _store, _table, _schema, path = resolve_configured_lakehouse_table(
         "Metadata", table, metadata_table_physical_schema(plan.runtime_context["config"], table), context=plan.runtime_context)
-    if expected is None:
+    if unchanged:
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.counts["unchanged_writes_avoided"] = 1
+    elif expected is None:
         if _read_pipeline_run_rows(plan, spark_session=spark_session):
             raise RuntimeError("Pipeline Run identity already exists; create a new plan.")
-        properties = DeltaTable.forPath(spark, path).detail().select("properties").first()["properties"]
+        with ExecutionTiming("Run Delta properties", parent=ExecutionTiming.current()) as timing:
+            timing.counts["spark_first_actions"] = 1
+            properties = DeltaTable.forPath(spark, path).detail().select("properties").first()["properties"]
         if "delta.setTransactionRetentionDuration" in properties:
             raise RuntimeError("Pipeline Run requires unbounded Delta transaction identity retention.")
-        write_metadata_frame(frame.drop("_expected"), path, table, options={"txnAppId": "fabricops-pipeline-run:" + plan.plan_id, "txnVersion": 0})
+        with ExecutionTiming("Run Delta append", parent=ExecutionTiming.current()) as timing:
+            timing.counts["delta_write_invocations"] = 1
+            def count_action(name):
+                timing.counts[name] = timing.counts.get(name, 0) + 1
+                if name == "delta_attempts":
+                    timing.counts["retries"] = timing.counts[name] - 1
+            write_metadata_frame(frame.drop("_expected"), path, table,
+                options={"txnAppId": "fabricops-pipeline-run:" + plan.plan_id, "txnVersion": 0}, on_action=count_action)
     else:
         # Compare the complete previous row inside the transaction. No physical
         # token column or per-update table metadata mutation is needed.
-        validate_metadata_merge(table, frame.drop("_expected"), path)
+        with ExecutionTiming("Run merge validation", parent=ExecutionTiming.current()) as timing:
+            def count_action(name):
+                timing.counts[name] = timing.counts.get(name, 0) + 1
+            validate_metadata_merge(table, [physical], path, on_action=count_action, spark_session=spark)
         previous = "struct(" + ",".join("target.`" + name + "`" for name in schema.fieldNames()) + ")"
         changes = {name: "source.`" + name + "`" for name in schema.fieldNames()}
         # Newly published Runs leave retained retired columns NULL. Fence those
@@ -7227,8 +7429,15 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
         changes["run_id"] = ("CASE WHEN target.completed_at IS NULL AND "
             "(target.status <> 'failed' OR source.status = 'failed') AND (" + previous + " <=> source._expected) " + retired_nulls + " "
             "THEN source.run_id ELSE CAST(raise_error('Stale or terminal Pipeline Run') AS STRING) END")
-        retry_delta_metadata(lambda: DeltaTable.forPath(spark, path).alias("target")
-            .merge(frame.alias("source"), "target.run_id = source.run_id").whenMatchedUpdate(set=changes).execute())
+        timing = ExecutionTiming.current()
+        def attempt():
+            if timing is not None:
+                timing.counts["delta_attempts"] = timing.counts.get("delta_attempts", 0) + 1
+                timing.counts["retries"] = timing.counts["delta_attempts"] - 1
+            with ExecutionTiming("Run Delta merge", parent=timing):
+                return DeltaTable.forPath(spark, path).alias("target").merge(
+                    frame.alias("source"), "target.run_id = source.run_id").whenMatchedUpdate(set=changes).execute()
+        retry_delta_metadata(attempt)
     stored = _read_pipeline_run_rows(plan, spark_session=spark_session)
     observed = validate_pipeline_run(stored[0]) if len(stored) == 1 else {}
     wanted = validate_pipeline_run(physical)
@@ -7242,9 +7451,12 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
                            + ("Differing fields: " + ", ".join(differing) if len(stored) == 1
                               else f"Expected one Run row; observed {len(stored)}."))
     plan.evidence["persisted_run_row"] = stored[0]
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.counts["confirmed_changed_publications"] = int(not unchanged)
 
 
-@ExecutionTiming.activity("Run metadata")
+@ExecutionTiming.activity("Run metadata", action='Recording run and table details')
 def persist_pipeline_run(plan, *, spark_session=None, status="incomplete", completed_at=None):
     """Persist one authoritative Delta snapshot; confirm lost acknowledgements by read-back."""
     durable = plan.permits_persistence
@@ -7255,6 +7467,13 @@ def persist_pipeline_run(plan, *, spark_session=None, status="incomplete", compl
             status = "failed"
         row = pipeline_run_row(plan, status=status, completed_at=completed_at, durable=durable)
         if durable:
+            previous = plan.evidence.get("persisted_run_row")
+            if previous is not None:
+                before, after = (_pipeline_run_publication_content(value) for value in (previous, row))
+                before.pop("_committed_at", None)
+                after.pop("_committed_at", None)
+                if before == after:
+                    row["_committed_at"] = previous.get("_committed_at")
             _merge_pipeline_run_row(plan, row, spark_session=spark_session)
         return row
     except Exception as exc:
@@ -7378,6 +7597,7 @@ class PipelineOperation:
                 from fabricops_kit.activated_pipeline.shared import guard_ungoverned_write
                 guard_ungoverned_write(plan, table_id, actual_binding, spark_session=args.get("spark_session"))
             persist_pipeline_run(plan, spark_session=args.get("spark_session"))
+            self.profiling_token = _PIPELINE_OPERATION.set(plan)
             return self
         except BaseException as exc:
             try:
@@ -7477,6 +7697,7 @@ class PipelineOperation:
                     persistence_error.failed_stage = "Run evidence"
                 raise
         finally:
+            _PIPELINE_OPERATION.reset(self.profiling_token)
             plan.lock.release()
             session = plan.evidence.get("session")
             if session is not None:
@@ -7498,7 +7719,9 @@ def finalize_pipeline_run(plan, *, spark_session=None, failed=False):
         if plan.evidence.get("persistence_failed"):
             raise RuntimeError("Evidence persistence failed; create a new plan.")
         if plan.evidence.get("sealed"):
+            sync_pipeline_catalogue(plan, spark_session=spark_session)
             sync_pipeline_lineage(plan, spark_session=spark_session)
+            plan.evidence.setdefault("_timing_finalized", time.perf_counter())
             return plan.evidence["final_result"]
         if failed:
             plan.evidence["failures"].append({"code": "project_execution_failed"})
@@ -7543,6 +7766,7 @@ def finalize_pipeline_run(plan, *, spark_session=None, failed=False):
                     except Exception:
                         plan.evidence["source_snapshot_acceptance"]["diagnostics_persisted"] = False
         plan.evidence.update(sealed=True, final_result=row)
+        sync_pipeline_catalogue(plan, spark_session=spark_session)
         sync_pipeline_lineage(plan, spark_session=spark_session)
         if plan.execution_mode == "dry_run" and status == "dry_run_completed" and plan.evidence.get("notebook_snapshot") is not None:
             from fabricops_kit.activated_pipeline.shared import persist_engineering_dry_run
@@ -7551,6 +7775,7 @@ def finalize_pipeline_run(plan, *, spark_session=None, failed=False):
             except Exception:
                 plan.evidence["submission_persistence_failed"] = True
                 raise
+        plan.evidence.setdefault("_timing_finalized", time.perf_counter())
         return row
 
 
@@ -7713,32 +7938,46 @@ class PipelineSession:
         """Refresh a compact report using status text as well as mode color."""
         if self.report is None:
             return
-        import html
-        mode = PIPELINE_MODE_NAMES[self.plan.execution_mode]
-        color = {"Dry Run": "#986f0b", "Ungoverned": "#0078d4", "Governed": "#107c10"}[mode]
-        result = self.plan.evidence.get("final_result", {})
-        status = result.get("status") or ("failed" if self.plan.evidence["failures"] else "incomplete")
-        operations = "".join(f"<li>{html.escape(key)}: {html.escape(item['status'])}</li>"
-                             for key, item in self.plan.evidence["operations"].items())
-        checks = "".join(f"<li>{html.escape(str(row.get('guardrail_type', 'Guardrail')))}: "
-                         f"{html.escape(str(row.get('status', 'unknown')))}</li>" for row in self.plan.results)
-        failures = "".join(f"<li>{html.escape(str(row.get('code', 'execution_failed')))}</li>"
-                           for row in self.plan.evidence["failures"])
-        self.report.value = (f'<div style="font:13px Segoe UI, sans-serif;color:#243449;border-left:4px solid {color};padding:10px 14px">'
-            f'<b>{html.escape(self.plan.pipeline_id)}</b> · {mode} · {html.escape(status)}'
-            '<p>Source associations describe pipeline participation.</p>'
-            f'<ul>{operations}</ul><details><summary>Guardrail results and diagnostics</summary><ul>{checks}{failures}</ul></details></div>')
-        for table_id, (detail, row) in self.reviews.items():
-            detail.value = self.inspector(row, ("source", "target"), self.plan.results)
-        for control in self.controls:
-            control.disabled = self.closed or bool(self.plan.evidence["operations"])
+        try:
+            import html
+            mode = PIPELINE_MODE_NAMES[self.plan.execution_mode]
+            color = {"Dry Run": "#986f0b", "Ungoverned": "#0078d4", "Governed": "#107c10"}[mode]
+            result = self.plan.evidence.get("final_result", {})
+            status = result.get("status") or ("failed" if self.plan.evidence["failures"] else "incomplete")
+            operations = "".join(f"<li>{html.escape(key)}: {html.escape(item['status'])}</li>"
+                                 for key, item in self.plan.evidence["operations"].items())
+            checks = "".join(f"<li>{html.escape(str(row.get('guardrail_type', 'Guardrail')))}: "
+                             f"{html.escape(str(row.get('status', 'unknown')))}</li>" for row in self.plan.results)
+            failures = "".join(f"<li>{html.escape(str(row.get('code', 'execution_failed')))}</li>"
+                               for row in self.plan.evidence["failures"])
+            self.report.value = (f'<div style="font:13px Segoe UI, sans-serif;color:#243449;border-left:4px solid {color};padding:10px 14px">'
+                f'<b>{html.escape(self.plan.pipeline_id)}</b> · {mode} · {html.escape(status)}'
+                '<p>Source associations describe pipeline participation.</p>'
+                f'<ul>{operations}</ul><details><summary>Guardrail results and diagnostics</summary><ul>{checks}{failures}</ul></details></div>')
+            for table_id, (detail, row) in self.reviews.items():
+                detail.value = self.inspector(row, ("source", "target"), self.plan.results)
+            for control in self.controls:
+                control.disabled = self.closed or bool(self.plan.evidence["operations"])
+        except Exception as exc:
+            ExecutionTiming.emit(f"Pipeline report unavailable ({type(exc).__name__}); Run ID: {self.plan.plan_id}. Execution outcome is unchanged.")
 
     def cell_completed(self, result):
         """Use IPython's supported error signal, never its per-cell success as run success."""
         if not self.owns_current_execution():
             return
-        if getattr(result, "error_before_exec", None) is not None or getattr(result, "error_in_exec", None) is not None:
-            self.close(failed=True)
+        error = getattr(result, "error_before_exec", None) or getattr(result, "error_in_exec", None)
+        if error is not None:
+            try:
+                self.close(failed=True)
+            except Exception as finalization_error:
+                error.add_note(f"Pipeline failure finalization also failed ({type(finalization_error).__name__}).")
+                recovery = ("Retry finalize_pipeline(pipeline, failed=True) with the retained session."
+                    if self.plan.evidence.get("sealed") else
+                    "Run finalization was not confirmed; inspect METADATA_PIPELINE_RUN before recovery.")
+                ExecutionTiming.emit(
+                    f"Pipeline failure finalization failed ({type(finalization_error).__name__}); "
+                    f"Run ID: {self.plan.plan_id}. {recovery} Do not repeat completed Writes."
+                )
         else:
             self.refresh()
 
@@ -7746,15 +7985,25 @@ class PipelineSession:
         """Seal failure or an incomplete boundary and discard source references."""
         if self.closed:
             return
+        primary_error = None
         try:
             finalize_pipeline_run(self.plan, spark_session=self.spark, failed=failed)
+        except BaseException as exc:
+            primary_error = exc
+            raise
         finally:
             import atexit
             atexit.unregister(self.close)
-            for frame in self.plan.evidence.pop("source_observation_caches", []):
-                frame.unpersist()
-            self.plan.evidence.pop("pending_file_profiles", None)
             self.closed = True
+            if _ACTIVE_PIPELINE.get() is self:
+                _ACTIVE_PIPELINE.set(None)
+            cleanup_errors = []
+            for frame in self.plan.evidence.pop("source_observation_caches", []):
+                try:
+                    frame.unpersist()
+                except Exception as exc:
+                    cleanup_errors.append(exc)
+            self.plan.evidence.pop("pending_file_profiles", None)
             if failed or not self.plan.evidence.get("boundary_completed") or self.plan.evidence.get("final_result", {}).get("status") not in {"succeeded", "ungoverned_completed", "dry_run_completed"}:
                 self.plan.evidence.pop("profile_observations", None)
             self.sources.clear()
@@ -7766,10 +8015,18 @@ class PipelineSession:
                     if key[:2] == (self.plan.workspace_id, self.plan.plan_id):
                         cache.pop(key, None)
             if self.shell is not None:
-                self.shell.events.unregister("post_run_cell", self.cell_completed)
-            if _ACTIVE_PIPELINE.get() is self:
-                _ACTIVE_PIPELINE.set(None)
-            self.refresh()
+                try:
+                    self.shell.events.unregister("post_run_cell", self.cell_completed)
+                except Exception as exc:
+                    cleanup_errors.append(exc)
+            try:
+                self.refresh()
+            except Exception as exc:
+                cleanup_errors.append(exc)
+            for exc in cleanup_errors:
+                if primary_error is not None:
+                    primary_error.add_note(f"Pipeline cleanup also failed ({type(exc).__name__}).")
+                ExecutionTiming.emit(f"Pipeline cleanup warning ({type(exc).__name__}); Run ID: {self.plan.plan_id}.")
 
 
 def close_current_pipeline_session():
@@ -7985,13 +8242,18 @@ def profiling_context_key(table_id, *, context, spark_session=None):
     return key, descriptor
 
 
+@ExecutionTiming.activity("Profiling history", action='Checking profiling history')
 def profiling_completion_history(table_id, *, context, spark_session=None, activity=None):
     """Aggregate confirmed physical-context completions in Spark before collecting."""
     from pyspark.sql import functions as F
 
     config, active_workspace_id, _runtime = resolve_fabric_context(context=context)
     key, _descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
+    requested_activities = None if activity is None else (activity,) if isinstance(activity, str) else tuple(activity)
+    timing = ExecutionTiming.current()
     def frame(table):
+        if timing is not None:
+            timing.counts["metadata_table_read_invocations"] = timing.counts.get("metadata_table_read_invocations", 0) + 1
         return read_lakehouse_table(table, store="Metadata",
             schema=metadata_table_physical_schema(config, table),
             context={**(context or {}), "_spark_session": spark_session, "_fabricops_suppress_io_log": True})
@@ -8010,21 +8272,35 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
         sufficient_scope = sufficient_scope | ((F.col("profile_scope") == "bounded_selection")
             & (F.col("profiling_max_rows") >= requested_limit))
     events = events.filter(sufficient_scope)
-    if activity is not None:
-        events = events.filter(F.col("activity") == activity)
-    markers = events.filter((F.col("activity") == "grain") |
-        ((F.col("activity") == "frequency") & F.col("empty_result"))).select("activity", "completed_at", "profile_scope", "profiling_max_rows")
-    completed = (markers.withColumn("profile_snapshot_id", F.lit(None).cast("string"))
-                 .withColumn("delta_version", F.lit(None).cast("long")))
+    if requested_activities is not None:
+        events = events.filter(F.col("activity").isin(*requested_activities))
+    marker = (F.col("activity") == "grain") | ((F.col("activity") == "frequency") & F.col("empty_result"))
+    references = None
     for kind, table in (("standard", "METADATA_DATA_PROFILED"), ("frequency", "METADATA_DATA_PROFILED_FREQUENCY")):
-        if activity is not None and activity != kind:
+        if requested_activities is not None and kind not in requested_activities:
             continue
-        snapshots = frame(table).filter(F.col("table_id") == table_id).select("profile_snapshot_id").dropDuplicates()
-        matched = events.filter(F.col("activity") == kind).join(snapshots, "profile_snapshot_id", "left_semi")
-        completed = completed.unionByName(matched.select("activity", "completed_at", "profile_scope", "profiling_max_rows", "profile_snapshot_id", "delta_version"))
+        snapshots = (frame(table).filter(F.col("table_id") == table_id)
+            .select(F.col("profile_snapshot_id").alias("_retained_snapshot_id"))
+            .dropDuplicates().withColumn("_retained_activity", F.lit(kind)))
+        references = snapshots if references is None else references.unionByName(snapshots)
+    if references is not None:
+        # Keep one Run-event branch, rather than repeating its JSON decode and
+        # filters in a marker branch and a branch per snapshot table.
+        completed = events.join(references,
+            (events.profile_snapshot_id == references._retained_snapshot_id)
+            & (events.activity == references._retained_activity), "left")
+        matched = F.col("_retained_snapshot_id").isNotNull()
+        completed = completed.filter(marker | matched)
+    else:
+        completed, matched = events.filter(marker), F.lit(False)
+    completed = completed.select("activity", "completed_at", "profile_scope", "profiling_max_rows",
+        F.when(matched, F.col("profile_snapshot_id")).otherwise(F.lit(None).cast("string")).alias("profile_snapshot_id"),
+        F.when(matched, F.col("delta_version")).otherwise(F.lit(None).cast("long")).alias("delta_version"))
     latest = completed.groupBy("activity").agg(
         F.max(F.struct("completed_at", "profile_snapshot_id", "profile_scope", "profiling_max_rows", "delta_version")).alias("latest")
     )
+    if timing is not None:
+        timing.counts["spark_collect_actions"] = 1
     return {row["activity"]: {"last_success": row["latest"]["completed_at"],
                               "profile_snapshot_id": row["latest"]["profile_snapshot_id"],
                               "profile_scope": row["latest"]["profile_scope"],
@@ -8033,13 +8309,20 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
             for row in latest.collect()}
 
 
-@ExecutionTiming.activity("Profiling schedule metadata")
+@ExecutionTiming.activity("Profiling schedule metadata", action='Recording run and table details')
 def record_profiling_outcome(outcome, *, context, spark_session=None):
     """Persist activity status without changing logical pipeline completion status."""
     plan = context["execution_plan"]
     journal = plan.evidence.setdefault("profiling", [])
     event = dict(outcome)
     journal.append(event)
+    if event.get("status") == "skipped" and _PIPELINE_OPERATION.get() is plan:
+        # No work started: the operation's mandatory exit snapshot records this
+        # decision before returning, including when a later stage raises.
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.counts["decisions_coalesced_with_operation"] = 1
+        return
     try:
         persist_pipeline_run(plan, spark_session=spark_session)
     except BaseException:
@@ -8048,16 +8331,30 @@ def record_profiling_outcome(outcome, *, context, spark_session=None):
         raise
 
 
-def skip_table_profiling(table_id, operation, reason, *, context, spark_session=None):
+def skip_table_profiling(table_id, operation, reason, *, context, spark_session=None, selected_activities=None):
     """Journal all activities when a target has no successful publication."""
     key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
-    activities = {}
-    for activity in PROFILING_ACTIVITIES:
+    activities, events = {}, []
+    for activity in PROFILING_ACTIVITIES if selected_activities is None else selected_activities:
         outcome = {"status": "skipped", "reason": reason}
-        record_profiling_outcome({**descriptor, **outcome, "context_key": key, "activity": activity,
+        events.append({**descriptor, **outcome, "context_key": key, "activity": activity,
             "trigger": operation, "pipeline_run_id": context["execution_plan"].plan_id,
-            "executed_at": datetime.now(UTC).isoformat()}, context=context, spark_session=spark_session)
+            "executed_at": datetime.now(UTC).isoformat()})
         activities[activity] = outcome
+    plan = context["execution_plan"]
+    journal = plan.evidence.setdefault("profiling", [])
+    previous_length = len(journal)
+    journal.extend(events)
+    if _PIPELINE_OPERATION.get() is not plan:
+        try:
+            persist_pipeline_run(plan, spark_session=spark_session)
+        except BaseException:
+            del journal[previous_length:]
+            raise
+    else:
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.counts["decisions_coalesced_with_operation"] = len(events)
     return {"status": "skipped", "reason": reason, "activities": activities,
             "assessment_reference": _table_assessment_reference(descriptor, context, operation)}
 
@@ -8315,28 +8612,33 @@ def build_profile_presentation_rows(rows, *, title):
 
 @ExecutionTiming.activity("Profile preview materialization")
 def capture_profile_presentation(profile, *, scope, dry_run=False, table=None):
-    """Detach at most 101 compact aggregate rows while their cache is owned.
+    """Format detached aggregate rows or capture a bounded Spark preview.
 
-    One row per profiled column is read, with one sentinel to detect truncation.
+    Detached row sequences require no Spark action. DataFrames read at most one
+    row per profiled column, with one sentinel to detect truncation.
     String projection is bounded in Spark before collection. No source rows,
     frequency values, count action, pandas conversion or metadata read is needed.
     Presentation errors never change the profiling outcome.
     """
     try:
-        from pyspark.sql import functions as F
+        detached = isinstance(profile, (list, tuple))
+        if detached:
+            rows = profile[:_PREVIEW_COLUMNS + 1]
+        else:
+            from pyspark.sql import functions as F
 
-        columns = set(profile.columns)
-        selected = []
-        for raw, persisted, label, kind in _METRICS:
-            name = raw if raw in columns else persisted
-            expression = F.col(name)
-            if kind == "text":
-                expression = F.substring(expression.cast("string"), 1, _CELL_CHARACTERS)
-            selected.append(expression.alias(raw))
-        # Keep exact column identifiers for joining assessment labels after the
-        # bounded preview is detached. Displayed names remain text-bounded.
-        name = "COLUMN_NAME" if "COLUMN_NAME" in columns else "column_name"
-        rows = profile.select(*selected, F.col(name).alias("_column_name")).limit(_PREVIEW_COLUMNS + 1).collect()
+            columns = set(profile.columns)
+            selected = []
+            for raw, persisted, label, kind in _METRICS:
+                name = raw if raw in columns else persisted
+                expression = F.col(name)
+                if kind == "text":
+                    expression = F.substring(expression.cast("string"), 1, _CELL_CHARACTERS)
+                selected.append(expression.alias(raw))
+            # Keep exact column identifiers for joining assessment labels after the
+            # bounded preview is detached. Displayed names remain text-bounded.
+            name = "COLUMN_NAME" if "COLUMN_NAME" in columns else "column_name"
+            rows = profile.select(*selected, F.col(name).alias("_column_name")).limit(_PREVIEW_COLUMNS + 1).collect()
         if scope["profile_scope"] == "bounded_selection":
             coverage = f"Bounded selection (at most {scope['profiling_max_rows']:,} rows); not the entire table"
         elif scope["profile_scope"] == "full_table":
@@ -8351,8 +8653,11 @@ def capture_profile_presentation(profile, *, scope, dry_run=False, table=None):
         if len(rows) > _PREVIEW_COLUMNS:
             title += f" · First {_PREVIEW_COLUMNS} columns shown (presentation limit only)"
         title += f" · Text cells limited to {_CELL_CHARACTERS} characters"
-        presentation = build_profile_presentation_rows([row.asDict() for row in rows], title=title)
-        return {**presentation, "spark_session": profile.sparkSession}
+        presentation = build_profile_presentation_rows([
+            row.asDict() if hasattr(row, "asDict") else row for row in rows], title=title)
+        if not detached:
+            presentation["spark_session"] = profile.sparkSession
+        return presentation
     except Exception:
         return None
 
@@ -8401,6 +8706,11 @@ def display_profile_presentations(presentations):
             print(presentation["title"])
             if not presentation["rows"]:
                 print("No statistical profile rows.")
+                continue
+
+            if presentation.get("spark_session") is None:
+                from IPython import display as ip
+                ip.display(ip.HTML(profile_presentation_html(presentation)))
                 continue
 
             from pyspark.sql.types import StringType, StructField, StructType
@@ -8459,7 +8769,7 @@ def display_profile_presentations(presentations):
                 pass
 
 
-@ExecutionTiming.activity("AI sensitivity assessment")
+@ExecutionTiming.activity("AI sensitivity assessment", action='Sensitivity assessment')
 def assess_pipeline_profile(profile_result, *, context, presentations, spark_session=None):
     """Assess fresh or retained Standard profiles, retaining only in-session results.
 
@@ -8536,7 +8846,7 @@ def display_sensitivity_assessment(assessment, profile_result):
         print("Sensitivity assessment display unavailable; inspect the returned assessment for recommendations and review flags.")
 
 
-@ExecutionTiming.activity("Retained profile lookup")
+@ExecutionTiming.activity("Retained profile lookup", action='Checking profiling history')
 def _show_previous_table_profile(table_id, previous, *, context, spark_session, presentations, reuse_for_assessment=False):
     """Present and optionally reuse one confirmed snapshot without a source scan."""
     snapshot_id = previous.get("profile_snapshot_id")
@@ -8557,6 +8867,24 @@ def _show_previous_table_profile(table_id, previous, *, context, spark_session, 
             instant = instant.replace(tzinfo=UTC)
         local_time = instant.astimezone(ZoneInfo(zone_name))
         timestamp = local_time.strftime("%Y-%m-%d %H:%M:%S %Z (%z)")
+        scope = {"profile_scope": previous.get("profile_scope") or "full_table",
+                 "profiling_max_rows": previous.get("profiling_max_rows")}
+        plan = context.get("execution_plan")
+        descriptor = None
+        if plan is not None:
+            _key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
+        cache_key = _metadata_hash({"table_id": table_id, "snapshot_id": snapshot_id,
+            "completed_at": completed_at, "scope": scope, "timezone": zone_name, "descriptor": descriptor})
+        cached = plan.evidence.get("_retained_profile_preview") if plan is not None else None
+        cached = cached if cached is not None and cached["key"] == cache_key else None
+        if cached is not None and presentations is not None and not reuse_for_assessment:
+            from copy import deepcopy
+            presentations.append(deepcopy(cached["preview"]))
+            timing = ExecutionTiming.current()
+            if timing is not None:
+                timing.status = "reused"
+                timing.counts["preview_collects_avoided"] = 1
+            return None
         profile = read_lakehouse_table(
             "METADATA_DATA_PROFILED",
             store="Metadata",
@@ -8565,22 +8893,24 @@ def _show_previous_table_profile(table_id, previous, *, context, spark_session, 
         ).filter(
             (F.col("table_id") == table_id) & (F.col("profile_snapshot_id") == snapshot_id)
         )
-        if context.get("execution_plan") is not None:
-            _key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
+        if descriptor is not None:
             profile = profile.filter((F.col("asset_workspace_id") == descriptor["asset_workspace_id"])
                                      & (F.col("asset_type") == descriptor["asset_type"]))
-        scope = {"profile_scope": previous.get("profile_scope") or "full_table",
-                 "profiling_max_rows": previous.get("profiling_max_rows")}
         if reuse_for_assessment:
             retained = {"profile": profile, **scope, "profile_snapshot_id": snapshot_id,
                         "profile_reused": True, "delta_version": previous.get("delta_version")}
         if presentations is not None:
-            preview = capture_profile_presentation(profile, scope=scope)
+            from copy import deepcopy
+            preview = deepcopy(cached["preview"]) if cached is not None else capture_profile_presentation(profile, scope=scope)
             if preview and preview["rows"]:
-                preview["title"] = (
-                    f"Profiling skipped; showing previous state as of {timestamp} "
-                    f"[{zone_name}] · " + preview["title"]
-                )
+                if cached is None:
+                    preview["title"] = (
+                        f"Profiling skipped; showing previous state as of {timestamp} "
+                        f"[{zone_name}] · " + preview["title"]
+                    )
+                if plan is not None and cached is None:
+                    plan.evidence["_retained_profile_preview"] = {"key": cache_key,
+                        "preview": deepcopy({key: value for key, value in preview.items() if key != "spark_session"})}
                 presentations.append(preview)
                 timing = ExecutionTiming.current()
                 if timing is not None:
@@ -8655,19 +8985,27 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
                 "row_count": profile.get("row_count") if scope != "bounded_selection" else None, **profile_scope,
                 "profiled_row_count": profile.get("row_count"),
                 "assessment_reference": _table_assessment_reference(descriptor, context, operation)}
-    key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
     policy = pipeline_profiling_policy(context=context)
+    if all(not policy[activity].get("enabled", True) or policy[activity]["trigger"] not in {operation, "read_or_write"}
+           for activity in PROFILING_ACTIVITIES):
+        skipped = skip_table_profiling(table_id, operation, "disabled", context=context, spark_session=spark_session)
+        return {**skipped, "status": "passed", "row_count": None, **profile_scope, "profiled_row_count": None}
+    key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
+    eligible = tuple(activity for activity in PROFILING_ACTIVITIES
+                     if policy[activity].get("enabled", True) and policy[activity]["trigger"] in {operation, "read_or_write"})
+    disabled = tuple(activity for activity in PROFILING_ACTIVITIES if activity not in eligible)
+    if disabled:
+        skipped = skip_table_profiling(table_id, operation, "disabled", context=context,
+            spark_session=spark_session, selected_activities=disabled)
+        outcomes.update(skipped["activities"])
+    history = profiling_completion_history(table_id, context=context, spark_session=spark_session,
+        activity=eligible[0] if len(eligible) == 1 else eligible)
     for activity in PROFILING_ACTIVITIES:
         base = {**descriptor, "context_key": key, "activity": activity, "trigger": operation,
                 "pipeline_run_id": context["execution_plan"].plan_id, "executed_at": datetime.now(UTC).isoformat()}
         settings = policy[activity]
         if not settings.get("enabled", True) or settings["trigger"] not in {operation, "read_or_write"}:
-            skipped = {"status": "skipped", "reason": "disabled"}
-            outcomes[activity] = skipped
-            record_profiling_outcome({**base, **skipped}, context=context, spark_session=spark_session)
             continue
-        history = profiling_completion_history(
-            table_id, context=context, spark_session=spark_session, activity=activity)
         if not profiling_due(settings, history.get(activity, {}), operation, datetime.now(UTC)):
             skipped = {"status": "skipped", "reason": (
                 "already_completed" if settings["frequency"] == "first" else "interval_not_elapsed")}
@@ -8729,7 +9067,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
 
 # Persisted-table profiling implementation shared by standalone and scheduled calls.
 import math
-from itertools import combinations
+from itertools import combinations, islice
 from typing import Sequence
 from uuid import NAMESPACE_URL, uuid5
 
@@ -9014,6 +9352,9 @@ def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency
         missing = [name for name in selected if name not in available]
         if missing:
             raise ValueError(f"Requested columns do not exist: {', '.join(missing)}")
+    timing = ExecutionTiming.current()
+    if timing is not None and timing.parent is not None and timing.parent.name == "Frequency profiling":
+        timing.workload = {"columns": len(selected), "column_label": "columns selected"}
     frequency = None
     if selected:
         selected_set = set(selected)
@@ -9051,7 +9392,7 @@ def _key_candidate_payload(columns: Sequence[str], *, row_count: int) -> dict[st
     }
 
 
-@ExecutionTiming.activity("Grain discovery")
+@ExecutionTiming.activity("Grain discovery", action=True)
 def _spark_profile_key_candidates(
     dataframe: Any, statistical_profile: Any, *, metrics=None,
     max_columns: int = _KEY_CANDIDATE_MAX_SIZE, max_candidates: int = _KEY_CANDIDATE_MAX_RESULTS
@@ -9075,10 +9416,15 @@ def _spark_profile_key_candidates(
             F.count(column).cast("long").alias(f"C{index}_NON_NULL_COUNT"),
             F.count_distinct(column).cast("long").alias(f"C{index}_DISTINCT_COUNT"),
         ])
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.counts["statistical_aggregate_actions"] = 1
     values = dataframe.agg(*expressions).first()
     if values is None:
         return []
     row_count = int(values["__ROW_COUNT"] or 0)
+    if timing is not None:
+        timing.workload = {"rows": row_count, "columns": len(fields)}
     if metrics is not None:
         metrics["row_count"] = row_count
     if row_count <= 0:
@@ -9110,17 +9456,37 @@ def _spark_profile_key_candidates(
     candidate_columns = [str(row["column_name"]) for row in rows]
     for size in range(2, min(max_columns, len(candidate_columns)) + 1):
         matches = []
-        for columns in combinations(candidate_columns, size):
-            if int(dataframe.select(*columns).dropDuplicates().count()) == row_count:
-                matches.append(_key_candidate_payload(columns, row_count=row_count))
-                if len(matches) >= max_candidates:
-                    break
+        candidates = iter(combinations(candidate_columns, size))
+        # Preserve early exit for the strongest candidate. Bound later exact
+        # checks to four sets per aggregate to limit distinct-state expansion.
+        batch = list(islice(candidates, 1))
+        while batch:
+            if timing is not None:
+                timing.counts["candidate_check_actions"] = timing.counts.get("candidate_check_actions", 0) + 1
+                timing.counts["candidate_sets_checked"] = timing.counts.get("candidate_sets_checked", 0) + len(batch)
+            if len(batch) == 1:
+                counts = [int(dataframe.select(*[F.col("`" + name.replace("`", "``") + "`")
+                                               for name in batch[0]]).dropDuplicates().count())]
+            else:
+                distinct = dataframe.agg(*[
+                    F.count_distinct(F.struct(*[F.col("`" + name.replace("`", "``") + "`") for name in columns]))
+                        .alias(f"candidate_{index}") for index, columns in enumerate(batch)
+                ]).first()
+                counts = [int(distinct[f"candidate_{index}"]) for index in range(len(batch))]
+            for columns, distinct_count in zip(batch, counts):
+                if distinct_count == row_count:
+                    matches.append(_key_candidate_payload(columns, row_count=row_count))
+                    if len(matches) >= max_candidates:
+                        break
+            if len(matches) >= max_candidates:
+                break
+            batch = list(islice(candidates, 4))
         if matches:
             return matches
     return []
 
 
-@ExecutionTiming.activity("Grain discovery")
+@ExecutionTiming.activity("Grain discovery", action=True)
 def _warehouse_profile_key_candidates(
     identity: Mapping[str, Any],
     statistical_profile: Any,
@@ -9176,6 +9542,9 @@ def _warehouse_profile_key_candidates(
     )
     normalized = {str(key).upper(): value for key, value in mapped.items()}
     row_count = int(normalized.get("ROW_COUNT") or 0)
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.workload = {"rows": row_count, "columns": len(all_columns), "scope": "full_table"}
     if row_count <= 0:
         return []
 
@@ -9269,8 +9638,7 @@ def _selected_frequency_columns(
     """Return explicitly requested or automatically eligible frequency columns."""
     if frequency_columns is not None:
         return list(frequency_columns)
-    profiled_columns = [row.COLUMN_NAME for row in profile_df.select("COLUMN_NAME").collect()]
-    scalar_columns = _scalar_frequency_columns(source_df, profiled_columns)
+    scalar_columns = _scalar_frequency_columns(source_df, source_df.columns)
     return _automatic_frequency_columns(profile_df, scalar_columns=scalar_columns, threshold_percent=threshold_percent)
 
 
@@ -9506,7 +9874,7 @@ def _stage_catalogue_profile_retry(*, catalogue_asset, context, spark_session) -
     if len(existing) > 1:
         raise ValueError(f"Profiling requires one Catalogue parent for {table_id!r} in {workspace_id!r}.")
     if not existing or existing[0]["is_active"] is False:
-        merge_catalogue_asset(catalogue_asset, context=context, spark_session=spark_session)
+        merge_catalogue_assets([catalogue_asset], context=context, spark_session=spark_session)
         return False
     item = existing[0]["item_id"]
     if item and item.lower() != catalogue_asset["item_id"].lower():
@@ -9562,18 +9930,86 @@ def table_catalogue_observation(identity, *, context, dataframe=None, fields=Non
     }
 
 
-@ExecutionTiming.activity("Catalogue metadata")
-def merge_catalogue_asset(row, *, context, spark_session):
-    """Merge one asset, preserving schema when no new full schema was observed."""
-    from delta.tables import DeltaTable
+def record_table_observation(row, *, context, spark_session):
+    """Queue observational Read metadata; standalone reads publish immediately."""
+    plan = context.get("execution_plan")
+    if plan is None or _PIPELINE_OPERATION.get() is not plan:
+        merge_catalogue_assets([row], context=context, spark_session=spark_session)
+        return
+    key = (row["asset_workspace_id"], row["table_id"], row["asset_type"])
+    from copy import deepcopy
+    pending = plan.evidence.setdefault("pending_table_observations", {})
+    previous = pending.get(key, {})
+    if (previous.get("item_id") and row.get("item_id")
+            and str(previous["item_id"]).lower() != str(row["item_id"]).lower()):
+        raise ValueError("Catalogue asset key is already registered to a different Fabric item")
+    observation = deepcopy(row)
+    first = previous.get("first_observed_at")
+    if first is not None:
+        current = observation.get("first_observed_at")
+        observation["first_observed_at"] = min(first, current) if current is not None else first
+    old_observed, new_observed = previous.get("last_observed_at"), observation.get("last_observed_at")
+    if previous.get("columns_json") is not None and (observation.get("columns_json") is None
+            or new_observed is None or old_observed is not None and old_observed > new_observed):
+        observation["columns_json"] = deepcopy(previous["columns_json"])
+    if old_observed is not None:
+        observation["last_observed_at"] = max(old_observed, new_observed) if new_observed is not None else old_observed
+    pending[key] = observation
 
+
+@ExecutionTiming.activity("Catalogue metadata finalization", action="Recording run and table details")
+def sync_pipeline_catalogue(plan, *, spark_session=None):
+    """Publish queued observations after Run commit; retry without replaying business IO."""
+    pending = plan.evidence.get("pending_table_observations", {})
+    if not pending or not plan.permits_persistence:
+        return
+    try:
+        # Builders supply identical fields; one MERGE covers every observed table.
+        merge_catalogue_assets(list(pending.values()), context=plan.runtime_context,
+            spark_session=get_spark_session(spark_session, context=plan.runtime_context), observations_only=True)
+    except Exception as exc:
+        plan.evidence["catalogue_projection"] = {"status": "failed", "error_type": type(exc).__name__}
+        error = RuntimeError("Run is committed, but Catalogue observations were not confirmed. "
+                             "Retry finalize_pipeline(pipeline); do not replay business Writes.")
+        error.run_id = plan.plan_id
+        error.failed_stage = "Catalogue finalization"
+        error.published = any(op.get("publication_status") == "published"
+                              for op in plan.evidence.get("final_result", {}).get("operations", []))
+        raise error from exc
+    plan.evidence["catalogue_projection"] = {"status": "published", "row_count": len(pending)}
+    pending.clear()
+
+
+@ExecutionTiming.activity("Catalogue metadata", action='Recording run and table details')
+def merge_catalogue_assets(rows, *, context, spark_session, observations_only=False):
+    """Merge one homogeneous batch, preserving schema and newer observations."""
     config = context["config"]
     schema = metadata_table_schema_registry()[CATALOGUE_TABLE]
-    source = spark_session.createDataFrame([encode_metadata_row(CATALOGUE_TABLE, row)], schema=schema)
+    rows = [dict(row) for row in rows]
+    if not rows:
+        return
+    plan = context.get("execution_plan")
+    pending = plan.evidence.get("pending_table_observations", {}) if plan is not None else {}
+    for item in rows:
+        key = tuple(item.get(name) for name in ("asset_workspace_id", "table_id", "asset_type"))
+        previous = pending.get(key) or {}
+        if (previous.get("item_id") and item.get("item_id")
+                and str(previous["item_id"]).lower() != str(item["item_id"]).lower()):
+            raise ValueError("Catalogue asset key is already registered to a different Fabric item")
+        first, observed = previous.get("first_observed_at"), item.get("first_observed_at")
+        if isinstance(first, datetime) and isinstance(observed, datetime):
+            item["first_observed_at"] = min(first, observed)
+    row = rows[0]
+    if any(set(item) != set(row) for item in rows):
+        raise ValueError("Catalogue batches require the same fields for every asset.")
+    physical = [encode_metadata_row(CATALOGUE_TABLE, item) for item in rows]
+    from delta.tables import DeltaTable
+
+    source = spark_session.createDataFrame(physical, schema=schema)
     _, _, _, path = resolve_configured_lakehouse_table(
         "Metadata", CATALOGUE_TABLE, metadata_table_physical_schema(config, CATALOGUE_TABLE), context=context,
     )
-    validate_metadata_merge(CATALOGUE_TABLE, source, path)
+    validate_metadata_merge(CATALOGUE_TABLE, physical, path, spark_session=spark_session)
     updates = {name: f"source.{name}" for name in row
                if name not in {"asset_workspace_id", "table_id", "asset_type", "first_observed_at", "first_profiled_at"}}
     if "asset_workspace_name" in row:
@@ -9583,7 +10019,7 @@ def merge_catalogue_asset(row, *, context, spark_session):
             "AND target.asset_workspace_name <> target.asset_workspace_id "
             "THEN target.asset_workspace_name ELSE source.asset_workspace_name END"
         )
-    if row.get("item_id"):
+    if any(item.get("item_id") for item in rows):
         updates["item_id"] = (
             "CASE WHEN target.item_id IS NOT NULL AND lower(target.item_id) <> lower(source.item_id) "
             "THEN CAST(raise_error('Catalogue asset key is already registered to a different Fabric item') AS STRING) "
@@ -9599,6 +10035,14 @@ def merge_catalogue_asset(row, *, context, spark_session):
             "THEN source.columns_json ELSE target.columns_json END"
         )
         updates["last_observed_at"] = "greatest(target.last_observed_at, source.last_observed_at)"
+    if observations_only:
+        # Observation freshness and profile/audit freshness are different clocks.
+        # A newer profile-only update must not suppress a newly observed schema.
+        for name, expression in list(updates.items()):
+            if name in {"item_id", "columns_json", "last_observed_at", "first_observed_at", "first_profiled_at"}:
+                continue
+            fresh = "target._committed_at IS NULL OR source._committed_at >= target._committed_at"
+            updates[name] = f"CASE WHEN {fresh} THEN {expression} ELSE target.`{name}` END"
     retry_delta_metadata(lambda: DeltaTable.forPath(spark_session, path).alias("target")
         .merge(source.alias("source"), "target.asset_workspace_id = source.asset_workspace_id "
                "AND target.table_id = source.table_id AND target.asset_type = source.asset_type")
@@ -9606,8 +10050,19 @@ def merge_catalogue_asset(row, *, context, spark_session):
         .whenNotMatchedInsert(values={name: f"source.{name}" for name in schema.fieldNames()})
         .execute())
 
+    plan = context.get("execution_plan")
+    pending = plan.evidence.get("pending_table_observations", {}) if plan is not None else {}
+    if not observations_only:
+        for item in rows:
+            key = tuple(item.get(name) for name in ("asset_workspace_id", "table_id", "asset_type"))
+            previous = pending.get(key)
+            old, new = (previous or {}).get("_committed_at"), item.get("_committed_at")
+            if (previous and set(previous) <= set(item) and isinstance(old, datetime)
+                    and isinstance(new, datetime) and new >= old):
+                pending.pop(key)
 
-@ExecutionTiming.activity("Profile calculation")
+
+@ExecutionTiming.activity("Profile calculation", action=True)
 def execute_table_profile(
     *,
     dataframe=None,
@@ -9895,14 +10350,29 @@ def execute_table_profile(
             descriptor = {**identity, "asset_type": "TABLE", "asset_workspace_id": identity.get("asset_workspace_id")
                           or get_store(config, active_workspace_id, identity["store"]).workspace_id}
             result.update(scope, assessment_reference=_table_assessment_reference(descriptor, context, operation))
+        detached_profile_rows = None
         if "standard" in selected_activities and result.get("profile") is not None:
             # Detach compact statistical rows while the profiling cache is owned.
             # A later explicit assessment must not replay lazy source aggregates.
             retained_profile = result["profile"]
-            result["profile"] = spark_session.createDataFrame(retained_profile.collect(), retained_profile.schema)
+            detached_profile_rows = retained_profile.collect()
+            result["profile"] = spark_session.createDataFrame(detached_profile_rows, retained_profile.schema)
             retained_profile.unpersist()
+        timing = ExecutionTiming.current()
+        if timing is not None and selected_activities != {"grain"}:
+            rows = result.get("row_count")
+            if rows is None and detached_profile_rows:
+                first = detached_profile_rows[0]
+                first = first.asDict() if hasattr(first, "asDict") else first
+                rows = first.get("row_count", first.get("ROW_COUNT"))
+            columns = len(detached_profile_rows) if detached_profile_rows is not None else None
+            if selected_activities == {"frequency"} and not warehouse_physical:
+                columns = len(selected_columns)
+            timing.workload = {"rows": rows, "columns": columns, "scope": scope["profile_scope"]}
+            if selected_activities == {"frequency"}:
+                timing.workload["column_label"] = "columns selected"
         if include_presentation and "standard" in selected_activities and result.get("profile") is not None:
-            presentation = capture_profile_presentation(result["profile"], scope=scope,
+            presentation = capture_profile_presentation(detached_profile_rows, scope=scope,
                 dry_run=not persistence_permitted(context), table=physical_identity if identity is not None else None)
             if presentations is None:
                 display_profile_presentations([presentation])
@@ -9946,10 +10416,15 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
         profile_snapshot_id=profile_snapshot_id,
     ).cache()
     try:
-        profiled_df.count()
         if profile_metrics["row_count"] is None:
-            measured = profiled_df.select("row_count").first()
-            profile_metrics["row_count"] = measured["row_count"] if measured is not None else 0
+            from pyspark.sql import functions as F
+            # A full aggregate fills every cached partition; a bare first()
+            # would leave later partitions free to recompute generated IDs.
+            measured = profiled_df.agg(F.count(F.lit(1)).alias("_columns"),
+                F.first("row_count", ignorenulls=False).alias("row_count")).first()
+            profile_metrics["row_count"] = measured["row_count"] if measured["_columns"] else 0
+        else:
+            profiled_df.count()
         frequency_metadata_df = None
         if frequency_profile is not None:
             frequency_metadata_df = _frequency_metadata_dataframe(
@@ -10011,7 +10486,7 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
             if grain_discovery_enabled:
                 row["profile_key_candidates_json"] = _key_candidate_evidence(
                     profile_key_candidates, max_columns=grain_discovery_max_columns, scope=context.get("_profile_scope"))
-            merge_catalogue_asset(row, context=context, spark_session=spark_session)
+            merge_catalogue_assets([row], context=context, spark_session=spark_session)
         except Exception:
             if summary_persisted:
                 try:
@@ -10062,6 +10537,7 @@ def _persist_grain_candidates(identity, candidates, *, max_columns, config, acti
     retry_delta_metadata(lambda: DeltaTable.forPath(spark_session, path).update(condition=condition, set=updates))
 
 
+@ExecutionTiming.activity("Data sample capture", action="Data sampling")
 def capture_data_sample(dataframe):
     """Detach <=32 candidates in one bounded action and select <=8 intact rows locally.
 
@@ -10088,8 +10564,12 @@ def capture_data_sample(dataframe):
         # Limit precedes serialization. Bound bytes returned to the driver, including
         # large values in a single row. No UDF, shuffle, random sort or source count.
         bounded = dataframe.limit(32).select(encoded.alias("row_json"))
-        candidates = bounded.select(F.when(F.length(F.encode("row_json", "UTF-8")) <= 16384,
-                                            F.col("row_json")).alias("row_json")).collect()
+        candidate_frame = bounded.select(F.when(F.length(F.encode("row_json", "UTF-8")) <= 16384,
+                                                F.col("row_json")).alias("row_json"))
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.counts["spark_collect_invocations"] = 1
+        candidates = candidate_frame.collect()
         result["candidate_count"] = len(candidates)
         if any(row["row_json"] is None for row in candidates):
             return {**result, "reason": "row_payload_limit"}
@@ -10125,6 +10605,7 @@ def select_sample_rows(rows):
     return selected
 
 
+@ExecutionTiming.activity("Sample publication", action="Data sampling")
 def publish_profile_sample(dataframe, *, identity, profile_snapshot_id, context, provenance,
                            omission_reason=None, captured=None):
     """Best-effort sample publication after its exact Standard profile succeeds.
@@ -10136,8 +10617,11 @@ def publish_profile_sample(dataframe, *, identity, profile_snapshot_id, context,
     import json
     from fabricops_kit.config.metadata_schemas import metadata_table_schema_registry
 
+    timing = ExecutionTiming.current()
     reference = {"sample_id": None, "capture_status": "omitted", "reason": omission_reason}
     if not identity or not profile_snapshot_id or not persistence_permitted(context):
+        if timing is not None:
+            timing.status = "disabled" if not persistence_permitted(context) else "skipped"
         return {**reference, "reason": omission_reason or "profile_snapshot_not_published"}
     key = "|".join(str(identity[name]) for name in ("asset_workspace_id", "table_id", "asset_type"))
     reference["sample_id"] = str(uuid5(NAMESPACE_URL, f"fabricops-data-sample|{key}|{profile_snapshot_id}"))
@@ -10157,8 +10641,14 @@ def publish_profile_sample(dataframe, *, identity, profile_snapshot_id, context,
         spark = get_spark_session(context=context, dataframe=dataframe)
         frame = spark.createDataFrame([row], metadata_table_schema_registry()["METADATA_DATA_SAMPLE"])
         _require_catalogue_assets(frame, context=context, table_name="METADATA_DATA_SAMPLE")
+        if timing is not None:
+            timing.counts["metadata_publication_invocations"] = 1
         _replace_snapshot_rows(dataframe=frame, table_name="METADATA_DATA_SAMPLE", row_id="sample_id",
             config=config, active_workspace_id=workspace_id, spark_session=spark)
     except Exception as exc:
+        if timing is not None:
+            timing.status = "failed"
         return {**reference, "capture_status": "failed", "reason": "metadata_" + type(exc).__name__}
+    if timing is not None:
+        timing.status = reference["capture_status"] if reference["capture_status"] in {"omitted", "failed"} else "completed"
     return reference

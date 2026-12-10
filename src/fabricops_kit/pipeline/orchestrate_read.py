@@ -88,9 +88,16 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     monotonic phase intervals, statuses and exclusive durations. The full call
     clock includes preparation, profiling, AI assessment, rendering and exit
     metadata. ``total_duration_seconds`` uses that clock. The final summary is
-    emitted after exit metadata; live stage progress follows ``verbose``.
+    emitted after exit metadata. Rich notebooks show one compact report with
+    available workload counts; routine console progress is suppressed. Outside
+    rich notebooks, live stage progress follows ``verbose``. No extra Spark
+    action is performed to measure rows or columns for presentation.
     Profiling children and concurrent work are counted once in the exclusive
     breakdown. Persisted operation timestamps retain their existing boundaries.
+    Table Catalogue observations are batched by ``finalize_pipeline``; a hard
+    kernel loss before finalization can lose these observational updates.
+    Essential Run outcomes and fresh profiling evidence remain durable before
+    return. Deferred Catalogue work is included in finalization timing.
 
     Parameters
     ----------
@@ -127,7 +134,7 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
         Format-specific reader keyword settings, retained exactly for approval.
         Options cannot override the source location or execution context.
     verbose : bool
-        Print concise stage outcomes and summary.
+        Print concise stage outcomes outside rich notebooks; rich output avoids duplicate console progress.
     dq_diagnostics : {"sample", "none", "full"}
         Rule metrics plus bounded examples, no examples, or lazy full failures.
 

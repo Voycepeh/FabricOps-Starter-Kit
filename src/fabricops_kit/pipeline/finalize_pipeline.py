@@ -10,6 +10,7 @@ from fabricops_kit.pipeline.shared import (
     current_pipeline_session,
     _ACTIVE_PIPELINE,
     sync_pipeline_lineage,
+    sync_pipeline_catalogue,
 )
 
 
@@ -89,54 +90,28 @@ def _print_pipeline_summary(pipeline, result):
     timing = result.get("execution_timing") or ExecutionTiming.pipeline_report(pipeline.plan, result)
     mode = str(result.get("execution_mode") or "Unknown").replace("_", " ").title()
     status = str(result.get("status") or "Unknown").replace("_", " ").upper()
-    ExecutionTiming.emit(f"\nFabricOps Pipeline Summary · {status}")
-    ExecutionTiming.emit(f"Mode: {mode} | Reads: {reads:,} | Writes: {writes:,}")
-    ExecutionTiming.emit(f"Pipeline ID: {result.get('pipeline_id') or pipeline.pipeline_id}")
-    ExecutionTiming.emit(f"Run ID: {result.get('run_id') or pipeline.plan.plan_id}")
-    ExecutionTiming.emit("Execution breakdown (wall time; overlapping calls counted once)")
-    breakdown = timing["breakdown"]
-    labels = list(breakdown)
-    for label, duration in zip(labels, ExecutionTiming.display_durations(list(breakdown.values()))):
-        ExecutionTiming.emit(f"   {label:<48} {duration}")
-    ExecutionTiming.emit(f"   {'Pipeline duration':<48} {_format_duration(timing['duration_seconds'])}")
-    ExecutionTiming.emit("Clock: Plan creation to Run completed_at; later metadata publication and cleanup are excluded.")
-    ExecutionTiming.emit("Time outside tracked FabricOps operations may include user code, Spark execution, Python work or idle time.")
-    if timing.get("clock") == "stored_audit_timestamps":
-        ExecutionTiming.emit("Historical timing uses stored operation timestamps; phases outside those boundaries cannot be attributed.")
-    else:
-        reports = pipeline.plan.evidence.get("_execution_reports", [])
-        for report in reports:
-            if report["name"] == "Setup":
-                before = max(0.0, min(report["end"], timing["start"]) - report["start"])
-                ExecutionTiming.emit(f"Setup before Run start (excluded): {_format_duration(before)}")
-        finalizations = [r for r in reports if r["name"] == "Finalization"]
-        if finalizations:
-            latest = finalizations[-1]
-            after = max(0.0, latest["end"] - max(latest["start"], timing["end"]))
-            ExecutionTiming.emit(f"Finalization after Run completion (excluded): {_format_duration(after)}")
+    # Display existing Python facts; presentation must never start Spark work.
     for failure in result.get("failures") or []:
-        detail = f" ({failure['exception_type']})" if failure.get("exception_type") else ""
-        ExecutionTiming.emit(f"Failure: {failure.get('code') or 'unknown'}{detail}")
-    rows = _operation_summary_rows(result, pipeline=pipeline)
-    if not rows:
-        ExecutionTiming.emit("No Read/Write operations were recorded.")
-        return
-    ExecutionTiming.emit("Operation durations cover full calls; pipeline accounting clips intervals to the Run clock.")
-    ExecutionTiming.emit("Rows: Reads show returned rows; Writes show committed rows unless explicitly labelled processed.")
-    try:
-        columns = ["Operation", "Dataset", "Mode", "Rows", "Status", "Duration"]
-        frame = pipeline.spark.createDataFrame(rows, schema=columns)
-        display_function = globals().get("display")
-        if not callable(display_function):
-            from IPython import get_ipython
-            shell = get_ipython()
-            display_function = shell.user_ns.get("display") if shell else None
-        if callable(display_function):
-            display_function(frame)
-        else:
-            frame.show(truncate=False)
-    except Exception:
-        ExecutionTiming.emit("Operation details could not be rendered; the run was finalized.")
+        ExecutionTiming.emit(f"Failure: {failure.get('code') or 'unknown'} ({failure.get('exception_type') or 'Unknown'})")
+    report = ExecutionTiming.current()
+    if report is not None:
+        report.root.fields.extend([("Mode", mode), ("Reads", reads), ("Writes", writes),
+                                  ("Run ID", result.get("run_id") or pipeline.plan.plan_id),
+                                  ("Pipeline ID", result.get("pipeline_id") or pipeline.pipeline_id),
+                                  ("Pipeline duration", _format_duration(timing.get("end_to_end_duration_seconds", timing["duration_seconds"])))])
+        report.root.detail_fields.extend(("Operation", " · ".join(map(str, row)))
+                                         for row in _operation_summary_rows(result, pipeline=pipeline))
+    else:
+        ExecutionTiming.emit(f"FabricOps Pipeline Summary · {status} · Total duration: {_format_duration(timing.get('end_to_end_duration_seconds', timing['duration_seconds']))}")
+        ExecutionTiming.emit(f"Mode: {mode} | Reads: {reads:,} | Writes: {writes:,}")
+        ExecutionTiming.emit(f"Pipeline ID: {result.get('pipeline_id') or pipeline.pipeline_id}")
+        ExecutionTiming.emit(f"Run ID: {result.get('run_id') or pipeline.plan.plan_id}")
+        ExecutionTiming.emit(f"Pipeline duration: {_format_duration(timing.get('end_to_end_duration_seconds', timing['duration_seconds']))}")
+        for label, seconds in timing["breakdown"].items():
+            ExecutionTiming.emit(f"{label}: {_format_duration(seconds)}")
+        for row in _operation_summary_rows(result, pipeline=pipeline):
+            ExecutionTiming.emit(" · ".join(map(str, row)))
+
 
 
 @ExecutionTiming.boundary("Finalization")
@@ -214,7 +189,13 @@ def finalize_pipeline(pipeline=None, *, failed=False):
         materializes scalar versioned dependency facts in METADATA_DATA_LINEAGE.
         lineage_projection reports the separate projection outcome; a projection
         failure after Run commit is retryable via finalize_pipeline(pipeline)
-        without replaying business Writes. Dry Run retains graphs only in memory.
+        without replaying business Writes. Table Read observations are batched
+        into the Catalogue after Run commit. A Catalogue finalization failure is
+        retryable with the retained session and does not replay business Writes.
+        Dry Run retains graphs only in memory. ``catalogue_projection`` reports
+        the observational batch outcome when present. Structured timing includes
+        end_to_end_duration_seconds through final metadata/lineage projection,
+        alongside the unchanged immutable Run audit duration.
         When no session is active, returns the resolved pipeline_id and handoff
         (the displayed controls and their state/actions), without a Run record.
 
@@ -225,9 +206,9 @@ def finalize_pipeline(pipeline=None, *, failed=False):
     RuntimeError
         If notebook setup is invalid, runtime identity has changed, another task
         owns the execution, or metadata publication fails. Run and Guardrail IDs
-        remain stable for supported publication retries. A column-lineage projection
-        failure can occur after the immutable Run commits; retrying this function
-        with the retained session retries only that projection.
+        remain stable for supported publication retries. Catalogue or column-lineage
+        projection failure can occur after the immutable Run commits; retrying
+        with the retained session retries pending projections without business IO.
 
     Examples
     --------
@@ -261,12 +242,22 @@ def finalize_pipeline(pipeline=None, *, failed=False):
             pipeline.plan.evidence["boundary_completed"] = not failed
             pipeline.close(failed=failed)
         else:
+            if not pipeline.plan.evidence.get("sealed"):
+                raise RuntimeError(
+                    "Run finalization was not confirmed. Inspect METADATA_PIPELINE_RUN "
+                    f"for Run ID {pipeline.plan.plan_id} before recovery; do not repeat completed Writes."
+                )
             # close() already projects a newly finalized Run. Closed sessions
             # retain the explicit projection retry without replaying the Run.
+            sync_pipeline_catalogue(pipeline.plan, spark_session=pipeline.spark)
             sync_pipeline_lineage(pipeline.plan, spark_session=pipeline.spark)
+            import time
+            pipeline.plan.evidence.setdefault("_timing_finalized", time.perf_counter())
         result = pipeline.plan.run_result
         if "lineage_projection" in pipeline.plan.evidence:
             result = {**result, "lineage_projection": dict(pipeline.plan.evidence["lineage_projection"])}
+        if "catalogue_projection" in pipeline.plan.evidence:
+            result = {**result, "catalogue_projection": dict(pipeline.plan.evidence["catalogue_projection"])}
         # Render from the finalized run snapshot; do not re-read metadata or
         # trigger additional source/target actions just to build the report.
         timing = ExecutionTiming.current()

@@ -1,0 +1,148 @@
+"""Exact output and materialization checks for focused Spark action reductions."""
+from datetime import datetime
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from fabricops_kit.pipeline import shared
+
+
+def test_auto_frequency_selection_uses_schema_and_one_collect(spark_session, monkeypatch):
+    """Exclude complex/binary columns and preserve threshold and explicit selection."""
+    DataFrame = type(spark_session.range(1))
+    source = spark_session.createDataFrame([], 'id long, label string, blob binary, values array<int>')
+    profile = spark_session.createDataFrame([
+        ('id', 100, 100), ('label', 100, 10), ('blob', 100, 1), ('values', 100, 1),
+        ('missing', 100, 1)], 'COLUMN_NAME string, NON_NULL_COUNT long, DISTINCT_COUNT long')
+    calls, collect = [], DataFrame.collect
+    def measured(frame):
+        calls.append(1)
+        return collect(frame)
+    monkeypatch.setattr(DataFrame, 'collect', measured)
+    assert shared._selected_frequency_columns(source, profile, None, 50) == ['label']
+    assert calls == [1]
+    assert shared._selected_frequency_columns(source, profile, [], 50) == []
+    assert shared._selected_frequency_columns(source, profile, ['id'], 50) == ['id']
+    assert calls == [1]
+
+
+@pytest.mark.parametrize('strategy', ['scd1', 'scd2'])
+@pytest.mark.parametrize('keys,error', [([], None), ([(1, 1), (1, 2)], None),
+    ([(1, 1), (1, 1)], 'duplicate business keys'), ([(None, 1)], 'null business keys'),
+    ([(None, 1), (2, 2), (2, 2)], 'null business keys')])
+def test_scd_validation_preserves_error_priority_in_one_action(spark_session, monkeypatch, strategy, keys, error):
+    """Composite keys, empty input and null-first errors remain exact."""
+    DataFrame = type(spark_session.range(1))
+    frame = spark_session.createDataFrame([(a, b, 'value', datetime(2026, 1, 1)) for a, b in keys],
+        'id long, part long, payload string, effective_at timestamp')
+    processing = {'load_strategy': strategy, 'key_columns': ['id', 'part']}
+    if strategy == 'scd2':
+        processing['effective_column'] = 'effective_at'
+    actions, first = [], DataFrame.first
+    def measured(df):
+        actions.append(1)
+        return first(df)
+    monkeypatch.setattr(DataFrame, 'first', measured)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            shared.validate_processing_input(frame, processing)
+    else:
+        shared.validate_processing_input(frame, processing)
+    assert actions == [1]
+
+
+@pytest.mark.parametrize('size,known', [(12, False), (0, False), (12, True)])
+def test_profile_materialization_fills_all_partitions_in_one_action(spark_session, monkeypatch, size, known):
+    """Read row count while freezing every cached partition and generated ID."""
+    from pyspark.sql import functions as F
+    DataFrame = type(spark_session.range(1))
+    frame = (spark_session.range(size, numPartitions=4).withColumn('row_count', F.lit(42))
+        .withColumn('profile_id', F.expr('uuid()')))
+    monkeypatch.setattr(shared, 'get_store', lambda *a, **kw: SimpleNamespace(workspace_id='dev'))
+    monkeypatch.setattr(shared, '_profile_snapshot_id', lambda **kw: 'snapshot')
+    monkeypatch.setattr(shared, '_canonical_profiled_dataframe', lambda *a, **kw: frame)
+    monkeypatch.setattr(shared, 'table_catalogue_observation', lambda *a, **kw: {'_committed_at': '2026-01-01'})
+    monkeypatch.setattr(shared, '_stage_catalogue_profile_retry', lambda **kw: False)
+    monkeypatch.setattr(shared, 'merge_catalogue_assets', Mock())
+    cached_before = {info.id() for info in spark_session.sparkContext._jsc.sc().getRDDStorageInfo()}
+    actions, count, first = [], DataFrame.count, DataFrame.first
+    def measured_count(df):
+        actions.append('count')
+        return count(df)
+    def measured_first(df):
+        actions.append('first')
+        return first(df)
+    monkeypatch.setattr(DataFrame, 'count', measured_count)
+    monkeypatch.setattr(DataFrame, 'first', measured_first)
+    def publish(**kwargs):
+        assert actions == ['count' if known else 'first']
+        stored = spark_session.sparkContext._jsc.sc().getRDDStorageInfo()
+        owned = [info for info in stored if info.id() not in cached_before]
+        if size:
+            assert owned
+        assert all(info.numCachedPartitions() == info.numPartitions() for info in owned)
+        rows = kwargs['dataframe'].orderBy('id').collect()
+        assert len(rows) == size
+        assert rows == kwargs['dataframe'].orderBy('id').collect()
+    monkeypatch.setattr(shared, '_replace_snapshot_rows', publish)
+    observation = {'identity': {'store': 'Metadata', 'table_id': 'table'}, 'profile': frame,
+        'frequency_profile': None, 'grain_candidates': [], 'row_count': 42 if known else None,
+        'activities': {'standard'}, 'grain_discovery_max_columns': 2, 'source_df': None,
+        'source_fields': [], 'replace_frequency': False}
+    try:
+        result = shared._persist_profile_observation(observation, context={'config': {}, 'scope_workspace_id': 'dev'},
+            spark_session=spark_session, emit=Mock())
+        assert result['row_count'] == (42 if known or size else 0)
+        # Successful publication hands the cached profile to its caller, which
+        # detaches rows before releasing it; failures release it in the helper.
+        assert frame.is_cached
+    finally:
+        frame.unpersist()
+
+
+@pytest.mark.parametrize('case,maximum_actions', [('exhaustive', 12), ('early', 2)])
+def test_grain_batches_preserve_early_exit_and_bound_exhaustive_actions(spark_session, monkeypatch, case, maximum_actions):
+    """Use exact full-data checks while avoiding an action per late candidate."""
+    DataFrame = type(spark_session.range(1))
+    if case == 'exhaustive':
+        frame = spark_session.range(4096).selectExpr(*[f'cast(floor(id / {2 ** i}) % 2 as long) as c{i}' for i in range(6)])
+    else:
+        frame = spark_session.range(4096).selectExpr('id % 64 as a', 'cast(floor(id / 64) as long) as b',
+            'id % 2 as c', 'id % 3 as d', 'id % 5 as e', 'id % 7 as f')
+    actions, first, count = [], DataFrame.first, DataFrame.count
+    def measured_first(df):
+        actions.append(1)
+        return first(df)
+    def measured_count(df):
+        actions.append(1)
+        return count(df)
+    monkeypatch.setattr(DataFrame, 'first', measured_first)
+    monkeypatch.setattr(DataFrame, 'count', measured_count)
+    result = shared._spark_profile_key_candidates(frame, None, max_columns=3, max_candidates=1)
+    assert [row['columns'] for row in result] == ([] if case == 'exhaustive' else [['a', 'b']])
+    assert len(actions) <= maximum_actions
+
+
+@pytest.mark.parametrize('limit', [1, 2, 8])
+def test_late_grain_batch_preserves_order_limits_and_null_exclusion(spark_session, limit):
+    """Late matches keep combination order and never admit nullable columns."""
+    frame = spark_session.range(6).selectExpr('id % 3 as a', 'id % 3 as b',
+        'id % 2 as c', 'id % 2 as d', 'id % 2 as e', 'id % 2 as f',
+        'case when id = 0 then cast(null as long) else id end as nullable')
+    with shared.ExecutionTiming('test') as timing:
+        result = shared._spark_profile_key_candidates(frame, None, max_columns=3, max_candidates=limit)
+    expected = [[a, b] for a in ['a', 'b'] for b in ['c', 'd', 'e', 'f']]
+    assert [row['columns'] for row in result] == expected[:limit]
+    counts = timing.snapshot()['phases'][1]['counts']
+    assert counts['statistical_aggregate_actions'] == 1
+    assert counts['candidate_sets_checked'] >= len(result)
+    assert counts['candidate_check_actions'] <= 3
+
+
+def test_grain_first_candidate_uses_literal_dotted_and_backtick_names(spark_session):
+    """The early-exit branch resolves identifiers exactly as the batched branch."""
+    frame = spark_session.createDataFrame([(0, 0), (0, 1), (1, 0), (1, 1)], ['a.b', 'c`d'])
+    result = shared._spark_profile_key_candidates(frame, None, max_columns=2, max_candidates=1)
+    assert len(result) == 1
+    assert result[0]['columns'] == ['a.b', 'c`d']

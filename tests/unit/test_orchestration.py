@@ -67,7 +67,7 @@ def test_orchestrate_read_orders_stages_and_preserves_source(capsys, query):
     assert actual["orchestration_stages"][1]["status"] == "passed"
     assert {stage["name"] for stage in actual["orchestration_stages"]} == {"orders"}
     output = capsys.readouterr().out
-    assert output.startswith("\nFabricOps READ Summary\n")
+    assert output.startswith("FabricOps READ Summary")
     assert "Source: Bronze.demo.orders" in output
     assert "Rows read: Not captured" in output
     assert output.count("Execution breakdown") == 1
@@ -168,8 +168,8 @@ def test_orchestrate_read_reports_selected_physical_reader(capsys):
     assert read.call_args.kwargs["context"]["_fabricops_suppress_io_log"] is True
     assert profile.call_args.kwargs["context"]["_fabricops_suppress_io_log"] is True
     output = capsys.readouterr().out
-    assert "Physical reader → read_warehouse_table" in output
-    assert "Rows read       → Not captured" in output
+    assert "Physical reader: read_warehouse_table" in output
+    assert "Rows read: Not captured" in output
 
 
 def test_orchestrate_read_attributes_failure_and_stops_later_stages():
@@ -213,10 +213,10 @@ def test_orchestrate_write_orders_stages_and_profiles_after_write(capsys):
     assert {stage["name"] for stage in actual["orchestration_stages"]} == {"physical_target"}
     output = capsys.readouterr().out
     assert "FabricOps WRITE · physical_target" in output
-    assert "Strategy        → Overwrite" in output
-    assert "Target          → Silver.demo.physical_target" in output
+    assert "Strategy: Overwrite" in output
+    assert "Target: Silver.demo.physical_target" in output
     assert "Rows processed" in output
-    assert "Rows committed  → Not captured" in output
+    assert "Rows committed: Not captured" in output
     assert "Columns" not in output
 
 
@@ -266,7 +266,7 @@ def test_orchestrate_write_forwards_scd_write_parameters(capsys):
     assert write.call_args.kwargs["load_strategy"] == "scd2"
     assert write.call_args.kwargs["load_strategy_parameters"] == scd2
     output = capsys.readouterr().out
-    assert output.startswith("\nFabricOps WRITE Summary\n")
+    assert output.startswith("FabricOps WRITE Summary")
     assert "Target: Silver.demo.product_mapping_scd2" in output
     assert "Strategy: Scd2" in output
     assert output.count("Execution breakdown") == 1

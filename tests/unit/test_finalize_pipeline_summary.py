@@ -90,8 +90,8 @@ def test_operation_summary_rows_use_native_operation_metadata():
     before = deepcopy(result)
     rows = finalize_module._operation_summary_rows(result, pipeline=_pipeline(None))
     assert rows == [
-        ("Read", "wh_Bronze.dbo.orders", "Full", "125", "Succeeded", "00:00:12.000"),
-        ("Write", "Lakehouse_Silver.dbo.orders", "Scd2", "170", "Succeeded", "00:00:45.000")]
+        ("Read", "wh_Bronze.dbo.orders", "Full", "125", "Succeeded", "12s"),
+        ("Write", "Lakehouse_Silver.dbo.orders", "Scd2", "170", "Succeeded", "45s")]
     assert result == before
     assert result["operations"][1]["metrics"]["versions_expired"] == 70
     assert result["operations"][1]["stages"][0]["stage"] == "Write"
@@ -112,27 +112,20 @@ def test_missing_read_count_and_dry_run_write_are_not_reported_as_zero():
     assert rows[1][3] == "100 processed (not published)"
 
 
-def test_pipeline_summary_displays_six_columns_and_reconciled_totals(monkeypatch, capsys):
-    """The primary view needs no nested stage text or duplicated metrics columns."""
-    captured = {}
-    frame = object()
-
-    class FakeSpark:
-        def createDataFrame(self, rows, schema):
-            captured.update(rows=rows, schema=schema)
-            return frame
-
-    monkeypatch.setattr(finalize_module, "display", lambda value: captured.update(displayed=value), raising=False)
-    finalize_module._print_pipeline_summary(_pipeline(FakeSpark()), _result())
+def test_pipeline_summary_uses_python_rows_and_reconciled_totals(monkeypatch, capsys):
+    """Display identities, counts and timing without a presentation Spark action."""
+    from unittest.mock import Mock
+    spark = SimpleNamespace(createDataFrame=Mock(side_effect=AssertionError('presentation Spark work')))
+    finalize_module._print_pipeline_summary(_pipeline(spark), _result())
     output = capsys.readouterr().out
     assert "UNGOVERNED COMPLETED" in output and "Reads: 1 | Writes: 1" in output
-    assert "Pipeline duration" in output and "00:01:33.000" in output
+    assert "Pipeline duration: 1m 33s" in output
     assert "Time outside tracked FabricOps operations" in output
-    assert "Concurrent operations" in output  # The stored example operations overlap.
+    assert "Concurrent operations" in output
     assert "Pipeline ID: pipeline-456" in output
-    assert captured["displayed"] is frame
-    assert captured["schema"] == ["Operation", "Dataset", "Mode", "Rows", "Status", "Duration"]
-    assert len(captured["rows"]) == 2
+    assert "Read · wh_Bronze.dbo.orders · Full · 125 · Succeeded · 12s" in output
+    assert "Write · Lakehouse_Silver.dbo.orders · Scd2 · 170 · Succeeded · 45s" in output
+    spark.createDataFrame.assert_not_called()
 
 
 def test_pipeline_summary_shows_sanitized_failures_and_missing_duration(capsys):
@@ -188,14 +181,15 @@ def test_same_run_monotonic_operation_duration_precedes_narrower_audit_interval(
     result = _result()
     pipeline = _pipeline(None)
     pipeline.plan.evidence["_execution_reports"] = [{"name": "WRITE", "operation_key": "target:logical-orders", "duration_seconds": 80.123456}]
-    assert finalize_module._operation_summary_rows(result, pipeline=pipeline)[1][-1] == "00:01:20.123"
+    assert finalize_module._operation_summary_rows(result, pipeline=pipeline)[1][-1] == "1m 20s"
 
 
-def test_render_failure_leaves_finalized_result_unchanged(monkeypatch, capsys):
-    """A native renderer failure must not make users replay the completed pipeline."""
+def test_output_failure_leaves_finalized_result_unchanged(monkeypatch):
+    """A closed output stream must not change a finalized Run or require replay."""
+    from unittest.mock import Mock
     result = _result()
     before = deepcopy(result)
-    pipeline = _pipeline(SimpleNamespace(createDataFrame=lambda *a, **kw: object()))
-    monkeypatch.setattr(finalize_module, "display", lambda _: (_ for _ in ()).throw(RuntimeError("renderer")), raising=False)
+    pipeline = _pipeline(None)
+    monkeypatch.setattr('builtins.print', Mock(side_effect=OSError('closed stream')))
     finalize_module._print_pipeline_summary(pipeline, result)
-    assert result == before and "the run was finalized" in capsys.readouterr().out
+    assert result == before

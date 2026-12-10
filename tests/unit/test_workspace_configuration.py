@@ -58,6 +58,7 @@ def configuration_runtime(monkeypatch, request):
         assert name == '00_env_config'
         assert workspace in {'central-ws', 'dev-ws', 'metadata-ws'}
         namespace = {'spark': spark, **arguments}
+        settings.last_namespace = namespace
         # Reference execution is hosted centrally, while the passed caller ID differs.
         original_workspace = runtime.context.get('currentWorkspaceId')
         original_workspace_name = runtime.context.get('currentWorkspaceName')
@@ -94,7 +95,9 @@ def configuration_runtime(monkeypatch, request):
         finally:
             runtime.context['currentWorkspaceId'] = original_workspace
             runtime.context['currentWorkspaceName'] = original_workspace_name
-        raise AssertionError('Config notebook must exit with JSON')
+        if not arguments.get('caller_workspace_id'):
+            return ''
+        raise AssertionError('Requested configuration must exit with JSON')
 
     nb.notebook.run = Mock(side_effect=run)
     return SimpleNamespace(runtime=runtime, notebook=nb.notebook, spark=spark, cells=cells, settings=settings)
@@ -478,11 +481,13 @@ def test_governance_config_runs_directly_without_caller_parameter(configuration_
     """Running 00_env_config in Governance uses its real runtime workspace."""
     fabric = configuration_runtime
     fabric.settings.workspaces = ['dev-ws']
-    payload = json.loads(fabric.notebook.run('00_env_config', 120, {'caller_workspace_id': ''}, workspace='metadata-ws'))
-    assert payload['workspace_id'] == 'metadata-ws'
-    assert 'scope_workspace_id' not in payload
-    assert list(payload['config']['path_config']['paths']['metadata-ws']) == ['Metadata']
-    assert payload['config']['path_config']['paths']['metadata-ws']['Metadata']['workspace_id'] == 'metadata-ws'
+    result = fabric.notebook.run('00_env_config', 120, {'caller_workspace_id': ''}, workspace='metadata-ws')
+    assert result == ''  # Direct execution does not emit a JSON exit payload.
+    namespace = fabric.settings.last_namespace
+    assert namespace['WORKSPACE_ID'] == 'metadata-ws'
+    config = namespace['CONFIG']
+    assert list(config.path_config.paths['metadata-ws']) == ['Metadata']
+    assert config.path_config.paths['metadata-ws']['Metadata'].workspace_id == 'metadata-ws'
 
 
 def test_engineering_workspace_mapping_is_unchanged(configuration_runtime):

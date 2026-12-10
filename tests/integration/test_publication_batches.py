@@ -89,7 +89,7 @@ def publication_runtime(monkeypatch, spark_session, tmp_path):
     monkeypatch.setattr(writer, '_persist_target_processing', lambda **kw: None)
     reader = import_module('fabricops_kit.pipeline.pipeline_read')
     monkeypatch.setattr(reader, 'table_catalogue_observation', lambda *args, **kw: {})
-    monkeypatch.setattr(reader, 'merge_catalogue_asset', lambda *args, **kw: None)
+    monkeypatch.setattr(reader, 'record_table_observation', lambda *args, **kw: None)
     monkeypatch.setattr(shared, 'record_pipeline_publication', lambda *args, **kw: None)
     monkeypatch.setattr(shared, '_merge_source_observation_records', merge_metadata)
     monkeypatch.setattr(shared, 'metadata_table_physical_schema', lambda *a: None)

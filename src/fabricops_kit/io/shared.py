@@ -429,7 +429,7 @@ def retry_delta_metadata(action):
             sleep(random.uniform(0.1, min(8.0, 0.2 * 2 ** attempt)))
 
 
-def validate_metadata_primary_key(table, frame):
+def validate_metadata_primary_key(table, frame, *, on_action=None):
     """Reject missing, null, blank or duplicate canonical row identities without exposing values."""
     from fabricops_kit.config.metadata_schemas import METADATA_PRIMARY_KEYS
 
@@ -450,23 +450,29 @@ def validate_metadata_primary_key(table, frame):
         raise ValueError(error)
     invalid = reduce(lambda a, b: a | b,
         (F.col(name).isNull() | (F.trim(F.col(name).cast("string")) == "") for name in keys))
-    if frame.where(invalid).limit(1).count() or frame.groupBy(*keys).count().where(F.col("count") > 1).limit(1).count():
+    if on_action is not None:
+        on_action("invalid_or_duplicate_key_count")
+    # Grouping is already required for uniqueness. Validate the grouped keys in
+    # that same action instead of scanning the input once more for invalid keys.
+    if frame.groupBy(*keys).count().where(invalid | (F.col("count") > 1)).limit(1).count():
         raise ValueError(error)
 
 
-def validate_metadata_merge(table, source, path):
+def validate_metadata_merge(table, source, path, *, on_action=None, spark_session=None):
     """Fence native key-preserving Delta MERGEs with validated inputs and Serializable isolation."""
     from delta.tables import DeltaTable
 
-    spark = source.sparkSession
+    spark = spark_session if spark_session is not None else source.sparkSession
+    if on_action is not None:
+        on_action("properties_first")
     properties = DeltaTable.forPath(spark, path).detail().select("properties").first()["properties"]
     if properties.get("delta.isolationLevel") != "Serializable":
         raise ValueError(f"{table}: primary key enforcement requires Serializable isolation; run setup_metadata_tables().")
-    validate_metadata_primary_key(table, source)
-    validate_metadata_primary_key(table, spark.read.format("delta").load(path))
+    validate_metadata_primary_key(table, source, on_action=on_action)
+    validate_metadata_primary_key(table, spark.read.format("delta").load(path), on_action=on_action)
 
 
-def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, options=None):
+def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, options=None, on_action=None):
     """Commit canonical keys and row writes in one Serializable Delta transaction.
 
     Append reads the pinned key set and writes only new files. Upsert is used for
@@ -484,8 +490,10 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
     frame = df if cached else df.persist()
     try:
         # Freeze generated IDs and values once across validation, retries and commit.
+        if on_action is not None:
+            on_action("materialize_count")
         frame.count()
-        validate_metadata_primary_key(table, frame)
+        validate_metadata_primary_key(table, frame, on_action=on_action)
         if mode in {"errorifexists", "ignore"} or not DeltaTable.isDeltaTable(spark, path):
             # A missing-table check cannot authorize a blind append: another
             # writer may create the same table before this write reaches Delta.
@@ -502,6 +510,8 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
         if ("txnAppId" in options) != ("txnVersion" in options):
             raise ValueError("Metadata transaction identity requires txnAppId and txnVersion together.")
         def attempt():
+            if on_action is not None:
+                on_action("delta_attempts")
             jvm = spark._jvm
             delta = jvm.org.apache.spark.sql.delta
             txn = delta.DeltaLog.forTable(spark._jsparkSession, path).startTransaction()
@@ -516,11 +526,14 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
                 if int(txn.txnVersion(str(options["txnAppId"]))) >= int(options["txnVersion"]):
                     return
             previous = spark.read.format("delta").option("versionAsOf", int(txn.readVersion())).load(path)
-            validate_metadata_primary_key(table, previous)
-            validate_metadata_primary_key(table, frame)
+            validate_metadata_primary_key(table, previous, on_action=on_action)
+            validate_metadata_primary_key(table, frame, on_action=on_action)
             keys = list(METADATA_PRIMARY_KEYS[table])
-            if mode == "append" and previous.join(frame.select(*keys), keys, "left_semi").limit(1).count():
-                raise ValueError(f"{table}: primary key ({', '.join(keys)}) already exists; no rows were written.")
+            if mode == "append":
+                if on_action is not None:
+                    on_action("existing_key_count")
+                if previous.join(frame.select(*keys), keys, "left_semi").limit(1).count():
+                    raise ValueError(f"{table}: primary key ({', '.join(keys)}) already exists; no rows were written.")
             from pyspark.sql import functions as F
 
             fields = {field.name: field for field in previous.schema.fields}
@@ -541,6 +554,8 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
             if mode != "append":
                 for index in range(files.size()):
                     actions.add(files.apply(index).remove())
+            if on_action is not None:
+                on_action("delta_write_files")
             added = txn.writeFiles(proposed._jdf)
             for index in range(added.size()):
                 actions.add(added.apply(index))
@@ -558,6 +573,8 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
                     raise
                 operation = delta.DeltaOperations.Write(*args)
             txn.commit(seq, operation)
+            if on_action is not None:
+                on_action("acknowledged_commits")
         return retry_delta_metadata(attempt)
     finally:
         if not cached:

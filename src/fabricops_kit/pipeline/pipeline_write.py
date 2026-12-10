@@ -15,7 +15,7 @@ from fabricops_kit.pipeline.shared import (
     filter_unpublished_rows,
     validate_target_row_hash,
     catalogue_authored_processing,
-    merge_catalogue_asset,
+    merge_catalogue_assets,
     table_catalogue_observation,
     incremental_publication_scopes,
     record_pipeline_publication,
@@ -72,7 +72,7 @@ def _persist_target_processing(
         writer_notebook_name=audit["_notebook_name"],
         scheduled_refresh_json=scheduled_refresh,
     )
-    merge_catalogue_asset(row, context=runtime_context, spark_session=spark_session or dataframe.sparkSession)
+    merge_catalogue_assets([row], context=runtime_context, spark_session=spark_session or dataframe.sparkSession)
 
 
 def _write_scope() -> dict[str, Any]:

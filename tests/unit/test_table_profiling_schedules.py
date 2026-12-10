@@ -53,7 +53,7 @@ def metadata(monkeypatch):
                     continue
                 if event.get('context_key') != key or event['status'] != 'passed' or not event.get('results_persisted'):
                     continue
-                if activity is not None and activity != kind:
+                if activity is not None and kind not in ((activity,) if isinstance(activity, str) else activity):
                     continue
                 if kind != 'grain' and not (kind == 'frequency' and event.get('empty_result')) and event.get('profile_snapshot_id') not in result_ids[kind]:
                     continue
@@ -285,14 +285,14 @@ def test_real_profiler_activities_publish_independent_metadata(activity,spark_se
     monkeypatch.setattr(module, 'table_catalogue_observation', lambda *a, **kw: {"_committed_at": None})
     monkeypatch.setattr(module, 'get_store', lambda *a, **kw: Mock(workspace_id="dev"))
     spies={}
-    for name in ['_replace_snapshot_rows','_replace_frequency_rows','merge_catalogue_asset','_persist_grain_candidates','_stage_catalogue_profile_retry','_require_catalogue_assets']:
+    for name in ['_replace_snapshot_rows','_replace_frequency_rows','merge_catalogue_assets','_persist_grain_candidates','_stage_catalogue_profile_retry','_require_catalogue_assets']:
         spies[name]=Mock(return_value=False)
         monkeypatch.setattr(module,name,spies[name])
     result=module.execute_table_profile(table_id='orders',context={'config':{},'scope_workspace_id':'dev'},
         spark_session=spark_session,activities={'grain', 'frequency'} if activity == 'grain_frequency' else {activity},verbose=False)
     assert reader.call_args.kwargs['table_id']=='orders' and result['row_count']==3
     assert spies['_replace_snapshot_rows'].called is (activity=='standard')
-    assert spies['merge_catalogue_asset'].called is (activity=='standard')
+    assert spies['merge_catalogue_assets'].called is (activity=='standard')
     assert spies['_persist_grain_candidates'].called is (activity in {'grain', 'grain_frequency'})
     assert spies['_replace_frequency_rows'].called is (activity in {'frequency', 'grain_frequency'})
     if activity in {'frequency', 'grain_frequency'}:
@@ -358,14 +358,14 @@ def test_failed_journal_write_cannot_leak_into_a_later_snapshot(metadata, monkey
 
 def test_scheduler_checks_history_once_per_activity_and_not_for_mismatched_triggers(metadata):
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
-    assert metadata.history_reads == ['standard', 'grain', 'frequency']
+    assert metadata.history_reads == [('standard', 'grain', 'frequency')]
     metadata.history_reads.clear()
     metadata.context['execution_plan'].evidence['profiling_configuration']['profiling_enabled'] = False
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
-    assert metadata.history_reads == ['grain', 'frequency']
+    assert metadata.history_reads == [('grain', 'frequency')]
 
 
-@pytest.mark.parametrize('activity', [None, 'standard', 'grain', 'frequency'])
+@pytest.mark.parametrize('activity', [None, 'standard', 'grain', 'frequency', ('standard', 'frequency'), ('grain', 'frequency')])
 def test_history_filters_and_aggregates_in_spark(metadata, spark_session, monkeypatch, activity):
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
     completed = shared.profiling_completion_history('orders', context=metadata.context)
@@ -392,8 +392,17 @@ def test_history_filters_and_aggregates_in_spark(metadata, spark_session, monkey
         return tables[table]
     monkeypatch.setattr(shared, 'read_lakehouse_table', reader)
     monkeypatch.setattr(shared, 'metadata_table_physical_schema', lambda *args: 'engineering')
+    DataFrame = type(spark_session.range(1))
+    collect = DataFrame.collect
+    plans = []
+    def collect_plan(frame):
+        plans.append(frame._jdf.queryExecution().optimizedPlan().toString())
+        return collect(frame)
+    monkeypatch.setattr(DataFrame, 'collect', collect_plan)
     actual = REAL_HISTORY('orders', context=metadata.context, spark_session=spark_session, activity=activity)
-    expected = ({activity: completed[activity]} if activity is not None else completed)
+    assert len(plans) == 1
+    assert sum('LogicalRDD [run_id' in line for line in plans[0].splitlines()) == 1
+    expected = (completed if activity is None else {kind: completed[kind] for kind in ((activity,) if isinstance(activity, str) else activity)})
     assert {kind: {"last_success": row["last_success"]} for kind, row in actual.items()} == expected
     for kind, row in actual.items():
         assert row["profile_scope"] == "full_table"
@@ -402,7 +411,8 @@ def test_history_filters_and_aggregates_in_spark(metadata, spark_session, monkey
             assert row["profile_snapshot_id"] is None
         else:
             assert row["profile_snapshot_id"]
-    assert len(reads) == (3 if activity is None else 1 if activity == 'grain' else 2)
+    selected = shared.PROFILING_ACTIVITIES if activity is None else (activity,) if isinstance(activity, str) else activity
+    assert len(reads) == 1 + int('standard' in selected) + int('frequency' in selected)
 
 
 def test_test_activity_selection_and_supplied_frame_do_not_override_policy(metadata):
@@ -643,3 +653,22 @@ def test_skipped_profile_supplies_saved_aggregates_only_for_opt_in_assessment(me
     assert result.get('assessment_profile') == (saved if enabled else None)
     assert loader.call_args.kwargs['reuse_for_assessment'] is enabled
     metadata.profiler.assert_not_called()
+
+
+def test_enabled_sampling_does_not_force_not_due_standard_profile(metadata, monkeypatch):
+    """Sampling opt-in follows an exact new Standard snapshot rather than a separate scan."""
+    metadata.context['execution_plan'].evidence['profiling_configuration'] = {
+        'data_sample_enabled': True, 'grain_discovery_enabled': False, 'frequency_enabled': False}
+    monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {
+        'standard': {'last_success': datetime.now(UTC).isoformat()}})
+    capture, publish = Mock(), Mock()
+    monkeypatch.setattr(shared, 'capture_data_sample', capture)
+    monkeypatch.setattr(shared, 'publish_profile_sample', publish)
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.schedule_table_profiling('orders', 'read', context=metadata.context)
+    assert result['activities']['standard']['status'] == 'skipped'
+    assert result['activities']['standard']['reason'] == 'interval_not_elapsed'
+    metadata.profiler.assert_not_called()
+    capture.assert_not_called()
+    publish.assert_not_called()
+    assert all(row['action'] != 'Data sampling' for row in root.snapshot()['phases'])

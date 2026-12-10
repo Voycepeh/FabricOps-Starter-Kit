@@ -78,7 +78,7 @@ Required describes the Python signature. An optional parameter may still be need
 | `write_parameters` | `dict[str, Any] \| None` | No | `None` | Strategy parameters including SCD key_columns and SCD2 effective_column. |
 | `repartition_by` | `int \| None` | No | `None` | Physical write partition count for persistent modes. File exports apply this before staging: small output coalesces to one file; distributed overflow and append_all preserve the requested partition count. |
 | `existing_mapping` | `object` | No | `None` | Caller-managed Sensitive Data mapping; incompatible with a configured vault. Existing assignments are reused. The returned sensitive_result.support_mapping remains caller-owned; persist it only in persistent workflows, then unpersist() its cache after consumption. A configured restricted mapping store is read-only during Dry Run and reused/updated during persistent writes. Failures release the cache. |
-| `verbose` | `bool` | No | `False` | Print concise stages and outcome when True; the execution widget reports automatically by default. |
+| `verbose` | `bool` | No | `False` | Print concise stages outside rich notebooks when True; rich output avoids duplicate console progress. |
 | `dq_diagnostics` | `str` | No | `'sample'` | Exact metrics with bounded samples, no samples or lazy full violations. |
 | `relative_path` | `str \| None` | No | `None` | Exact destination beneath the configured Lakehouse Files area. |
 | `file_format` | `str \| None` | No | `None` | Required with relative_path. JSON is newline-delimited. |
@@ -118,8 +118,14 @@ dict
     Persistent modes return an eagerly materialized, caller-owned snapshot of
     the exact physical writer input. It remains inspectable after publication;
     call ``result["dataframe"].unpersist()`` when inspection is complete.
-    File results instead return the supplied DataFrame without caching or
-    table preparation, a table_id, asset_type=FILE, resolved_path and filesystem write_metrics.
+    A configured Spark checkpoint directory enables a recoverable snapshot;
+    use shared storage with business-data permissions and appropriate retention.
+    Without that configuration the snapshot is local to Spark executors and
+    cannot recover from lost checkpoint blocks. Re-read a committed target
+    for later inspection rather than repeating its Write.
+    Persistent file results likewise return the frozen writer input; Dry Run
+    returns the supplied DataFrame without table preparation. File results
+    include table_id, asset_type=FILE, resolved_path and filesystem write_metrics.
     File output_layout, overflow_occurred and overflow_reason describe the actual
     publication and are retained in file_write_parameters_json on the operation.
     Dry Run leaves actual layout and overflow unknown (None) and returns a
@@ -216,7 +222,10 @@ Execution timing is in-memory only. ``execution_timing`` retains precise
 monotonic phase intervals, statuses and exclusive durations. The full call
 clock includes preparation, profiling, AI assessment, rendering and exit
 metadata. ``total_duration_seconds`` uses that clock. The final summary is
-emitted after exit metadata; live stage progress follows ``verbose``.
+emitted after exit metadata. Rich notebooks show one compact report with
+available workload counts; routine console progress is suppressed. Outside
+rich notebooks, live stage progress follows ``verbose``. No extra Spark
+action is performed to measure rows or columns for presentation.
 Profiling children and concurrent work are counted once in the exclusive
 breakdown. Persisted operation timestamps retain their existing boundaries.
 
@@ -231,7 +240,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/orchestrate_write.py:44`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L44-L395">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L44-L404">View on GitHub</a>
 </div>
 
 
@@ -570,7 +579,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.incremental_publication_scopes</code></li>
 <li><code>fabricops_kit.pipeline.shared.load_table_guardrail_rules</code></li>
 <li><code>fabricops_kit.pipeline.shared.materialize_pipeline_write_snapshot</code></li>
-<li><code>fabricops_kit.pipeline.shared.merge_catalogue_asset</code></li>
+<li><code>fabricops_kit.pipeline.shared.merge_catalogue_assets</code></li>
 <li><code>fabricops_kit.pipeline.shared.observation_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.participant_id</code></li>
 <li><code>fabricops_kit.pipeline.shared.persist_file_catalogue</code></li>

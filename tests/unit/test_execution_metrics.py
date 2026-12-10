@@ -135,11 +135,11 @@ def test_write_summary_keeps_profile_total_separate_from_committed(mode, profile
     assert result["write_metrics"]["rows_committed"] == (8 if mode in {"append_all", "append_new_only", "overwrite"} else None)
     output = capsys.readouterr().out
     assert "FabricOps WRITE Summary" in output
-    assert "Load status     → Loaded" in output
+    assert "Load status: Loaded" in output
     if mode == "scd1":
-        assert "Rows updated    → Not captured" in output
+        assert "Rows updated: Not captured" in output
     if mode == "scd2":
-        assert "Versions expired → Not captured" in output
+        assert "Versions expired: Not captured" in output
 
 
 @pytest.mark.parametrize(
@@ -196,7 +196,7 @@ def test_write_summary_uses_data_engineering_load_status(
             write_mode="append_all",
         )
     output = capsys.readouterr().out
-    assert f"Load status     → {expected_label}" in output
+    assert f"Load status: {expected_label}" in output
     assert "Publication" not in output
     assert "Published" not in output
 
@@ -348,7 +348,7 @@ def test_full_and_query_reads_count_the_exact_returned_dataframe(
 
     observation, merge = Mock(return_value={"asset_type": "TABLE"}), Mock()
     monkeypatch.setattr(module, "table_catalogue_observation", observation)
-    monkeypatch.setattr(module, "merge_catalogue_asset", merge)
+    monkeypatch.setattr(module, "record_table_observation", merge)
 
     result = module.pipeline_read(
         store="Bronze", schema="demo", table_name="orders", query=query,
@@ -382,7 +382,7 @@ def test_incremental_read_never_reports_physical_source_observation_total(monkey
     monkeypatch.setattr(module, "observe_full_source", lambda *_args, **_kwargs: {"status": "skipped"})
 
     monkeypatch.setattr(module, "table_catalogue_observation", Mock(return_value={"asset_type": "TABLE"}))
-    monkeypatch.setattr(module, "merge_catalogue_asset", Mock())
+    monkeypatch.setattr(module, "record_table_observation", Mock())
 
     result = module.pipeline_read(
         store="Bronze", schema="demo", table_name="orders",
