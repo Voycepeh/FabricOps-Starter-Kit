@@ -193,6 +193,15 @@ jobs:
           print(f"Imported fabricops_kit {kit.__version__} with {len(kit.__all__)} public names")
           PY
 
+      - name: Upload PR test wheel
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabricops-kit-test-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Configure GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v5
