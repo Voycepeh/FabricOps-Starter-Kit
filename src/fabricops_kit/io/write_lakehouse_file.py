@@ -85,6 +85,11 @@ def write_lakehouse_file(
     expose a temporary gap between renames. Resolve ambiguous failures before
     retrying. Production use requires signed-in Fabric validation of permissions,
     shortcut support, rename outcomes, rollback and recovery.
+    ``write_metrics.write_bytes`` is available for an exclusively published
+    overwrite replacement. Append retains resulting-target ``output_bytes`` but
+    does not label that size as bytes written by this operation. Byte source and
+    scope accompany supported measurements.
+
     Temporary output is
     removed after successful publication or failures before publication begins. Empty frames use Spark's native empty output.
     Permission and read-only/unsupported shortcut failures propagate with a clear
@@ -208,6 +213,9 @@ def _result(fs, target, path, relative_path, file_format, single_file, mode, pub
                 count += 1
                 size += entry.getLen()
         metrics.update(file_count=count, output_bytes=size)
+        if published and mode == "overwrite":
+            metrics.update(write_bytes=size, byte_measurement_source="exclusive_file_replacement_v1",
+                           byte_measurement_scope="published_replacement_data_files")
     except Exception:
         pass  # Publication succeeded even if optional listing metrics are unavailable.
     return {"resolved_path": path, "relative_path": relative_path, "file_format": file_format,

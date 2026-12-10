@@ -732,8 +732,16 @@ def metadata_table_schema_registry(*, logical: bool = False) -> dict[str, Any]:
                      ("versions_inserted", "long"), ("versions_expired", "long"),
                      ("total_target_rows", "long"), ("measurement_source", "string"),
                      ("file_count", "long"), ("output_bytes", "long"),
+                     ("read_bytes", "long"), ("write_bytes", "long"),
+                     ("byte_measurement_source", "string"), ("byte_measurement_scope", "string"),
                  ]}),
                  ("status", "string", False), ("started_at", "timestamp"), ("completed_at", "timestamp"),
+                 ("timing", {"struct": [("version", "integer", False), ("boundary", "string", False),
+                     ("duration_seconds", "double", False), ("coverage", "string", False),
+                     ("phases", [("id", "integer", False), ("parent_id", "integer"),
+                         ("name", "string", False), ("status", "string", False),
+                         ("start_seconds", "double", False), ("end_seconds", "double", False),
+                         ("inclusive_seconds", "double", False), ("exclusive_seconds", "double", False)], False)]}),
                  ("stages", [("stage", "string", False), ("status", "string", False),
                              ("evaluation_status", "string")], False)], False),
              ("profiling", PROFILE_EVENT_FIELDS, False), ("warnings_json", "string", False),
@@ -1005,15 +1013,28 @@ def decode_metadata_row(table_name: str, row: dict[str, Any]) -> dict[str, Any]:
         if required and not legacy_run and name == "operations":
             for original, decoded in zip(value, result[name]):
                 for field in ("read_parameters", "write_parameters", "repartition_by", "source_type", "source_id", "source_ids",
-                              "file_write_parameters_json", "output_path", "publication_status", "lineage"):
+                              "file_write_parameters_json", "output_path", "publication_status", "lineage", "timing"):
                     if field not in original:
                         decoded.pop(field, None)
                     elif isinstance(original[field], dict):
                         decoded[field] = {key: decoded[field][key] for key in original[field]}
                 if isinstance(original.get("metrics"), dict):
-                    for field in ("file_count", "output_bytes"):
+                    for field in ("file_count", "output_bytes", "read_bytes", "write_bytes", "byte_measurement_source", "byte_measurement_scope"):
                         if field not in original["metrics"]:
                             decoded["metrics"].pop(field, None)
+                timing = decoded.get("timing")
+                if timing is not None:
+                    total = timing["duration_seconds"]
+                    phases = timing["phases"]
+                    if (timing["version"] != 1 or timing["boundary"] != "accepted_operation_to_pre_persistence"
+                            or timing["coverage"] not in {"complete", "partial"} or total < 0 or len(phases) > 256
+                            or len({p["id"] for p in phases}) != len(phases)
+                            or sum(p["exclusive_seconds"] for p in phases) > total+0.000001
+                            or any(not 0 <= p["start_seconds"] <= p["end_seconds"] <= total
+                                or not 0 <= p["exclusive_seconds"] <= p["inclusive_seconds"] <= total
+                                or p["id"] < 0 or p["parent_id"] is not None and (p["parent_id"] >= p["id"] or p["parent_id"] not in {x["id"] for x in phases})
+                                for p in phases)):
+                        raise ValueError("Invalid versioned operation timing summary.")
                 decoded["destination"] = {key: decoded["destination"][key] for key in original["destination"]}
         if required and name == "profiling":
             for original, decoded in zip(value, result[name]):

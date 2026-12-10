@@ -14,19 +14,12 @@ Display a read-only operational overview in a Fabric notebook.
 
 ## Usage notes
 
-Find pipelines needing attention by workspace, inspect a Run timeline and recorded Read/Write rows, then open operation, profile, sample and Contract details.
+Review latest successful byte footprint and selected-day workspace health, then open Run history and inline Guardrails, Classification, Data profile and Sample details.
 
 
 ## Example usage
 
-<div class="reference-example-usage" markdown="1">
-
-```python
-dashboard = widget_operations_dashboard(context=context)
-dashboard["refresh"]()
-```
-
-</div>
+Example usage not documented yet.
 
 <details class="reference-signature-details" markdown="1">
 <summary>Signature</summary>
@@ -38,7 +31,7 @@ dashboard["refresh"]()
 ```python
 def widget_operations_dashboard(
     *,
-    days: int=1,
+    days: int=7,
     workspace_id: str | None=None,
     row_limit: int=25,
     context: dict | None=None,
@@ -57,57 +50,49 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `days` | `int` | No | `1` | Initial calendar-day window, from 1 to 90 days; 1 means Today. Dates, daily buckets and labels follow the configured audit_timezone. Controls also allow a custom inclusive date range up to 366 days. |
-| `workspace_id` | `str \| None` | No | `None` | Exact execution workspace filter. None includes accessible workspaces. |
-| `row_limit` | `int` | No | `25` | Pipelines and Runs per page, from 1 to 100. Aggregates cover the full selected timeframe independently of pagination. |
-| `context` | `dict \| None` | No | `None` | Context from setup_notebook, including the configured Metadata store. |
+| `days` | `int` | No | `7` | Initial recent calendar-day window, from 1 to 90. Latest restores this invocation's window. All dates follow configured audit_timezone. |
+| `workspace_id` | `str \| None` | No | `None` | Exact execution workspace scope; controls show searchable names. |
+| `row_limit` | `int` | No | `25` | Pipeline/Run page size, from 1 to 100; full-scope aggregates are separate. |
+| `context` | `dict \| None` | No | `None` | setup_notebook context with the configured Metadata store. |
 
 </div>
 
 ## Returns
 
 dict
-    Displayed widget, controls, current snapshot state and refresh action.
-    Click a pipeline, select a Run and open a dataset for additional detail.
+    Displayed widget, controls, snapshot state and refresh action.
 
 ## Raises / Errors
 
-ValueError
-    If arguments or the selected date range are invalid.
-RuntimeError
-    If configuration, Spark or notebook widget support is unavailable.
+Not documented yet
 
 ## Notes
 
 <div class="reference-docstring-notes" markdown="1">
 
-Preview API. Reads existing Metadata tables without creating reporting
-tables or scanning business data. Run start time determines timeframe
-membership. Each date uses midnight boundaries in the configured timezone.
-Latest Run per execution workspace/Pipeline ID determines Passing/Failing;
-incomplete and failed are Failing. A later pass clears earlier failures.
-The Today KPI counts each pipeline once, independently of the history dates
-and status toggle, but respects workspace and pipeline selections.
-Governed and Ungoverned use separate daily lines. Duration statistics retain
-all attempts of the selected pipelines. Missing measurements stay unavailable.
-Workspace groups contain ranked, clickable pipeline rows. Read rows and Write
-input rows stay separate. Prior median excludes the latest Run and uses only
-earlier passing Runs of the same version/mode in the selected period.
-Optional distributions group latest Run durations by recorded workload.
-Missing measurements have an Unknown bin, never an estimated zero.
-The selected Run timeline uses recorded operation boundaries on a shared
-elapsed-time axis; overlapping operations count once for untracked time.
-Stage outcomes are retained; individual stage durations are not available.
-Distinct TABLE/FILE counts use started operations in the latest matching Run.
-Per-operation rows follow Finalize: returned rows for Reads, committed rows
-for Writes, or explicitly labelled input rows when commits are unavailable.
-Catalogue, Contracts and activations are current metadata, displayed separately
-from the historical Contract pinned to an operation. Profiles prefer the
-selected Run, falling back to the latest saved snapshot with clear provenance.
-Saved sample values load only on request, using the existing exact-snapshot
-sample validator. Never queries the underlying dataset or captures new data.
-Optional source failures are labelled unavailable. Refresh clears old details.
-Share saved notebook output only with the intended metadata/sample audience.
+Preview API. Dashboard navigation only reads configured Metadata tables and
+explicitly requested validated saved samples. No business-data scans, new
+profiling, assessments or estimates are triggered. Calendar membership uses
+Run start instants. Latest metadata commits rank Runs, with run_id tie-breaks;
+metadata commits do not assert successful data publication.
+Unique pipelines are execution workspace + pipeline identity in the period.
+Bytes select one latest successful completed-boundary Run first, then exclude
+unmeasured selections; reruns do not multiply totals. Daily size counts require
+both Read/Write byte measurements and count each successful pipeline once/day.
+Historical and unsupported bytes remain unavailable, not zero. Stored selected
+source-file footprint and newly published file bytes have explicit recorded
+sources/scopes; these are not executor/network traffic counters.
+Selected-day workspace health uses each pipeline's latest Run; incomplete
+counts as failing. Workspace failure controls sort without filtering.
+Timing bars compare actual operation elapsed with Run elapsed; overlap may
+make percentages sum above 100. Versioned child timings exclude final Run
+persistence and rendering. Old Runs retain totals without fabricated splits.
+Exact immutable Contract versions/hashes and Guardrail association are checked.
+Profiles prefer the selected Run, then label any latest-snapshot fallback.
+Quick jump covers up to 100 recent matching Runs/1000 entries, independent of
+visible pagination; duration history covers up to 500 Runs. Details start open.
+Explicit date/Run/search navigation scrolls to the widget start. Tab/popover
+updates preserve position. Errors replace old details and retain scope.
 
 </div>
 
@@ -118,9 +103,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_operations_dashboard.py:720`
+`fabricops_kit/widgets/widget_operations_dashboard.py:566`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_operations_dashboard.py#L720-L1154">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_operations_dashboard.py#L566-L941">View on GitHub</a>
 </div>
 
 

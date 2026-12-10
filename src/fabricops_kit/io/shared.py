@@ -611,6 +611,7 @@ class DeltaCommitMetrics:
     def read(self, spark, path):
         """Return exact WRITE output rows or None when attribution is unavailable."""
         metrics = self.read_metrics(spark, path, operation="WRITE")
+        self.native_metrics = metrics
         return metrics.get("numOutputRows") if metrics is not None else None
 
     def read_metrics(self, spark, path, *, operation):
@@ -1118,3 +1119,35 @@ def lakehouse_file_filesystem(dataframe, path, *, context=None):
     spark = get_spark_session(dataframe=dataframe, context=context)
     location = spark._jvm.org.apache.hadoop.fs.Path(path)
     return location.getFileSystem(spark._jsc.hadoopConfiguration()), location, spark._jvm.org.apache.hadoop.fs.Path
+
+
+def measure_selected_file_bytes(dataframe):
+    """Observe stored footprint of at most 1024 selected input files via Hadoop metadata.
+
+    This is stored source-file footprint, not executor bytes fetched. Call only
+    for a full source selection, never an incremental/query projection. No Spark
+    action, count, recursive target listing or DataFrame size estimate is used.
+    Unsupported readers, inaccessible files and larger selections
+    yield unavailable measurements without changing the execution outcome.
+    """
+    try:
+        files = dataframe._jdf.inputFiles()
+        if not 0 < len(files) <= 1024:
+            return {}
+        spark = dataframe.sparkSession
+        seen, total = set(), 0
+        for filename in files:
+            if str(filename) in seen:
+                continue
+            seen.add(str(filename))
+            path = spark._jvm.org.apache.hadoop.fs.Path(filename)
+            stat = path.getFileSystem(spark._jsc.hadoopConfiguration()).getFileStatus(path)
+            if not stat.isFile() or stat.getLen() < 0:
+                return {}
+            total += int(stat.getLen())
+            if total >= 2**63:
+                return {}
+        return {"read_bytes": total, "byte_measurement_source": "hadoop_selected_input_files_v1",
+                "byte_measurement_scope": "selected_source_files_stored_bytes"}
+    except Exception:
+        return {}

@@ -256,7 +256,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 366 |
+| Live-critical dependencies | 367 |
 
 ### Release history
 
@@ -422,6 +422,7 @@ No related guides documented.
 <li><code>fabricops_kit.io.shared.execute_warehouse_sql</code></li>
 <li><code>fabricops_kit.io.shared.get_spark_session</code></li>
 <li><code>fabricops_kit.io.shared.lakehouse_file_filesystem</code></li>
+<li><code>fabricops_kit.io.shared.measure_selected_file_bytes</code></li>
 <li><code>fabricops_kit.io.shared.read_warehouse_synapsesql</code></li>
 <li><code>fabricops_kit.io.shared.repartition_dataframe_for_write</code></li>
 <li><code>fabricops_kit.io.shared.resolve_configured_file_path</code></li>
