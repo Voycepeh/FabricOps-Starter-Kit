@@ -208,6 +208,10 @@
         {
           "status": "preview",
           "version": "0.5.2"
+        },
+        {
+          "status": "preview",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict[str, Any]\n    Python records: role_members, workspace_assignments, item_access, users, coverage,\n    raw_roles, raw_workspace_assignments, and raw_item_access. The users\n    records retain the originating principal fields; user_principal names\n    the resolved user and identity_source distinguishes API users from\n    supplied membership. Email and principal type can remain unknown.\n    Rule JSON retains paths, actions, and restrictions unchanged. Automatic\n    membership stays a selector, not a list of users. Portal permission\n    bitmasks stay raw and are never interpreted. Always inspect coverage;\n    missing rows do not establish absence of access. With catalogue_df,\n    access and unmatched are Spark DataFrames; otherwise both are None.\n    access_snapshot_id identifies the scan. persist=True saves mapped rows\n    including unresolved groups/selectors and supplied users, with original\n    rules and assignment provenance in permission_details_json. Every saved\n    row is UNVERIFIED effective access. Item bitmasks are stored as observations,\n    never converted into table data grants. No permissions are changed.",
@@ -2945,6 +2949,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "None\n    Prints actual removed counts and ``RESET COMPLETE`` after verification.",
@@ -3347,6 +3355,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict[str, Any]\n    Overall readiness, configured ownership schemas, canonical table names,\n    created/evolved/validated/failed tables, per-table results, steward\n    readiness, a separate processing_state result, and advisory diagnostics for\n    noncanonical metadata tables. Overall readiness includes Processing State.",
@@ -3456,6 +3468,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "NotebookSetupContext\n    A ``NotebookSetupContext`` containing the selected workspace_id,\n    resolved Fabric stores, runtime and user identity, startup validation\n    results, generated or detected run ID, and overall readiness status.\n    Returned fields are ``run_id`` (generated or detected run identifier),\n    ``notebook_name`` (resolved notebook name), ``workspace_name``\n    (resolved workspace name when available), ``user_name`` (resolved user\n    identity), ``workspace_id`` (selected workspace_id key), ``paths``\n    (requested target names mapped to resolved Fabric store objects),\n    ``validation_results`` (startup check results), ``runtime_metadata``\n    (best-effort runtime metadata), and ``readiness_status`` (overall\n    readiness outcome).",
@@ -4685,6 +4701,10 @@
         {
           "status": "preview",
           "version": "0.5.2"
+        },
+        {
+          "status": "preview",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict[str, Any]\n    Created agent and datasource identities, workspace, display name, source\n    ``table_id``, and the final useful configuration status.",
@@ -7114,6 +7134,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "pyspark.sql.DataFrame\n    A lazy Spark DataFrame representing the CSV file or compatible CSV\n    files found at the resolved Lakehouse ``Files`` path. Column types\n    follow Spark CSV reader behavior and generally remain strings unless\n    schema inference or other schema handling is explicitly requested.",
@@ -7208,6 +7232,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "pyspark.sql.DataFrame\n    Spark DataFrame converted from the selected Excel worksheet.",
@@ -7292,6 +7320,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "pyspark.sql.DataFrame\n    A lazy Spark DataFrame backed by the resolved JSON file or compatible\n    files in the supplied folder path.",
@@ -7386,6 +7418,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "pyspark.sql.DataFrame\n    A Spark DataFrame backed by either the original resolved Parquet path\n    or the compatible ``_tsus`` fallback path. Before returning, the\n    function executes a one-row Spark action to verify that the selected\n    data can be decoded.",
@@ -7455,6 +7491,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "pyspark.sql.DataFrame\n    Lazy query result bound to the configured physical source. A downstream\n    Spark action evaluates the data.",
@@ -7599,6 +7639,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "pyspark.sql.DataFrame\n    A lazy Spark DataFrame representing the governed rows and all columns\n    in the resolved Lakehouse Delta table. The data is evaluated when a\n    downstream Spark action runs.",
@@ -7700,6 +7744,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "pyspark.sql.DataFrame\n    A Spark DataFrame containing exactly the rows and columns returned by\n    the supplied Warehouse SQL query.",
@@ -7800,6 +7848,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "pyspark.sql.DataFrame\n    A Spark DataFrame containing all rows and columns returned from the\n    resolved Warehouse table.",
@@ -9416,6 +9468,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict\n    Actual resolved_path, relative_path, published, publication_status,\n    file_format, actual output_layout, mode, file_count, output_bytes,\n    overflow_occurred, overflow_reason\n    (row_limit, byte_limit or None) and write_metrics. Row commit counts\n    are unknown; file_count and output_bytes describe the resulting target.",
@@ -9556,6 +9612,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "None\n    The function performs the Spark Delta write before returning.",
@@ -9676,6 +9736,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "None\n    The function performs the Fabric Warehouse connector write before\n    returning.",
@@ -9769,6 +9833,10 @@
         {
           "status": "preview",
           "version": "0.5.2"
+        },
+        {
+          "status": "preview",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict\n    Structured column and dataset recommendations, explanations, review\n    flags, approved classifications, minimum handling, scope and limitations.\n    Invalid AI JSON or assessment schemas are retried automatically, with\n    at most three AI attempts. Every response must pass the same validation.\n    ``schema_version`` is 1; ``assessment_id`` binds the validated AI response\n    to this request. Recommendations remain provisional until Contract approval.\n    ``assessment_mode`` is ``ai_only``. ``assessment_status`` is ``completed``\n    when AI finishes or ``incomplete`` otherwise; ``ai_status`` identifies\n    failures and ``limitations`` records missing context. ``ai_error_code`` and\n    ``ai_error_message`` give a sanitised failure reason. Provider failures retain\n    the assessment request and identity; no fallback classification is generated.\n    ``ai_sample_status`` and ``ai_sample_reason`` report whether matching\n    Metadata samples were used. The existing approved labels remain in\n    the returned dictionary for Contract review.",
@@ -10009,6 +10077,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict\n    Final execution summary. For persistent modes this is the\n    METADATA_PIPELINE_RUN snapshot; Dry Run returns the in-memory equivalent.\n    When pipeline Source Drift is enabled, adds a source_drift diagnostic\n    summary and separate baseline acceptance status without altering the\n    immutable Run record. Failed or unconfirmed baseline acceptance does\n    not roll back completed target publications. An unconfirmed outcome\n    requires inspection of immutable acceptance history before retrying.\n    Each operation retains legacy rows_read/rows_written plus its available\n    detailed Read or strategy-specific Write metrics. Missing fields on\n    historical records remain valid and display as not captured. Prepared Writes\n    additionally retain operations[].lineage: a versioned graph of source columns,\n    transformations and explicit coverage gaps. Persistent finalization also\n    materializes scalar versioned dependency facts in METADATA_DATA_LINEAGE.\n    lineage_projection reports the separate projection outcome; a projection\n    failure after Run commit is retryable via finalize_pipeline(pipeline)\n    without replaying business Writes. Table Read observations are batched\n    into the Catalogue after Run commit. A Catalogue finalization failure is\n    retryable with the retained session and does not replay business Writes.\n    Dry Run retains graphs only in memory. ``catalogue_projection`` reports\n    the observational batch outcome when present. Structured timing includes\n    end_to_end_duration_seconds through final metadata/lineage projection,\n    alongside the unchanged immutable Run audit duration.\n    When no session is active, returns the resolved pipeline_id and handoff\n    (the displayed controls and their state/actions), without a Run record.",
@@ -10154,6 +10226,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict\n    Governed source dataframe, execution identity, Guardrail outcomes, read_metrics, profile_result and orchestration_stages.\n    For Data Sensitivity Assessment, profile_result identifies the profiled\n    physical source or file selection, which may differ from the Read output.\n    ``read_metrics.rows_read`` and the notebook summary describe the exact\n    returned scope. For incremental reads this is the target-specific batch,\n    never the complete physical Source Observation count.\n\nRaises RuntimeError when no pipeline is active or a persistent stage fails, and\nValueError for an invalid operation or inconsistent approved configuration.",
@@ -10333,6 +10409,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict\n    Final prepared Write input under ``dataframe``, selected contract, execution identity, validation results,\n    write metrics, publication state and profiling outcome. File writes report\n    the full profiled input count as rows committed after successful publication;\n    bounded or unavailable profiles leave it unknown. Successful file writes\n    register their write mode, writer notebook and discovered schedule in\n    METADATA_DATA_CATALOGUE. Per-source\n    Source Drift results remain under ``source_drift_results``; the independent\n    pipeline decision is under ``source_drift_decision``. Dry Run returns\n    processing diagnostics without publication; persistent modes return the\n    actual publication outcome. The DataFrame includes Sensitive Data treatment,\n    row hash and target audit columns, plus SCD2 lifecycle columns where applicable.\n    Append New Only returns only rows submitted for insertion. SCD previews\n    represent processing input, not the reconstructed post-merge destination.\n    Persistent modes return an eagerly materialized, caller-owned snapshot of\n    the exact physical writer input. It remains inspectable after publication;\n    call ``result[\"dataframe\"].unpersist()`` when inspection is complete.\n    A configured Spark checkpoint directory enables a recoverable snapshot;\n    use shared storage with business-data permissions and appropriate retention.\n    Without that configuration the snapshot is local to Spark executors and\n    cannot recover from lost checkpoint blocks. Re-read a committed target\n    for later inspection rather than repeating its Write.\n    Persistent file results likewise return the frozen writer input; Dry Run\n    returns the supplied DataFrame without table preparation. File results\n    include table_id, asset_type=FILE, resolved_path and filesystem write_metrics.\n    File output_layout, overflow_occurred and overflow_reason describe the actual\n    publication and are retained in file_write_parameters_json on the operation.\n    Dry Run leaves actual layout and overflow unknown (None) and returns a\n    publication_status=not_published because it does not stage or publish output.\n    ``rows_committed`` measures this attempt; ``total_target_rows`` is the\n    destination total where profiling provides it.\n\nRaises RuntimeError when no pipeline is active or a persistent stage fails, and\nValueError for an invalid operation or inconsistent approved configuration.",
@@ -10792,6 +10872,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict\n    ``profile`` contains the canonical statistical Spark DataFrame and\n    ``frequency_profile`` contains the applicable canonical frequency\n    Spark DataFrame, or ``None`` when no columns were selected. Governed\n    ``profile`` rows additionally contain persisted snapshot identities\n    and audit fields. When a table identity or file selector is supplied, ``profile_scope``,\n    ``profiling_max_rows`` and ``assessment_reference`` identify coverage,\n    limit and subject for optional later review. When a physical\n    Lakehouse read can be pinned, ``delta_version`` identifies the version\nused to calculate the profile. ``delta_table_id`` additionally identifies\nthe Delta table when available, distinguishing a recreated table from its\npredecessor even when version numbers match.\n    With sample publication enabled, ``data_sample`` contains only its Metadata\n    reference, status and omission/failure reason; raw rows are stored separately.",
@@ -11022,6 +11106,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "PipelineSession\n    Context-local Read/Write execution and in-memory report. Call\n    finalize_pipeline after every Read, transformation and Write completes.",
@@ -18430,6 +18518,10 @@
         {
           "status": "preview",
           "version": "0.5.2"
+        },
+        {
+          "status": "preview",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict\n    Widget, selection/review state, controls and review/activate/refresh actions.\n    Opening changes no metadata. Backend mutation independently revalidates\n    exact bindings, policy hashes and the reviewed current activation ID.",
@@ -18495,6 +18587,10 @@
         {
           "status": "preview",
           "version": "0.5.2"
+        },
+        {
+          "status": "preview",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict\n    Widget, controls, state and review/decide/refresh actions. Approval\n    grants deployment authority; Engineering must separately deploy it.",
@@ -18760,6 +18856,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict[str, Any]\n    Stable root, section, field, document, steward, and save controls.",
@@ -19081,6 +19181,10 @@
         {
           "status": "preview",
           "version": "0.5.2"
+        },
+        {
+          "status": "preview",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict\n    Current selector, editor, lifecycle state, and callable authoring actions.\n    Retain this exact instance for ``ai_settings``, ``ai_usage``, and\n    ``_ai_diagnostics`` (keyed by contract/version and operation). Raw exception\n    chains in diagnostics are for maintainers and can include provider context;\n    review before sharing. Opening makes no AI requests.",
@@ -19161,6 +19265,10 @@
         {
           "status": "live",
           "version": "0.5.2"
+        },
+        {
+          "status": "live",
+          "version": "0.5.3"
         }
       ],
       "returns_documentation": "dict[str, Any]\n    Form, member and sensitivity-rule controls.",
@@ -30651,6 +30759,7 @@
     "0.4.1",
     "0.5.0",
     "0.5.1",
-    "0.5.2"
+    "0.5.2",
+    "0.5.3"
   ]
 }

@@ -114,6 +114,7 @@ Secondaries may prepare governance work but cannot approve for the Primary.
 | Live | 0.5.0 |
 | Live | 0.5.1 |
 | Live | 0.5.2 |
+| Live | 0.5.3 |
 
 ### Live-critical dependencies
 
