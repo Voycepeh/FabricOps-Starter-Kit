@@ -926,6 +926,7 @@ def test_grain_discovery_can_be_disabled_and_reenabled_independently(
     profile.cache.return_value = profile
     profile.first.return_value = None
     profile.select.return_value.first.return_value = {"row_count": 2}
+    profile.agg.return_value.first.return_value = {"_columns": 1, "row_count": 2}
     monkeypatch.setattr(module, "resolve_fabric_context", lambda: ({}, "dev", {}))
     monkeypatch.setattr(module, "resolve_catalogue_table_identity", lambda *a, **k: dict(identity))
     monkeypatch.setattr(module, "build_profile_dataframe", Mock(return_value=profile))

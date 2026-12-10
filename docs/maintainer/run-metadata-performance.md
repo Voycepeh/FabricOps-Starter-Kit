@@ -143,3 +143,54 @@ and precedes UI annotations; callers receive independent copies. It never caches
 history or assessment DataFrames: scheduling still confirms current history and
 assessment requests resolve a fresh metadata frame. Failed preview loads are not
 cached. A different key replaces the sole cached preview.
+
+
+## Profiling and SCD action cleanup
+
+| Path | Before | After |
+| --- | --- | --- |
+| Automatic frequency selection | Two profile collects | One collect; scalar eligibility comes from source schema |
+| Profile materialization with unknown row count | Full cache count plus first-row action | One full aggregate that counts profile rows and extracts row count |
+| Profile materialization with known row count | One full cache count | Same |
+| SCD input validation | Two actions for valid input | One grouped aggregate, preserving null-before-duplicate errors |
+| Exhaustive grain search in the benchmark below | 36 actions | 12 actions |
+| First composite candidate is a key | Two actions | Same two-action fast path |
+
+Explicit frequency selections still return directly without collecting a profile.
+Profile materialization still fills every cached partition before publication,
+freezing generated IDs; a bare first-row read would not preserve that property.
+A successful profile stays cached until its existing caller detaches the rows;
+failure cleanup and ownership are unchanged. SCD validation still runs before
+staging and again on staged input. No checkpoint, publication or failure-recovery
+boundary is removed. Grouping before invalid-input rejection can be slower than
+an early null scan; the validation action reduction applies to valid input.
+
+Grain discovery retains exact distinct checks within the configured profiling scope, null-free eligibility,
+smallest-key-width selection, ordering and result limits. It checks the first
+candidate at each width individually, then checks at most four remaining sets
+per aggregate. This bounds distinct-state expansion without eagerly evaluating
+batches before the strongest candidate. Timings expose the statistics action,
+candidate-check actions and number of candidate sets attempted.
+
+Reproduce the synthetic local Spark comparison against commit `06e4a56`:
+
+```bash
+PYTHONPATH=src python scripts/benchmark_grain_candidates.py --repeats 2
+```
+
+For 4,096 synthetic rows and six columns, one run measured these warm medians
+(two repetitions, baseline first; cold timings are reported separately):
+
+| Case | Before | After | Explicit actions |
+| --- | --- | --- | --- |
+| No unique key up to three columns | 3.785 s | 1.581 s | 36 → 12 |
+| First pair is unique | 0.213 s | 0.248 s | 2 → 2 |
+
+The benchmark asserts identical candidate results. The early-pair timing did not
+improve despite identical action shape; these small ordered samples cannot
+establish stable latency distributions. This is synthetic local Spark data,
+not Fabric performance evidence. On large or wide production data, four exact
+distinct sets can increase per-action shuffle/state compared with one set;
+measure memory, spill, physical scans and end-to-end latency in Fabric. Grain
+batching is used only when Grain discovery is enabled. No approximation or
+sampling replaces exact key checks.

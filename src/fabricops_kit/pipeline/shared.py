@@ -3932,9 +3932,14 @@ def validate_processing_input(dataframe, processing):
     keys = list(definition["key_columns"])
     if len(columns) != len(set(columns)) or set(keys) - set(columns):
         raise ValueError("SCD input must have unique named columns and all business keys.")
-    if dataframe.where(reduce(lambda a, b: a | b, [F.col(key).isNull() for key in keys])).limit(1).count():
+    invalid_keys = reduce(lambda a, b: a | b, [F.col(key).isNull() for key in keys])
+    checks = dataframe.groupBy(*keys).count().agg(
+        F.max(F.when(invalid_keys, 1).otherwise(0)).alias("has_null"),
+        F.max(F.when(F.col("count") > 1, 1).otherwise(0)).alias("has_duplicate"),
+    ).first()
+    if checks["has_null"]:
         raise ValueError("Incoming target scope contains null business keys.")
-    if dataframe.groupBy(*keys).count().where(F.col("count") > 1).limit(1).count():
+    if checks["has_duplicate"]:
         raise ValueError("Incoming target scope contains duplicate business keys.")
     if strategy == "scd2":
         if definition["effective_column"] not in columns:
@@ -8888,7 +8893,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
 
 # Persisted-table profiling implementation shared by standalone and scheduled calls.
 import math
-from itertools import combinations
+from itertools import combinations, islice
 from typing import Sequence
 from uuid import NAMESPACE_URL, uuid5
 
@@ -9234,6 +9239,9 @@ def _spark_profile_key_candidates(
             F.count(column).cast("long").alias(f"C{index}_NON_NULL_COUNT"),
             F.count_distinct(column).cast("long").alias(f"C{index}_DISTINCT_COUNT"),
         ])
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.counts["statistical_aggregate_actions"] = 1
     values = dataframe.agg(*expressions).first()
     if values is None:
         return []
@@ -9269,11 +9277,30 @@ def _spark_profile_key_candidates(
     candidate_columns = [str(row["column_name"]) for row in rows]
     for size in range(2, min(max_columns, len(candidate_columns)) + 1):
         matches = []
-        for columns in combinations(candidate_columns, size):
-            if int(dataframe.select(*columns).dropDuplicates().count()) == row_count:
-                matches.append(_key_candidate_payload(columns, row_count=row_count))
-                if len(matches) >= max_candidates:
-                    break
+        candidates = iter(combinations(candidate_columns, size))
+        # Preserve early exit for the strongest candidate. Bound later exact
+        # checks to four sets per aggregate to limit distinct-state expansion.
+        batch = list(islice(candidates, 1))
+        while batch:
+            if timing is not None:
+                timing.counts["candidate_check_actions"] = timing.counts.get("candidate_check_actions", 0) + 1
+                timing.counts["candidate_sets_checked"] = timing.counts.get("candidate_sets_checked", 0) + len(batch)
+            if len(batch) == 1:
+                counts = [int(dataframe.select(*batch[0]).dropDuplicates().count())]
+            else:
+                distinct = dataframe.agg(*[
+                    F.count_distinct(F.struct(*[F.col("`" + name.replace("`", "``") + "`") for name in columns]))
+                        .alias(f"candidate_{index}") for index, columns in enumerate(batch)
+                ]).first()
+                counts = [int(distinct[f"candidate_{index}"]) for index in range(len(batch))]
+            for columns, distinct_count in zip(batch, counts):
+                if distinct_count == row_count:
+                    matches.append(_key_candidate_payload(columns, row_count=row_count))
+                    if len(matches) >= max_candidates:
+                        break
+            if len(matches) >= max_candidates:
+                break
+            batch = list(islice(candidates, 4))
         if matches:
             return matches
     return []
@@ -9428,8 +9455,7 @@ def _selected_frequency_columns(
     """Return explicitly requested or automatically eligible frequency columns."""
     if frequency_columns is not None:
         return list(frequency_columns)
-    profiled_columns = [row.COLUMN_NAME for row in profile_df.select("COLUMN_NAME").collect()]
-    scalar_columns = _scalar_frequency_columns(source_df, profiled_columns)
+    scalar_columns = _scalar_frequency_columns(source_df, source_df.columns)
     return _automatic_frequency_columns(profile_df, scalar_columns=scalar_columns, threshold_percent=threshold_percent)
 
 
@@ -10105,10 +10131,15 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
         profile_snapshot_id=profile_snapshot_id,
     ).cache()
     try:
-        profiled_df.count()
         if profile_metrics["row_count"] is None:
-            measured = profiled_df.select("row_count").first()
-            profile_metrics["row_count"] = measured["row_count"] if measured is not None else 0
+            from pyspark.sql import functions as F
+            # A full aggregate fills every cached partition; a bare first()
+            # would leave later partitions free to recompute generated IDs.
+            measured = profiled_df.agg(F.count(F.lit(1)).alias("_columns"),
+                F.first("row_count", ignorenulls=False).alias("row_count")).first()
+            profile_metrics["row_count"] = measured["row_count"] if measured["_columns"] else 0
+        else:
+            profiled_df.count()
         frequency_metadata_df = None
         if frequency_profile is not None:
             frequency_metadata_df = _frequency_metadata_dataframe(
