@@ -80,7 +80,13 @@ dict
     materializes scalar versioned dependency facts in METADATA_DATA_LINEAGE.
     lineage_projection reports the separate projection outcome; a projection
     failure after Run commit is retryable via finalize_pipeline(pipeline)
-    without replaying business Writes. Dry Run retains graphs only in memory.
+    without replaying business Writes. Table Read observations are batched
+    into the Catalogue after Run commit. A Catalogue finalization failure is
+    retryable with the retained session and does not replay business Writes.
+    Dry Run retains graphs only in memory. ``catalogue_projection`` reports
+    the observational batch outcome when present. Structured timing includes
+    end_to_end_duration_seconds through final metadata/lineage projection,
+    alongside the unchanged immutable Run audit duration.
     When no session is active, returns the resolved pipeline_id and handoff
     (the displayed controls and their state/actions), without a Run record.
 
@@ -91,9 +97,9 @@ ValueError
 RuntimeError
     If notebook setup is invalid, runtime identity has changed, another task
     owns the execution, or metadata publication fails. Run and Guardrail IDs
-    remain stable for supported publication retries. A column-lineage projection
-    failure can occur after the immutable Run commits; retrying this function
-    with the retained session retries only that projection.
+    remain stable for supported publication retries. Catalogue or column-lineage
+    projection failure can occur after the immutable Run commits; retrying
+    with the retained session retries pending projections without business IO.
 
 ## Behavior and scope
 
@@ -154,9 +160,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/finalize_pipeline.py:117`
+`fabricops_kit/pipeline/finalize_pipeline.py:118`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L117-L265">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L118-L277">View on GitHub</a>
 </div>
 
 
@@ -172,7 +178,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 140 |
+| Live-critical dependencies | 144 |
 
 ### Release history
 
@@ -246,6 +252,7 @@ No related guides documented.
 <li><code>fabricops_kit.config.metadata_schemas.coerce_metadata_row_types</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.coerce_schema_row_types</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.decode_metadata_row</code></li>
+<li><code>fabricops_kit.config.metadata_schemas.encode_metadata_row</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.has_retained_asset_workspaces</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.metadata_json_schema</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.metadata_schema_type_name</code></li>
@@ -295,6 +302,7 @@ No related guides documented.
 <li><code>fabricops_kit.io.shared.resolve_warehouse_name</code></li>
 <li><code>fabricops_kit.io.shared.resolve_warehouse_table_location</code></li>
 <li><code>fabricops_kit.io.shared.retry_delta_metadata</code></li>
+<li><code>fabricops_kit.io.shared.validate_metadata_merge</code></li>
 <li><code>fabricops_kit.io.shared.validate_metadata_primary_key</code></li>
 <li><code>fabricops_kit.io.shared.write_delta_path</code></li>
 <li><code>fabricops_kit.io.shared.write_metadata_frame</code></li>
@@ -313,6 +321,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.current_pipeline_session</code></li>
 <li><code>fabricops_kit.pipeline.shared.file_binding_source</code></li>
 <li><code>fabricops_kit.pipeline.shared.file_participant_source</code></li>
+<li><code>fabricops_kit.pipeline.shared.merge_catalogue_assets</code></li>
 <li><code>fabricops_kit.pipeline.shared.participant_id</code></li>
 <li><code>fabricops_kit.pipeline.shared.persistence_permitted</code></li>
 <li><code>fabricops_kit.pipeline.shared.pipeline_physical_bindings</code></li>
@@ -320,6 +329,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.publish_column_lineage</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_file_participant</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_physical_table_identity</code></li>
+<li><code>fabricops_kit.pipeline.shared.sync_pipeline_catalogue</code></li>
 <li><code>fabricops_kit.pipeline.shared.sync_pipeline_lineage</code></li>
 <li><code>fabricops_kit.pipeline.shared.validate_freshness_parameters</code></li>
 <li><code>fabricops_kit.pipeline.shared.validate_grain_parameters</code></li>

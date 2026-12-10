@@ -20,6 +20,7 @@ def main():
     parser.add_argument('--baseline', default='92c5c2b43a8939cd465f646d6c619d50da2a29ac')
     parser.add_argument('--iterations', type=int, default=20)
     parser.add_argument('--latency-ms', type=float, default=1)
+    parser.add_argument('--observations', type=int, default=10)
     args = parser.parse_args()
     source = subprocess.check_output(['git', 'show', args.baseline + ':src/fabricops_kit/pipeline/shared.py'], text=True)
     node = next(node for node in ast.parse(source).body if isinstance(node, ast.FunctionDef) and node.name == 'skip_table_profiling')
@@ -69,6 +70,31 @@ def main():
         output['inactive_operation']['coalesced' if coalesce else 'uncoalesced'] = {
             'persistence_invocations_per_operation': statistics.median(calls),
             'median_seconds': statistics.median(elapsed)}
+    output['catalogue_observations'] = {}
+    for batched in (False, True):
+        calls, elapsed = [], []
+        for _ in range(args.iterations):
+            committed = []
+            def merge(rows, **kwargs):
+                committed.append(len(rows))
+                time.sleep(max(0, args.latency_ms) / 1000)
+            plan = SimpleNamespace(evidence={}, plan_id='benchmark', permits_persistence=True, runtime_context={})
+            with patch.object(shared, 'merge_catalogue_assets', merge), patch.object(shared, 'get_spark_session', return_value=object()):
+                started = time.perf_counter()
+                token = shared._PIPELINE_OPERATION.set(plan if batched else None)
+                try:
+                    for index in range(max(1, args.observations)):
+                        shared.record_table_observation({'asset_workspace_id': 'workspace',
+                            'table_id': f'table{index}', 'asset_type': 'TABLE'},
+                            context={'execution_plan': plan}, spark_session=None)
+                    shared.sync_pipeline_catalogue(plan)
+                finally:
+                    shared._PIPELINE_OPERATION.reset(token)
+                elapsed.append(time.perf_counter() - started)
+                assert sum(committed) == max(1, args.observations)
+            calls.append(len(committed))
+        output['catalogue_observations']['finalization_batch' if batched else 'per_read'] = {
+            'simulated_merge_invocations': statistics.median(calls), 'median_seconds': statistics.median(elapsed)}
     print(json.dumps(output, indent=2))
 
 

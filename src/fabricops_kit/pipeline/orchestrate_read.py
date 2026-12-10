@@ -91,6 +91,10 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     emitted after exit metadata; live stage progress follows ``verbose``.
     Profiling children and concurrent work are counted once in the exclusive
     breakdown. Persisted operation timestamps retain their existing boundaries.
+    Table Catalogue observations are batched by ``finalize_pipeline``; a hard
+    kernel loss before finalization can lose these observational updates.
+    Essential Run outcomes and fresh profiling evidence remain durable before
+    return. Deferred Catalogue work is included in finalization timing.
 
     Parameters
     ----------

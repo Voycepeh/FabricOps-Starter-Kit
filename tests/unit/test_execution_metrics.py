@@ -348,7 +348,7 @@ def test_full_and_query_reads_count_the_exact_returned_dataframe(
 
     observation, merge = Mock(return_value={"asset_type": "TABLE"}), Mock()
     monkeypatch.setattr(module, "table_catalogue_observation", observation)
-    monkeypatch.setattr(module, "merge_catalogue_asset", merge)
+    monkeypatch.setattr(module, "record_table_observation", merge)
 
     result = module.pipeline_read(
         store="Bronze", schema="demo", table_name="orders", query=query,
@@ -382,7 +382,7 @@ def test_incremental_read_never_reports_physical_source_observation_total(monkey
     monkeypatch.setattr(module, "observe_full_source", lambda *_args, **_kwargs: {"status": "skipped"})
 
     monkeypatch.setattr(module, "table_catalogue_observation", Mock(return_value={"asset_type": "TABLE"}))
-    monkeypatch.setattr(module, "merge_catalogue_asset", Mock())
+    monkeypatch.setattr(module, "record_table_observation", Mock())
 
     result = module.pipeline_read(
         store="Bronze", schema="demo", table_name="orders",

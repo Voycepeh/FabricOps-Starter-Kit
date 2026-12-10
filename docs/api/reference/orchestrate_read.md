@@ -183,6 +183,10 @@ metadata. ``total_duration_seconds`` uses that clock. The final summary is
 emitted after exit metadata; live stage progress follows ``verbose``.
 Profiling children and concurrent work are counted once in the exclusive
 breakdown. Persisted operation timestamps retain their existing boundaries.
+Table Catalogue observations are batched by ``finalize_pipeline``; a hard
+kernel loss before finalization can lose these observational updates.
+Essential Run outcomes and fresh profiling evidence remain durable before
+return. Deferred Catalogue work is included in finalization timing.
 
 </div>
 
@@ -195,7 +199,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/orchestrate_read.py:31`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L31-L271">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L31-L275">View on GitHub</a>
 </div>
 
 
@@ -211,7 +215,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 354 |
+| Live-critical dependencies | 355 |
 
 ### Release history
 
@@ -526,7 +530,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.freshness_check_core</code></li>
 <li><code>fabricops_kit.pipeline.shared.get_current_freshness_evidence</code></li>
 <li><code>fabricops_kit.pipeline.shared.load_table_guardrail_rules</code></li>
-<li><code>fabricops_kit.pipeline.shared.merge_catalogue_asset</code></li>
+<li><code>fabricops_kit.pipeline.shared.merge_catalogue_assets</code></li>
 <li><code>fabricops_kit.pipeline.shared.observation_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.observe_full_source</code></li>
 <li><code>fabricops_kit.pipeline.shared.participant_id</code></li>
@@ -551,6 +555,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.read_file_participant</code></li>
 <li><code>fabricops_kit.pipeline.shared.read_processing_state</code></li>
 <li><code>fabricops_kit.pipeline.shared.record_profiling_outcome</code></li>
+<li><code>fabricops_kit.pipeline.shared.record_table_observation</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_catalogue_table_identity</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_file_participant</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_incremental_source_scope</code></li>

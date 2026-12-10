@@ -93,16 +93,53 @@ waste or extrapolate mocked timings to Fabric.
 | Record operation start | Preserve the admitted attempt before work and reject replay in the same plan. | One start snapshot; unchanged writes already avoid a merge. |
 | Record operation outcome | Confirm success/failure and its decisions before returning. | Inactive profiling decisions share this snapshot instead of two additional publications. |
 | Verify the stored Run | A conditional MERGE can affect zero rows if the Run vanished; acknowledgement alone does not prove the requested content exists. Also recover lost commit acknowledgements. | Keep the targeted Run read-back; do not claim a successful publication from an unchecked acknowledgement. |
-| Update table catalogue | Maintain physical identity, observed schema and observation timestamps. An unchanged schema does not make the new observation timestamp unchanged. | Validate the existing single Python source row without an extra Spark action. Keep target-key/isolation checks and the actual catalogue commit. |
+| Update table catalogue | Maintain physical identity, observed schema and observation timestamps. | Table Read observations wait for one finalization batch. Write processing metadata and parent records required by profiling remain immediate. Source keys are validated in Python; target-key/isolation checks remain. |
 | Check profiling history | Decide whether profiling is due using confirmed completions and retained snapshots for the physical context. | One shared query per call, restricted to eligible activities; skip it when every activity is disabled. No cross-operation cache of mutable authority. |
 | Record fresh profiling transitions | Distinguish work that started, completed, failed or committed only partial results. | Keep immediate running/completed/failed evidence; only inactive decisions are coalesced. |
 
 For the observed no-scan Read, the implemented reduction is four to two Run
 publications and their normal verification reads, plus one removed catalogue
-source-validation action. Two Run publications, a catalogue update and the
-eligible profiling-history lookup remain. Further reductions need evidence that
+source-validation action. Two Run publications and the eligible profiling-history lookup remain in the
+Read path; observational Catalogue updates move to finalization. Further reductions need evidence that
 an action is redundant, or an explicitly reviewed change to the persistence
 protocol; removing confirmation or observation timestamps would change correctness.
+
+## Deferred table observations
+
+Within an admitted pipeline operation, table Reads queue captured Catalogue
+observations. Finalization publishes the authoritative Run first, then applies
+one Catalogue MERGE for all pending table observations. Standalone reads retain
+immediate publication. Original observation/audit timestamps are preserved;
+deferred observations cannot overwrite a newer committed Catalogue row, and
+physical item conflicts still fail. An immediate profile/write update that fully
+supersedes a queued observation removes it after successful publication.
+Write processing settings, file metadata dependencies, guardrail results, fresh
+profiling transitions and Run start/outcome records remain on the execution path.
+
+The visibility boundary intentionally changes for observational metadata: the
+Catalogue is refreshed at finalization (including failure finalization), rather
+than after each Read. A hard kernel loss before finalization can lose pending
+Catalogue observations; essential durable Run and committed-write evidence is
+not deferred. No newly accepted profiling/checkpoint evidence is postponed.
+
+A failed Catalogue projection leaves the committed Run immutable and retains the
+batch in the session. `finalize_pipeline(pipeline)` can retry it, even after the
+session closes, without replaying business IO or publishing another Run outcome.
+Do not report a failed projection as a rolled-back business write. The returned
+`catalogue_projection` reports successful or failed projection state when present.
+
+For N pending table observations, N per-Read Catalogue MERGEs become one final
+MERGE with one set of validation checks. With one table this mainly moves work;
+it does not establish an end-to-end speedup. The operation summaries show less
+metadata latency, and finalization shows the shifted work. Structured timing adds
+`end_to_end_duration_seconds` through final metadata/lineage projection, and the
+pipeline summary uses it when available. The immutable Run audit duration retains
+its original completion boundary; compare end-to-end pipeline time, not just Read
+time, when measuring this change. Native Delta/Fabric latency remains unverified. The repeatable command
+`PYTHONPATH=src python scripts/benchmark_run_metadata.py --observations 10`
+also measures this batching with mocked I/O. Ten repetitions with an injected
+1 ms merge delay measured ten versus one simulated merge calls, median 10.80 ms
+versus 1.14 ms. These are not actual Delta transactions or Fabric speedups.
 
 ## Presentation
 

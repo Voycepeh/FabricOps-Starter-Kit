@@ -412,6 +412,8 @@ class ExecutionTiming:
         for label in ("Read operations", "Write operations", "Time outside tracked FabricOps operations"):
             breakdown.setdefault(label, 0.0)
         return {"clock": clock, "start": start, "end": end, "duration_seconds": end - start,
+                **({"end_to_end_duration_seconds": max(0.0, evidence["_timing_finalized"] - start)}
+                   if clock == "monotonic" and "_timing_finalized" in evidence else {}),
                 "breakdown": breakdown, "activities": list(reports), "boundary": "Plan creation to Run completed_at; subsequent publication and cleanup excluded"}
 
     @staticmethod
@@ -6203,7 +6205,7 @@ def persist_file_catalogue(identity, *, context, profile_summary=None, columns=N
     if profile_summary and "grain" in profile_summary.get("activities", []):
         asset["profile_key_candidates_json"] = {"status": "resolved", "max_combination_width": 3,
             **profile_summary["scope"], "candidates": profile_summary["grain_candidates"]}
-    merge_catalogue_asset(asset, context=runtime, spark_session=get_spark_session(context=runtime))
+    merge_catalogue_assets([asset], context=runtime, spark_session=get_spark_session(context=runtime))
     return table_id
 
 
@@ -6363,9 +6365,9 @@ def _persist_file_profile(identity, *, operation, context):
         if "standard" in pending["activities"]:
             audit = build_pipeline_audit_fields(config=context["config"], active_workspace_id=plan.workspace_id,
                                                 runtime_context=context)
-            merge_catalogue_asset({"asset_type": "FILE", "asset_workspace_id": identity["asset_workspace_id"],
+            merge_catalogue_assets([{"asset_type": "FILE", "asset_workspace_id": identity["asset_workspace_id"],
                 "table_id": identity["table_id"], "first_profiled_at": audit["_committed_at"],
-                "last_profiled_at": audit["_committed_at"], **audit}, context=context, spark_session=spark)
+                "last_profiled_at": audit["_committed_at"], **audit}], context=context, spark_session=spark)
         if pending.get("data_sample") is not None:
             pending["result"]["data_sample"] = publish_profile_sample(
                 None, identity=identity, profile_snapshot_id=snapshot, context={**runtime, "_spark_session": spark},
@@ -7622,7 +7624,9 @@ def finalize_pipeline_run(plan, *, spark_session=None, failed=False):
         if plan.evidence.get("persistence_failed"):
             raise RuntimeError("Evidence persistence failed; create a new plan.")
         if plan.evidence.get("sealed"):
+            sync_pipeline_catalogue(plan, spark_session=spark_session)
             sync_pipeline_lineage(plan, spark_session=spark_session)
+            plan.evidence.setdefault("_timing_finalized", time.perf_counter())
             return plan.evidence["final_result"]
         if failed:
             plan.evidence["failures"].append({"code": "project_execution_failed"})
@@ -7667,6 +7671,7 @@ def finalize_pipeline_run(plan, *, spark_session=None, failed=False):
                     except Exception:
                         plan.evidence["source_snapshot_acceptance"]["diagnostics_persisted"] = False
         plan.evidence.update(sealed=True, final_result=row)
+        sync_pipeline_catalogue(plan, spark_session=spark_session)
         sync_pipeline_lineage(plan, spark_session=spark_session)
         if plan.execution_mode == "dry_run" and status == "dry_run_completed" and plan.evidence.get("notebook_snapshot") is not None:
             from fabricops_kit.activated_pipeline.shared import persist_engineering_dry_run
@@ -7675,6 +7680,7 @@ def finalize_pipeline_run(plan, *, spark_session=None, failed=False):
             except Exception:
                 plan.evidence["submission_persistence_failed"] = True
                 raise
+        plan.evidence.setdefault("_timing_finalized", time.perf_counter())
         return row
 
 
@@ -9732,7 +9738,7 @@ def _stage_catalogue_profile_retry(*, catalogue_asset, context, spark_session) -
     if len(existing) > 1:
         raise ValueError(f"Profiling requires one Catalogue parent for {table_id!r} in {workspace_id!r}.")
     if not existing or existing[0]["is_active"] is False:
-        merge_catalogue_asset(catalogue_asset, context=context, spark_session=spark_session)
+        merge_catalogue_assets([catalogue_asset], context=context, spark_session=spark_session)
         return False
     item = existing[0]["item_id"]
     if item and item.lower() != catalogue_asset["item_id"].lower():
@@ -9788,19 +9794,66 @@ def table_catalogue_observation(identity, *, context, dataframe=None, fields=Non
     }
 
 
+def record_table_observation(row, *, context, spark_session):
+    """Queue observational Read metadata; standalone reads publish immediately."""
+    plan = context.get("execution_plan")
+    if plan is None or _PIPELINE_OPERATION.get() is not plan:
+        merge_catalogue_assets([row], context=context, spark_session=spark_session)
+        return
+    key = (row["asset_workspace_id"], row["table_id"], row["asset_type"])
+    from copy import deepcopy
+    plan.evidence.setdefault("pending_table_observations", {})[key] = deepcopy(row)
+
+
+@ExecutionTiming.activity("Catalogue finalization", action="Recording run and table details")
+def sync_pipeline_catalogue(plan, *, spark_session=None):
+    """Publish queued observations after Run commit; retry without replaying business IO."""
+    pending = plan.evidence.get("pending_table_observations", {})
+    if not pending or not plan.permits_persistence:
+        return
+    try:
+        # Builders supply identical fields; one MERGE covers every observed table.
+        merge_catalogue_assets(list(pending.values()), context=plan.runtime_context,
+            spark_session=get_spark_session(spark_session, context=plan.runtime_context), observations_only=True)
+    except Exception as exc:
+        plan.evidence["catalogue_projection"] = {"status": "failed", "error_type": type(exc).__name__}
+        error = RuntimeError("Run is committed, but Catalogue observations were not confirmed. "
+                             "Retry finalize_pipeline(pipeline); do not replay business Writes.")
+        error.run_id = plan.plan_id
+        error.failed_stage = "Catalogue finalization"
+        error.published = any(op.get("publication_status") == "published" for op in plan.evidence.get("operations", {}).values())
+        raise error from exc
+    plan.evidence["catalogue_projection"] = {"status": "published", "row_count": len(pending)}
+    pending.clear()
+
+
 @ExecutionTiming.activity("Catalogue metadata", action='Recording run and table details')
-def merge_catalogue_asset(row, *, context, spark_session):
-    """Merge one asset, preserving schema when no new full schema was observed."""
+def merge_catalogue_assets(rows, *, context, spark_session, observations_only=False):
+    """Merge one homogeneous batch, preserving schema and newer observations."""
     from delta.tables import DeltaTable
 
     config = context["config"]
     schema = metadata_table_schema_registry()[CATALOGUE_TABLE]
-    physical = encode_metadata_row(CATALOGUE_TABLE, row)
-    source = spark_session.createDataFrame([physical], schema=schema)
+    rows = [dict(row) for row in rows]
+    if not rows:
+        return
+    plan = context.get("execution_plan")
+    pending = plan.evidence.get("pending_table_observations", {}) if plan is not None else {}
+    for item in rows:
+        key = tuple(item.get(name) for name in ("asset_workspace_id", "table_id", "asset_type"))
+        previous = pending.get(key) or {}
+        first, observed = previous.get("first_observed_at"), item.get("first_observed_at")
+        if isinstance(first, datetime) and isinstance(observed, datetime):
+            item["first_observed_at"] = min(first, observed)
+    row = rows[0]
+    if any(set(item) != set(row) for item in rows):
+        raise ValueError("Catalogue batches require the same fields for every asset.")
+    physical = [encode_metadata_row(CATALOGUE_TABLE, item) for item in rows]
+    source = spark_session.createDataFrame(physical, schema=schema)
     _, _, _, path = resolve_configured_lakehouse_table(
         "Metadata", CATALOGUE_TABLE, metadata_table_physical_schema(config, CATALOGUE_TABLE), context=context,
     )
-    validate_metadata_merge(CATALOGUE_TABLE, [physical], path, spark_session=spark_session)
+    validate_metadata_merge(CATALOGUE_TABLE, physical, path, spark_session=spark_session)
     updates = {name: f"source.{name}" for name in row
                if name not in {"asset_workspace_id", "table_id", "asset_type", "first_observed_at", "first_profiled_at"}}
     if "asset_workspace_name" in row:
@@ -9810,7 +9863,7 @@ def merge_catalogue_asset(row, *, context, spark_session):
             "AND target.asset_workspace_name <> target.asset_workspace_id "
             "THEN target.asset_workspace_name ELSE source.asset_workspace_name END"
         )
-    if row.get("item_id"):
+    if any(item.get("item_id") for item in rows):
         updates["item_id"] = (
             "CASE WHEN target.item_id IS NOT NULL AND lower(target.item_id) <> lower(source.item_id) "
             "THEN CAST(raise_error('Catalogue asset key is already registered to a different Fabric item') AS STRING) "
@@ -9829,9 +9882,23 @@ def merge_catalogue_asset(row, *, context, spark_session):
     retry_delta_metadata(lambda: DeltaTable.forPath(spark_session, path).alias("target")
         .merge(source.alias("source"), "target.asset_workspace_id = source.asset_workspace_id "
                "AND target.table_id = source.table_id AND target.asset_type = source.asset_type")
-        .whenMatchedUpdate(set=updates)
+        .whenMatchedUpdate(condition=(
+            "target._committed_at IS NULL OR source._committed_at >= target._committed_at "
+            "OR (source.item_id IS NOT NULL AND target.item_id IS NOT NULL AND lower(source.item_id) <> lower(target.item_id))"
+            if observations_only else "true"), set=updates)
         .whenNotMatchedInsert(values={name: f"source.{name}" for name in schema.fieldNames()})
         .execute())
+
+    plan = context.get("execution_plan")
+    pending = plan.evidence.get("pending_table_observations", {}) if plan is not None else {}
+    if not observations_only:
+        for item in rows:
+            key = tuple(item.get(name) for name in ("asset_workspace_id", "table_id", "asset_type"))
+            previous = pending.get(key)
+            old, new = (previous or {}).get("_committed_at"), item.get("_committed_at")
+            if (previous and set(previous) <= set(item) and isinstance(old, datetime)
+                    and isinstance(new, datetime) and new >= old):
+                pending.pop(key)
 
 
 @ExecutionTiming.activity("Profile calculation", action=True)
@@ -10245,7 +10312,7 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
             if grain_discovery_enabled:
                 row["profile_key_candidates_json"] = _key_candidate_evidence(
                     profile_key_candidates, max_columns=grain_discovery_max_columns, scope=context.get("_profile_scope"))
-            merge_catalogue_asset(row, context=context, spark_session=spark_session)
+            merge_catalogue_assets([row], context=context, spark_session=spark_session)
         except Exception:
             if summary_persisted:
                 try:

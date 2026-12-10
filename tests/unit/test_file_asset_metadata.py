@@ -309,7 +309,7 @@ def test_failed_file_profile_persistence_does_not_mark_catalogue_complete(monkey
     monkeypatch.setattr(shared, "_require_catalogue_assets", Mock())
     monkeypatch.setattr(shared, "_replace_snapshot_rows", Mock(side_effect=RuntimeError("write failed")))
     marker = Mock()
-    monkeypatch.setattr(shared, "merge_catalogue_asset", marker)
+    monkeypatch.setattr(shared, "merge_catalogue_assets", marker)
     with pytest.raises(RuntimeError, match="write failed"):
         shared._persist_file_profile({"table_id": source_id, "asset_workspace_id": "physical", "relative_path": "a.csv"},
             operation="read", context={"execution_plan": plan, "config": {}})

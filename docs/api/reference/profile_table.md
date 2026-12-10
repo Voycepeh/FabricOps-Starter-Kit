@@ -431,7 +431,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared.execute_table_profile</code></li>
 <li><code>fabricops_kit.pipeline.shared.file_binding_source</code></li>
 <li><code>fabricops_kit.pipeline.shared.file_participant_source</code></li>
-<li><code>fabricops_kit.pipeline.shared.merge_catalogue_asset</code></li>
+<li><code>fabricops_kit.pipeline.shared.merge_catalogue_assets</code></li>
 <li><code>fabricops_kit.pipeline.shared.participant_id</code></li>
 <li><code>fabricops_kit.pipeline.shared.persist_file_catalogue</code></li>
 <li><code>fabricops_kit.pipeline.shared.persistence_permitted</code></li>

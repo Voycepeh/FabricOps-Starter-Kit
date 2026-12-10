@@ -11,7 +11,7 @@ from fabricops_kit.io import read_lakehouse_table, read_warehouse_query, read_wa
 from fabricops_kit.pipeline.shared import (
     capture_source_observation,
     observe_full_source,
-    merge_catalogue_asset,
+    record_table_observation,
     persistence_permitted,
     table_catalogue_observation,
     resolve_catalogue_table_identity,
@@ -624,7 +624,7 @@ def pipeline_read(
     if persistence_permitted(context) and getattr(getattr(dataframe, "schema", None), "fields", None) is not None:
         # A projection is not authoritative for the physical table schema.
         row = table_catalogue_observation(identity, context=context, dataframe=dataframe if query is None else None)
-        merge_catalogue_asset(row, context=context, spark_session=spark_session)
+        record_table_observation(row, context=context, spark_session=spark_session)
 
     return {
         "source_observation_recovery": recovery,

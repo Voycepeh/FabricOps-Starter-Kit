@@ -146,8 +146,8 @@ def test_native_catalogue_merge_preserves_composite_key_under_contention(keyed_d
     audit = {name: datetime(2026, 1, 1) if name == "_committed_at" else "test" for name, *_ in AUDIT_SCHEMA_FIELDS}
     def insert(index):
         barrier.wait(timeout=60)
-        shared.merge_catalogue_asset({**audit, "asset_workspace_id": "physical", "table_id": "orders", "asset_type": "TABLE",
-            "table_name": "orders", "item_id": "item", "is_active": True}, context={"config": {}}, spark_session=spark)
+        shared.merge_catalogue_assets([{**audit, "asset_workspace_id": "physical", "table_id": "orders", "asset_type": "TABLE",
+            "table_name": "orders", "item_id": "item", "is_active": True}], context={"config": {}}, spark_session=spark)
     with ThreadPoolExecutor(2) as pool:
         list(pool.map(insert, range(2)))
     stored = spark.read.format("delta").load(path)

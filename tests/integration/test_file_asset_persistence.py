@@ -17,7 +17,7 @@ from tests.unit.test_pipeline_session import runtime  # noqa: F401
 from tests.unit.test_unified_file_read import files  # noqa: F401
 
 
-CATALOGUE_MERGER = shared.merge_catalogue_asset
+CATALOGUE_MERGER = shared.merge_catalogue_assets
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def profile_runtime(spark_session, monkeypatch):
     monkeypatch.setattr(shared, "get_spark_session", lambda **kw: spark_session)
     rows = {}
     catalogue = Mock()
-    monkeypatch.setattr(shared, "merge_catalogue_asset", catalogue)
+    monkeypatch.setattr(shared, "merge_catalogue_assets", catalogue)
     context["_pipeline_bindings"] = {identity["table_id"]: identity}
     def capture(*, dataframe, table_name, **kw):
         rows[table_name] = [row.asDict(recursive=True) for row in dataframe.collect()]
@@ -59,7 +59,7 @@ def test_file_profile_and_frequency_use_common_ids_and_commit_only_after_success
                and row["column_id"] is not None and "source_id" not in row for row in [*profiles, *frequency])
     assert {row["profile_id"] for row in frequency} <= {row["profile_id"] for row in profiles}
     assert summary["grain_candidates"] and result["results_persisted"] is True
-    marker = r.catalogue.call_args.args[0]
+    marker = r.catalogue.call_args.args[0][0]
     assert marker["first_profiled_at"] == marker["last_profiled_at"]
     assert marker["asset_type"] == "FILE" and marker["table_id"] == source
     events = [event for event in r.plan.evidence["profiling"] if event["status"] == "passed"]
@@ -151,7 +151,7 @@ REPLACE_SNAPSHOT_WRITER = shared._replace_snapshot_rows
 
 def test_real_delta_file_profiles_and_frequencies_commit_idempotently(catalogue_delta, profile_runtime, monkeypatch):
     r = profile_runtime
-    monkeypatch.setattr(shared, "merge_catalogue_asset", CATALOGUE_MERGER)
+    monkeypatch.setattr(shared, "merge_catalogue_assets", CATALOGUE_MERGER)
     registry = metadata_table_schema_registry()
     paths = {table: catalogue_delta.path + '-profiles-' + table for table in
              ('METADATA_DATA_CATALOGUE', 'METADATA_DATA_PROFILED', 'METADATA_DATA_PROFILED_FREQUENCY')}

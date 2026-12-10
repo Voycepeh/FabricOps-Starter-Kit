@@ -64,7 +64,7 @@ def test_profile_materialization_fills_all_partitions_in_one_action(spark_sessio
     monkeypatch.setattr(shared, '_canonical_profiled_dataframe', lambda *a, **kw: frame)
     monkeypatch.setattr(shared, 'table_catalogue_observation', lambda *a, **kw: {'_committed_at': '2026-01-01'})
     monkeypatch.setattr(shared, '_stage_catalogue_profile_retry', lambda **kw: False)
-    monkeypatch.setattr(shared, 'merge_catalogue_asset', Mock())
+    monkeypatch.setattr(shared, 'merge_catalogue_assets', Mock())
     cached_before = {info.id() for info in spark_session.sparkContext._jsc.sc().getRDDStorageInfo()}
     actions, count, first = [], DataFrame.count, DataFrame.first
     def measured_count(df):
