@@ -470,7 +470,10 @@ def test_profile_handoff_collects_once_and_preserves_complete_assessment(compact
     displayed = Mock()
     from importlib import import_module
     monkeypatch.setattr(import_module('fabricops_kit.pipeline.profile_table'), 'display_profile_presentations', displayed)
-    result = profile_table(dataframe=source, verbose=False)
+    with shared.ExecutionTiming('READ') as timing:
+        result = profile_table(dataframe=source, verbose=False)
+    work = next(phase['workload'] for phase in timing.snapshot()['phases'] if phase['workload'])
+    assert work['columns'] == 110 and work['rows'] == 1234
     assert collected == [110]
     assert result['profile'].count() == 110
     preview = displayed.call_args.args[0][0]

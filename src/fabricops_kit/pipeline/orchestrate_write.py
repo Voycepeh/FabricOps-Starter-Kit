@@ -122,7 +122,10 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
     monotonic phase intervals, statuses and exclusive durations. The full call
     clock includes preparation, profiling, AI assessment, rendering and exit
     metadata. ``total_duration_seconds`` uses that clock. The final summary is
-    emitted after exit metadata; live stage progress follows ``verbose``.
+    emitted after exit metadata. Rich notebooks show one compact report with
+    available workload counts; routine console progress is suppressed. Outside
+    rich notebooks, live stage progress follows ``verbose``. No extra Spark
+    action is performed to measure rows or columns for presentation.
     Profiling children and concurrent work are counted once in the exclusive
     breakdown. Persisted operation timestamps retain their existing boundaries.
 
@@ -158,7 +161,7 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
         this before staging: small output coalesces to one file; distributed
         overflow and append_all preserve the requested partition count.
     verbose : bool
-        Print concise stages and outcome when True; the execution widget reports automatically by default.
+        Print concise stages outside rich notebooks when True; rich output avoids duplicate console progress.
     dq_diagnostics : {"sample", "none", "full"}
         Exact metrics with bounded samples, no samples or lazy full violations.
 

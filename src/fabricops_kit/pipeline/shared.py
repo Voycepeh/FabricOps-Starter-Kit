@@ -43,6 +43,7 @@ class ExecutionTiming:
         self.callbacks = []
         self.operation_key = None
         self.counts = {}
+        self.workload = {}
         if parent is not None:
             parent.children.append(self)
 
@@ -82,6 +83,16 @@ class ExecutionTiming:
             print(*args, **kwargs)
         except Exception:
             pass
+
+    @staticmethod
+    def notebook_display():
+        """Detect rich notebook output without starting Spark work."""
+        try:
+            from IPython import get_ipython
+            shell = get_ipython()
+            return shell is not None and getattr(shell, "kernel", None) is not None
+        except Exception:
+            return False
 
     @staticmethod
     def partition(start, end, intervals):
@@ -126,7 +137,8 @@ class ExecutionTiming:
                           "status": node.status, "action": node.action, "started_at": node.started_at, "completed_at": node.completed_at,
                           "start": node.started, "end": min(node.ended if node.ended is not None else end, end),
                           "duration_seconds": max(0.0, (node.ended if node.ended is not None else end) - node.started),
-                          "exclusive_seconds": 0.0, "call_count": 1, "counts": dict(node.counts)})
+                          "exclusive_seconds": 0.0, "call_count": 1, "counts": dict(node.counts),
+                          "workload": dict(node.workload)})
             for child in node.children:
                 visit(child, index, depth + 1)
         visit(self)
@@ -199,12 +211,13 @@ class ExecutionTiming:
                     result = function(*args, **kwargs)
                     try:
                         if phase.status == "running":
-                            phase.status = ExecutionTiming.status_for(result[0] if name == "Stage" else result)
+                            phase.status = ExecutionTiming.status_for(result[1] if name == "Stage" else result)
                         if name == "Data sample capture":
                             phase.status = {"captured": "completed", "failed": "failed"}.get(result.get("capture_status"),
                                 "omitted" if phase.counts.get("spark_collect_invocations") else "skipped")
                             phase.counts.update(sample_rows=result.get("sample_count", 0),
                                                 candidate_rows=result.get("candidate_count", 0))
+                            phase.workload = {"rows": result.get("sample_count"), "row_label": "sample rows"}
                         if name == "Run serialization":
                             # The returned status describes the Run lifecycle, not serialization.
                             phase.status = "completed"
@@ -254,6 +267,11 @@ class ExecutionTiming:
                 phase = ExecutionTiming(name)
                 phase.plan = getattr(session, "plan", None)
                 phase.verbose = kwargs.get("verbose", False)
+                if name in {"READ", "WRITE"} and ExecutionTiming.notebook_display():
+                    # One rich result replaces routine console progress. Warnings,
+                    # exceptions and the statistical-profile table remain visible.
+                    kwargs = {**kwargs, "verbose": False}
+                    phase.verbose = False
                 try:
                     with phase:
                         if name in {"READ", "WRITE"} and phase.verbose:
@@ -261,6 +279,19 @@ class ExecutionTiming:
                             mode = PIPELINE_MODE_NAMES.get(getattr(phase.plan, "execution_mode", None), "")
                             ExecutionTiming.emit(f"FabricOps {name} · {dataset}" + (f" · {mode}" if mode else ""))
                         result = function(*args, **kwargs)
+                        if name in {"READ", "WRITE"} and isinstance(result, dict):
+                            metrics = result.get("read_metrics" if name == "READ" else "write_metrics") or {}
+                            committed = metrics.get("rows_committed")
+                            rows = metrics.get("rows_read") if name == "READ" else committed if committed is not None else metrics.get("input_rows")
+                            workload = {"rows": rows,
+                                "input_rows": metrics.get("input_rows") if name == "WRITE" else None,
+                                "columns": metrics.get("columns" if name == "READ" else "input_columns"),
+                                "row_label": "rows read" if name == "READ" else "rows committed" if committed is not None else "input rows",
+                                "column_label": "columns" if name == "READ" else "input columns"}
+                            for child in phase.children:
+                                if child.action in {name.title(), "Processing"}:
+                                    child.workload = workload
+                                    break
                         if name == "Finalization" and isinstance(result, dict):
                             phase.status = ExecutionTiming.status_for(result)
                         if name in {"READ", "WRITE"} and isinstance(result, dict) and isinstance(result.get("profile_result"), dict) and not any(child.name == "Profile" for child in phase.children):
@@ -314,7 +345,7 @@ class ExecutionTiming:
         def state(value):
             return "Skipped" if value in inactive else value.replace("_", " ").title()
 
-        groups, grouped_phases, first_seen = {}, {}, {}
+        groups, grouped_phases, first_seen, workloads = {}, {}, {}, {}
         by_id = {row["id"]: row for row in snapshot["phases"]}
         for row in snapshot["phases"]:
             node, group = row, None
@@ -324,10 +355,16 @@ class ExecutionTiming:
             group = group or "Preparation and reporting"
             groups[group] = groups.get(group, 0.0) + row["exclusive_seconds"]
             grouped_phases.setdefault(group, []).append(row)
+            if row.get("workload"):
+                work = workloads.setdefault(group, {})
+                for key, value in row["workload"].items():
+                    if value is not None and work.get(key) is None:
+                        work[key] = value
             if row["start"] is not None and row["parent_id"] is not None:
                 first_seen[group] = min(first_seen.get(group, float("inf")), row["start"])
         groups = dict(sorted(groups.items(), key=lambda item: first_seen.get(item[0], float("inf"))))
         snapshot["exclusive_groups"] = groups
+        snapshot["action_workloads"] = workloads
         labels = {label for label, _value in phase.fields}
         fields = [*phase.fields, *[(label, value) for label, value in phase.detail_fields if label not in labels]]
         total = snapshot["duration_seconds"]
@@ -337,19 +374,32 @@ class ExecutionTiming:
         summary = " · ".join(f"{key}: {_summary_value(value)}" for key, value in fields
                              if key.lower() in {"mode", "source", "target", "dataset", "table", "execution mode", "pipeline duration", "run id", "pipeline id"})
         details_fields = [f"{key}: {_summary_value(value)}" for key, value in fields]
-        failures = [row["name"] + ": " + state(row["status"]) for row in snapshot["phases"] if row["status"] in {"failed", "blocked", "incomplete"}]
-        summary += (" · " + "; ".join(failures)) if failures else ""
+        notices = [row["name"] + ": " + state(row["status"]) for row in snapshot["phases"]
+                   if row["status"] in {"failed", "blocked", "incomplete", "warning", "warn"}]
+        summary += (" · " + "; ".join(notices)) if notices else ""
         display_groups = {}
         for name, seconds in groups.items():
             if not any(row["status"] not in inactive for row in grouped_phases[name]):
                 continue
             display_groups[name] = seconds
-        group_lines = [f"{name}: {ExecutionTiming.format(seconds)}" for name, seconds in display_groups.items()]
+        def work_label(name):
+            work = workloads.get(name, {})
+            parts = [f"{work[key]:,} {work.get(key[:-1] + '_label', key)}" for key in ("rows", "columns")
+                     if isinstance(work.get(key), int) and not isinstance(work[key], bool) and work[key] >= 0]
+            if (isinstance(work.get("input_rows"), int) and not isinstance(work["input_rows"], bool)
+                    and work["input_rows"] >= 0 and work["input_rows"] != work.get("rows")):
+                parts.insert(0, f"{work['input_rows']:,} input rows")
+            scope = {"bounded_selection": "bounded selection", "full_table": "full table",
+                     "supplied_dataframe": "input data", "file_selection": "file selection"}.get(work.get("scope"))
+            if scope:
+                parts.append(scope)
+            return " · ".join(parts)
+        group_lines = [f"{name}: " + (work_label(name) + " · " if work_label(name) else "")
+                       + ExecutionTiming.format(seconds) for name, seconds in display_groups.items()]
+        has_work = any(work_label(name) for name in display_groups)
         try:
-            from IPython import get_ipython
             from IPython import display as ip
-            shell = get_ipython()
-            if shell is not None and getattr(shell, "kernel", None) is not None:
+            if ExecutionTiming.notebook_display():
                 cell_style = "padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top"
                 number_style = cell_style + ";text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums"
                 table_style = "width:100%;border-collapse:collapse;font-size:13px;line-height:1.4"
@@ -358,7 +408,8 @@ class ExecutionTiming:
                     duration = ExecutionTiming.format(seconds)
                     group_rows.append(
                         f"<tr><th scope='row' style='{cell_style}'>{escape(name)}"
-                        + f"</th><td style='{number_style}'>{escape(duration)}</td></tr>")
+                        + "</th>" + (f"<td style='{cell_style}'>{escape(work_label(name))}</td>" if has_work else "")
+                        + f"<td style='{number_style}'>{escape(duration)}</td></tr>")
                 ip.display(ip.HTML(
                     "<section aria-label='Execution timing' style='font-family:Segoe UI,Arial,sans-serif;"
                     "color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:6px;"
@@ -369,8 +420,8 @@ class ExecutionTiming:
                     + escape(duration_label) + "</small></div>"
                     + ("<p style='margin:6px 0'>" + escape(summary) + "</p>" if summary else "")
                     + f"<table aria-label='Exclusive duration by stage' style='{table_style}'>"
-                    + "<thead><tr>" + "".join(f"<th scope='col' style='{cell_style if label == 'Stage' else number_style}'>{label}</th>"
-                                                          for label in ("Stage", "Duration"))
+                    + "<thead><tr>" + "".join(f"<th scope='col' style='{number_style if label == 'Duration' else cell_style}'>{label}</th>"
+                                                          for label in (("Stage", "Work done", "Duration") if has_work else ("Stage", "Duration")))
                     + "</tr></thead><tbody>" + "".join(group_rows) + "</tbody></table>"
                     + "</section>"))
                 return
@@ -9289,6 +9340,9 @@ def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency
         missing = [name for name in selected if name not in available]
         if missing:
             raise ValueError(f"Requested columns do not exist: {', '.join(missing)}")
+    timing = ExecutionTiming.current()
+    if timing is not None and timing.parent is not None and timing.parent.name == "Frequency profiling":
+        timing.workload = {"columns": len(selected), "column_label": "columns selected"}
     frequency = None
     if selected:
         selected_set = set(selected)
@@ -9357,6 +9411,8 @@ def _spark_profile_key_candidates(
     if values is None:
         return []
     row_count = int(values["__ROW_COUNT"] or 0)
+    if timing is not None:
+        timing.workload = {"rows": row_count, "columns": len(fields)}
     if metrics is not None:
         metrics["row_count"] = row_count
     if row_count <= 0:
@@ -9474,6 +9530,9 @@ def _warehouse_profile_key_candidates(
     )
     normalized = {str(key).upper(): value for key, value in mapped.items()}
     row_count = int(normalized.get("ROW_COUNT") or 0)
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.workload = {"rows": row_count, "columns": len(all_columns), "scope": "full_table"}
     if row_count <= 0:
         return []
 
@@ -10287,6 +10346,19 @@ def execute_table_profile(
             detached_profile_rows = retained_profile.collect()
             result["profile"] = spark_session.createDataFrame(detached_profile_rows, retained_profile.schema)
             retained_profile.unpersist()
+        timing = ExecutionTiming.current()
+        if timing is not None and selected_activities != {"grain"}:
+            rows = result.get("row_count")
+            if rows is None and detached_profile_rows:
+                first = detached_profile_rows[0]
+                first = first.asDict() if hasattr(first, "asDict") else first
+                rows = first.get("row_count", first.get("ROW_COUNT"))
+            columns = len(detached_profile_rows) if detached_profile_rows is not None else None
+            if selected_activities == {"frequency"} and not warehouse_physical:
+                columns = len(selected_columns)
+            timing.workload = {"rows": rows, "columns": columns, "scope": scope["profile_scope"]}
+            if selected_activities == {"frequency"}:
+                timing.workload["column_label"] = "columns selected"
         if include_presentation and "standard" in selected_activities and result.get("profile") is not None:
             presentation = capture_profile_presentation(detached_profile_rows, scope=scope,
                 dry_run=not persistence_permitted(context), table=physical_identity if identity is not None else None)

@@ -78,7 +78,7 @@ Required describes the Python signature. An optional parameter may still be need
 | `write_parameters` | `dict[str, Any] \| None` | No | `None` | Strategy parameters including SCD key_columns and SCD2 effective_column. |
 | `repartition_by` | `int \| None` | No | `None` | Physical write partition count for persistent modes. File exports apply this before staging: small output coalesces to one file; distributed overflow and append_all preserve the requested partition count. |
 | `existing_mapping` | `object` | No | `None` | Caller-managed Sensitive Data mapping; incompatible with a configured vault. Existing assignments are reused. The returned sensitive_result.support_mapping remains caller-owned; persist it only in persistent workflows, then unpersist() its cache after consumption. A configured restricted mapping store is read-only during Dry Run and reused/updated during persistent writes. Failures release the cache. |
-| `verbose` | `bool` | No | `False` | Print concise stages and outcome when True; the execution widget reports automatically by default. |
+| `verbose` | `bool` | No | `False` | Print concise stages outside rich notebooks when True; rich output avoids duplicate console progress. |
 | `dq_diagnostics` | `str` | No | `'sample'` | Exact metrics with bounded samples, no samples or lazy full violations. |
 | `relative_path` | `str \| None` | No | `None` | Exact destination beneath the configured Lakehouse Files area. |
 | `file_format` | `str \| None` | No | `None` | Required with relative_path. JSON is newline-delimited. |
@@ -222,7 +222,10 @@ Execution timing is in-memory only. ``execution_timing`` retains precise
 monotonic phase intervals, statuses and exclusive durations. The full call
 clock includes preparation, profiling, AI assessment, rendering and exit
 metadata. ``total_duration_seconds`` uses that clock. The final summary is
-emitted after exit metadata; live stage progress follows ``verbose``.
+emitted after exit metadata. Rich notebooks show one compact report with
+available workload counts; routine console progress is suppressed. Outside
+rich notebooks, live stage progress follows ``verbose``. No extra Spark
+action is performed to measure rows or columns for presentation.
 Profiling children and concurrent work are counted once in the exclusive
 breakdown. Persisted operation timestamps retain their existing boundaries.
 
@@ -237,7 +240,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/orchestrate_write.py:44`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L44-L401">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L44-L404">View on GitHub</a>
 </div>
 
 

@@ -414,3 +414,29 @@ The repeated-Read/query regression compares actual Delta history: three
 per-Read Catalogue MERGE commits versus one coalesced MERGE, with identical
 final physical schema and first/last observation times. This measures local
 transaction counts, not Fabric latency.
+
+## Workload alongside duration
+
+Read/Write timing tables include available rows and columns beside duration.
+Write input rows are shown separately when they differ from committed rows, so
+SCD, filtered append and replay do not imply all input rows were published.
+Fresh profiling shows its actual profiled rows/columns and full-table or bounded
+scope. Profile column counts use the complete detached statistics, independently
+of the 100-column presentation limit. Frequency uses selected column counts;
+Grain uses the scalar columns actually considered. Unknown measurements stay
+unknown, and inactive/reused profiling does not claim a new scan.
+
+`execution_timing.phases[].workload` retains these logical dataset measurements;
+`action_workloads` associates them with the displayed actions without summing
+nested inclusive counts. These are dataset cardinalities, not Spark physical
+row visits across repeated scans. No count, collect or metadata query is added
+for presentation. Existing operation metrics, detached profile rows and already
+computed eligibility/aggregate results supply the values.
+
+Rich notebooks show one final operation summary plus the statistical profile
+preview, suppressing routine banners and running/passed/skipped console lines,
+even with `verbose=True`. Guardrail warnings and failures remain visible, and
+exceptions retain their publication/recovery attributes. Outside rich notebooks,
+`verbose` retains its console-progress behavior; rich-display failure falls back
+to a text summary with the same workload counts. The 3-column table was rendered
+at 1120 and 320 pixels without horizontal page overflow.

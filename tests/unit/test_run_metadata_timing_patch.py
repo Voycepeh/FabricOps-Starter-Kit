@@ -337,3 +337,145 @@ def test_new_jobs_and_contract_guardrails_appear_without_renderer_name_rules(mon
     assert 'Future &lt;assessment&gt;</th>' in html and '<assessment>' not in html
     assert 'internal helper' not in html and '<details' not in html
     assert sum(snapshot['exclusive_groups'].values()) == pytest.approx(snapshot['duration_seconds'])
+
+
+def test_workload_is_displayed_once_with_precise_counts_and_safe_labels(monkeypatch, capsys):
+    """Show distinct input/profile scopes without summing nested workload counts."""
+    import IPython
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    with ExecutionTiming('WRITE') as root:
+        with ExecutionTiming('Write', parent=root, action=True) as job:
+            job.workload = {'rows': 100_000, 'columns': 60, 'row_label': 'rows committed', 'column_label': 'input columns'}
+            with ExecutionTiming('Nested helper', parent=job) as helper:
+                helper.workload = dict(job.workload)
+        with ExecutionTiming('Standard profiling', parent=root, action=True) as profile:
+            profile.workload = {'rows': 250_000, 'columns': 58, 'scope': 'full_table'}
+        with ExecutionTiming('<unsafe>', parent=root, action=True) as future:
+            future.workload = {'rows': 2, 'row_label': '<script>rows</script>'}
+    snapshot = root.snapshot()
+    ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    html = displayed[0]
+    assert 'Work done' in html
+    assert html.count('100,000 rows committed') == 1 and '60 input columns' in html
+    assert '250,000 rows' in html and '58 columns' in html and 'full table' in html
+    assert '<script>' not in html and '&lt;script&gt;rows&lt;/script&gt;' in html
+    assert snapshot['action_workloads']['Write']['rows'] == 100_000
+    assert sum(snapshot['exclusive_groups'].values()) == pytest.approx(snapshot['duration_seconds'])
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: None)
+    ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    assert '100,000 rows committed' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize('rich', [True, False])
+def test_rich_summary_avoids_duplicate_progress_and_never_counts_data(monkeypatch, capsys, rich):
+    """Rich reporting replaces routine text without hiding notices or reading data."""
+    import IPython
+    from IPython import display as ip
+    displayed, verbose_values = [], []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True) if rich else None)
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    frame = Mock()
+    frame.count.side_effect = AssertionError('presentation must not count')
+    frame.collect.side_effect = AssertionError('presentation must not collect')
+    @ExecutionTiming.boundary('READ')
+    def read(*, verbose=False):
+        verbose_values.append(verbose)
+        if verbose:
+            print('Read ... running')
+        ExecutionTiming.emit('Important notice remains visible')
+        with ExecutionTiming('Read', parent=ExecutionTiming.current(), action=True):
+            pass
+        return {'dataframe': frame, 'read_metrics': {'rows_read': 100_000, 'columns': 60}}
+    result = read(verbose=True)
+    output = capsys.readouterr().out
+    assert verbose_values == [not rich]
+    assert ('Read ... running' in output) is (not rich)
+    assert 'Important notice remains visible' in output
+    assert result['execution_timing']['action_workloads']['Read']['columns'] == 60
+    frame.count.assert_not_called()
+    frame.collect.assert_not_called()
+    assert len(displayed) == int(rich)
+
+
+def test_unknown_workload_does_not_invent_zero_rows(monkeypatch, capsys):
+    """Unavailable row measurements remain distinct from measured zero columns."""
+    import IPython
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: None)
+    with ExecutionTiming('READ') as root:
+        with ExecutionTiming('Read', parent=root, action=True) as job:
+            job.workload = {'rows': None, 'columns': 0}
+    ExecutionTiming.render_operation(root, root.snapshot(), verbose=False)
+    output = capsys.readouterr().out
+    assert '0 columns' in output and '0 rows' not in output
+
+
+def test_quiet_rich_report_keeps_aggregate_guardrail_warning_visible(monkeypatch, capsys):
+    """Replacing progress text must preserve warnings from a list of source checks."""
+    import IPython
+    from IPython import display as ip
+    shown = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: shown.append(value.data))
+    @ExecutionTiming.boundary('WRITE')
+    def write(*, verbose=False):
+        _result, record = shared.run_orchestration_stage(operation='WRITE', name='orders',
+            index=1, total=1, stage='Source checks',
+            function=lambda: [{'status': 'passed'}, {'status': 'warning', 'can_continue': True}],
+            verbose=verbose)
+        return {'orchestration_stages': [record]}
+    result = write(verbose=True)
+    assert result['execution_timing']['status'] == 'completed'
+    assert 'Source checks: Warning' in shown[0]
+    assert '... running' not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize('committed', [0, 10])
+def test_write_workload_distinguishes_input_from_committed_rows(monkeypatch, capsys, committed):
+    """SCD, filtered append and replay must not imply all input rows were written."""
+    import IPython
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: None)
+    @ExecutionTiming.boundary('WRITE')
+    def write():
+        with ExecutionTiming('Write', parent=ExecutionTiming.current(), action=True):
+            pass
+        return {'write_metrics': {'input_rows': 100_000, 'rows_committed': committed, 'input_columns': 60}}
+    write()
+    output = capsys.readouterr().out
+    assert '100,000 input rows' in output and f'{committed} rows committed' in output
+
+
+def test_workload_text_fallback_survives_rich_display_failure(monkeypatch, capsys):
+    """A failed notebook display still exposes workload and duration as text."""
+    import IPython
+    from IPython import display as ip
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', Mock(side_effect=RuntimeError('display unavailable')))
+    with ExecutionTiming('READ') as root:
+        with ExecutionTiming('Read', parent=root, action=True) as job:
+            job.workload = {'rows': 100_000, 'columns': 60}
+    ExecutionTiming.render_operation(root, root.snapshot(), verbose=False)
+    output = capsys.readouterr().out
+    assert '100,000 rows' in output and '60 columns' in output and 'Total duration:' in output
+
+
+def test_quiet_rich_report_preserves_original_write_exception(monkeypatch):
+    """Removing routine logs cannot turn a post-publication exception into success."""
+    import IPython
+    from IPython import display as ip
+    shown = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: shown.append(value.data))
+    original = RuntimeError('profiling failed after publication')
+    original.published = True
+    @ExecutionTiming.boundary('WRITE')
+    def write(*, verbose=False):
+        assert verbose is False
+        with ExecutionTiming('Standard profiling', parent=ExecutionTiming.current(), action=True):
+            raise original
+    with pytest.raises(RuntimeError) as caught:
+        write(verbose=True)
+    assert caught.value is original and caught.value.published
+    assert 'WRITE · Failed' in shown[0] and 'Standard profiling: Failed' in shown[0]
