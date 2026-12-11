@@ -1,6 +1,7 @@
 """Public widget entrypoints for FabricOps notebook workflows."""
 
 __all__ = [
+    "widget_operations_dashboard",
     "widget_data_contract",
     "widget_activate_pipeline",
     "widget_activate_data_contract",

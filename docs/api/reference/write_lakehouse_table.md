@@ -339,7 +339,7 @@ make one write faster.
 
 `fabricops_kit/io/write_lakehouse_table.py:19`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/io/write_lakehouse_table.py#L19-L346">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/io/write_lakehouse_table.py#L19-L350">View on GitHub</a>
 </div>
 
 

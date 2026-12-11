@@ -132,6 +132,11 @@ lock. Serialize writers externally and coordinate readers: replacement can
 expose a temporary gap between renames. Resolve ambiguous failures before
 retrying. Production use requires signed-in Fabric validation of permissions,
 shortcut support, rename outcomes, rollback and recovery.
+``write_metrics.write_bytes`` is available for an exclusively published
+overwrite replacement. Append retains resulting-target ``output_bytes`` but
+does not label that size as bytes written by this operation. Byte source and
+scope accompany supported measurements.
+
 Temporary output is
 removed after successful publication or failures before publication begins. Empty frames use Spark's native empty output.
 Permission and read-only/unsupported shortcut failures propagate with a clear
@@ -149,7 +154,7 @@ No related guides documented.
 
 `fabricops_kit/io/write_lakehouse_file.py:20`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/io/write_lakehouse_file.py#L20-L195">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/io/write_lakehouse_file.py#L20-L200">View on GitHub</a>
 </div>
 
 

@@ -3145,12 +3145,14 @@ def assess_sensitivity_profile(
 
 def load_profile_sample(*, config, active_workspace_id, spark_session, table_id,
                         profile_snapshot_id, metadata_workspace_id=None, run_id=None,
-                        expected_columns=None):
-    """Read one exact latest profile's shared sample exclusively from Metadata.
+                        expected_columns=None, require_latest=True):
+    """Read one exact profile's validated shared sample exclusively from Metadata.
 
     Missing permissions, failed/partial capture, changed schema, mismatched Run or
-    an older snapshot produce unavailable evidence. Never fall back to a source
-    or an older sample. Raw rows stay in transient reviewer memory only.
+    an older snapshot produce unavailable evidence for current authoring. Historical
+    inspection may set require_latest=False; all snapshot, retry, schema, Run and
+    provenance checks still apply. Never substitute another sample or read a source.
+    Raw rows stay in transient reviewer memory only.
     """
     from pyspark.sql import functions as F
 
@@ -3163,9 +3165,10 @@ def load_profile_sample(*, config, active_workspace_id, spark_session, table_id,
              "asset_type": "FILE" if str(table_id).startswith("file:") else "TABLE"}
     try:
         profiles = _assessment_frame("METADATA_DATA_PROFILED", runtime).where(_assessment_asset_filter(asset))
-        latest = profiles.agg(F.max(F.struct("_committed_at", "profile_snapshot_id")).alias("latest")).first()
-        if not latest or not latest["latest"] or latest["latest"]["profile_snapshot_id"] != profile_snapshot_id:
-            return {**unavailable, "reason": "stale_profile_snapshot"}
+        if require_latest:
+            latest = profiles.agg(F.max(F.struct("_committed_at", "profile_snapshot_id")).alias("latest")).first()
+            if not latest or not latest["latest"] or latest["latest"]["profile_snapshot_id"] != profile_snapshot_id:
+                return {**unavailable, "reason": "stale_profile_snapshot"}
         siblings = row_dicts(profiles.where(F.col("profile_snapshot_id") == profile_snapshot_id).limit(257))
         expected = {row["column_name"]: row["data_type"] for row in siblings}
         if len(expected) != len(siblings) or not expected or len(expected) > 256:

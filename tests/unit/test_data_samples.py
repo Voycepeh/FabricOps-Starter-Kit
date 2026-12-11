@@ -131,6 +131,36 @@ def test_newer_profile_cannot_reuse_older_sample(sample_metadata):
     assert sample_metadata.load()['reason'] == 'stale_profile_snapshot'
 
 
+@pytest.mark.parametrize('failure,reason', [
+    (None, None), ('retry','sample_predates_profile_retry'), ('schema','schema_changed'),
+    ('run','run_mismatch'), ('confirmation','sample_not_confirmed_by_run'),
+    ('provenance','snapshot_identity_unavailable'), ('payload','invalid_payload'),
+    ('capture','capture_incomplete'), ('missing','profile_schema_unavailable'),
+])
+def test_historical_sample_keeps_exact_snapshot_validation(sample_metadata, failure, reason):
+    """Newer snapshots do not hide saved history or weaken its integrity checks."""
+    original=list(sample_metadata.profiles)
+    sample_metadata.profiles.extend({**r,'profile_snapshot_id':'newer',
+        'run_id':'newer-run','_committed_at':r['_committed_at']+timedelta(days=1)} for r in original)
+    assert sample_metadata.load()['reason']=='stale_profile_snapshot'
+    kwargs={'require_latest':False,'run_id':'run'}
+    if failure=='retry':
+        for row in original:row['_committed_at']+=timedelta(seconds=2)
+    elif failure=='schema':kwargs['expected_columns']=['renamed']
+    elif failure=='run':kwargs['run_id']='different-run'
+    elif failure=='confirmation':sample_metadata.events[0]['status']='failed'
+    elif failure=='provenance':sample_metadata.sample['snapshot_provenance_json']='{}'
+    elif failure=='payload':sample_metadata.sample['sample_count']=3
+    elif failure=='capture':sample_metadata.sample['capture_status']='failed'
+    elif failure=='missing':sample_metadata.profiles[:]=sample_metadata.profiles[len(original):]
+    result=sample_metadata.load(**kwargs)
+    if reason:
+        assert result['capture_status']=='unavailable' and result['reason']==reason and result['rows']==[]
+    else:
+        assert result['capture_status']=='captured' and result['profile_snapshot_id']=='snapshot'
+        assert result['rows']==[{'id':1,'value':None},{'id':2,'value':'sensitive'}]
+
+
 def test_current_authoring_schema_must_match(sample_metadata):
     assert sample_metadata.load(expected_columns=['renamed'])['reason'] == 'schema_changed'
 

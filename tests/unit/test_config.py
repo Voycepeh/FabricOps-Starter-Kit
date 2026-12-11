@@ -1256,6 +1256,10 @@ def test_canonical_metadata_schemas_include_audit_and_runtime_python_types():
             return [sample_value(data_type.elementType, native=native)]
         if hasattr(data_type, "fields"):
             result = {field.name: "TABLE" if field.name == "asset_type" else sample_value(field.dataType, native=native) for field in data_type.fields}
+            if {"boundary", "coverage", "duration_seconds", "phases"} <= result.keys():
+                result.update(version=1, boundary="accepted_operation_to_pre_persistence", coverage="complete", duration_seconds=10.0,
+                    phases=[{"id": 0, "parent_id": None, "name": "READ", "status": "completed", "start_seconds": 0.0,
+                             "end_seconds": 10.0, "inclusive_seconds": 10.0, "exclusive_seconds": 10.0}])
             if {"result_json", "result_sha256", "eligible_for_reuse"} <= result.keys():
                 import hashlib
 
@@ -1278,6 +1282,8 @@ def test_canonical_metadata_schemas_include_audit_and_runtime_python_types():
         elif hasattr(data_type, "fields"):
             assert isinstance(value, dict), path
             for field in data_type.fields:
+                if value[field.name] is None and field.nullable:
+                    continue
                 assert_runtime_type(value[field.name], field.dataType, path + "." + field.name)
         else:
             expected = {"TimestampType": datetime, "DateType": date, "BooleanType": bool,

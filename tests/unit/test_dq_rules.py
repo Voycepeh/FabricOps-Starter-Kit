@@ -568,7 +568,8 @@ def test_custom_expression_rejects_invalid_signatures(expression):
 
 @pytest.mark.parametrize("table_id", ["table:orders", "file:orders"])
 @pytest.mark.parametrize("severity,action", [("warning", "Warn"), ("error", "Block")])
-def test_dq_persists_canonical_rule_id_and_action(monkeypatch, table_id, severity, action):
+@pytest.mark.parametrize("role", ["source", "target"])
+def test_dq_persists_canonical_rule_id_and_action(monkeypatch, table_id, severity, action, role):
     """Both asset types retain the authored identity and continuation action."""
     from types import SimpleNamespace
     from unittest.mock import Mock
@@ -587,8 +588,12 @@ def test_dq_persists_canonical_rule_id_and_action(monkeypatch, table_id, severit
     monkeypatch.setattr(governance, "get_current_audit_timestamp", lambda **kw: "now")
     monkeypatch.setattr(governance, "metadata_table_physical_schema", lambda *a: "engineering")
     monkeypatch.setattr(governance, "write_lakehouse_table", Mock())
-    governance.check_dq_runtime(dataframe, {}, "execution", "orders", table_id=table_id,
-        store="Silver", store_type="lakehouse", schema_name=None, rules_df=[rule], diagnostics="none")
+    with governance.ExecutionTiming("READ" if role == "source" else "WRITE") as timing:
+        timing.operation_key = role + ":orders"
+        governance.check_dq_runtime(dataframe, {}, "execution", "orders", table_id=table_id,
+            store="Silver", store_type="lakehouse", schema_name=None, rules_df=[rule], diagnostics="none")
     row = spark.createDataFrame.call_args.args[0][0]
+    import json
+    assert json.loads(row["result_payload_json"])["operation_key"] == role + ":orders"
     assert row["rule_id"] == "required-id" and row["action"] == action
     assert row["asset_type"] == ("FILE" if table_id.startswith("file:") else "TABLE")

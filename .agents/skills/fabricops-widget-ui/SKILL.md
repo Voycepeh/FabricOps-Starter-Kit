@@ -36,6 +36,19 @@ Use governance styling for Data Contract authoring, activation, Data Agreement, 
 
 Use Segoe UI with system fallbacks for a native Fabric feel. Use sentence case, a small type scale (21px page title, 14–15px section heading, 13px controls), and visible keyboard focus. Use status colors only for actual status or action meaning. Favor clear borders over shadows and nested decorative cards.
 
+## Approved operational dashboard pattern
+
+Read [the approved dashboard design](references/operations-dashboard-design.md) and [its HTML reference](assets/operations-dashboard-approved.html) before building or revising an operational dashboard. Read [the source-grounded PR #1941 handoff](references/pr-1941-handoff.md) when implementing that widget. Treat the approved hierarchy and interactions as the brief; exploratory Frontend Design guidance must not replace an approved design.
+
+- Start with the engineering lead's questions: scope, unique pipelines, latest successful size, workspace failures, then a particular Run and table. Use compact exact-count tables before charts.
+- Align peer KPI labels and values with equal fonts and baselines. Keep copy concise and do not repeat units, role labels, control lists or data in parallel views.
+- Define every metric's grain and selection before rendering it. Distinguish unique pipeline identities from Run attempts, latest successful footprint from cumulative traffic, metadata commits from business publication, and rows/columns from bytes.
+- Keep workspace and Run-history sections expanded by default. Put Run history before the selected Run breakdown; place table-specific inspection inline, with Guardrails, Classification, Data profile and Sample tabs.
+- Put concise timings on elapsed hover/focus/tap popovers. Make data bars show the operation's percentage of actual pipeline time. Use check/cross outcomes with accessible labels. Avoid a second Gantt, standalone operation page, unexplained baseline comparison or “slower” recommendation.
+- Share timeframe context across overview and pipeline. Provide a prominent Latest reset and overview quick jump. After an explicit date/Run/jump selection, update the result and scroll to the widget start while respecting reduced motion and focus; preserve normal scroll safeguards on all other updates.
+- Never invent missing persisted timings, byte counts, classifications, profile/sample provenance or Guardrail results to match a mock. Keep the dashboard metadata-only and record necessary new measurements at their true owner.
+- Keep the approved HTML as a synthetic design fixture. Reuse native runtime controls, supported icons and canonical brand roles; do not ship its demo data model, host assumptions or alternative palette as production infrastructure.
+
 ## Form geometry
 
 - Put labels above full-width controls. Keep controls and section headings on common left edges.
@@ -59,7 +72,7 @@ Use a solid workflow accent for the main action in each task area: Generate, Add
 - Keep AI authoring and review panes at matching heights, with scrollable bodies and anchored action footers. Long results, errors, and Engineering review fields must stay inside those bodies. Use one active reviewer that switches between generated proposals and current draft rules instead of stacking both flows.
 - Show a busy state during generation, prevent duplicate generation clicks, and restore the CTA after success or failure. Review generated results before adding them to the draft.
 - Preserve unsaved edits, selected values, disabled states, confirmation flows, save behavior, and all persisted data contracts.
-- Preserve the notebook scroll safeguard while retaining normal keyboard operation and visible focus.
+- Preserve the notebook scroll safeguard while retaining normal keyboard operation and visible focus. The approved date/Run/quick-jump navigation is an explicit scroll-to-start action, not an incidental rerender jump.
 
 ## Verification and critique
 
