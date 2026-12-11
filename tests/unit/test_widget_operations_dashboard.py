@@ -137,9 +137,10 @@ def test_exact_contract_guardrails_profile_and_historical_fallback(metadata_fram
         'guardrails':[{'guardrail_rule_id':'g','guardrail_version':1,'rule_type':'not_null','rule_parameters':{'column':'id'}}]}
     raw=json.dumps(payload);op['payload_sha256']=hashlib.sha256(raw.encode()).hexdigest()
     make('METADATA_DATA_CONTRACT',[{**asset,'contract_id':op['contract_id'],'contract_version':2,'status':'frozen','contract_payload_json':raw}],(*m._ASSET_KEY,'contract_id','contract_version','status','contract_payload_json'))
-    profile_cols=(*m._ASSET_KEY,'profile_snapshot_id','run_id','column_name','data_type','row_count','null_percent','distinct_count','mean_value','min_value','max_value','profile_scope','profiling_max_rows','_committed_at')
-    make('METADATA_DATA_PROFILED',[{**asset,'profile_snapshot_id':'selected','run_id':'r','column_name':'id','_committed_at':NOW-timedelta(days=1)},
-        {**asset,'profile_snapshot_id':'newer','run_id':'other','column_name':'id','_committed_at':NOW}],profile_cols)
+    profile_cols=(*m._ASSET_KEY,'profile_snapshot_id','run_id','pipeline_role','column_name','data_type','row_count','null_percent','distinct_count','mean_value','min_value','max_value','profile_scope','profiling_max_rows','_committed_at')
+    make('METADATA_DATA_PROFILED',[{**asset,'profile_snapshot_id':'selected','run_id':'r','pipeline_role':'source','column_name':'id','_committed_at':NOW-timedelta(days=1)},
+        {**asset,'profile_snapshot_id':'write','run_id':'r','pipeline_role':'target','column_name':'id','_committed_at':NOW},
+        {**asset,'profile_snapshot_id':'newer','run_id':'other','pipeline_role':'source','column_name':'id','_committed_at':NOW}],profile_cols)
     cols=(*m._ASSET_KEY,'run_id','execution_workspace_id','contract_id','contract_version','guardrail_result_id','guardrail_rule_id','guardrail_version','status','can_continue','action','reason','result_payload_json','_committed_at')
     base={**asset,'run_id':'r','execution_workspace_id':'w','contract_id':op['contract_id'],'contract_version':2,'guardrail_result_id':'result','guardrail_rule_id':'g','guardrail_version':1,'status':'passed','can_continue':True,'_committed_at':NOW}
     make('METADATA_GUARDRAIL_RESULTS',[{**base,'result_payload_json':json.dumps({'expected':0,'observed':0,'operation_key':op['operation_key']})},
@@ -150,7 +151,10 @@ def test_exact_contract_guardrails_profile_and_historical_fallback(metadata_fram
     assert loaded['contract']==payload and loaded['profile']['rows'][0]['profile_snapshot_id']=='selected'
     assert len(loaded['guardrails']['rows'])==1
     assert 'Continue' in m._render_guardrails(loaded)
-    fallback=m._load_profile(ctx,asset,'no-match');assert fallback['rows'][0]['profile_snapshot_id']=='newer'
+    fallback=m._load_profile(ctx,asset,'no-match','source');assert fallback['rows'][0]['profile_snapshot_id']=='newer'
+    written=m._load_details(ctx,run,run['operations'][1])
+    assert written['profile']['rows'][0]['profile_snapshot_id']=='write'
+    assert not m._load_profile(ctx,asset,'r','unrecorded-role')['rows']
     damaged={**op,'payload_sha256':'wrong'}
     assert m._load_details(ctx,run,damaged)['contract'] is None
     from pyspark.sql import functions as F
@@ -203,6 +207,7 @@ def test_native_navigation_latest_inline_tabs_and_explicit_saved_sample(monkeypa
     assert [controls['inspector'].get_title(i) for i in range(4)]==['Guardrails','Classification','Data profile','Sample']
     assert len(controls['tabs'].children)==2
     controls['sample'].click();assert samples[0]['run_id']=='r' and samples[0]['profile_snapshot_id']=='s'
+    assert samples[0]['require_latest'] is False
     rendered=''.join(x.value for x in descendants(ui['widget']) if isinstance(x,widgets.HTML))
     assert '&lt;script&gt;' in rendered and '<script>bad' not in rendered
     controls['start'].value=NOW.date()-timedelta(days=100)
@@ -219,6 +224,59 @@ def test_native_navigation_latest_inline_tabs_and_explicit_saved_sample(monkeypa
     monkeypatch.setattr(m,'_load_overview',failure)
     with pytest.raises(RuntimeError):ui['refresh']()
     assert ui['state']['snapshot'] is None and ui['state']['asset'] is None
+
+
+@pytest.mark.parametrize('trigger', ['refresh', 'latest', 'period'])
+def test_changed_scope_never_reopens_previous_pipeline(monkeypatch, trigger):
+    """Orders → Invoices → apply must load Invoices, including reset/preset paths."""
+    import ipywidgets as widgets
+    from IPython import display as ip
+    monkeypatch.setattr(ip,'display',lambda *a:None)
+    monkeypatch.setattr(m,'_browser_support',lambda *a,**k:None)
+    monkeypatch.setattr(m,'resolve_fabric_context',lambda **k:({'audit_timezone':'UTC'},'w',{}))
+    names=[dict(workspace_id=w,pipeline_id=p,_workspace_name=w,_notebook_name=name)
+           for w,p,name in [('w','p','Orders'),('w','q','Invoices'),('other','p','Orders')]]
+    monkeypatch.setattr(m,'_load_names',lambda *a:names)
+    monkeypatch.setattr(m,'_load_overview',lambda ctx,f,*a,**k:_snapshot(f))
+    monkeypatch.setattr(m,'_load_search',lambda *a:{'rows':[],'truncated':False})
+    loaded=[]
+    def load_pipeline(ctx,filters,w,p,*a):
+        loaded.append((w,p))
+        return {'runs':{'rows':[],'truncated':False},'history':[]}
+    monkeypatch.setattr(m,'_load_pipeline',load_pipeline)
+    ui=m.widget_operations_dashboard();controls=ui['controls']
+    def descendants(root):
+        yield root
+        for child in getattr(root,'children',()):yield from descendants(child)
+    next(x for x in descendants(ui['widget']) if isinstance(x,widgets.Button) and x.description=='Orders').click()
+    assert loaded[-1]==('w','p')
+    controls['pipeline']['selector'].value=json.dumps(['w','q'])
+    if trigger=='period':controls['period'].value=30
+    else:controls[trigger].click()
+    assert loaded[-1]==('w','q') and ui['state']['pipeline_row']['pipeline_id']=='q'
+    assert ui['state']['filters']['pipeline_id']=='q'
+    assert controls['tabs'].selected_index==1
+    rendered=''.join(x.value for x in descendants(ui['widget']) if isinstance(x,widgets.HTML))
+    assert '<h3>Invoices</h3>' in rendered
+    assert 'Counts and Total include only successful pipelines' in rendered
+    assert 'Incremental/query Reads may be unmeasured and excluded.' in rendered
+    controls['workspace']['selector'].value='other'
+    before=len(loaded)
+    controls['refresh'].click()
+    assert len(loaded)==before and controls['tabs'].selected_index==0
+    assert ui['state']['pipeline_row'] is None
+
+
+def test_dataset_classification_and_description_use_persisted_empty_column_id():
+    """Dataset enrichments use '', while column enrichments use column IDs."""
+    payload={'table':{'columns':[{'column_id':'id','column_name':'Customer ID'}]},'enrichment':{
+        'table':[{'column_id':'','enrichment_type':'Classification','value':'Confidential'},
+                 {'column_id':'','enrichment_type':'Description','value':'Customer records'}],
+        'columns':[{'column_id':'id','enrichment_type':'Classification','value':'Restricted'},
+                   {'column_id':'id','enrichment_type':'Description','value':'Customer identifier'}]}}
+    rendered=m._render_classification({'contract':payload,'operation':_operation()})
+    assert '<td>Dataset</td><td>Confidential</td><td>Customer records</td>' in rendered
+    assert '<td>Customer ID</td><td>Restricted</td><td>Customer identifier</td>' in rendered
 
 
 def test_timing_popover_keeps_missing_and_overlapping_measurements_truthful():

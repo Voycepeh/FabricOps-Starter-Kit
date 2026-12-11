@@ -78,7 +78,8 @@ metadata commits do not assert successful data publication.
 Unique pipelines are execution workspace + pipeline identity in the period.
 Bytes select one latest successful completed-boundary Run first, then exclude
 unmeasured selections; reruns do not multiply totals. Daily size counts require
-both Read/Write byte measurements and count each successful pipeline once/day.
+both Read/Write byte measurements and count each measured successful pipeline
+once/day; the daily Total excludes successful pipelines with missing bytes.
 Historical and unsupported bytes remain unavailable, not zero. Stored selected
 source-file footprint and newly published file bytes have explicit recorded
 sources/scopes; these are not executor/network traffic counters.
@@ -88,7 +89,8 @@ Timing bars compare actual operation elapsed with Run elapsed; overlap may
 make percentages sum above 100. Versioned child timings exclude final Run
 persistence and rendering. Old Runs retain totals without fabricated splits.
 Exact immutable Contract versions/hashes and Guardrail association are checked.
-Profiles prefer the selected Run, then label any latest-snapshot fallback.
+Profiles match the operation role and prefer the selected Run, then label any
+latest-snapshot fallback. Saved historical samples retain snapshot validation.
 Quick jump covers up to 100 recent matching Runs/1000 entries, independent of
 visible pagination; duration history covers up to 500 Runs. Details start open.
 Explicit date/Run/search navigation scrolls to the widget start. Tab/popover
@@ -105,7 +107,7 @@ No related guides documented.
 
 `fabricops_kit/widgets/widget_operations_dashboard.py:583`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_operations_dashboard.py#L583-L957">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_operations_dashboard.py#L583-L962">View on GitHub</a>
 </div>
 
 

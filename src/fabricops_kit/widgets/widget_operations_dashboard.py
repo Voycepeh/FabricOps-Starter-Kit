@@ -335,11 +335,11 @@ def _load_search(context, filters, limit=100):
     return {"rows": choices[:1000], "truncated": loaded["truncated"] or len(choices)>1000}
 
 
-def _load_profile(context, asset, run_id):
+def _load_profile(context, asset, run_id, pipeline_role):
     from pyspark.sql import functions as F
-    cols = (*_ASSET_KEY, "profile_snapshot_id", "run_id", "column_name", "data_type", "row_count", "null_percent", "distinct_count",
+    cols = (*_ASSET_KEY, "profile_snapshot_id", "run_id", "pipeline_role", "column_name", "data_type", "row_count", "null_percent", "distinct_count",
             "mean_value", "min_value", "max_value", "profile_scope", "profiling_max_rows", "_committed_at")
-    frame = _asset_frame("METADATA_DATA_PROFILED", cols, context, asset)
+    frame = _asset_frame("METADATA_DATA_PROFILED", cols, context, asset).where(F.col("pipeline_role") == pipeline_role)
     latest = frame.orderBy(F.when(F.col("run_id") == run_id, 0).otherwise(1), F.col("_committed_at").desc(), F.col("profile_snapshot_id").desc()).first()
     if not latest:
         return {"rows": [], "truncated": False}
@@ -354,7 +354,7 @@ def _load_details(context, run, operation):
     result = {"asset": asset, "operation": operation, "profile": {"rows": [], "truncated": False}, "contract": None,
               "guardrails": {"rows": [], "truncated": False}, "unavailable": []}
     try:
-        result["profile"] = _load_profile(context, asset, run["run_id"])
+        result["profile"] = _load_profile(context, asset, run["run_id"], operation["pipeline_role"])
     except Exception:
         result["unavailable"].append("profile")
     if not operation.get("contract_id"):
@@ -534,7 +534,7 @@ def _render_classification(data):
         return next((e.get("value") for e in entries if e.get("column_id") == column and str(e.get("enrichment_type", "")).lower() == kind), None)
     html = f'<p>Exact Contract version {_text(op["contract_version"])} used by this Run. Final values are steward-authored Contract decisions.</p>'
     html += _table("Final classification and descriptions", ("Dataset / column", "Classification", "Description"),
-        [("Dataset", value(None, "classification"), value(None, "description")),
+        [("Dataset", value("", "classification"), value("", "description")),
          *[(c["column_name"], value(c["column_id"], "classification"), value(c["column_id"], "description")) for c in columns[:100]]], truncated=len(columns)>100)
     for history in (payload.get("sensitivity_assessment") or {}).get("history", [])[-5:]:
         rec = history.get("recommendations") or {}
@@ -610,7 +610,8 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
     Unique pipelines are execution workspace + pipeline identity in the period.
     Bytes select one latest successful completed-boundary Run first, then exclude
     unmeasured selections; reruns do not multiply totals. Daily size counts require
-    both Read/Write byte measurements and count each successful pipeline once/day.
+    both Read/Write byte measurements and count each measured successful pipeline
+    once/day; the daily Total excludes successful pipelines with missing bytes.
     Historical and unsupported bytes remain unavailable, not zero. Stored selected
     source-file footprint and newly published file bytes have explicit recorded
     sources/scopes; these are not executor/network traffic counters.
@@ -620,7 +621,8 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
     make percentages sum above 100. Versioned child timings exclude final Run
     persistence and rendering. Old Runs retain totals without fabricated splits.
     Exact immutable Contract versions/hashes and Guardrail association are checked.
-    Profiles prefer the selected Run, then label any latest-snapshot fallback.
+    Profiles match the operation role and prefer the selected Run, then label any
+    latest-snapshot fallback. Saved historical samples retain snapshot validation.
     Quick jump covers up to 100 recent matching Runs/1000 entries, independent of
     visible pagination; duration history covers up to 500 Runs. Details start open.
     Explicit date/Run/search navigation scrolls to the widget start. Tab/popover
@@ -673,7 +675,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
     run_history = widgets.Accordion(children=[history],selected_index=0)
     run_history.set_title(0,'Run history')
     previous, next_button, previous_runs, next_runs = (widgets.Button(description=t) for t in ('Previous pipelines','Next pipelines','Previous Runs','Next Runs'))
-    overview_view = widgets.VBox([quick['search'],search_note,report,html(_wrap('<h3>Daily pipelines by data size</h3>')),daily,workspaces,widgets.HBox([previous,next_button])],layout=layout(width='100%',min_width='0'))
+    overview_view = widgets.VBox([quick['search'],search_note,report,html(_wrap('<h3>Daily pipelines by data size</h3><p>Counts and Total include only successful pipelines with both Read and Write bytes recorded. Incremental/query Reads may be unmeasured and excluded.</p>')),daily,workspaces,widgets.HBox([previous,next_button])],layout=layout(width='100%',min_width='0'))
     pipeline_view = widgets.VBox([pipeline_heading,run_summary,chart,run_history,widgets.HBox([previous_runs,next_runs]),operation_heading,operations,inline],layout=layout(width='100%',min_width='0'))
     tabs=widgets.Tab(children=[overview_view,pipeline_view],layout=layout(width='100%'))
     tabs.set_title(0,'Overview');tabs.set_title(1,'Pipeline')
@@ -778,7 +780,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         return data
     def load_overview(reset=True,focus_workspace=None):
         state['generation']+=1;generation=state['generation']
-        state['snapshot']=None;state['pipeline']=None
+        state['snapshot']=None;state['pipeline']=None;state['pipeline_row']=None
         clear_details();report.value='';daily.children=workspaces.children=[]
         state['updating']=True
         try:
@@ -889,7 +891,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         sample_report.value='';sample_button.disabled=True
         try:
             asset=data['asset'];profile=data['profile']['rows'][0]
-            result=load_profile_sample(config=config,active_workspace_id=asset['asset_workspace_id'],spark_session=get_spark_session(context=routed),table_id=asset['table_id'],profile_snapshot_id=profile['profile_snapshot_id'],run_id=profile['run_id'])
+            result=load_profile_sample(config=config,active_workspace_id=asset['asset_workspace_id'],spark_session=get_spark_session(context=routed),table_id=asset['table_id'],profile_snapshot_id=profile['profile_snapshot_id'],run_id=profile['run_id'],require_latest=False)
             if generation!=state['generation']:return
             if result['capture_status']!='captured':sample_report.value=_wrap('<p>No validated sample available for this snapshot.</p>')
             else:
@@ -907,18 +909,21 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
             render_overview_data(data)
         tabs.selected_index=0
     def latest_view():
-        row=state['pipeline_row'] if tabs.selected_index==1 else None
         state['updating']=True
         try:
             period.value=days if days in (1,7,30,90) else 0
             end.value=datetime.now(ZoneInfo(get_audit_timezone(config))).date();start.value=end.value-timedelta(days=days-1)
         finally:state['updating']=False
-        load_overview()
-        if row:open_pipeline(row)
+        apply_scope()
         _browser_support(scope,scroll=True)
     def apply_scope():
         row=state['pipeline_row'] if tabs.selected_index==1 else None
-        load_overview()
+        if load_overview() is None:return
+        filters=state['filters']
+        if filters['pipeline_id']:
+            row=next((r for r in state['names'] if (r['workspace_id'],r['pipeline_id'])==(filters['workspace_id'],filters['pipeline_id'])),None)
+        elif row and filters['workspace_id'] and row['workspace_id']!=filters['workspace_id']:
+            row=None
         if row:open_pipeline(row)
     def quick_changed(_):
         if state['updating'] or not quick['selector'].value:return
