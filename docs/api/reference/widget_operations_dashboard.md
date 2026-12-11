@@ -91,8 +91,16 @@ persistence and rendering. Old Runs retain totals without fabricated splits.
 Exact immutable Contract versions/hashes and Guardrail association are checked.
 Profiles match the operation role and prefer the selected Run, then label any
 latest-snapshot fallback. Saved historical samples retain snapshot validation.
-Quick jump covers up to 100 recent matching Runs/1000 entries, independent of
-visible pagination; duration history covers up to 500 Runs. Details start open.
+Workspace failure groups count each latest failing pipeline once by its first
+recorded failure code. Run summaries deduplicate physical tables, expose
+conflicting exact-Contract classifications, use measured exclusive timings
+without reconciling overlap/outside-boundary time to elapsed, and count exact
+operation/rule outcomes before limiting previews. Profiling coverage uses the
+least-covered participating role; fallbacks never borrow future snapshots.
+Quick jump filters scope/name/table before selecting up to 100 latest matching
+pipelines/1000 entries; reruns cannot crowd out other pipelines. Metadata plans,
+scoped evidence and decoded measurements are reused within a refresh.
+Duration history covers up to 500 Runs. Details start open.
 Explicit date/Run/search navigation scrolls to the widget start. Tab/popover
 updates preserve position. Errors replace old details and retain scope.
 
@@ -105,9 +113,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_operations_dashboard.py:583`
+`fabricops_kit/widgets/widget_operations_dashboard.py:764`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_operations_dashboard.py#L583-L962">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_operations_dashboard.py#L764-L1179">View on GitHub</a>
 </div>
 
 

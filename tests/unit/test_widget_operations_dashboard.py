@@ -64,6 +64,7 @@ def test_byte_metrics_do_not_guess_or_substitute_legacy_target_size():
     old=_operation('target');old['metrics']['output_bytes']=123456
     assert m._byte_pair(json.dumps([_sized(),old]),4)==(10,None)
     assert m._byte_pair(None,4)==(None,None)
+    assert m._byte_pair('[]',4)==(None,None)
     assert m._duration(3898)=='1 hr 4 min 58 sec'
     assert m._duration(0)=='Under 1 second' and m._bytes(None)=='—'
 
@@ -75,7 +76,7 @@ def test_invalid_parameters_do_not_access_notebook_metadata(kwargs):
 
 
 @pytest.mark.spark
-def test_period_latest_success_bytes_daily_counts_and_workspace_health(metadata_frames):
+def test_period_latest_success_bytes_daily_counts_and_workspace_health(metadata_frames,monkeypatch):
     """Reruns never inflate bytes; latest missing measurements never fall back."""
     make,_=metadata_frames
     records=[_record(f'r{i}',committed=NOW+timedelta(seconds=i)) for i in range(100)]
@@ -84,7 +85,11 @@ def test_period_latest_success_bytes_daily_counts_and_workspace_health(metadata_
         _record('q-new','q',ops=[_sized(value=None),_sized('target',20)]),
         _record('only-fail','f',status='incomplete'),_record('other','p','other',ops=[_sized(value=0),_sized('target',0)])]
     make('METADATA_PIPELINE_RUN',records,(*m._RUN_COLUMNS,'operations','failures','profiling'))
-    ctx={'config':{'engineering_metadata_schema':'custom_engineering','governance_metadata_schema':'custom_governance'}}
+    read=m.read_lakehouse_table;calls=[]
+    def counted(table,**kwargs):calls.append(table);return read(table,**kwargs)
+    monkeypatch.setattr(m,'read_lakehouse_table',counted)
+    ctx={'config':{'engineering_metadata_schema':'custom_engineering','governance_metadata_schema':'custom_governance'},'_dashboard_read_plans':{}}
+    m._load_names(ctx)
     data=m._load_overview(ctx,FILTERS,1,selected_day=NOW.date())
     assert data['totals']=={'pipelines':4,'successful':3,'measured':2,'read_bytes':10,'write_bytes':20}
     byday={r['day']:r for r in data['days']}
@@ -99,6 +104,7 @@ def test_period_latest_success_bytes_daily_counts_and_workspace_health(metadata_
     empty=m._load_overview(ctx,{**FILTERS,'workspace_id':'absent'},10)
     assert empty['totals']['pipelines']==0 and empty['totals']['read_bytes'] is None
     assert all(r['total']==0 for r in empty['days'])
+    assert calls==['METADATA_PIPELINE_RUN']
 
 
 @pytest.mark.spark
@@ -122,7 +128,7 @@ def test_commit_ordering_and_timezone_do_not_depend_on_spark_session(metadata_fr
         assert loaded['runs']['rows'][0]['run_id']=='older'
         names=m._load_names(context);assert names[0]['_notebook_name']=='Orders'
         search=m._load_search(context,FILTERS,limit=1)
-        assert search['truncated'] and any(r['operation_key'] for r in search['rows'])
+        assert not search['truncated'] and any(r['operation_key'] for r in search['rows'])
         run=m._load_run(context,'older','w');assert run['operations'][0]['table_id']=='orders'
     finally:spark_session.conf.set('spark.sql.session.timeZone',prior)
 
@@ -155,6 +161,8 @@ def test_exact_contract_guardrails_profile_and_historical_fallback(metadata_fram
     written=m._load_details(ctx,run,run['operations'][1])
     assert written['profile']['rows'][0]['profile_snapshot_id']=='write'
     assert not m._load_profile(ctx,asset,'r','unrecorded-role')['rows']
+    historical=m._load_profile(ctx,asset,'historical','source',NOW-timedelta(hours=12))
+    assert historical['rows'][0]['profile_snapshot_id']=='selected'  # Never borrow a future snapshot.
     damaged={**op,'payload_sha256':'wrong'}
     assert m._load_details(ctx,run,damaged)['contract'] is None
     from pyspark.sql import functions as F
@@ -183,7 +191,11 @@ def test_native_navigation_latest_inline_tabs_and_explicit_saved_sample(monkeypa
     seen=[]
     def overview(ctx,filters,*a,**kwargs):seen.append(filters);return _snapshot(filters)
     monkeypatch.setattr(m,'_load_overview',overview)
-    monkeypatch.setattr(m,'_load_search',lambda *a:{'rows':[{**names[0],'run_id':'r','operation_key':'source:orders','label':'demo.orders · Orders · Engineering'}],'truncated':False})
+    queries=[]
+    def search(ctx,filters,query=''):
+        queries.append((filters,query))
+        return {'rows':[{**names[0],'run_id':'r','operation_key':'source:orders','label':'demo.orders · Orders · Engineering'}],'truncated':False}
+    monkeypatch.setattr(m,'_load_search',search)
     op=_sized();run={**_record(),'operations':[op,_sized('target',20)],'started_at':NOW.timestamp(),'completed_at':NOW.timestamp()+30,'_committed_at':NOW.timestamp()+31,'profiling':[],'failures':[]}
     monkeypatch.setattr(m,'_load_run',lambda *a:copy.deepcopy(run))
     def pipeline(ctx,filters,w,p,limit,page=0):
@@ -192,6 +204,7 @@ def test_native_navigation_latest_inline_tabs_and_explicit_saved_sample(monkeypa
     profile=dict(profile_snapshot_id='s',run_id='r',column_name='id',data_type='int',row_count=120,null_percent=0,distinct_count=120,mean_value=None,min_value='1',max_value='120',profile_scope='full_table',_committed_at=NOW.timestamp())
     details={'asset':{k:op[k] for k in m._ASSET_KEY},'operation':op,'contract':None,'guardrails':{'rows':[],'truncated':False},'profile':{'rows':[profile],'truncated':False},'unavailable':[]}
     monkeypatch.setattr(m,'_load_details',lambda *a:details)
+    monkeypatch.setattr(m,'_load_run_evidence',lambda *a:[details,details])
     samples=[]
     monkeypatch.setattr(m,'get_spark_session',lambda **k:object())
     def sample(**kwargs):samples.append(kwargs);return {'capture_status':'captured','columns':[{'name':'id'}],'rows':[{'id':'<script>bad</script>'}],'captured_at':NOW,'profile_snapshot_id':'s'}
@@ -214,12 +227,14 @@ def test_native_navigation_latest_inline_tabs_and_explicit_saved_sample(monkeypa
     controls['latest'].click();assert controls['period'].value==30 and controls['tabs'].selected_index==1
     assert ui['state']['pipeline_row']['pipeline_id']=='p'
     controls['back'].click();assert controls['tabs'].selected_index==0
+    controls['quick']['search'].value='demo.orders'
+    controls['find'].click()
+    assert queries[-1]==(ui['state']['filters'],'demo.orders')
     controls['quick']['search'].value='demo.orders · Orders · Engineering'
     assert controls['tabs'].selected_index==1 and ui['state']['asset'] is details
-    def stale(*args):ui['state']['generation']+=1;return details
-    monkeypatch.setattr(m,'_load_details',stale)
+    monkeypatch.setattr(m,'_load_details',lambda *a:pytest.fail('Decoded Run evidence should be reused'))
     next(x for x in descendants(ui['widget']) if isinstance(x,widgets.Button) and x.description=='demo.orders').click()
-    assert ui['state']['asset'] is None
+    assert ui['state']['asset'] is details
     def failure(*a,**kwargs):raise RuntimeError('private storage token')
     monkeypatch.setattr(m,'_load_overview',failure)
     with pytest.raises(RuntimeError):ui['refresh']()
@@ -338,3 +353,109 @@ def test_workspace_failure_sort_precedes_pagination_and_preserves_other_slots(me
     assert '_global_slot' not in sorted_data['pipelines']['rows'][0]
     focused=m._load_overview(ctx,FILTERS,1,selected_day=NOW.date(),workspace_sort={'w1':True},focus_workspace='w2')
     assert focused['page']==1 and focused['pipelines']['rows'][0]['run_id']=='other'
+
+
+@pytest.mark.spark
+def test_failure_groups_count_latest_pipeline_once_before_pagination(metadata_frames):
+    """Group latest unique failures across the entire workspace, not the page."""
+    make,_=metadata_frames
+    def failed(run,pipeline,code,**kwargs):
+        return {**_record(run,pipeline,status='failed',**kwargs),'failures':json.dumps([{'code':code},{'code':'secondary'}])}
+    records=[failed('old','p','old',committed=NOW),_record('pass','p',committed=NOW+timedelta(seconds=1)),
+             failed('a','q','guardrail'),failed('b','r','guardrail'),_record('incomplete','s',status='incomplete'),
+             failed('foreign','q','guardrail',workspace='other')]
+    make('METADATA_PIPELINE_RUN',records,(*m._RUN_COLUMNS,'operations','failures','profiling'))
+    ctx={'config':{'engineering_metadata_schema':'custom_engineering','governance_metadata_schema':'custom_governance'}}
+    data=m._load_overview(ctx,FILTERS,1,selected_day=NOW.date())
+    workspace=next(r for r in data['workspaces'] if r['workspace_id']=='w')
+    assert workspace['failing']==3 and workspace['passing']==1
+    assert {r['primary_reason']:r['count'] for r in workspace['failure_reasons']}=={'guardrail':2,'No recorded failure reason':1}
+
+
+@pytest.mark.spark
+def test_search_scope_and_query_precede_limits_without_rerun_crowding(metadata_frames):
+    """Scope and table/name predicates precede ranking and bounded collection."""
+    make,_=metadata_frames
+    records=[_record(f'rerun-{i}',committed=NOW+timedelta(seconds=i)) for i in range(5)]
+    invoices={**_record('invoice','q',age=1),'_notebook_name':'Invoices'}
+    records += [invoices,{**invoices,'workspace_id':'foreign','run_id':'foreign','_committed_at':NOW+timedelta(seconds=100)}]
+    make('METADATA_PIPELINE_RUN',records,(*m._RUN_COLUMNS,'operations','failures','profiling'))
+    ctx={'config':{'engineering_metadata_schema':'custom_engineering','governance_metadata_schema':'custom_governance'}}
+    filters={**FILTERS,'workspace_id':'w'}
+    all_matches=m._load_search(ctx,filters,limit=2)
+    assert {r['pipeline_id'] for r in all_matches['rows']}=={'p','q'}
+    assert not all_matches['truncated']
+    found=m._load_search(ctx,filters,limit=1,query='Invoices')
+    assert {r['run_id'] for r in found['rows']}=={'invoice'}
+    assert not found['truncated']
+    tables=m._load_search(ctx,filters,query='demo.orders')
+    assert all(r['operation_key'] for r in tables['rows']) and {r['pipeline_id'] for r in tables['rows']}=={'p','q'}
+
+
+def test_run_aggregates_deduplicate_tables_and_disclose_partial_evidence():
+    """Preserve conflicts, missing coverage and exclusive timing categories."""
+    ops=[_operation(),_operation('target'),{**_operation(),'table_id':'another','operation_key':'source:another'}]
+    def evidence(op,label,profile_run,counts):
+        return {'operation':op,'contract':{'enrichment':{'table':[{'column_id':'','enrichment_type':'Classification','value':label}]},
+            'guardrails':[{'guardrail_rule_id':f'g{i}','guardrail_version':1} for i in range(3)]},
+            'profile':{'rows':[{'run_id':profile_run}] if profile_run else []},'guardrails':{'counts':counts}}
+    data=[evidence(ops[0],'Internal','r',{'passed':1,'failed':1}),
+          evidence(ops[1],'Confidential','old',{'passed':1}), evidence(ops[2],'Public',None,{})]
+    ops[0]['timing']=dict(duration_seconds=10.,coverage='partial',phases=[
+        dict(id=0,parent_id=None,name='READ',status='boundary_captured',exclusive_seconds=1.),
+        dict(id=1,parent_id=0,name='Read',status='completed',exclusive_seconds=4.),
+        dict(id=2,parent_id=0,name='Guardrails',status='completed',exclusive_seconds=2.),
+        dict(id=3,parent_id=0,name='Profile',status='completed',exclusive_seconds=1.),
+        dict(id=4,parent_id=3,name='Data sampling',status='completed',exclusive_seconds=1.)])
+    run={'run_id':'r','operations':ops}
+    result=m._run_aggregates(run,data)
+    assert result['tables']==2 and result['classifications']=={'Conflicting: Confidential / Internal':1,'Public':1}
+    assert result['profiling']=={'Selected Run profile':0,'Older profile':1,'No recorded profile':1}
+    assert result['guardrails']=={'pass':2,'fail':1,'other':0,'operations':2,'unresolved':0,'missing':6}
+    assert result['timings']=={'Data movement':4.,'Guardrails':2.,'Profiling':2.,'Supporting activities':1.}
+    assert result['timed']==1 and result['partial']==1 and result['unallocated']==1.
+    assert result['affected']==[0]
+    rendered=m._render_run_aggregates(run,result)
+    assert 'overlapping operations/phases' in rendered and 'outside accepted-operation boundaries' in rendered
+    assert '1 of 3 operations' in rendered and 'least-covered participating role' in rendered
+    ops[0].pop('timing')
+    assert set(m._run_aggregates(run,data)['timings'].values())=={None}
+    data[1]['contract']=None
+    incomplete=m._run_aggregates(run,data)
+    assert incomplete['guardrails']['unresolved']==1
+    assert incomplete['classifications']=={'Unresolved Contract classification · Internal recorded':1,'Public':1}
+
+
+@pytest.mark.spark
+def test_operation_filter_precedes_guardrail_truncation_and_full_counts(metadata_frames,monkeypatch):
+    """Newer Writes and retry rows cannot crowd a Read's rules out of its preview."""
+    make,_=metadata_frames
+    op=_operation();target=_operation('target')
+    payload={'table':{'columns':[]},'enrichment':{},'guardrails':[
+        {'guardrail_rule_id':f'g{i}','guardrail_version':1} for i in range(105)]}
+    raw=json.dumps(payload)
+    op['payload_sha256']=target['payload_sha256']=hashlib.sha256(raw.encode()).hexdigest()
+    asset={k:op[k] for k in m._ASSET_KEY}
+    make('METADATA_DATA_CONTRACT',[{**asset,'contract_id':op['contract_id'],'contract_version':2,'status':'frozen','contract_payload_json':raw}],m._CONTRACT_COLUMNS)
+    make('METADATA_DATA_PROFILED',[],m._PROFILE_COLUMNS)
+    base={**asset,'run_id':'r','execution_workspace_id':'w','contract_id':op['contract_id'],'contract_version':2,
+          'guardrail_version':1,'status':'passed','can_continue':True,'_committed_at':NOW}
+    records=[{**base,'guardrail_result_id':f'target-{i}','guardrail_rule_id':f'g{i}',
+        'result_payload_json':json.dumps({'operation_key':target['operation_key']})} for i in range(105)]
+    records += [{**base,'guardrail_result_id':f'read-{i}','guardrail_rule_id':f'g{i}','_committed_at':NOW-timedelta(seconds=1),
+        'status':'failed' if i==104 else 'passed','result_payload_json':json.dumps({'operation_key':op['operation_key']})} for i in range(105)]
+    records += [{**records[-1],'guardrail_result_id':'retry-old','status':'passed','_committed_at':NOW-timedelta(seconds=2)},
+        {**records[-1],'guardrail_result_id':'foreign-rule','guardrail_rule_id':'not-in-contract'}]
+    make('METADATA_GUARDRAIL_RESULTS',records,m._GUARDRAIL_COLUMNS)
+    ctx={'config':{'engineering_metadata_schema':'custom_engineering','governance_metadata_schema':'custom_governance'}}
+    read=m.read_lakehouse_table;calls=[]
+    def counted(table,**kwargs):calls.append(table);return read(table,**kwargs)
+    monkeypatch.setattr(m,'read_lakehouse_table',counted)
+    run={'run_id':'r','workspace_id':'w','operations':[op,target]}
+    evidence=m._load_run_evidence(ctx,run)
+    assert sorted(calls)==sorted(['METADATA_DATA_CONTRACT','METADATA_DATA_PROFILED','METADATA_GUARDRAIL_RESULTS'])
+    assert evidence[0]['guardrails']['truncated'] and len(evidence[0]['guardrails']['rows'])==100
+    assert all(r['payload']['operation_key']==op['operation_key'] for r in evidence[0]['guardrails']['rows'])
+    assert evidence[0]['guardrails']['counts']=={'passed':104,'failed':1}
+    assert evidence[0]['guardrails']['rows'][0]['status']=='failed'
+    assert evidence[1]['guardrails']['counts']=={'passed':105}

@@ -10747,7 +10747,7 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.pipeline_write.pipeline_write",
-      "source_end_line": 758,
+      "source_end_line": 764,
       "source_path": "src/fabricops_kit/pipeline/pipeline_write.py",
       "source_start_line": 175,
       "supports_live_contract": true,
@@ -19336,9 +19336,28 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._asset_frame",
-      "source_end_line": 102,
+      "source_end_line": 123,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 97,
+      "source_start_line": 118,
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "preview_only_internal",
+      "function_name": "_asset_identity",
+      "function_type": "private_function",
+      "inbound_source_references": [
+        "fabricops_kit.widgets.widget_operations_dashboard._load_details",
+        "fabricops_kit.widgets.widget_operations_dashboard._load_run_evidence",
+        "fabricops_kit.widgets.widget_operations_dashboard._operation_counts",
+        "fabricops_kit.widgets.widget_operations_dashboard._run_aggregates"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "preview_only",
+      "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._asset_identity",
+      "source_end_line": 115,
+      "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
+      "source_start_line": 114,
       "usage": "public_flow_reachable"
     },
     {
@@ -19353,9 +19372,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._asset_label",
-      "source_end_line": 191,
+      "source_end_line": 212,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 189,
+      "source_start_line": 210,
       "usage": "public_flow_reachable"
     },
     {
@@ -19373,9 +19392,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._bounded_json",
-      "source_end_line": 39,
+      "source_end_line": 56,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 37,
+      "source_start_line": 54,
       "usage": "public_flow_reachable"
     },
     {
@@ -19389,27 +19408,26 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._browser_support",
-      "source_end_line": 580,
+      "source_end_line": 761,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 559,
+      "source_start_line": 740,
       "usage": "public_flow_reachable"
     },
     {
       "architecture_classification": "internal",
-      "contract_classification": "preview_only_internal",
+      "contract_classification": "internal_function",
       "function_name": "_byte_pair",
       "function_type": "private_function",
       "inbound_source_references": [
-        "fabricops_kit.widgets.widget_operations_dashboard._measured",
-        "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
+        "fabricops_kit.widgets.widget_operations_dashboard._measured"
       ],
       "lifecycle_status": "internal",
-      "live_impact_level": "preview_only",
+      "live_impact_level": "none",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._byte_pair",
-      "source_end_line": 214,
+      "source_end_line": 229,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 203,
-      "usage": "public_flow_reachable"
+      "source_start_line": 224,
+      "usage": "detached"
     },
     {
       "architecture_classification": "internal",
@@ -19423,9 +19441,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._bytes",
-      "source_end_line": 427,
+      "source_end_line": 511,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 421,
+      "source_start_line": 505,
       "usage": "public_flow_reachable"
     },
     {
@@ -19439,9 +19457,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._chart",
-      "source_end_line": 176,
+      "source_end_line": 197,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 146,
+      "source_start_line": 167,
       "usage": "public_flow_reachable"
     },
     {
@@ -19450,15 +19468,16 @@
       "function_name": "_duration",
       "function_type": "private_function",
       "inbound_source_references": [
+        "fabricops_kit.widgets.widget_operations_dashboard._render_run_aggregates",
         "fabricops_kit.widgets.widget_operations_dashboard._timing_popover",
         "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._duration",
-      "source_end_line": 129,
+      "source_end_line": 150,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 121,
+      "source_start_line": 142,
       "usage": "public_flow_reachable"
     },
     {
@@ -19473,9 +19492,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._elapsed",
-      "source_end_line": 441,
+      "source_end_line": 525,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 439,
+      "source_start_line": 523,
       "usage": "public_flow_reachable"
     },
     {
@@ -19485,14 +19504,15 @@
       "function_type": "private_function",
       "inbound_source_references": [
         "fabricops_kit.widgets.widget_operations_dashboard._load_names",
-        "fabricops_kit.widgets.widget_operations_dashboard._load_overview"
+        "fabricops_kit.widgets.widget_operations_dashboard._load_overview",
+        "fabricops_kit.widgets.widget_operations_dashboard._load_search"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._latest",
-      "source_end_line": 62,
+      "source_end_line": 79,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 59,
+      "source_start_line": 76,
       "usage": "public_flow_reachable"
     },
     {
@@ -19501,14 +19521,15 @@
       "function_name": "_load_details",
       "function_type": "private_function",
       "inbound_source_references": [
+        "fabricops_kit.widgets.widget_operations_dashboard._load_run_evidence",
         "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_details",
-      "source_end_line": 391,
+      "source_end_line": 448,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 350,
+      "source_start_line": 391,
       "usage": "public_flow_reachable"
     },
     {
@@ -19522,9 +19543,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_names",
-      "source_end_line": 200,
+      "source_end_line": 221,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 194,
+      "source_start_line": 215,
       "usage": "public_flow_reachable"
     },
     {
@@ -19538,9 +19559,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_overview",
-      "source_end_line": 283,
+      "source_end_line": 314,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 222,
+      "source_start_line": 247,
       "usage": "public_flow_reachable"
     },
     {
@@ -19554,9 +19575,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_pipeline",
-      "source_end_line": 298,
+      "source_end_line": 329,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 286,
+      "source_start_line": 317,
       "usage": "public_flow_reachable"
     },
     {
@@ -19570,9 +19591,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_profile",
-      "source_end_line": 347,
+      "source_end_line": 388,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 338,
+      "source_start_line": 378,
       "usage": "public_flow_reachable"
     },
     {
@@ -19586,9 +19607,25 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_run",
-      "source_end_line": 313,
+      "source_end_line": 344,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 301,
+      "source_start_line": 332,
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "preview_only_internal",
+      "function_name": "_load_run_evidence",
+      "function_type": "private_function",
+      "inbound_source_references": [
+        "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "preview_only",
+      "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_run_evidence",
+      "source_end_line": 474,
+      "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
+      "source_start_line": 451,
       "usage": "public_flow_reachable"
     },
     {
@@ -19597,14 +19634,15 @@
       "function_name": "_load_search",
       "function_type": "private_function",
       "inbound_source_references": [
+        "fabricops_kit.widgets.widget_operations_dashboard._load_overview",
         "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_search",
-      "source_end_line": 335,
+      "source_end_line": 375,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 316,
+      "source_start_line": 347,
       "usage": "public_flow_reachable"
     },
     {
@@ -19618,9 +19656,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._local_day",
-      "source_end_line": 70,
+      "source_end_line": 87,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 65,
+      "source_start_line": 82,
       "usage": "public_flow_reachable"
     },
     {
@@ -19634,9 +19672,26 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._measured",
-      "source_end_line": 219,
+      "source_end_line": 244,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 217,
+      "source_start_line": 242,
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "preview_only_internal",
+      "function_name": "_operation_bytes",
+      "function_type": "private_function",
+      "inbound_source_references": [
+        "fabricops_kit.widgets.widget_operations_dashboard._byte_pair",
+        "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "preview_only",
+      "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._operation_bytes",
+      "source_end_line": 239,
+      "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
+      "source_start_line": 232,
       "usage": "public_flow_reachable"
     },
     {
@@ -19651,9 +19706,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._operation_counts",
-      "source_end_line": 94,
+      "source_end_line": 111,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 89,
+      "source_start_line": 106,
       "usage": "public_flow_reachable"
     },
     {
@@ -19667,9 +19722,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._operation_duration",
-      "source_end_line": 186,
+      "source_end_line": 207,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 179,
+      "source_start_line": 200,
       "usage": "public_flow_reachable"
     },
     {
@@ -19686,9 +19741,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._operations",
-      "source_end_line": 86,
+      "source_end_line": 103,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 81,
+      "source_start_line": 98,
       "usage": "public_flow_reachable"
     },
     {
@@ -19702,9 +19757,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._outcome",
-      "source_end_line": 431,
+      "source_end_line": 515,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 430,
+      "source_start_line": 514,
       "usage": "public_flow_reachable"
     },
     {
@@ -19719,9 +19774,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._pipeline_name",
-      "source_end_line": 74,
+      "source_end_line": 91,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 73,
+      "source_start_line": 90,
       "usage": "public_flow_reachable"
     },
     {
@@ -19733,14 +19788,15 @@
         "fabricops_kit.widgets.widget_operations_dashboard._asset_frame",
         "fabricops_kit.widgets.widget_operations_dashboard._load_names",
         "fabricops_kit.widgets.widget_operations_dashboard._load_run",
+        "fabricops_kit.widgets.widget_operations_dashboard._load_run_evidence",
         "fabricops_kit.widgets.widget_operations_dashboard._runs"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._read",
-      "source_end_line": 29,
+      "source_end_line": 46,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 25,
+      "source_start_line": 30,
       "usage": "public_flow_reachable"
     },
     {
@@ -19754,9 +19810,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._render_classification",
-      "source_end_line": 545,
+      "source_end_line": 726,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 525,
+      "source_start_line": 706,
       "usage": "public_flow_reachable"
     },
     {
@@ -19770,9 +19826,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._render_guardrails",
-      "source_end_line": 522,
+      "source_end_line": 703,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 503,
+      "source_start_line": 684,
       "usage": "public_flow_reachable"
     },
     {
@@ -19786,9 +19842,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._render_overview",
-      "source_end_line": 449,
+      "source_end_line": 533,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 444,
+      "source_start_line": 528,
       "usage": "public_flow_reachable"
     },
     {
@@ -19802,9 +19858,25 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._render_profile",
-      "source_end_line": 556,
+      "source_end_line": 737,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 548,
+      "source_start_line": 729,
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "preview_only_internal",
+      "function_name": "_render_run_aggregates",
+      "function_type": "private_function",
+      "inbound_source_references": [
+        "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "preview_only",
+      "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._render_run_aggregates",
+      "source_end_line": 662,
+      "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
+      "source_start_line": 642,
       "usage": "public_flow_reachable"
     },
     {
@@ -19822,9 +19894,25 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._rows",
-      "source_end_line": 34,
+      "source_end_line": 51,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 32,
+      "source_start_line": 49,
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "preview_only_internal",
+      "function_name": "_run_aggregates",
+      "function_type": "private_function",
+      "inbound_source_references": [
+        "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "preview_only",
+      "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._run_aggregates",
+      "source_end_line": 639,
+      "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
+      "source_start_line": 573,
       "usage": "public_flow_reachable"
     },
     {
@@ -19840,9 +19928,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._runs",
-      "source_end_line": 56,
+      "source_end_line": 73,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 42,
+      "source_start_line": 59,
       "usage": "public_flow_reachable"
     },
     {
@@ -19856,9 +19944,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._status",
-      "source_end_line": 436,
+      "source_end_line": 520,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 434,
+      "source_start_line": 518,
       "usage": "public_flow_reachable"
     },
     {
@@ -19870,14 +19958,15 @@
         "fabricops_kit.widgets.widget_operations_dashboard._render_classification",
         "fabricops_kit.widgets.widget_operations_dashboard._render_guardrails",
         "fabricops_kit.widgets.widget_operations_dashboard._render_profile",
+        "fabricops_kit.widgets.widget_operations_dashboard._render_run_aggregates",
         "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._table",
-      "source_end_line": 139,
+      "source_end_line": 160,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 132,
+      "source_start_line": 153,
       "usage": "public_flow_reachable"
     },
     {
@@ -19890,6 +19979,7 @@
         "fabricops_kit.widgets.widget_operations_dashboard._render_classification",
         "fabricops_kit.widgets.widget_operations_dashboard._render_overview",
         "fabricops_kit.widgets.widget_operations_dashboard._render_profile",
+        "fabricops_kit.widgets.widget_operations_dashboard._render_run_aggregates",
         "fabricops_kit.widgets.widget_operations_dashboard._table",
         "fabricops_kit.widgets.widget_operations_dashboard._timing_popover",
         "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
@@ -19897,9 +19987,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._text",
-      "source_end_line": 110,
+      "source_end_line": 131,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 105,
+      "source_start_line": 126,
       "usage": "public_flow_reachable"
     },
     {
@@ -19915,9 +20005,26 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._time",
-      "source_end_line": 118,
+      "source_end_line": 139,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 113,
+      "source_start_line": 134,
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "preview_only_internal",
+      "function_name": "_timing_breakdown",
+      "function_type": "private_function",
+      "inbound_source_references": [
+        "fabricops_kit.widgets.widget_operations_dashboard._run_aggregates",
+        "fabricops_kit.widgets.widget_operations_dashboard._timing_popover"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "preview_only",
+      "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._timing_breakdown",
+      "source_end_line": 570,
+      "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
+      "source_start_line": 536,
       "usage": "public_flow_reachable"
     },
     {
@@ -19931,9 +20038,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._timing_popover",
-      "source_end_line": 500,
+      "source_end_line": 681,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 452,
+      "source_start_line": 665,
       "usage": "public_flow_reachable"
     },
     {
@@ -19949,9 +20056,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._workspace_name",
-      "source_end_line": 78,
+      "source_end_line": 95,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 77,
+      "source_start_line": 94,
       "usage": "public_flow_reachable"
     },
     {
@@ -19964,14 +20071,15 @@
         "fabricops_kit.widgets.widget_operations_dashboard._render_guardrails",
         "fabricops_kit.widgets.widget_operations_dashboard._render_overview",
         "fabricops_kit.widgets.widget_operations_dashboard._render_profile",
+        "fabricops_kit.widgets.widget_operations_dashboard._render_run_aggregates",
         "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
       ],
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._wrap",
-      "source_end_line": 143,
+      "source_end_line": 164,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 142,
+      "source_start_line": 163,
       "usage": "public_flow_reachable"
     },
     {
@@ -20014,12 +20122,12 @@
       "raises_documentation": "Not documented yet",
       "returns_documentation": "dict\n    Displayed widget, controls, snapshot state and refresh action.",
       "signature": "def widget_operations_dashboard(*, days: int=7, workspace_id: str | None=None, row_limit: int=25, context: dict | None=None) -> dict",
-      "source_end_line": 962,
+      "source_end_line": 1179,
       "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-      "source_start_line": 583,
+      "source_start_line": 764,
       "summary": "Display the approved operational overview and inline Run/table investigation.",
       "usage": "public_flow_reachable",
-      "usage_notes": "Preview API. Dashboard navigation only reads configured Metadata tables and\nexplicitly requested validated saved samples. No business-data scans, new\nprofiling, assessments or estimates are triggered. Calendar membership uses\nRun start instants. Latest metadata commits rank Runs, with run_id tie-breaks;\nmetadata commits do not assert successful data publication.\nUnique pipelines are execution workspace + pipeline identity in the period.\nBytes select one latest successful completed-boundary Run first, then exclude\nunmeasured selections; reruns do not multiply totals. Daily size counts require\nboth Read/Write byte measurements and count each measured successful pipeline\nonce/day; the daily Total excludes successful pipelines with missing bytes.\nHistorical and unsupported bytes remain unavailable, not zero. Stored selected\nsource-file footprint and newly published file bytes have explicit recorded\nsources/scopes; these are not executor/network traffic counters.\nSelected-day workspace health uses each pipeline's latest Run; incomplete\ncounts as failing. Workspace failure controls sort without filtering.\nTiming bars compare actual operation elapsed with Run elapsed; overlap may\nmake percentages sum above 100. Versioned child timings exclude final Run\npersistence and rendering. Old Runs retain totals without fabricated splits.\nExact immutable Contract versions/hashes and Guardrail association are checked.\nProfiles match the operation role and prefer the selected Run, then label any\nlatest-snapshot fallback. Saved historical samples retain snapshot validation.\nQuick jump covers up to 100 recent matching Runs/1000 entries, independent of\nvisible pagination; duration history covers up to 500 Runs. Details start open.\nExplicit date/Run/search navigation scrolls to the widget start. Tab/popover\nupdates preserve position. Errors replace old details and retain scope."
+      "usage_notes": "Preview API. Dashboard navigation only reads configured Metadata tables and\nexplicitly requested validated saved samples. No business-data scans, new\nprofiling, assessments or estimates are triggered. Calendar membership uses\nRun start instants. Latest metadata commits rank Runs, with run_id tie-breaks;\nmetadata commits do not assert successful data publication.\nUnique pipelines are execution workspace + pipeline identity in the period.\nBytes select one latest successful completed-boundary Run first, then exclude\nunmeasured selections; reruns do not multiply totals. Daily size counts require\nboth Read/Write byte measurements and count each measured successful pipeline\nonce/day; the daily Total excludes successful pipelines with missing bytes.\nHistorical and unsupported bytes remain unavailable, not zero. Stored selected\nsource-file footprint and newly published file bytes have explicit recorded\nsources/scopes; these are not executor/network traffic counters.\nSelected-day workspace health uses each pipeline's latest Run; incomplete\ncounts as failing. Workspace failure controls sort without filtering.\nTiming bars compare actual operation elapsed with Run elapsed; overlap may\nmake percentages sum above 100. Versioned child timings exclude final Run\npersistence and rendering. Old Runs retain totals without fabricated splits.\nExact immutable Contract versions/hashes and Guardrail association are checked.\nProfiles match the operation role and prefer the selected Run, then label any\nlatest-snapshot fallback. Saved historical samples retain snapshot validation.\nWorkspace failure groups count each latest failing pipeline once by its first\nrecorded failure code. Run summaries deduplicate physical tables, expose\nconflicting exact-Contract classifications, use measured exclusive timings\nwithout reconciling overlap/outside-boundary time to elapsed, and count exact\noperation/rule outcomes before limiting previews. Profiling coverage uses the\nleast-covered participating role; fallbacks never borrow future snapshots.\nQuick jump filters scope/name/table before selecting up to 100 latest matching\npipelines/1000 entries; reruns cannot crowd out other pipelines. Metadata plans,\nscoped evidence and decoded measurements are reused within a refresh.\nDuration history covers up to 500 Runs. Details start open.\nExplicit date/Run/search navigation scrolls to the widget start. Tab/popover\nupdates preserve position. Errors replace old details and retain scope."
     }
   ],
   "metadata": {
@@ -22728,17 +22836,17 @@
         "src/fabricops_kit/widgets/widget_operations_dashboard.py"
       ],
       "metrics": {
-        "depth": 7,
-        "scope": 73,
-        "width": 34
+        "depth": 8,
+        "scope": 78,
+        "width": 37
       },
       "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
       "refactor_signals": [
         {
           "evidence": [
             {
-              "depth": 7,
-              "width": 34
+              "depth": 8,
+              "width": 37
             }
           ],
           "message": "Large width/depth rule triggered: Width > 10 or Depth > 5.",
@@ -31536,6 +31644,10 @@
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._asset_frame"
     },
     {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._operation_bytes",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._byte_pair"
+    },
+    {
       "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._operations",
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._byte_pair"
     },
@@ -31557,6 +31669,10 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._asset_frame",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_details"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._asset_identity",
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_details"
     },
     {
@@ -31585,6 +31701,10 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._latest",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_overview"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_search",
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_overview"
     },
     {
@@ -31644,11 +31764,27 @@
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_run"
     },
     {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._asset_identity",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_run_evidence"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_details",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_run_evidence"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._read",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_run_evidence"
+    },
+    {
       "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._asset_label",
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_search"
     },
     {
       "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._bounded_json",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_search"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._latest",
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_search"
     },
     {
@@ -31674,6 +31810,10 @@
     {
       "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._bounded_json",
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._measured"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._asset_identity",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._operation_counts"
     },
     {
       "callee_qualified_name": "fabricops_kit.config.metadata_schemas.decode_metadata_row",
@@ -31746,6 +31886,30 @@
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._render_profile"
     },
     {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._duration",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._render_run_aggregates"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._table",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._render_run_aggregates"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._text",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._render_run_aggregates"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._wrap",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._render_run_aggregates"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._asset_identity",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._run_aggregates"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._timing_breakdown",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._run_aggregates"
+    },
+    {
       "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._read",
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._runs"
     },
@@ -31767,6 +31931,10 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._text",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._timing_popover"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._timing_breakdown",
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._timing_popover"
     },
     {
@@ -31806,10 +31974,6 @@
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
     },
     {
-      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._byte_pair",
-      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
-    },
-    {
       "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._bytes",
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
     },
@@ -31846,7 +32010,15 @@
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
     },
     {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_run_evidence",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
+    },
+    {
       "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._load_search",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._operation_bytes",
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
     },
     {
@@ -31875,6 +32047,14 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._render_profile",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._render_run_aggregates",
+      "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard._run_aggregates",
       "caller_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
     },
     {

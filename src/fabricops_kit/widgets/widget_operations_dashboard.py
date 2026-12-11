@@ -18,15 +18,32 @@ from fabricops_kit.widgets import shared
 _RUN_COLUMNS = ("run_id", "pipeline_id", "workspace_id", "started_at", "completed_at", "status", "_committed_at",
     "boundary_completed", "execution_mode", "pipeline_version", "run_schema_version", "_notebook_name", "_workspace_name")
 _ASSET_KEY = ("asset_workspace_id", "table_id", "asset_type")
+_PROFILE_COLUMNS = (*_ASSET_KEY, "profile_snapshot_id", "run_id", "pipeline_role", "column_name", "data_type", "row_count", "null_percent", "distinct_count",
+    "mean_value", "min_value", "max_value", "profile_scope", "profiling_max_rows", "_committed_at")
+_CONTRACT_COLUMNS = (*_ASSET_KEY, "contract_id", "contract_version", "status", "contract_payload_json")
+_GUARDRAIL_COLUMNS = (*_ASSET_KEY, "run_id", "execution_workspace_id", "contract_id", "contract_version", "guardrail_result_id", "guardrail_rule_id", "guardrail_version",
+    "status", "can_continue", "action", "reason", "result_payload_json", "_committed_at")
 _JOURNAL_BYTES = 2 * 1024 * 1024
 _SIZE_BANDS = ("Under 100 MB", "100 MB–<1 GB", "1–<10 GB", "10 GB+")
 
 
 def _read(table, columns, context):
-    return read_lakehouse_table(
-        table, store="Metadata", schema=metadata_table_physical_schema(context["config"], table),
-        context={**context, "_fabricops_suppress_io_log": True},
-    ).select(*columns)
+    frames = context.get('_dashboard_frames', {})
+    if table in frames:
+        if isinstance(frames[table], Exception):
+            raise frames[table]
+        return frames[table].select(*columns)
+    plans = context.get('_dashboard_read_plans')
+    if plans is None or table not in plans:
+        frame = read_lakehouse_table(
+            table, store="Metadata", schema=metadata_table_physical_schema(context["config"], table),
+            context={**context, "_fabricops_suppress_io_log": True},
+        )
+        if plans is not None:
+            plans[table] = frame
+    else:
+        frame = plans[table]
+    return frame.select(*columns)
 
 
 def _rows(frame, limit, offset=0):
@@ -41,7 +58,7 @@ def _bounded_json(name):
 
 def _runs(context, start, end, workspace_id="", pipeline_id="", timezone_name="UTC"):
     from pyspark.sql import functions as F
-    frame = _read("METADATA_PIPELINE_RUN", (*_RUN_COLUMNS, "operations"), context)
+    frame = _read("METADATA_PIPELINE_RUN", (*_RUN_COLUMNS, "operations", "failures"), context)
     frame = frame.where((F.col("started_at").cast("double") >= start.timestamp())
                         & (F.col("started_at").cast("double") < end.timestamp())
                         & F.col("execution_mode").isin("governed", "ungoverned"))
@@ -88,10 +105,14 @@ def _operations(row):
 
 def _operation_counts(operations):
     def count(role, kind):
-        return len({tuple(op.get(k) for k in _ASSET_KEY) for op in operations
+        return len({_asset_identity(op) for op in operations
                     if op.get("pipeline_role") == role and op.get("asset_type") == kind})
     return {"tables_read": count("source", "TABLE"), "tables_written": count("target", "TABLE"),
             "files_read": count("source", "FILE"), "files_written": count("target", "FILE")}
+
+
+def _asset_identity(asset):
+    return str(asset.get('asset_workspace_id') or '').lower(), asset.get('table_id'), asset.get('asset_type')
 
 
 def _asset_frame(table, columns, context, asset):
@@ -205,10 +226,14 @@ def _byte_pair(raw, version):
         ops = _operations({"operations": raw, "run_schema_version": version})
     except (TypeError, KeyError, ValueError):
         return None, None
+    return _operation_bytes(ops)
+
+
+def _operation_bytes(ops):
     values = []
     for role, key in (("source", "read_bytes"), ("target", "write_bytes")):
         current = [o.get("metrics") or {} for o in ops if o["pipeline_role"] == role]
-        known = all(type(m.get(key)) is int and m[key] >= 0 and m.get("byte_measurement_source") and m.get("byte_measurement_scope") for m in current)
+        known = bool(current) and all(type(m.get(key)) is int and m[key] >= 0 and m.get("byte_measurement_source") and m.get("byte_measurement_scope") for m in current)
         value = sum(m[key] for m in current) if known else None
         values.append(value if value is None or value < 2**63 else None)
     return tuple(values)
@@ -221,7 +246,7 @@ def _measured(frame):
 
 def _load_overview(context, filters, limit, page=0, selected_day=None, workspace_sort=None, focus_workspace=None):
     from pyspark.sql import Window, functions as F
-    frame = _runs(context, **filters).cache()
+    frame = _measured(_runs(context, **filters)).cache()
     try:
         zone = ZoneInfo(filters["timezone_name"])
         first = filters["start"].astimezone(zone).date()
@@ -229,11 +254,11 @@ def _load_overview(context, filters, limit, page=0, selected_day=None, workspace
         selected_day = selected_day or last
         unique = _latest(frame).count()
         # Choose latest success BEFORE testing coverage; never substitute an older measured Run.
-        successful = _measured(_latest(frame.where(F.col("outcome") == "Passing")))
+        successful = _latest(frame.where(F.col("outcome") == "Passing"))
         measured = successful.where(F.col("bytes.read").isNotNull() & F.col("bytes.write").isNotNull())
         totals = measured.agg(F.sum("bytes.read").alias("read_bytes"), F.sum("bytes.write").alias("write_bytes"), F.count("*").alias("measured")).first().asDict()
         totals.update(pipelines=unique, successful=successful.count())
-        daily = _measured(_latest(frame.where(F.col("outcome") == "Passing").withColumn("day", _local_day("started_at", filters["timezone_name"])), ("workspace_id", "pipeline_id", "day")))
+        daily = _latest(frame.where(F.col("outcome") == "Passing").withColumn("day", _local_day("started_at", filters["timezone_name"])), ("workspace_id", "pipeline_id", "day"))
         size = F.col("bytes.read") + F.col("bytes.write")
         daily = daily.where(size.isNotNull()).groupBy("day").agg(*[
             F.count(F.when((size >= low) & ((size < high) if i < 3 else F.lit(True)), 1)).alias(str(i))
@@ -261,7 +286,7 @@ def _load_overview(context, filters, limit, page=0, selected_day=None, workspace
             ranked = latest_day.withColumn("_workspace_rank", F.row_number().over(Window.partitionBy("workspace_id").orderBy(*local_order)))
             latest_day = ranked.join(slots.select("workspace_id", "_workspace_rank", "_global_slot"), ["workspace_id", "_workspace_rank"])
             order = [F.col("_global_slot")]
-        summaries = _rows(_measured(latest_day).select(*_RUN_COLUMNS, "outcome", "duration_seconds", "bytes", _bounded_json("operations"),
+        summaries = _rows(latest_day.select(*_RUN_COLUMNS, "outcome", "duration_seconds", "bytes", _bounded_json("operations"),
                 *(["_global_slot"] if failed_first else []))
             .withColumn("started_at", F.col("started_at").cast("double"))
             .withColumn("completed_at", F.col("completed_at").cast("double"))
@@ -277,8 +302,14 @@ def _load_overview(context, filters, limit, page=0, selected_day=None, workspace
             F.max_by("_workspace_name", F.struct("_committed_at", "run_id")).alias("_workspace_name"),
             F.count("*").alias("pipelines"), F.count(F.when(F.col("outcome") == "Passing", 1)).alias("passing"),
             F.count(F.when(F.col("outcome") == "Failing", 1)).alias("failing")).orderBy("_workspace_name", "workspace_id").collect()]
+        reasons = latest_day.where(F.col('outcome') == 'Failing').withColumn('primary_reason',
+            F.coalesce(F.get_json_object(_bounded_json('failures'), '$[0].code'), F.lit('No recorded failure reason')))
+        grouped = [r.asDict() for r in reasons.groupBy('workspace_id', 'primary_reason').count().collect()]
+        for workspace in workspaces:
+            workspace['failure_reasons'] = sorted((r for r in grouped if r['workspace_id'] == workspace['workspace_id']), key=lambda r:(-r['count'], r['primary_reason']))
+        search = _load_search({**context, '_dashboard_frames':{'METADATA_PIPELINE_RUN':frame}}, filters)
         return {"totals": totals, "days": days, "selected_day": selected_day, "pipelines": summaries,
-                "workspaces": workspaces, "filters": filters, "page": page}
+                "workspaces": workspaces, "filters": filters, "page": page, "search":search}
     finally:
         frame.unpersist()
 
@@ -313,9 +344,16 @@ def _load_run(context, run_id, workspace_id):
     return row
 
 
-def _load_search(context, filters, limit=100):
+def _load_search(context, filters, limit=100, query=''):
     from pyspark.sql import functions as F
-    loaded = _rows(_runs(context, **filters).select(*_RUN_COLUMNS, _bounded_json("operations"))
+    frame = _runs(context, **filters)
+    query = query.strip().lower()
+    if query:
+        journal = F.from_json(_bounded_json('operations'), 'array<struct<status:string,destination:struct<schema:string,table_name:string,relative_path:string>>>')
+        table_match = F.exists(journal, lambda o:(o.status != 'not_started') & F.lower(F.concat_ws(' ',
+            F.concat_ws('.',o.destination['schema'],o.destination.table_name),o.destination.relative_path)).contains(query))
+        frame = frame.where(F.lower(F.concat_ws(' · ', '_notebook_name', '_workspace_name')).contains(query) | table_match)
+    loaded = _rows(_latest(frame).select(*_RUN_COLUMNS, _bounded_json("operations"))
         .orderBy(F.col("_committed_at").desc_nulls_last(), F.col("run_id").desc()), limit)
     choices, seen = [], set()
     for row in loaded["rows"]:
@@ -332,14 +370,17 @@ def _load_search(context, filters, limit=100):
                     seen.add(key)
         except (ValueError, TypeError, KeyError):
             continue
+    if query:
+        choices = [r for r in choices if query in r['label'].lower()]
     return {"rows": choices[:1000], "truncated": loaded["truncated"] or len(choices)>1000}
 
 
-def _load_profile(context, asset, run_id, pipeline_role):
+def _load_profile(context, asset, run_id, pipeline_role, committed_at=None):
     from pyspark.sql import functions as F
-    cols = (*_ASSET_KEY, "profile_snapshot_id", "run_id", "pipeline_role", "column_name", "data_type", "row_count", "null_percent", "distinct_count",
-            "mean_value", "min_value", "max_value", "profile_scope", "profiling_max_rows", "_committed_at")
-    frame = _asset_frame("METADATA_DATA_PROFILED", cols, context, asset).where(F.col("pipeline_role") == pipeline_role)
+    frame = _asset_frame("METADATA_DATA_PROFILED", _PROFILE_COLUMNS, context, asset).where(F.col("pipeline_role") == pipeline_role)
+    if committed_at is not None:
+        cutoff = committed_at.timestamp() if isinstance(committed_at, datetime) else committed_at
+        frame = frame.where((F.col('run_id') == run_id) | (F.col('_committed_at').cast('double') <= cutoff))
     latest = frame.orderBy(F.when(F.col("run_id") == run_id, 0).otherwise(1), F.col("_committed_at").desc(), F.col("profile_snapshot_id").desc()).first()
     if not latest:
         return {"rows": [], "truncated": False}
@@ -354,13 +395,13 @@ def _load_details(context, run, operation):
     result = {"asset": asset, "operation": operation, "profile": {"rows": [], "truncated": False}, "contract": None,
               "guardrails": {"rows": [], "truncated": False}, "unavailable": []}
     try:
-        result["profile"] = _load_profile(context, asset, run["run_id"], operation["pipeline_role"])
+        result["profile"] = _load_profile(context, asset, run["run_id"], operation["pipeline_role"], run.get('_committed_at'))
     except Exception:
         result["unavailable"].append("profile")
     if not operation.get("contract_id"):
         return result
     try:
-        frame = _asset_frame("METADATA_DATA_CONTRACT", (*_ASSET_KEY, "contract_id", "contract_version", "status", "contract_payload_json"), context, asset)
+        frame = _asset_frame("METADATA_DATA_CONTRACT", _CONTRACT_COLUMNS, context, asset)
         records = frame.where((F.col("contract_id") == operation["contract_id"]) & (F.col("contract_version") == operation["contract_version"]))
         rows = records.select(*_ASSET_KEY, "contract_id", "contract_version", "status", _bounded_json("contract_payload_json")).limit(2).collect()
         if len(rows) != 1:
@@ -369,14 +410,30 @@ def _load_details(context, run, operation):
     except Exception:
         result["unavailable"].append("exact Contract integrity")
     try:
-        cols = (*_ASSET_KEY, "run_id", "execution_workspace_id", "contract_id", "contract_version", "guardrail_result_id", "guardrail_rule_id", "guardrail_version",
-                "status", "can_continue", "action", "reason", "result_payload_json", "_committed_at")
+        from pyspark.sql import Window
+        cols = _GUARDRAIL_COLUMNS
         frame = _asset_frame("METADATA_GUARDRAIL_RESULTS", cols, context, asset).where(
             (F.col("run_id") == run["run_id"]) & (F.col("execution_workspace_id") == run["workspace_id"])
             & (F.col("contract_id") == operation["contract_id"]) & (F.col("contract_version") == operation["contract_version"]))
-        loaded = _rows(frame.select(*[c for c in cols if c != "result_payload_json"], _bounded_json("result_payload_json"))
-            .orderBy(F.col("_committed_at").desc(), "guardrail_result_id"), 100)
-        same_asset = [op for op in run["operations"] if all(op.get(k) == asset[k] for k in _ASSET_KEY)]
+        same_asset = [op for op in run["operations"] if _asset_identity(op) == _asset_identity(asset)]
+        frame = frame.withColumn('result_payload_json', _bounded_json('result_payload_json'))
+        key = F.get_json_object('result_payload_json', '$.operation_key')
+        if len(same_asset) > 1 and frame.where(key.isNull()).limit(1).count():
+            result['unavailable'].append('historical Guardrail operation association')
+        frame = frame.where((key == operation['operation_key']) | (key.isNull() & F.lit(len(same_asset) == 1)))
+        # Only frozen rules belonging to this exact operation's verified Contract
+        # enter counts or previews. Deduplicate retries before aggregating.
+        rules = F.lit(False)
+        for rule in (result['contract'] or {}).get('guardrails', []):
+            rules = rules | ((F.col('guardrail_rule_id') == rule['guardrail_rule_id']) & (F.col('guardrail_version') == rule['guardrail_version']))
+        frame = frame.where(rules).withColumn('_rule_rank', F.row_number().over(Window.partitionBy('guardrail_rule_id', 'guardrail_version')
+            .orderBy(F.col('_committed_at').desc(), F.col('guardrail_result_id').desc()))).where(F.col('_rule_rank') == 1).drop('_rule_rank').cache()
+        try:
+            counts = {r['status']:r['count'] for r in frame.groupBy('status').count().collect()}
+            loaded = _rows(frame.select(*cols).orderBy(F.when(F.col('status').isin('failed','blocked','error'),0).otherwise(1),
+                F.col('_committed_at').desc(), 'guardrail_result_id'), 100)
+        finally:
+            frame.unpersist()
         accepted = []
         for row in loaded["rows"]:
             payload = parse_metadata_json(row["result_payload_json"], field="result_payload_json")
@@ -385,10 +442,36 @@ def _load_details(context, run, operation):
                 accepted.append({**row, "payload": payload})
             elif key is None:
                 result["unavailable"].append("historical Guardrail operation association")
-        result["guardrails"] = {**loaded, "rows": accepted}
+        result["guardrails"] = {**loaded, "rows": accepted, "counts": counts}
     except Exception:
         result["unavailable"].append("Guardrail results")
     return result
+
+
+def _load_run_evidence(context, run):
+    """Read scoped metadata once, then reuse exact decoded details for this Run."""
+    from pyspark.sql import functions as F
+    frames = {}
+    scoped = {**context, '_dashboard_frames': frames}
+    keys = list({_asset_identity(o) for o in run['operations']})
+    if not keys:
+        return []
+    try:
+        for table, cols in (('METADATA_DATA_PROFILED', _PROFILE_COLUMNS), ('METADATA_DATA_CONTRACT', _CONTRACT_COLUMNS), ('METADATA_GUARDRAIL_RESULTS', _GUARDRAIL_COLUMNS)):
+            try:
+                frame = _read(table, cols, context)
+                assets = frame.sparkSession.createDataFrame(keys, list(_ASSET_KEY))
+                frame = frame.withColumn('asset_workspace_id', F.lower('asset_workspace_id')).join(F.broadcast(assets), list(_ASSET_KEY), 'left_semi')
+                if table == 'METADATA_GUARDRAIL_RESULTS':
+                    frame = frame.where((F.col('run_id') == run['run_id']) & (F.col('execution_workspace_id') == run['workspace_id']))
+                frames[table] = frame.cache()
+            except Exception as exc:
+                frames[table] = exc
+        return [_load_details(scoped, run, op) for op in run['operations']]
+    finally:
+        for frame in frames.values():
+            if not isinstance(frame, Exception):
+                frame.unpersist()
 
 
 _STYLE = """<style>
@@ -410,11 +493,12 @@ _STYLE = """<style>
 .fo-ops-field .widget-inline-hbox{flex-direction:column;align-items:stretch;height:auto}.fo-ops-field .widget-label{text-align:left;width:auto!important;margin:0 0 4px}
 .fo-ops-status{display:inline-block;font-weight:650}.fo-ops-fail{color:#B91C1C}.fo-ops-pass{color:#15803D}
 .fo-ops-summary{display:flex;flex-wrap:wrap;gap:24px;padding:12px 0;border-block:1px solid #DDE3F3;font-variant-numeric:tabular-nums}.fo-ops-summary strong{margin-left:8px;font-size:18px}
+.fo-ops-aggregates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}.fo-ops .fo-ops-aggregates table{min-width:0}
 .fo-timing{position:relative;min-width:130px}.fo-timing-trigger{font:12px Segoe UI,Arial,sans-serif;border:1px solid #DDE3F3;border-radius:3px;min-height:34px;width:100%;background:linear-gradient(to right,#DDE3F3 var(--portion),#F6F8FF var(--portion));color:#19243A;text-align:left;padding:7px;cursor:pointer}
 .fo-pop{display:none;position:fixed;top:20%;left:calc(50% - 150px);width:300px;max-height:65vh;overflow:auto;max-width:75vw;background:white;border:1px solid #DDE3F3;padding:12px;z-index:30;font:12px/1.5 Segoe UI,Arial,sans-serif;box-shadow:0 4px 12px #19243A18;overflow-wrap:anywhere}
 .fo-timing:not([data-dismissed]):hover>.fo-pop,.fo-timing:not([data-dismissed]):focus-within>.fo-pop,.fo-timing[data-pinned]>.fo-pop{display:block}.fo-pop ul{padding-left:16px;margin:6px 0}.fo-pop button{font:inherit;cursor:pointer}
 .fo-ops :focus-visible,.fo-timing-trigger:focus-visible{outline:2px solid #2563EB;outline-offset:2px}
-@media(max-width:650px){.fo-ops-kpis{grid-template-columns:1fr}.fo-pop{position:fixed;top:20%;left:5%;width:90%;max-width:90vw}}
+@media(max-width:650px){.fo-ops-kpis,.fo-ops-aggregates{grid-template-columns:1fr}.fo-pop{position:fixed;top:20%;left:5%;width:90%;max-width:90vw}}
 </style>"""
 
 
@@ -449,6 +533,135 @@ def _render_overview(data):
     return _wrap('<div class="fo-ops-kpis">' + ''.join(f'<div><span tabindex="0" title="{_text(note)}">{_text(label)}</span><strong>{_text(value)}</strong></div>' for label, value, note in values) + '</div>')
 
 
+def _timing_breakdown(timing):
+    categories, supporting = {}, []
+    phases = {p["id"]: p for p in timing["phases"]}
+    def category_for(phase):
+        ancestor, visited = phase, set()
+        while ancestor is not None and ancestor["id"] not in visited:
+            visited.add(ancestor["id"])
+            if ancestor["status"] in {"disabled", "skipped", "not_due", "not_applicable", "not_run", "omitted"}:
+                return "Supporting activities"
+            ancestor = phases.get(ancestor["parent_id"])
+        seen = set()
+        while phase is not None and phase["id"] not in seen:
+            seen.add(phase["id"])
+            name = phase["name"].lower()
+            if any(word in name for word in ("metadata", "history", "schedule", "admission", "preparation", "rendering", "reporting")):
+                return "Supporting activities"
+            if phase["parent_id"] is not None:
+                if name in {"read", "write", "table write", "file write"}:return "Main activity"
+                if any(t in name for t in ("guardrail", "schema", "data quality", "freshness", "sensitive data", "source drift")):return "Guardrails"
+                if "sampl" in name:return "Sampling"
+                if "profil" in name:return "Profiling"
+            phase = phases.get(phase["parent_id"])
+        return "Supporting activities"
+    for phase in timing["phases"]:
+        seconds = phase["exclusive_seconds"]
+        if seconds <= 0:
+            continue
+        category = category_for(phase)
+        categories[category] = categories.get(category, 0)+seconds
+        if category == "Supporting activities":
+            supporting.append((phase["name"] if phase["parent_id"] is not None else "Operation self time", seconds))
+    remainder = timing["duration_seconds"]-sum(categories.values())
+    if remainder>0.000001:
+        categories["Concurrent / unallocated time"] = remainder
+    return categories, supporting
+
+
+def _run_aggregates(run, details):
+    """Aggregate only attributable measurements; count each physical table once."""
+    categories = dict.fromkeys(('Data movement', 'Guardrails', 'Profiling', 'Supporting activities'), 0.)
+    timed = 0
+    partial = 0
+    unallocated = 0.
+    for op in run['operations']:
+        timing = op.get('timing')
+        if not timing:
+            continue
+        timed += 1
+        partial += timing['coverage'] != 'complete'
+        measured, _ = _timing_breakdown(timing)
+        for key, seconds in measured.items():
+            category = {'Main activity':'Data movement', 'Sampling':'Profiling'}.get(key, key)
+            if category in categories:
+                categories[category] += seconds
+            else:
+                unallocated += seconds
+    guardrails = {'pass':0, 'fail':0, 'other':0, 'operations':0, 'unresolved':0, 'missing':0}
+    tables = {}
+    affected = {}
+    for index, (op, data) in enumerate(zip(run['operations'], details, strict=True)):
+        recorded = data['guardrails']
+        if data['contract'] is not None and 'counts' in recorded:
+            guardrails['operations'] += bool(recorded['counts'])
+            guardrails['missing'] += max(0, len({(r['guardrail_rule_id'],r['guardrail_version']) for r in data['contract'].get('guardrails',[])}) - sum(recorded['counts'].values()))
+            for status, count in recorded['counts'].items():
+                key = 'pass' if status == 'passed' else 'fail' if status in {'failed','blocked','error'} else 'other'
+                guardrails[key] += count
+                if key == 'fail':
+                    affected.setdefault(_asset_identity(op), index)
+        elif op.get('contract_id'):
+            guardrails['unresolved'] += 1
+        if op['asset_type'] != 'TABLE':
+            continue
+        entry = tables.setdefault(_asset_identity(op), {'labels':set(), 'unresolved':False, 'missing_label':False, 'profiles':[], 'index':index})
+        payload = data['contract']
+        if payload is None:
+            entry['unresolved'] = bool(op.get('contract_id')) or entry['unresolved']
+            entry['missing_label'] = True
+        else:
+            label = next((e.get('value') for e in (payload.get('enrichment') or {}).get('table', [])
+                if e.get('column_id') == '' and str(e.get('enrichment_type', '')).lower() == 'classification'), None)
+            if label:
+                entry['labels'].add(str(label))
+            else:
+                entry['missing_label'] = True
+        profiles = data['profile']['rows']
+        entry['profiles'].append('No recorded profile' if not profiles else 'Selected Run profile' if profiles[0]['run_id'] == run['run_id'] else 'Older profile')
+    classifications = {}
+    profiling = dict.fromkeys(('Selected Run profile', 'Older profile', 'No recorded profile'), 0)
+    for identity, entry in tables.items():
+        labels = sorted(entry['labels'])
+        if len(labels) > 1:
+            classification = 'Conflicting: ' + ' / '.join(labels)
+            affected.setdefault(identity, entry['index'])
+        elif entry['unresolved'] or entry['missing_label'] and labels:
+            classification = 'Unresolved Contract classification' + (' · ' + labels[0] + ' recorded' if labels else '')
+            affected.setdefault(identity, entry['index'])
+        else:
+            classification = labels[0] if labels else 'No recorded classification'
+        classifications[classification] = classifications.get(classification, 0) + 1
+        coverage = max(entry['profiles'], key=lambda label:('Selected Run profile','Older profile','No recorded profile').index(label))
+        profiling[coverage] += 1
+    return {'timings':categories if timed else dict.fromkeys(categories), 'timed':timed, 'partial':partial, 'unallocated':unallocated,
+            'guardrails':guardrails, 'classifications':classifications, 'profiling':profiling, 'tables':len(tables), 'affected':list(affected.values())}
+
+
+def _render_run_aggregates(run, summary):
+    def panel(title, headers, rows, hint, coverage):
+        return '<div>'+_table(title,headers,rows,note=hint)+'<details><summary>Coverage</summary><p>'+_text(coverage)+'</p></details></div>'
+    timing_note = (f'{summary["timed"]} of {len(run["operations"])} operations have recorded phase timings; {summary["partial"]} partial. '
+        'Exclusive timings are summed per operation; overlapping operations/phases may exceed Run elapsed. Profiling includes saved-sample capture. '
+        'Final Run persistence, rendering and time outside accepted-operation boundaries are excluded. '
+        f'Concurrent/unallocated recorded time: {_duration(summary["unallocated"]) if summary["timed"] else "—"}.')
+    guards = summary['guardrails']
+    guard_note = (f'{guards["operations"]} operations with verified outcomes; {guards["unresolved"]} unresolved Contract/result associations. '
+        'Latest outcome per operation and exact rule revision. Missing outcomes are excluded, not passes. Use affected tables below or operation rows for rule details.')
+    html = '<h3>Run summary</h3><div class="fo-ops-aggregates">'
+    html += panel('Recorded time', ('Activity','Measured exclusive time'), [(k,_duration(v)) for k,v in summary['timings'].items()],
+        f'{summary["timed"]}/{len(run["operations"])} operations measured · {summary["partial"]} partial. Phase sums may overlap Run elapsed.',timing_note)
+    html += panel('Guardrails', ('Outcome','Rule executions'), [('Pass',guards['pass']),('Fail',guards['fail']),('Other recorded status',guards['other']),('Not recorded',guards['missing'])],
+        f'{guards["unresolved"]} unresolved operation associations.',guard_note)
+    html += panel('Contract classification', ('Approved classification','Distinct tables'), sorted(summary['classifications'].items()),
+        f'{summary["tables"]} distinct physical tables.', 'Exact operation Contracts only; conflicting classifications stay visible. Unresolved associations are excluded from approved labels.')
+    html += panel('Profiling coverage', ('Coverage','Distinct tables'), list(summary['profiling'].items()),
+        'Each table once; least-covered participating role.',
+        'Each table counted once using its least-covered participating role. Older/different Run profiles are not selected-Run evidence; unavailable metadata counts as no recorded profile, not proof profiling never ran.')
+    return _wrap(html + '</div>')
+
+
 def _timing_popover(op, run):
     duration, total = _operation_duration(op), _elapsed(run)
     percentage = 100*duration/total if duration is not None and total is not None and total>0 else None
@@ -460,39 +673,7 @@ def _timing_popover(op, run):
     if not timing:
         html += '<p>Stage timing not recorded for this Run.</p>'
     else:
-        categories, supporting = {}, []
-        phases = {p["id"]: p for p in timing["phases"]}
-        def category_for(phase):
-            ancestor, visited = phase, set()
-            while ancestor is not None and ancestor["id"] not in visited:
-                visited.add(ancestor["id"])
-                if ancestor["status"] in {"disabled", "skipped", "not_due", "not_applicable", "not_run", "omitted"}:
-                    return "Supporting activities"
-                ancestor = phases.get(ancestor["parent_id"])
-            seen = set()
-            while phase is not None and phase["id"] not in seen:
-                seen.add(phase["id"])
-                name = phase["name"].lower()
-                if any(word in name for word in ("metadata", "history", "schedule", "admission", "preparation", "rendering", "reporting")):
-                    return "Supporting activities"
-                if phase["parent_id"] is not None:
-                    if name in {"read", "write", "table write", "file write"}:return "Main activity"
-                    if any(t in name for t in ("guardrail", "schema", "data quality", "freshness", "sensitive data", "source drift")):return "Guardrails"
-                    if "sampl" in name:return "Sampling"
-                    if "profil" in name:return "Profiling"
-                phase = phases.get(phase["parent_id"])
-            return "Supporting activities"
-        for phase in timing["phases"]:
-            seconds = phase["exclusive_seconds"]
-            if seconds <= 0:
-                continue
-            category = category_for(phase)
-            categories[category] = categories.get(category, 0)+seconds
-            if category == "Supporting activities":
-                supporting.append((phase["name"] if phase["parent_id"] is not None else "Operation self time", seconds))
-        remainder = timing["duration_seconds"]-sum(categories.values())
-        if remainder>0.000001:
-            categories["Concurrent / unallocated time"] = remainder
+        categories, supporting = _timing_breakdown(timing)
         html += '<p>Recorded clock: ' + _duration(timing["duration_seconds"]) + '</p><ul>' + ''.join(f'<li>{_text(k)}: {_duration(v)}</li>' for k,v in categories.items()) + '</ul>'
         if supporting:
             html += '<strong>Supporting detail</strong><ul>' + ''.join(f'<li>{_text(k)}: {_duration(v)}</li>' for k,v in supporting[:20]) + '</ul>'
@@ -623,8 +804,16 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
     Exact immutable Contract versions/hashes and Guardrail association are checked.
     Profiles match the operation role and prefer the selected Run, then label any
     latest-snapshot fallback. Saved historical samples retain snapshot validation.
-    Quick jump covers up to 100 recent matching Runs/1000 entries, independent of
-    visible pagination; duration history covers up to 500 Runs. Details start open.
+    Workspace failure groups count each latest failing pipeline once by its first
+    recorded failure code. Run summaries deduplicate physical tables, expose
+    conflicting exact-Contract classifications, use measured exclusive timings
+    without reconciling overlap/outside-boundary time to elapsed, and count exact
+    operation/rule outcomes before limiting previews. Profiling coverage uses the
+    least-covered participating role; fallbacks never borrow future snapshots.
+    Quick jump filters scope/name/table before selecting up to 100 latest matching
+    pipelines/1000 entries; reruns cannot crowd out other pipelines. Metadata plans,
+    scoped evidence and decoded measurements are reused within a refresh.
+    Duration history covers up to 500 Runs. Details start open.
     Explicit date/Run/search navigation scrolls to the widget start. Tab/popover
     updates preserve position. Errors replace old details and retain scope.
 
@@ -643,6 +832,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
     today = datetime.now(ZoneInfo(zone_name)).date()
     scope = 'fo-dashboard-'+uuid4().hex
     state = {"snapshot": None, "filters": None, "names": [], "pipeline": None, "pipeline_row": None, "run": None, "asset": None,
+             "evidence": None,
              "page": 0, "run_page": 0, "selected_day": None, "workspace_sort": {}, "workspace_open": {}, "generation": 0, "updating": False, "timezone_name": zone_name}
     layout = widgets.Layout
     def html(value=''):
@@ -663,6 +853,9 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
     refresh_button = widgets.Button(description='Refresh')
     back = widgets.Button(description='Workspace overview')
     report, status, dates_label, search_note, pipeline_heading, run_summary, chart, operation_heading, inspector_heading = (html() for _ in range(9))
+    run_insights = widgets.VBox(layout=layout(width='100%',min_width='0'))
+    find = widgets.Button(description='Find',tooltip='Search scoped metadata before limiting results')
+    quick['search'].ensure_option=False
     daily, workspaces, history, operations = (widgets.VBox(layout=layout(width="100%",min_width="0")) for _ in range(4))
     guardrails, classification, profile_report, sample_report = (html() for _ in range(4))
     sample_button = widgets.Button(description='Load saved sample',disabled=True)
@@ -675,12 +868,13 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
     run_history = widgets.Accordion(children=[history],selected_index=0)
     run_history.set_title(0,'Run history')
     previous, next_button, previous_runs, next_runs = (widgets.Button(description=t) for t in ('Previous pipelines','Next pipelines','Previous Runs','Next Runs'))
-    overview_view = widgets.VBox([quick['search'],search_note,report,html(_wrap('<h3>Daily pipelines by data size</h3><p>Counts and Total include only successful pipelines with both Read and Write bytes recorded. Incremental/query Reads may be unmeasured and excluded.</p>')),daily,workspaces,widgets.HBox([previous,next_button])],layout=layout(width='100%',min_width='0'))
-    pipeline_view = widgets.VBox([pipeline_heading,run_summary,chart,run_history,widgets.HBox([previous_runs,next_runs]),operation_heading,operations,inline],layout=layout(width='100%',min_width='0'))
+    overview_view = widgets.VBox([widgets.HBox([quick['search'],find]),search_note,report,html(_wrap('<h3>Daily pipelines by data size</h3><p>Counts and Total include only successful pipelines with both Read and Write bytes recorded. Incremental/query Reads may be unmeasured and excluded.</p>')),daily,workspaces,widgets.HBox([previous,next_button])],layout=layout(width='100%',min_width='0'))
+    pipeline_view = widgets.VBox([pipeline_heading,run_summary,chart,run_history,widgets.HBox([previous_runs,next_runs]),run_insights,operation_heading,operations,inline],layout=layout(width='100%',min_width='0'))
     tabs=widgets.Tab(children=[overview_view,pipeline_view],layout=layout(width='100%'))
     tabs.set_title(0,'Overview');tabs.set_title(1,'Pipeline')
     def clear_details():
-        state.update(run=None,asset=None)
+        state.update(run=None,asset=None,evidence=None)
+        run_insights.children=[]
         run_summary.value=chart.value=operation_heading.value=inspector_heading.value=''
         operations.children=history.children=[]
         for output in (guardrails,classification,profile_report,sample_report):
@@ -743,7 +937,8 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
                 name=widgets.VBox([button,html('<small>'+_text(counts)+'</small>')],layout=layout(min_width='0'))
                 measures=row.get('bytes') or {}
                 lines.append(native_row([name,html(_wrap(_status(row['outcome']))),html(_text(_time(row.get('_committed_at'),state['timezone_name']))),html(_duration(row.get('duration_seconds'))),html(_bytes(measures.get('read'))),html(_bytes(measures.get('write')))]))
-            body=table(lines)
+            reasons=group.get('failure_reasons',[])
+            body=widgets.VBox([*([html(_wrap(_table('Primary failure reason',('Recorded reason','Unique pipelines'),[(r['primary_reason'],r['count']) for r in reasons])))] if reasons else []),table(lines)])
             expanded=state['workspace_open'].get(wid,True)
             body.layout.display='' if expanded else 'none'
             toggle=widgets.ToggleButton(description=_workspace_name(group),value=expanded,tooltip='Expand / collapse workspace',layout=layout(width='auto'))
@@ -762,7 +957,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
             state['updating']=True
             try:quick['selector'].refresh_rows(search['rows'],selected='')
             finally:state['updating']=False
-        if search is not None:search_note.value=_wrap('<p>Quick jump: up to 100 recent matching Runs / 1000 entries, independent of this page. Selectors: up to 1000 retained pipeline names.'+(' More matching metadata exists.' if search['truncated'] else '')+'</p>')
+        if search is not None:search_note.value=_wrap('<p>Quick jump: type a name/table and choose Find. Up to 100 matching pipelines / 1000 entries; one latest matching Run per pipeline. Selectors: up to 1000 retained pipeline names.'+(' More matching metadata exists.' if search['truncated'] else '')+'</p>')
         header=native_row([html('<b>'+_text(x)+'</b>') for x in ('Day',*_SIZE_BANDS,'Total')],heading=True,daily_row=True)
         lines=[header]
         for day in data['days']:
@@ -785,6 +980,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         state['updating']=True
         try:
             if reset:
+                routed['_dashboard_read_plans']={}
                 state['page']=0
                 state['timezone_name']=get_audit_timezone(config)
                 selected_workspace=workspace.value if state['names'] else workspace_id
@@ -801,7 +997,8 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
                 state['filters']={'start':datetime.combine(start.value,time.min,zone),'end':datetime.combine(end.value+timedelta(days=1),time.min,zone),'workspace_id':wid,'pipeline_id':pid,'timezone_name':state['timezone_name']}
                 state['selected_day']=end.value
             data=_load_overview(routed,state['filters'],row_limit,state['page'],state['selected_day'],workspace_sort=dict(state['workspace_sort']),focus_workspace=focus_workspace)
-            search=_load_search(routed,state['filters'])
+            search=data.get('search')
+            if search is None:search=_load_search(routed,state['filters'])
             if generation!=state['generation']:return None
             return render_overview_data(data,search)
         finally:
@@ -815,11 +1012,21 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         if generation!=state['generation']:return
         state['run']=run
         state['selected_day']=datetime.fromtimestamp(run['started_at'],ZoneInfo(state['timezone_name'])).date()
-        pair=_byte_pair(json.dumps(run['operations'],default=str),run.get('run_schema_version'))
+        pair=_operation_bytes(run['operations'])
         run_summary.value=_wrap('<div class="fo-ops-summary">'+_status(_outcome(run))+''.join(f'<span>{_text(k)}<strong>{_text(v)}</strong></span>' for k,v in (('Mode',run['execution_mode']),('Elapsed',_duration(_elapsed(run))),('Bytes in',_bytes(pair[0])),('Bytes out',_bytes(pair[1]))))+'</div>')
         points=sorted(state['pipeline']['history'],key=lambda r:(r['started_at'],r['run_id']))
         chart.value=_wrap(_chart('Run duration',[(r['started_at'],[r['duration_seconds']/60 if r['duration_seconds'] is not None else None]) for r in points],unit='Minutes',series_labels=('Elapsed',),timezone_name=state['timezone_name'],colors=('#2563EB',))+'<p>Up to 500 matching Runs. Ordered by Run start time.</p>')
         render_history()
+        evidence=_load_run_evidence(routed,run)
+        if generation!=state['generation']:return
+        state['evidence']=evidence
+        summary=_run_aggregates(run,evidence)
+        affected=[]
+        for index in summary['affected']:
+            button=widgets.Button(description=_asset_label(run['operations'][index]),tooltip='Open affected table details')
+            button.on_click(event(lambda index=index:open_operation(index)))
+            affected.append(button)
+        run_insights.children=[html(_render_run_aggregates(run,summary)),*([html('<b>Affected tables</b>'),widgets.HBox(affected,layout=layout(flex_flow='row wrap'))] if affected else [])]
         ops=run['operations'];counts=_operation_counts(ops)
         newest=state['pipeline']['runs']['rows']
         label='Latest Pipeline' if state['run_page']==0 and newest and newest[0]['run_id']==run_id else 'Pipeline run'
@@ -870,7 +1077,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         state['asset']=None;inline.layout.display='none';sample_button.disabled=True
         sample_report.value=guardrails.value=classification.value=profile_report.value=''
         run=state['run'];op=run['operations'][index]
-        loaded=_load_details(routed,run,op)
+        loaded=state['evidence'][index] if state['evidence'] is not None else _load_details(routed,run,op)
         if generation!=state['generation']:return
         state['asset']=loaded
         warnings=''.join('<p role="status">'+_text(name)+' unavailable.</p>' for name in loaded['unavailable'])
@@ -930,6 +1137,15 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         selected=json.loads(quick['selector'].value)
         row=next((r for r in state['names'] if (r['workspace_id'],r['pipeline_id'])==(selected['workspace_id'],selected['pipeline_id'])),selected)
         event(lambda:open_pipeline(row,selected['run_id'],selected['operation_key']))()
+    def find_matches():
+        query=quick['search'].value
+        loaded=_load_search(routed,state['filters'],query=query)
+        state['updating']=True
+        try:
+            quick['selector'].refresh_rows(loaded['rows'],selected='')
+            quick['search'].value=query
+        finally:state['updating']=False
+        search_note.value=_wrap(f'<p>{len(loaded["rows"])} matching entries. Scope and name/table search apply before result limits.'+(' More matching pipelines exist; narrow the search.' if loaded['truncated'] else '')+'</p>')
     def workspace_changed(_):
         if not state['updating']:
             pipeline.refresh_rows([r for r in state['names'] if not workspace.value or r['workspace_id']==workspace.value],selected=pipeline.value)
@@ -951,6 +1167,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
     workspace.observe(workspace_changed,names='value');quick['selector'].observe(quick_changed,names='value')
     start.observe(dates_changed,names='value');end.observe(dates_changed,names='value');period.observe(preset,names='value')
     latest.on_click(event(latest_view));refresh_button.on_click(event(apply_scope));back.on_click(event(back_to_overview));sample_button.on_click(event(show_sample))
+    find.on_click(event(find_matches))
     previous.on_click(event(lambda:move_page(-1)));next_button.on_click(event(lambda:move_page(1)))
     previous_runs.on_click(event(lambda:move_runs(-1)));next_runs.on_click(event(lambda:move_runs(1)))
     filters=widgets.GridBox([field('Timeframe',period),field('Workspace',workspace_selector['search']),field('Pipeline',pipeline_selector['search'])]);filters.add_class('fo-ops-filters')
@@ -959,4 +1176,4 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
     page.add_class(scope)
     ip.display(page)
     action(load_overview)()
-    return {'widget':page,'controls':{'period':period,'start':start,'end':end,'workspace':workspace_selector,'pipeline':pipeline_selector,'quick':quick,'latest':latest,'refresh':refresh_button,'tabs':tabs,'inspector':inspector,'sample':sample_button,'back':back},'state':state,'refresh':action(apply_scope)}
+    return {'widget':page,'controls':{'period':period,'start':start,'end':end,'workspace':workspace_selector,'pipeline':pipeline_selector,'quick':quick,'find':find,'latest':latest,'refresh':refresh_button,'tabs':tabs,'inspector':inspector,'sample':sample_button,'back':back},'state':state,'refresh':action(apply_scope)}
