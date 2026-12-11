@@ -14,7 +14,7 @@ Display a read-only operational overview in a Fabric notebook.
 
 ## Usage notes
 
-Review latest successful byte footprint and selected-day workspace health, then open Run history and inline Guardrails, Classification, Data profile and Sample details.
+Review latest successful byte footprint and selected-day workspace health, then drill through a pipeline Run to its dedicated Table details tab with Guardrails, Classification, Data profile and Sample sections.
 
 
 ## Example usage
@@ -100,7 +100,9 @@ least-covered participating role; fallbacks never borrow future snapshots.
 Quick jump filters scope/name/table before selecting up to 100 latest matching
 pipelines/1000 entries; reruns cannot crowd out other pipelines. Metadata plans,
 scoped evidence and decoded measurements are reused within a refresh.
-Duration history covers up to 500 Runs. Details start open.
+Duration history covers up to 500 Runs. Table clicks open a separate Table
+details tab with Guardrails, Classification, Data profile and Sample sections.
+Back to pipeline preserves the selected Run without reloading metadata.
 Explicit date/Run/search navigation scrolls to the widget start. Tab/popover
 updates preserve position. Errors replace old details and retain scope.
 
@@ -115,7 +117,7 @@ No related guides documented.
 
 `fabricops_kit/widgets/widget_operations_dashboard.py:764`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_operations_dashboard.py#L764-L1179">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_operations_dashboard.py#L764-L1192">View on GitHub</a>
 </div>
 
 

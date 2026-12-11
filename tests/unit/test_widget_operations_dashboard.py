@@ -179,7 +179,7 @@ def _snapshot(filters):
         'pipelines':{'rows':[row],'truncated':False},'workspaces':[dict(workspace_id='w',_workspace_name='Engineering',pipelines=1,passing=1,failing=0)],'filters':filters,'page':0}
 
 
-def test_native_navigation_latest_inline_tabs_and_explicit_saved_sample(monkeypatch):
+def test_native_navigation_table_drill_through_and_explicit_saved_sample(monkeypatch):
     """Keep context through history/Latest and do not load samples implicitly."""
     import ipywidgets as widgets
     from IPython import display as ip
@@ -213,12 +213,24 @@ def test_native_navigation_latest_inline_tabs_and_explicit_saved_sample(monkeypa
     def descendants(root):
         yield root
         for child in getattr(root,'children',()):yield from descendants(child)
+    controls['tabs'].selected_index=2
+    assert controls['inspector'].layout.display=='none' and ui['state']['run'] is None
+    controls['back'].click();assert controls['tabs'].selected_index==0
     button=next(x for x in descendants(ui['widget']) if isinstance(x,widgets.Button) and x.description=='Orders')
     button.click();assert ui['state']['run']['run_id']=='r' and controls['tabs'].selected_index==1
     button=next(x for x in descendants(ui['widget']) if isinstance(x,widgets.Button) and x.description=='demo.orders')
     button.click();assert ui['state']['asset'] is details and not samples
     assert [controls['inspector'].get_title(i) for i in range(4)]==['Guardrails','Classification','Data profile','Sample']
-    assert len(controls['tabs'].children)==2
+    assert [controls['tabs'].get_title(i) for i in range(3)]==['Overview','Pipeline','Table details']
+    assert controls['tabs'].selected_index==2 and controls['back'].description=='Back to pipeline'
+    assert controls['inspector'] not in list(descendants(controls['tabs'].children[1]))
+    assert controls['inspector'] in list(descendants(controls['tabs'].children[2]))
+    selected_run=ui['state']['run'];selected_filters=ui['state']['filters']
+    controls['back'].click()
+    assert controls['tabs'].selected_index==1 and controls['back'].description=='Workspace overview'
+    assert ui['state']['run'] is selected_run and ui['state']['filters'] is selected_filters
+    assert ui['state']['asset'] is details
+    controls['tabs'].selected_index=2
     controls['sample'].click();assert samples[0]['run_id']=='r' and samples[0]['profile_snapshot_id']=='s'
     assert samples[0]['require_latest'] is False
     rendered=''.join(x.value for x in descendants(ui['widget']) if isinstance(x,widgets.HTML))
@@ -231,10 +243,14 @@ def test_native_navigation_latest_inline_tabs_and_explicit_saved_sample(monkeypa
     controls['find'].click()
     assert queries[-1]==(ui['state']['filters'],'demo.orders')
     controls['quick']['search'].value='demo.orders · Orders · Engineering'
-    assert controls['tabs'].selected_index==1 and ui['state']['asset'] is details
+    assert controls['tabs'].selected_index==2 and ui['state']['asset'] is details
+    controls['back'].click()
     monkeypatch.setattr(m,'_load_details',lambda *a:pytest.fail('Decoded Run evidence should be reused'))
     next(x for x in descendants(ui['widget']) if isinstance(x,widgets.Button) and x.description=='demo.orders').click()
     assert ui['state']['asset'] is details
+    ui['refresh']()
+    assert controls['tabs'].selected_index==1 and ui['state']['pipeline_row']['pipeline_id']=='p'
+    assert ui['state']['asset'] is None and controls['inspector'].layout.display=='none'
     def failure(*a,**kwargs):raise RuntimeError('private storage token')
     monkeypatch.setattr(m,'_load_overview',failure)
     with pytest.raises(RuntimeError):ui['refresh']()

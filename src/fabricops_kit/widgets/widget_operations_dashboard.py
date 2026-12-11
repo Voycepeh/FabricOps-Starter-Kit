@@ -762,7 +762,7 @@ SCROLL;return true};if(!install()){const pending=new MutationObserver(()=>{if(in
 
 
 def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict:
-    """Display the approved operational overview and inline Run/table investigation.
+    """Display the operational overview with pipeline and table drill-through tabs.
 
     Parameters
     ----------
@@ -813,7 +813,9 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
     Quick jump filters scope/name/table before selecting up to 100 latest matching
     pipelines/1000 entries; reruns cannot crowd out other pipelines. Metadata plans,
     scoped evidence and decoded measurements are reused within a refresh.
-    Duration history covers up to 500 Runs. Details start open.
+    Duration history covers up to 500 Runs. Table clicks open a separate Table
+    details tab with Guardrails, Classification, Data profile and Sample sections.
+    Back to pipeline preserves the selected Run without reloading metadata.
     Explicit date/Run/search navigation scrolls to the widget start. Tab/popover
     updates preserve position. Errors replace old details and retain scope.
 
@@ -862,16 +864,16 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
     inspector = widgets.Tab(children=[guardrails, classification, profile_report, widgets.VBox([sample_button,sample_report])],layout=layout(width='100%'))
     for i,title in enumerate(('Guardrails','Classification','Data profile','Sample')):
         inspector.set_title(i,title)
-    inline = widgets.Accordion(children=[widgets.VBox([inspector_heading,inspector])], selected_index=0)
-    inline.set_title(0,'Table details')
-    inline.layout.display='none'
+    table_hint=html(_wrap('<p>Select a table from a pipeline Run.</p>'))
+    inspector.layout.display='none'
+    table_view=widgets.VBox([table_hint,inspector_heading,inspector],layout=layout(width='100%',min_width='0'))
     run_history = widgets.Accordion(children=[history],selected_index=0)
     run_history.set_title(0,'Run history')
     previous, next_button, previous_runs, next_runs = (widgets.Button(description=t) for t in ('Previous pipelines','Next pipelines','Previous Runs','Next Runs'))
     overview_view = widgets.VBox([widgets.HBox([quick['search'],find]),search_note,report,html(_wrap('<h3>Daily pipelines by data size</h3><p>Counts and Total include only successful pipelines with both Read and Write bytes recorded. Incremental/query Reads may be unmeasured and excluded.</p>')),daily,workspaces,widgets.HBox([previous,next_button])],layout=layout(width='100%',min_width='0'))
-    pipeline_view = widgets.VBox([pipeline_heading,run_summary,chart,run_history,widgets.HBox([previous_runs,next_runs]),run_insights,operation_heading,operations,inline],layout=layout(width='100%',min_width='0'))
-    tabs=widgets.Tab(children=[overview_view,pipeline_view],layout=layout(width='100%'))
-    tabs.set_title(0,'Overview');tabs.set_title(1,'Pipeline')
+    pipeline_view = widgets.VBox([pipeline_heading,run_summary,chart,run_history,widgets.HBox([previous_runs,next_runs]),run_insights,operation_heading,operations],layout=layout(width='100%',min_width='0'))
+    tabs=widgets.Tab(children=[overview_view,pipeline_view,table_view],layout=layout(width='100%'))
+    tabs.set_title(0,'Overview');tabs.set_title(1,'Pipeline');tabs.set_title(2,'Table details')
     def clear_details():
         state.update(run=None,asset=None,evidence=None)
         run_insights.children=[]
@@ -879,7 +881,8 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         operations.children=history.children=[]
         for output in (guardrails,classification,profile_report,sample_report):
             output.value=''
-        inline.layout.display='none';sample_button.disabled=True
+        table_hint.value=_wrap('<p>Select a table from a pipeline Run.</p>')
+        inspector.layout.display='none';sample_button.disabled=True
     def action(function):
         def invoke(_=None):
             refresh_button.disabled=latest.disabled=True
@@ -1034,7 +1037,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         lines=[native_row([html('<b>'+label+'</b>') for label in ('Table','Result','Elapsed / pipeline time','Rows','Columns','Bytes')],heading=True)]
         for index,op in enumerate(ops):
             source=op['pipeline_role']=='source';metrics=op.get('metrics') or {}
-            button=widgets.Button(description=_asset_label(op),tooltip='Open inline table details',layout=layout(width='100%'))
+            button=widgets.Button(description=_asset_label(op),tooltip='Open Table details tab',layout=layout(width='100%'))
             button.on_click(event(lambda index=index:open_operation(index)))
             name=widgets.VBox([button,html(_text(('Read' if source else 'Write')+' · '+str(op.get('read_mode') or op.get('write_mode') or '—')))],layout=layout(min_width='0'))
             rows=op.get('rows_read') if source else metrics.get('input_rows')
@@ -1074,7 +1077,8 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
             render_history();tabs.selected_index=1;_browser_support(scope,scroll=True)
     def open_operation(index):
         state['generation']+=1;generation=state['generation']
-        state['asset']=None;inline.layout.display='none';sample_button.disabled=True
+        state['asset']=None;inspector.layout.display='none';sample_button.disabled=True
+        inspector_heading.value='';table_hint.value=_wrap('<p>Select a table from a pipeline Run.</p>')
         sample_report.value=guardrails.value=classification.value=profile_report.value=''
         run=state['run'];op=run['operations'][index]
         loaded=state['evidence'][index] if state['evidence'] is not None else _load_details(routed,run,op)
@@ -1083,7 +1087,8 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         warnings=''.join('<p role="status">'+_text(name)+' unavailable.</p>' for name in loaded['unavailable'])
         metrics=op.get('metrics') or {}
         row_note='' if op['pipeline_role']=='source' else f' · Write input rows: {_text(metrics.get("input_rows"))} · Committed changes: {_text(op.get("rows_written") if op.get("rows_written") is not None else metrics.get("rows_committed"))}'
-        inspector_heading.value=_wrap(f'<h3>{_text(_asset_label(op))}</h3><p>Bytes: {_text(str(metrics["byte_measurement_scope"]).replace("_", " ") if metrics.get("byte_measurement_scope") else None)}{row_note}</p>'+warnings)
+        selected=state['pipeline_row']
+        inspector_heading.value=_wrap(f'<h3>{_text(_asset_label(op))}</h3><p>{_text(_pipeline_name(selected))} · {_text(_workspace_name(selected))} · {_time(run["started_at"],state["timezone_name"])} · {"Read" if op["pipeline_role"]=="source" else "Write"}</p><p>Bytes: {_text(str(metrics["byte_measurement_scope"]).replace("_", " ") if metrics.get("byte_measurement_scope") else None)}{row_note}</p>'+warnings)
         guardrails.value=_render_guardrails(loaded);classification.value=_render_classification(loaded)
         profile_report.value=_render_profile(loaded,run,state['timezone_name'])
         records=loaded['profile']['rows']
@@ -1092,7 +1097,8 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
             profile=records[0];origin='Selected Run' if profile['run_id']==run['run_id'] else 'Different Run — latest available snapshot'
             sample_report.value=_wrap(f'<p><strong>{origin}</strong> · {_time(profile["_committed_at"],state["timezone_name"])}. Load the validated saved sample explicitly.</p>')
         else:sample_report.value=_wrap('<p>No saved profile/sample available for this asset.</p>')
-        inspector.selected_index=0;inline.selected_index=0;inline.layout.display='';_browser_support(scope)
+        inspector.selected_index=0;table_hint.value='';inspector.layout.display=''
+        tabs.selected_index=2;_browser_support(scope,scroll=True)
     def show_sample():
         data=state['asset'];run=state['run'];generation=state['generation']
         sample_report.value='';sample_button.disabled=True
@@ -1107,7 +1113,11 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
                 sample_report.value=_wrap(_table('Saved sample',cols,[[r.get(c) for c in cols] for r in result['rows']],note=f'{origin} · Captured {_time(result.get("captured_at"),state["timezone_name"])} · Snapshot {profile["profile_snapshot_id"]}; Run {profile["run_id"]}. Saved values, not live data.'))
         finally:
             sample_button.disabled=state['asset'] is None or not bool(state['asset']['profile']['rows'])
-    def back_to_overview():
+    def go_back():
+        if tabs.selected_index==2:
+            tabs.selected_index=1 if state['pipeline_row'] else 0
+            _browser_support(scope,scroll=True)
+            return
         snapshot=state['snapshot']
         if snapshot and snapshot['selected_day']!=state['selected_day']:
             state['generation']+=1;generation=state['generation'];state['page']=0
@@ -1124,7 +1134,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         apply_scope()
         _browser_support(scope,scroll=True)
     def apply_scope():
-        row=state['pipeline_row'] if tabs.selected_index==1 else None
+        row=state['pipeline_row'] if tabs.selected_index in (1,2) else None
         if load_overview() is None:return
         filters=state['filters']
         if filters['pipeline_id']:
@@ -1163,16 +1173,19 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         if rows:show_run(rows[0]['run_id'])
         else:render_history()
     back.layout.display='none'
-    tabs.observe(lambda change:setattr(back.layout,'display','' if change['new']==1 else 'none'),names='selected_index')
+    def tab_changed(change):
+        back.layout.display='' if change['new'] in (1,2) else 'none'
+        back.description='Back to pipeline' if change['new']==2 and state['pipeline_row'] else 'Workspace overview'
+    tabs.observe(tab_changed,names='selected_index')
     workspace.observe(workspace_changed,names='value');quick['selector'].observe(quick_changed,names='value')
     start.observe(dates_changed,names='value');end.observe(dates_changed,names='value');period.observe(preset,names='value')
-    latest.on_click(event(latest_view));refresh_button.on_click(event(apply_scope));back.on_click(event(back_to_overview));sample_button.on_click(event(show_sample))
+    latest.on_click(event(latest_view));refresh_button.on_click(event(apply_scope));back.on_click(event(go_back));sample_button.on_click(event(show_sample))
     find.on_click(event(find_matches))
     previous.on_click(event(lambda:move_page(-1)));next_button.on_click(event(lambda:move_page(1)))
     previous_runs.on_click(event(lambda:move_runs(-1)));next_runs.on_click(event(lambda:move_runs(1)))
     filters=widgets.GridBox([field('Timeframe',period),field('Workspace',workspace_selector['search']),field('Pipeline',pipeline_selector['search'])]);filters.add_class('fo-ops-filters')
     custom_dates=widgets.GridBox([field('From',start),field('Through',end)],layout=layout(display='none' if period.value else 'grid'));custom_dates.add_class('fo-ops-filters')
-    page=shared.form_page(widgets,title='Operational overview',description='Workspace → pipeline → inline table details.',children=[html(_STYLE),filters,custom_dates,widgets.HBox([latest,refresh_button,back],layout=layout(flex_flow='row wrap')),dates_label,status,tabs])
+    page=shared.form_page(widgets,title='Operational overview',description='Workspace → pipeline → table details.',children=[html(_STYLE),filters,custom_dates,widgets.HBox([latest,refresh_button,back],layout=layout(flex_flow='row wrap')),dates_label,status,tabs])
     page.add_class(scope)
     ip.display(page)
     action(load_overview)()
