@@ -31,7 +31,7 @@ For the end-to-end workflow, follow the [Guided Demo](https://voycepeh.github.io
 
 Deploy the same `00_env_config.ipynb` template in each workspace that runs FabricOps notebooks, named `00_env_config` in Fabric. Both Governance and Engineering load their current workspace's configuration by default.
 
-Populate `ENGINEERING_WORKSPACES` with one unique workspace ID per workspace and fill the existing `FrameworkConfig` store mappings. Setup derives the caller workspace ID automatically. Keep every Metadata mapping pointed at the same central Metadata Lakehouse. Unknown workspace IDs and duplicate workspace assignments fail setup.
+Populate `STORES` with the business stores for this deployment. Fabric supplies the caller workspace ID. Each store requires its physical `workspace_id` and `item_id`. The Governance workspace exposes the central Metadata store.
 
 For advanced cross-workspace use, deploy a shared `00_env_config` in Central Engineering and pass its workspace ID explicitly:
 
@@ -43,7 +43,7 @@ context = setup_notebook(config_workspace_id=CONFIG_WORKSPACE_ID)
 pipeline = setup_pipeline(pipeline_mode="Ungoverned")
 ```
 
-The shared deployment must register the caller workspace in `ENGINEERING_WORKSPACES`. The execution identity needs permission to run the remote notebook and access its configured stores. No process environment variable or separate configuration file is required. Omitting `config_workspace_id` always uses the caller workspace.
+A shared deployment supplies the same business store list to each caller outside the Governance workspace. The execution identity needs permission to run the remote notebook and access its configured stores. No process environment variable or separate configuration file is required. Omitting `config_workspace_id` always uses the caller workspace.
 
 `setup_notebook()` passes Fabric `currentWorkspaceId` to the config notebook through `notebookutils.notebook.run(..., workspace=...)`. The config notebook resolves that caller ID and returns JSON using `notebookutils.notebook.exit()`. Setup reconstructs the existing `FrameworkConfig`, validates it, applies the audit timezone, and initializes the shared context using the caller's runtime identity.
 
@@ -105,7 +105,7 @@ Install the wheel from this checkout in the test Fabric Environment and start a 
 
 **Run simply → Govern deliberately → Enforce consistently.**
 
-`00_env_config` uses `ENGINEERING_WORKSPACES` and compiles `WORKSPACE_PATHS`, keyed by stable workspace ID. Store names such as Bronze, Silver and Gold are configurable aliases. Business stores belong to their Engineering workspace; Metadata always points to the same central Governance Lakehouse.
+Edit the deployment settings in `00_env_config`. Fabric supplies the caller workspace ID automatically. Each business store lists its physical `workspace_id` and `item_id`, including local stores. FabricOps validates these settings and points every workspace’s Metadata store to the central Governance Lakehouse.
 
 Governance has only the Metadata target. Its runtime workspace remains its audit identity. In the Data Contract widget, deliberately select a Table and Workspace to create a draft from that workspace's current observation. Contract history is global for the selected table. Workspace appears at the far right and filters bidirectionally with Table. No arbitrary workspace or table is selected.
 

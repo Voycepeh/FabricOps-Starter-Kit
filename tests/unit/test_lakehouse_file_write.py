@@ -368,7 +368,11 @@ def test_backup_cleanup_failure_retains_published_outcome_in_run(files, output, 
     session = setup_pipeline(pipeline_mode='Ungoverned')
     with pytest.raises(RuntimeError) as caught:
         orchestrate_write(output.frame, store='Silver', relative_path='orders.csv', file_format='csv', write_mode='overwrite')
-    assert caught.value.published is True and caught.value.recovery_paths
+    assert caught.value.published is True
+    assert len(caught.value.recovery_paths) == 1
+    backup = caught.value.recovery_paths[0]
+    assert '.fabricops-backup-' in backup and backup in output.fs.entries
+    assert {key for key in output.fs.entries if '.fabricops-' in key} == {backup}
     record = next(iter(session.plan.evidence['operations'].values()))
     outcome = json.loads(record['file_write_parameters_json'])
     assert record['publication_status'] == 'published' and record['status'] == 'failed'

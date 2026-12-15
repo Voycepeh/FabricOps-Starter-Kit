@@ -10,6 +10,7 @@ the authoritative integration test for runtime behaviour.
 from __future__ import annotations
 
 import ast
+import json
 import re
 from collections.abc import Iterable
 from pathlib import Path
@@ -94,25 +95,36 @@ def _fabricops_attribute_references(tree: ast.Module) -> set[str]:
     [(True, "", ["metadata"]), (True, "dev", []), (False, "", [])],
 )
 def test_lakehouse_bootstrap_initializes_processing_state_only_on_direct_runs(
-    initialize: bool, caller_workspace_id: str, expected: list[str],
+    initialize: bool, caller_workspace_id: str, expected: list[str], monkeypatch,
 ) -> None:
-    """Only the direct Lakehouse bootstrap provisions metadata and operational state."""
-    cell = _cell_by_id("00_env_config.ipynb", "f56e6cc7-6ef8-4562-b6e6-99a50996d735")
-    tree = ast.parse(cell.source)
+    """Only a direct run can bootstrap Metadata and operational state."""
+    import importlib
+    import sys
+    from types import SimpleNamespace
+
+    owner = importlib.import_module("fabricops_kit.config.setup_environment_config")
     calls = []
-    namespace = {
-        "CONFIG": object(),
-        "WORKSPACE_ID": "dev",
-        "caller_workspace_id": caller_workspace_id,
-        "INITIALIZE_METADATA": initialize,
-        "setup_metadata_tables": lambda **kwargs: calls.append("metadata"),
-    }
-    assert isinstance(tree.body[0], ast.Assign)
-    assert isinstance(tree.body[0].targets[0], ast.Name)
-    assert tree.body[0].targets[0].id == "INITIALIZE_METADATA"
-    tree.body.pop(0)  # Supply the operator's flag value from the test case.
-    exec(compile(tree, "00_env_config bootstrap", "exec"), namespace)
-    assert calls == expected
+    monkeypatch.setattr(owner, "setup_metadata_tables", lambda **kwargs: calls.append("metadata"))
+    monkeypatch.setitem(sys.modules, "notebookutils", SimpleNamespace(
+        runtime=SimpleNamespace(context={"currentWorkspaceId": "dev", "currentWorkspaceName": "Host"}),
+        notebook=SimpleNamespace(exit=lambda payload: calls.append(json.loads(payload))),
+    ))
+    config = owner.setup_environment_config(
+        governance_workspace_id="gov",
+        governance_metadata_lakehouse_id="metadata",
+        governance_metadata_lakehouse_name="central_metadata",
+        stores={},
+        caller_workspace_id=caller_workspace_id,
+        initialize_metadata=initialize,
+    )
+    if caller_workspace_id:
+        assert len(calls) == 1
+        assert calls[0]["workspace_id"] == "dev"
+        assert calls[0]["config_workspace_name"] == "Host"
+        assert calls[0]["config"]["path_config"]["paths"]["dev"]["Metadata"]["workspace_id"] == "gov"
+    else:
+        assert calls == expected
+        assert config.path_config.paths["dev"]["Metadata"].workspace_id == "gov"
 
 
 @pytest.mark.parametrize("notebook_path", NOTEBOOKS, ids=lambda path: path.name)
@@ -918,31 +930,3 @@ def test_pipeline_assessment_opt_ins_and_standalone_transform_examples(relative)
                      "incremental_append_all_df": object(), "full_append_new_only_df": object()}
         exec(compile(uncomment(source), relative, "exec"), namespace)
         assert len(profiles) == len(assessments) == 1
-
-
-@pytest.mark.parametrize('caller_workspace_id', ['', 'dev'])
-def test_environment_config_returns_json_only_to_requested_caller(caller_workspace_id, capsys):
-    """Direct runs stay quiet while setup_notebook retains the JSON transport contract."""
-    from dataclasses import asdict, dataclass
-    import json
-    from types import SimpleNamespace
-
-    @dataclass
-    class ConfigValue:
-        value: str = 'configured'
-
-    config, payloads = ConfigValue(), []
-    namespace = {'CONFIG': config, 'WORKSPACE_ID': 'dev', 'caller_workspace_id': caller_workspace_id,
-        'asdict': asdict, 'json': json,
-        'notebookutils': SimpleNamespace(notebook=SimpleNamespace(exit=payloads.append),
-            runtime=SimpleNamespace(context={'currentWorkspaceName': 'Host'}))}
-    cell = _cell_by_id('00_env_config.ipynb', '4ef51f63-6068-4733-811d-fc0f7285f2da')
-    exec(cell.source, namespace)
-    assert namespace['CONFIG'] is config
-    assert capsys.readouterr().out == ''
-    if caller_workspace_id:
-        assert len(payloads) == 1
-        assert json.loads(payloads[0]) == {'workspace_id': 'dev', 'config_workspace_name': 'Host',
-            'config': {'value': 'configured'}}
-    else:
-        assert payloads == []

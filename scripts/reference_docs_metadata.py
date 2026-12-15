@@ -632,6 +632,22 @@ TEMPLATE_FLOW_DOCS = [{'notebook_key': '00_env_config',
   'template_path': 'templates/notebooks/example_dq_rule_smoke_test.ipynb'}]
 
 PUBLIC_SYMBOL_DOCS = [
+ {'kind': 'function',
+  'module': 'config.setup_environment_config',
+  'function_type': 'callable',
+  'symbol_name': 'setup_environment_config',
+  'template_notebook': '00_env_config',
+  'template_segment': 'Apply configuration',
+  'summary_override': 'Validate and serve deployment settings declared in 00_env_config.',
+  'purpose': 'Build the caller workspace’s store mappings and route Metadata to the central Governance Lakehouse.',
+  'use_when': 'Call from 00_env_config after declaring deployment settings.',
+  'parameters': 'Governance Metadata Lakehouse coordinates, a flat store mapping, and optional caller '
+                'workspace ID, audit timezone, and Metadata initialization flag.',
+  'returns': 'FrameworkConfig when run directly, or a Fabric notebook exit payload for setup_notebook.',
+  'raises': 'ValueError for missing store IDs, unfilled placeholders, or a missing caller workspace ID.',
+  'side_effects': 'A direct run initializes Metadata when enabled. A caller receives configuration without initialization.',
+  'fabric_context': 'Requires a Fabric notebook runtime and write access to the Metadata Lakehouse when initializing.',
+  'related_functions': ['setup_notebook', 'setup_metadata_tables']},
  {'kind': 'function', 'module': 'consumption.create_data_agent', 'function_type': 'callable',
   'symbol_name': 'create_data_agent', 'template_notebook': '', 'template_segment': 'Create Data Agent',
   'summary_override': 'Create and configure one native Fabric Data Agent from an activated Production table.',

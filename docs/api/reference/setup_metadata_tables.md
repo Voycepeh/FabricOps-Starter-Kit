@@ -9,9 +9,6 @@
 
 Create missing FabricOps metadata tables, add compatible missing columns, and safely remove explicitly retired columns.
 
-<p class="reference-catalogue-item-meta reference-catalogue-item-badges">
-<span class="reference-chip">00_env_config</span>
-</p>
 
 ## Usage notes
 
@@ -234,6 +231,7 @@ to roll back a supported upgrade.
 | Live | 0.5.1 |
 | Live | 0.5.2 |
 | Live | 0.5.3 |
+| Live | 0.5.4 |
 
 ### Live-critical dependencies
 

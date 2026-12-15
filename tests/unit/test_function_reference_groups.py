@@ -24,7 +24,7 @@ EXPECTED_GROUPS = [
     ]),
     ("demo", "Demo Only", ["orchestrate_demo_reset"]),
     ("preview", "Preview / In Development", [
-        "scan_onelake_role_members", "create_data_agent",
+        "setup_environment_config", "scan_onelake_role_members", "create_data_agent",
     ]),
 ]
 
