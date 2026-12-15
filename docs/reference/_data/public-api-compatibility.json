@@ -57051,7 +57051,7 @@
       "certainty": "certain",
       "lifecycle_source": "public_api_registry",
       "notes": [
-        "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its content."
+        "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
       "source_digest": "sha256:35bde4ca78bd93ca66d616d62e15ea277fc80fa0cb260a521c1b7754564e6a32",
