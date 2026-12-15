@@ -128,6 +128,35 @@ def test_pipeline_summary_uses_python_rows_and_reconciled_totals(monkeypatch, ca
     spark.createDataFrame.assert_not_called()
 
 
+def test_finalization_displays_operation_table_before_timing(monkeypatch):
+    """The notebook sees Read and Write outcomes before the timing table."""
+    from IPython import display as ip
+
+    result = _result()
+    pipeline = _pipeline(None)
+    identities = json.loads(pipeline.plan.participants_json)
+    identities["source-id"]["table_name"] = "<orders>"
+    pipeline.plan.participants_json = json.dumps(identities)
+    rendered = []
+    timing = finalize_module.ExecutionTiming
+    monkeypatch.setattr(timing, "notebook_display", lambda: True)
+    monkeypatch.setattr(ip, "display", lambda output: rendered.append(output.data))
+
+    @timing.boundary("Finalization")
+    def finalize():
+        phase = timing.current()
+        phase.callbacks.append(lambda: finalize_module._print_pipeline_summary(pipeline, result))
+        return result
+
+    assert finalize() is result
+    operations, durations = rendered
+    assert "Read and Write outcomes" in operations
+    assert "wh_Bronze.dbo.&lt;orders&gt;" in operations and "<orders>" not in operations
+    assert "Lakehouse_Silver.dbo.orders" in operations
+    assert "125" in operations and "170" in operations and "Succeeded" in operations
+    assert "Exclusive duration by stage" in durations
+
+
 def test_pipeline_summary_shows_sanitized_failures_and_missing_duration(capsys):
     """An unavailable clock stays unknown rather than inventing zero execution time."""
     result = _result()

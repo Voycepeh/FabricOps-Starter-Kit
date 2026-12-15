@@ -10099,6 +10099,26 @@
     {
       "architecture_classification": "internal",
       "contract_classification": "live_critical_internal",
+      "function_name": "_display_operation_summary",
+      "function_type": "private_function",
+      "inbound_source_references": [
+        "fabricops_kit.pipeline.finalize_pipeline._print_pipeline_summary"
+      ],
+      "lifecycle_status": "internal",
+      "live_impact_level": "transitive_live_dependency",
+      "qualified_name": "fabricops_kit.pipeline.finalize_pipeline._display_operation_summary",
+      "source_end_line": 111,
+      "source_path": "src/fabricops_kit/pipeline/finalize_pipeline.py",
+      "source_start_line": 85,
+      "supports_live_contract": true,
+      "transitive_live_dependents": [
+        "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline"
+      ],
+      "usage": "public_flow_reachable"
+    },
+    {
+      "architecture_classification": "internal",
+      "contract_classification": "live_critical_internal",
       "function_name": "_elapsed_seconds",
       "function_type": "private_function",
       "inbound_source_references": [
@@ -10171,9 +10191,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.pipeline.finalize_pipeline._print_pipeline_summary",
-      "source_end_line": 113,
+      "source_end_line": 139,
       "source_path": "src/fabricops_kit/pipeline/finalize_pipeline.py",
-      "source_start_line": 85,
+      "source_start_line": 114,
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
     },
@@ -10247,9 +10267,9 @@
       ],
       "returns_documentation": "dict\n    Final execution summary. For persistent modes this is the\n    METADATA_PIPELINE_RUN snapshot; Dry Run returns the in-memory equivalent.\n    When pipeline Source Drift is enabled, adds a source_drift diagnostic\n    summary and separate baseline acceptance status without altering the\n    immutable Run record. Failed or unconfirmed baseline acceptance does\n    not roll back completed target publications. An unconfirmed outcome\n    requires inspection of immutable acceptance history before retrying.\n    Each operation retains legacy rows_read/rows_written plus its available\n    detailed Read or strategy-specific Write metrics. Missing fields on\n    historical records remain valid and display as not captured. Prepared Writes\n    additionally retain operations[].lineage: a versioned graph of source columns,\n    transformations and explicit coverage gaps. Persistent finalization also\n    materializes scalar versioned dependency facts in METADATA_DATA_LINEAGE.\n    lineage_projection reports the separate projection outcome; a projection\n    failure after Run commit is retryable via finalize_pipeline(pipeline)\n    without replaying business Writes. Table Read observations are batched\n    into the Catalogue after Run commit. A Catalogue finalization failure is\n    retryable with the retained session and does not replay business Writes.\n    Dry Run retains graphs only in memory. ``catalogue_projection`` reports\n    the observational batch outcome when present. Structured timing includes\n    end_to_end_duration_seconds through final metadata/lineage projection,\n    alongside the unchanged immutable Run audit duration.\n    When no session is active, returns the resolved pipeline_id and handoff\n    (the displayed controls and their state/actions), without a Run record.",
       "signature": "def finalize_pipeline(pipeline=None, *, failed=False)",
-      "source_end_line": 282,
+      "source_end_line": 308,
       "source_path": "src/fabricops_kit/pipeline/finalize_pipeline.py",
-      "source_start_line": 118,
+      "source_start_line": 144,
       "summary": "Finalize execution or reopen persisted Engineering deployment/recovery controls.",
       "supports_live_contract": true,
       "usage": "public_flow_reachable"
@@ -19703,6 +19723,7 @@
         "fabricops_kit.io.shared.validate_metadata_primary_key",
         "fabricops_kit.io.shared.write_delta_path",
         "fabricops_kit.io.shared.write_metadata_frame",
+        "fabricops_kit.pipeline.finalize_pipeline._display_operation_summary",
         "fabricops_kit.pipeline.finalize_pipeline._elapsed_seconds",
         "fabricops_kit.pipeline.finalize_pipeline._format_duration",
         "fabricops_kit.pipeline.finalize_pipeline._operation_summary_rows",
@@ -19739,7 +19760,7 @@
       ],
       "metrics": {
         "depth": 16,
-        "scope": 145,
+        "scope": 146,
         "width": 7
       },
       "qualified_name": "fabricops_kit.pipeline.finalize_pipeline.finalize_pipeline",
@@ -26625,6 +26646,10 @@
     {
       "callee_qualified_name": "fabricops_kit.pipeline.finalize_pipeline._format_duration",
       "caller_qualified_name": "fabricops_kit.pipeline.finalize_pipeline._operation_summary_rows"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.pipeline.finalize_pipeline._display_operation_summary",
+      "caller_qualified_name": "fabricops_kit.pipeline.finalize_pipeline._print_pipeline_summary"
     },
     {
       "callee_qualified_name": "fabricops_kit.pipeline.finalize_pipeline._format_duration",

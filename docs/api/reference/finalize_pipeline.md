@@ -140,7 +140,7 @@ finalization records whole-run completion. Interrupted runs remain incomplete
 and are never reported as successful finalization. Each target has one owning
 pipeline; schedules must prevent overlapping writes to the same target.
 
-The compact operation table shows Operation, Dataset, Mode, Rows, Status
+The default operation table appears above finalization timing and shows Operation, Dataset, Mode, Rows, Status
 and Duration; detailed metrics and stage records remain in the returned Run.
 ``execution_timing`` is an in-memory reconciliation of the historical Run
 clock: plan creation through Run completed_at. Setup before that boundary
@@ -160,9 +160,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/finalize_pipeline.py:118`
+`fabricops_kit/pipeline/finalize_pipeline.py:144`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L118-L282">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L144-L308">View on GitHub</a>
 </div>
 
 
@@ -178,7 +178,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 144 |
+| Live-critical dependencies | 145 |
 
 ### Release history
 
@@ -308,6 +308,7 @@ No related guides documented.
 <li><code>fabricops_kit.io.shared.validate_metadata_primary_key</code></li>
 <li><code>fabricops_kit.io.shared.write_delta_path</code></li>
 <li><code>fabricops_kit.io.shared.write_metadata_frame</code></li>
+<li><code>fabricops_kit.pipeline.finalize_pipeline._display_operation_summary</code></li>
 <li><code>fabricops_kit.pipeline.finalize_pipeline._elapsed_seconds</code></li>
 <li><code>fabricops_kit.pipeline.finalize_pipeline._format_duration</code></li>
 <li><code>fabricops_kit.pipeline.finalize_pipeline._operation_summary_rows</code></li>
