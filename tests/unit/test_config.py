@@ -127,10 +127,10 @@ def test_env_config_declares_explicit_physical_store_settings():
     exec(compile(settings, "<00_env_config settings>", "exec"), namespace)
 
     assert set(namespace["STORES"]) == {"Bronze", "Silver", "Gold"}
-    for alias, store in namespace["STORES"].items():
-        assert store["workspace_id"] == f"<{alias.upper()}_WORKSPACE_ID>"
-        assert store["item_id"] == f"<{alias.upper()}_ITEM_ID>"
-        assert store["name"] == f"<{alias.upper()}_NAME>"
+    for alias, definition in namespace["STORES"].items():
+        assert definition["workspace_id"] == f"<{alias.upper()}_WORKSPACE_ID>"
+        assert definition["item_id"] == f"<{alias.upper()}_ITEM_ID>"
+        assert definition["name"] == f"<{alias.upper()}_NAME>"
 
 
 def test_framework_config_allows_shared_metadata_store_across_environments():
