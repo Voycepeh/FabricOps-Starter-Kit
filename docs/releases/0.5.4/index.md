@@ -4,7 +4,7 @@
 
 - Package version: `0.5.4`
 - Release status: <span class="fabricops-release-status fabricops-release-status--live">Live</span>
-- Release date: `2026-12-15`
+- Release date: `2026-12-16`
 
 <a class="md-button md-button--primary" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/releases/tag/v0.5.4">
   View GitHub Release
@@ -66,6 +66,7 @@
 ### Fixed
 
 - Accept table names beginning with digits, such as `2530_module`, in the table routing used by Reads and Writes. Continue validating schema names and rejecting qualified names, paths, and unsupported characters.
+- Clean up the staging output after a Lakehouse Files write has published, even if the previous output backup cannot be deleted. Report the retained backup so the write can be inspected without replaying publication.
 
 ### Changed
 

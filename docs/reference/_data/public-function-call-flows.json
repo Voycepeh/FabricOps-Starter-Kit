@@ -9494,9 +9494,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.io.write_lakehouse_file._publish_staged",
-      "source_end_line": 254,
+      "source_end_line": 259,
       "source_path": "src/fabricops_kit/io/write_lakehouse_file.py",
-      "source_start_line": 221,
+      "source_start_line": 226,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
@@ -9517,9 +9517,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "direct_live_dependency",
       "qualified_name": "fabricops_kit.io.write_lakehouse_file._result",
-      "source_end_line": 218,
+      "source_end_line": 223,
       "source_path": "src/fabricops_kit/io/write_lakehouse_file.py",
-      "source_start_line": 198,
+      "source_start_line": 203,
       "supports_live_contract": true,
       "transitive_live_dependents": [
         "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
@@ -9622,7 +9622,7 @@
       ],
       "returns_documentation": "dict\n    Actual resolved_path, relative_path, published, publication_status,\n    file_format, actual output_layout, mode, file_count, output_bytes,\n    overflow_occurred, overflow_reason\n    (row_limit, byte_limit or None) and write_metrics. Row commit counts\n    are unknown; file_count and output_bytes describe the resulting target.",
       "signature": "def write_lakehouse_file(dataframe, relative_path, *, store='Silver', file_format='parquet', mode='overwrite', write_options=None, repartition_by=None, verbose=True, context=None)",
-      "source_end_line": 195,
+      "source_end_line": 200,
       "source_path": "src/fabricops_kit/io/write_lakehouse_file.py",
       "source_start_line": 20,
       "summary": "Write CSV, Parquet or newline-delimited JSON beneath configured Files.",
@@ -20710,7 +20710,7 @@
               "function_name": "write_lakehouse_file",
               "function_type": "public_dependency",
               "qualified_name": "fabricops_kit.io.write_lakehouse_file.write_lakehouse_file",
-              "source_end_line": 195,
+              "source_end_line": 200,
               "source_path": "src/fabricops_kit/io/write_lakehouse_file.py",
               "source_start_line": 20,
               "violation_details": [

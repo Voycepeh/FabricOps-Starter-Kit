@@ -1,6 +1,6 @@
 release_version: 0.5.4
 release_status: live
-release_date: 2026-12-15
+release_date: 2026-12-16
 source_ref: v0.5.4
 source_ref_note: Frozen release source is the annotated v0.5.4 tag.
 github_owner: Voycepeh

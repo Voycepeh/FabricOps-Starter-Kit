@@ -6,11 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [0.5.4] - 2026-12-15
+## [0.5.4] - 2026-12-16
 
 ### Fixed
 
 - Accept table names beginning with digits, such as `2530_module`, in the table routing used by Reads and Writes. Continue validating schema names and rejecting qualified names, paths, and unsupported characters.
+- Clean up the staging output after a Lakehouse Files write has published, even if the previous output backup cannot be deleted. Report the retained backup so the write can be inspected without replaying publication.
 
 ### Changed
 
