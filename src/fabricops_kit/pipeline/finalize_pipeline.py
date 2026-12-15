@@ -82,6 +82,35 @@ def _operation_summary_rows(result, *, pipeline=None):
     return rows
 
 
+def _display_operation_summary(rows):
+    """Show finalized Read and Write outcomes without using Spark."""
+    if not rows:
+        ExecutionTiming.emit("No Read/Write operations were recorded.")
+        return
+    if ExecutionTiming.notebook_display():
+        try:
+            from html import escape
+            from IPython import display as ip
+
+            columns = ("Operation", "Dataset", "Mode", "Rows", "Status", "Duration")
+            cell_style = "padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top"
+            header = "".join(f"<th scope='col' style='{cell_style}'>{label}</th>" for label in columns)
+            body = "".join(
+                "<tr>" + "".join(f"<td style='{cell_style}'>{escape(str(value))}</td>" for value in row) + "</tr>"
+                for row in rows
+            )
+            ip.display(ip.HTML(
+                "<table style='width:100%;border-collapse:collapse;font:13px Segoe UI,Arial,sans-serif'>"
+                "<caption style='text-align:left;font-weight:600;padding:6px 0'>Read and Write outcomes</caption>"
+                f"<thead><tr>{header}</tr></thead><tbody>{body}</tbody></table>"
+            ))
+            return
+        except Exception:
+            pass  # Keep the operation outcomes readable when rich output is unavailable.
+    for row in rows:
+        ExecutionTiming.emit(" · ".join(map(str, row)))
+
+
 def _print_pipeline_summary(pipeline, result):
     """Reconcile wall time and display a compact table from existing in-memory facts."""
     operations = result.get("operations") or []
@@ -99,8 +128,6 @@ def _print_pipeline_summary(pipeline, result):
                                   ("Run ID", result.get("run_id") or pipeline.plan.plan_id),
                                   ("Pipeline ID", result.get("pipeline_id") or pipeline.pipeline_id),
                                   ("Pipeline duration", _format_duration(timing.get("end_to_end_duration_seconds", timing["duration_seconds"])))])
-        report.root.detail_fields.extend(("Operation", " · ".join(map(str, row)))
-                                         for row in _operation_summary_rows(result, pipeline=pipeline))
     else:
         ExecutionTiming.emit(f"FabricOps Pipeline Summary · {status} · Total duration: {_format_duration(timing.get('end_to_end_duration_seconds', timing['duration_seconds']))}")
         ExecutionTiming.emit(f"Mode: {mode} | Reads: {reads:,} | Writes: {writes:,}")
@@ -109,8 +136,7 @@ def _print_pipeline_summary(pipeline, result):
         ExecutionTiming.emit(f"Pipeline duration: {_format_duration(timing.get('end_to_end_duration_seconds', timing['duration_seconds']))}")
         for label, seconds in timing["breakdown"].items():
             ExecutionTiming.emit(f"{label}: {_format_duration(seconds)}")
-        for row in _operation_summary_rows(result, pipeline=pipeline):
-            ExecutionTiming.emit(" · ".join(map(str, row)))
+    _display_operation_summary(_operation_summary_rows(result, pipeline=pipeline))
 
 
 
@@ -153,7 +179,7 @@ def finalize_pipeline(pipeline=None, *, failed=False):
     and are never reported as successful finalization. Each target has one owning
     pipeline; schedules must prevent overlapping writes to the same target.
 
-    The compact operation table shows Operation, Dataset, Mode, Rows, Status
+    The default operation table appears above finalization timing and shows Operation, Dataset, Mode, Rows, Status
     and Duration; detailed metrics and stage records remain in the returned Run.
     ``execution_timing`` is an in-memory reconciliation of the historical Run
     clock: plan creation through Run completed_at. Setup before that boundary
