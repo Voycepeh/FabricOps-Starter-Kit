@@ -352,6 +352,7 @@ def markdown_anchor(value: str) -> str:
 
 PUBLIC_MODULE_PREFERRED_NAMES = {
     "config.shared": "config",
+    "config.setup_environment_config": "config",
     "config.setup_notebook": "config",
     "config.setup_metadata_tables": "config",
     "pipeline.profile_table": "pipeline",
@@ -5855,10 +5856,10 @@ def main() -> None:
         {
             "key": "preview",
             "title": "Preview / In Development",
-            "note": "Access and consumption capabilities",
-            "description": "Evaluate the OneLake access inventory and the governed Production table to Data Agent handoff.",
+            "note": "Configuration, access and consumption capabilities",
+            "description": "Evaluate environment configuration, the OneLake access inventory, and the governed Production table to Data Agent handoff.",
             "functions": (
-                "scan_onelake_role_members", "create_data_agent",
+                "setup_environment_config", "scan_onelake_role_members", "create_data_agent",
             ),
             "open": False,
         },

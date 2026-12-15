@@ -1518,5 +1518,6 @@ def test_renamed_governance_widgets_preserve_live_badges(repository_call_flow_pa
         {"version": "0.5.1", "status": "live"},
         {"version": "0.5.2", "status": "live"},
         {"version": "0.5.3", "status": "live"},
+        {"version": "0.5.4", "status": "live"},
     ]
-    assert row["release_versions"] == ["0.5.0", "0.5.1", "0.5.2", "0.5.3"]
+    assert row["release_versions"] == ["0.5.0", "0.5.1", "0.5.2", "0.5.3", "0.5.4"]
