@@ -3,6 +3,7 @@
 # Live public functions carry the supported compatibility guarantee for the
 # current release line. Importability alone does not imply Live support.
 SUPPORTED_PUBLIC_API = (
+    "fabricops_kit.config.setup_environment_config.setup_environment_config",
     "fabricops_kit.config.setup_notebook.setup_notebook",
     "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
     "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",
@@ -29,7 +30,6 @@ SUPPORTED_PUBLIC_API = (
 # Preview public functions remain importable for evaluation, but are not part of
 # the supported compatibility surface until promoted in a future release.
 PREVIEW_PUBLIC_API = (
-    "fabricops_kit.config.setup_environment_config.setup_environment_config",
     "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
     "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
     "fabricops_kit.widgets.widget_activate_data_contract.widget_activate_data_contract",

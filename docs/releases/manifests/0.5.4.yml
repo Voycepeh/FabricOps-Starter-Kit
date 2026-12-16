@@ -153,7 +153,8 @@ functions:
     qualified_name: fabricops_kit.config.setup_environment_config.setup_environment_config
     source_path: src/fabricops_kit/config/setup_environment_config.py
     documentation_path: docs/api/reference/setup_environment_config.md
-    status: preview
+    status: live
+    live_since: 0.5.4
   - name: setup_metadata_tables
     qualified_name: fabricops_kit.config.setup_metadata_tables.setup_metadata_tables
     source_path: src/fabricops_kit/config/setup_metadata_tables.py
