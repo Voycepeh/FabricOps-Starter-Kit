@@ -31,28 +31,32 @@
       <path d="M450 280V308" stroke="#1687d1" stroke-width="2.5"/>
     </g>
     <g>
-      <rect x="180" y="204" width="112" height="56" rx="6" fill="#fff" stroke="#70b4e3" stroke-width="1.2"/>
-      <text x="236" y="222" text-anchor="middle" font-size="15" font-weight="700" fill="#103f7c">DEX IT</text>
-      <text x="236" y="236" text-anchor="middle" font-size="11" fill="#326d9d">Sandbox</text>
-      <text x="236" y="249" text-anchor="middle" font-size="11" fill="#326d9d">Storage + Code</text>
+      <rect x="180" y="192" width="112" height="84" rx="6" fill="#fff" stroke="#70b4e3" stroke-width="1.2"/>
+      <path d="M0 8L12 0L24 8V24H0Z M0 18L6 12L12 17L18 9L24 15M36 4L29 12L36 20M47 4L54 12L47 20M44 2L39 22" transform="translate(215.75 200) scale(.75)" stroke="#1687d1" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+      <text x="236" y="233" text-anchor="middle" font-size="15" font-weight="700" fill="#103f7c">DEX IT</text>
+      <text x="236" y="248" text-anchor="middle" font-size="11" fill="#326d9d">Sandbox</text>
+      <text x="236" y="262" text-anchor="middle" font-size="11" fill="#326d9d">Storage + Code</text>
     </g>
     <g>
-      <rect x="608" y="204" width="112" height="56" rx="6" fill="#fff" stroke="#70b4e3" stroke-width="1.2"/>
-      <text x="664" y="222" text-anchor="middle" font-size="15" font-weight="700" fill="#103f7c">DEX HR</text>
-      <text x="664" y="236" text-anchor="middle" font-size="11" fill="#326d9d">Sandbox</text>
-      <text x="664" y="249" text-anchor="middle" font-size="11" fill="#326d9d">Storage + Code</text>
+      <rect x="608" y="192" width="112" height="84" rx="6" fill="#fff" stroke="#70b4e3" stroke-width="1.2"/>
+      <path d="M0 8L12 0L24 8V24H0Z M0 18L6 12L12 17L18 9L24 15M36 4L29 12L36 20M47 4L54 12L47 20M44 2L39 22" transform="translate(643.75 200) scale(.75)" stroke="#1687d1" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+      <text x="664" y="233" text-anchor="middle" font-size="15" font-weight="700" fill="#103f7c">DEX HR</text>
+      <text x="664" y="248" text-anchor="middle" font-size="11" fill="#326d9d">Sandbox</text>
+      <text x="664" y="262" text-anchor="middle" font-size="11" fill="#326d9d">Storage + Code</text>
     </g>
     <g>
-      <rect x="180" y="322" width="112" height="56" rx="6" fill="#fff" stroke="#70b4e3" stroke-width="1.2"/>
-      <text x="236" y="340" text-anchor="middle" font-size="15" font-weight="700" fill="#103f7c">DEX EDU</text>
-      <text x="236" y="354" text-anchor="middle" font-size="11" fill="#326d9d">Sandbox</text>
-      <text x="236" y="367" text-anchor="middle" font-size="11" fill="#326d9d">Storage + Code</text>
+      <rect x="180" y="304" width="112" height="84" rx="6" fill="#fff" stroke="#70b4e3" stroke-width="1.2"/>
+      <path d="M0 8L12 0L24 8V24H0Z M0 18L6 12L12 17L18 9L24 15M36 4L29 12L36 20M47 4L54 12L47 20M44 2L39 22" transform="translate(215.75 312) scale(.75)" stroke="#1687d1" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+      <text x="236" y="345" text-anchor="middle" font-size="15" font-weight="700" fill="#103f7c">DEX EDU</text>
+      <text x="236" y="360" text-anchor="middle" font-size="11" fill="#326d9d">Sandbox</text>
+      <text x="236" y="374" text-anchor="middle" font-size="11" fill="#326d9d">Storage + Code</text>
     </g>
     <g>
-      <rect x="608" y="322" width="112" height="56" rx="6" fill="#fff" stroke="#70b4e3" stroke-width="1.2"/>
-      <text x="664" y="340" text-anchor="middle" font-size="15" font-weight="700" fill="#103f7c">DEX GDD</text>
-      <text x="664" y="354" text-anchor="middle" font-size="11" fill="#326d9d">Sandbox</text>
-      <text x="664" y="367" text-anchor="middle" font-size="11" fill="#326d9d">Storage + Code</text>
+      <rect x="608" y="304" width="112" height="84" rx="6" fill="#fff" stroke="#70b4e3" stroke-width="1.2"/>
+      <path d="M0 8L12 0L24 8V24H0Z M0 18L6 12L12 17L18 9L24 15M36 4L29 12L36 20M47 4L54 12L47 20M44 2L39 22" transform="translate(643.75 312) scale(.75)" stroke="#1687d1" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+      <text x="664" y="345" text-anchor="middle" font-size="15" font-weight="700" fill="#103f7c">DEX GDD</text>
+      <text x="664" y="360" text-anchor="middle" font-size="11" fill="#326d9d">Sandbox</text>
+      <text x="664" y="374" text-anchor="middle" font-size="11" fill="#326d9d">Storage + Code</text>
     </g>
     <rect x="340" y="192" width="220" height="88" rx="7" fill="#fff" stroke="#1687d1" stroke-width="1.5"/>
     <path d="M443 206L435 214L443 222M457 206L465 214L457 222M454 204L446 224" stroke="#1687d1" stroke-width="1.8" fill="none"/>
