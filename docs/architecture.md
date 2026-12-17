@@ -2,19 +2,23 @@
 
 # How FabricOps is set up in Microsoft Fabric
 
-**Governance defines expectations, Engineering produces and validates data, and shared metadata connects both without hiding project-owned transformations.**
+**Governance defines expectations, Engineering produces and validates data, and Consumption delivers that data to project-specific Fabric workloads and external consumers.**
 
-![FabricOps operating model showing Governance, Engineering and Consumption workspaces, their Lakehouses and shared Metadata Lakehouse](assets/fabricops-workspace-operating-model.png){ .fabricops-section-evidence }
+![Illustrative 1:N:N FabricOps operating model with central Governance, connected team and central Engineering workspaces, Fabric Consumption workspaces, and external data sources and consumers](assets/fabricops-workspace-operating-model.svg){ .fabricops-section-evidence }
 
 ## Workspace operating model
 
-FabricOps separates Governance, Engineering and Consumption responsibilities. A single Engineering workspace is enough to build, validate and run a governed pipeline. A separate Engineering workspace is optional when teams want workspace isolation or deployment separation.
+FabricOps supports a **1:N:N operating model**: one central Governance workspace, multiple Engineering workspaces, and multiple project-specific Fabric Consumption workspaces. Systems and files provide external data; published engineering data can be consumed inside Fabric or through permitted external applications and AI agents.
 
-| Area | Responsibility | FabricOps assets |
+The diagram illustrates a multi-team Data Exchange (DEX) deployment. Team sandboxes surround the Central Sandbox DEX DE, a code-only development workspace, which sits above the Central Prod DEX DE, where production code and storage reside. These links illustrate logical collaboration, not automatic access, data replication, or deployment paths. A single Engineering workspace remains sufficient to build, validate and run a governed pipeline; separate Engineering workspaces are optional for team isolation or deployment separation.
+
+| Area | Responsibility | FabricOps assets or workloads |
 | --- | --- | --- |
-| **Governance Workspace** | Owns stewards, agreements and governed table definitions. | `00_env_config`, `01_governance`, shared Metadata Lakehouse |
-| **Engineering Workspace** | Builds and runs pipelines, observes physical tables, profiles data, validates Contracts and executes approved pipelines. | `00_env_config`, `02_pipeline`, source, operations, analytics and release stores |
-| **Consumption Workspace** | Provides a separate place for analysis or consumer workloads when useful; consumption can also happen through permitted Fabric interfaces. | Notebooks, Lakehouses/Warehouses, reports or AI workloads |
+| **Governance Workspace (1)** | Owns stewards, agreements and governed table definitions; shares metadata with Engineering. | `00_env_config`, `01_governance`, shared Metadata Lakehouse |
+| **Engineering Workspaces (N)** | Develop and validate pipelines in team and central sandboxes; publish production data from the central production workspace in the illustrated arrangement. | `00_env_config`, `02_pipeline`; source, operations, analytics and release stores in Production |
+| **Fabric Consumption Workspaces (N)** | Provide isolated, project-specific consumer workloads with permitted read access to Engineering data. | Power BI dashboards, Fabric Data Agents |
+| **External Data Sources** | Supply data to Engineering. | Systems and files |
+| **External Consumption** | Consume published data through authorised interfaces. | External applications and AI agents |
 
 `00_env_config` maps logical store names to configured workspaces and items. The pipeline addresses configured stores instead of assuming the notebook's default Lakehouse. Teams may keep the pipeline in one Engineering workspace or clone `02_pipeline` into another workspace with its own `00_env_config`. A clone must be validated there, have Contracts activated for its physical tables, and receive a separate Governance approval for its exact submission before governed execution. Promotion and cloning do not transfer metadata authority or Fabric permissions.
 
