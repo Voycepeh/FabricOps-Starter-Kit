@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="832" viewBox="0 0 900 520" role="img" aria-labelledby="workspace-operating-model-title workspace-operating-model-desc">
   <title id="workspace-operating-model-title">FabricOps workspace operating model</title>
-  <desc id="workspace-operating-model-desc">One Governance Workspace, multiple engineering workspaces with central Sandbox and Prod DEX DE and team sandboxes each containing storage and code, and multiple project-specific Fabric Consumption Workspaces. External systems and files supply data; external applications and AI agents consume it. Engineering links indicate logical collaboration, not access permissions or deployment paths.</desc>
+  <desc id="workspace-operating-model-desc">One Governance Workspace, multiple engineering workspaces with central Sandbox and Prod DEX DE and team sandboxes each containing storage and code, and multiple project-specific Fabric Consumption Workspaces. External systems and files supply data; external applications and AI agents consume it. Team sandboxes link to Central Prod. Central Sandbox is code-only, with default access for all ODI in this example. Links indicate logical collaboration, not automatic access permissions or deployment paths.</desc>
   <defs>
     <marker id="purple-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0L7 3.5L0 7Z" fill="#6418ad"/></marker>
     <marker id="blue-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0L7 3.5L0 7Z" fill="#1687d1"/></marker>
@@ -24,10 +24,10 @@
     <text x="180" y="179" font-size="20" font-weight="700" fill="#103f7c">Engineering Workspaces</text>
     <text x="720" y="179" font-size="18" font-weight="700" text-anchor="end" fill="#1687d1">N</text>
     <g fill="none" stroke="#5998c5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M292 232H340"/>
-      <path d="M608 232H560"/>
-      <path d="M292 350H306Q314 350 314 342V266Q314 258 322 258H340"/>
-      <path d="M608 350H594Q586 350 586 342V266Q586 258 578 258H560"/>
+      <path d="M292 232H306Q314 232 314 240V318Q314 326 322 326H340"/>
+      <path d="M608 232H594Q586 232 586 240V318Q586 326 578 326H560"/>
+      <path d="M292 350H340"/>
+      <path d="M608 350H560"/>
       <path d="M450 280V308" stroke="#1687d1" stroke-width="2.5"/>
     </g>
     <g>
@@ -56,8 +56,9 @@
     </g>
     <rect x="340" y="192" width="220" height="88" rx="7" fill="#fff" stroke="#1687d1" stroke-width="1.5"/>
     <path d="M443 206L435 214L443 222M457 206L465 214L457 222M454 204L446 224" stroke="#1687d1" stroke-width="1.8" fill="none"/>
-    <text x="450" y="250" font-size="14" font-weight="700" text-anchor="middle" fill="#103f7c">Central Sandbox DEX DE</text>
-    <text x="450" y="267" font-size="12" text-anchor="middle" fill="#326d9d">Code Only</text>
+    <text x="450" y="241" font-size="14" font-weight="700" text-anchor="middle" fill="#103f7c">Central Sandbox DEX DE</text>
+    <text x="450" y="257" font-size="12" text-anchor="middle" fill="#326d9d">Code Only</text>
+    <text x="450" y="271" font-size="11" text-anchor="middle" fill="#326d9d">Default access: all ODI</text>
     <rect x="340" y="308" width="220" height="72" rx="7" fill="#fff" stroke="#1687d1" stroke-width="2"/>
     <path d="M425 323L437 315L449 323V339H425Z M425 333L431 327L437 332L443 324L449 330M461 319L454 327L461 335M472 319L479 327L472 335M469 317L464 337" stroke="#1687d1" fill="none" stroke-width="1.7" stroke-linejoin="round"/>
     <text x="450" y="355" font-size="15" font-weight="700" text-anchor="middle" fill="#103f7c">Central Prod DEX DE</text>
