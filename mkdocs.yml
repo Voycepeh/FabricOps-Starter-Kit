@@ -30,7 +30,7 @@ nav:
       - "0B - Configure Environment and Load Assets": guided-demo/00B-configure-environment-and-load-assets.md
       - "0C - Prepare Demo Data with FabricOps I/O": guided-demo/00C-prepare-demo-data-with-fabricops-io.md
       - "Step 1 - Establish Governance Context": guided-demo/01-establish-governance-context.md
-      - "Plug-and-Play 02: Pipeline Template": guided-demo/02-build-and-run-etl.md
+      - "Step 2 - Pipeline Template": guided-demo/02-build-and-run-etl.md
       - "Step 2A - Full Refresh Demo": guided-demo/02A-full-refresh-demo.md
       - "Step 2B - Incremental Append vs Full Hash Append": guided-demo/02B-build-and-run-incremental-append-etl.md
       - "Step 2C - SCD1 and SCD2 Demo": guided-demo/02C-build-and-run-scd-etl.md
@@ -43,24 +43,24 @@ nav:
       - Releases (Python package): releases/index.md
       - Notebook Templates: https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks
       - Demo Assets: https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/DemoData
+      - Pipeline Builder (agent skill): pipeline-builder.md
   - Reference Documentation:
       - Function Reference: reference/index.md
-      - Metadata Tables: reference/metadata.md
-      - Data Quality Rules: reference/dq-rules/index.md
       - Read & Write Modes: reference/read-and-load-strategies.md
+      - Data Quality Rules: reference/dq-rules/index.md
+      - Metadata Tables: reference/metadata.md
       - Data Sensitivity and Classification: reference/data-sensitivity-assessment.md
       - Sensitive Data Treatments: reference/sensitive-data-treatments.md
       - OneLake Access Inventory: solutions/effective-data-access.md
       - PySpark Transformation: reference/pyspark-transformation.md
       - Glossary: glossary.md      
   - Maintainer:
-      - Function Call Graph & Architecture Explorer: function-call-graph.md
-      - Work in Progress:
-          - Production Table to Data Agent: solutions/production-table-to-data-agent.md
-      - Initial Specs: maintainer/product-definition.md
-      - Release Guide: maintainer/index.md
       - Public API & Architecture: maintainer/public-api-architecture.md
+      - Function Call Graph & Architecture Explorer: function-call-graph.md
       - Processing State setup: maintainer/processing-state.md
+      - Release Guide: maintainer/index.md
+      - Product Definition: maintainer/product-definition.md
+      - Data Agent (work in progress): solutions/production-table-to-data-agent.md
 
 markdown_extensions:
   - abbr
@@ -116,6 +116,7 @@ plugins:
               show_docstring_yields: true
 
 extra_javascript:
+  - javascripts/navigation.js
   - https://unpkg.com/mermaid@10/dist/mermaid.min.js
   - javascripts/mermaid-init.js
   - javascripts/metadata-explorer.js

@@ -4,6 +4,8 @@
 
 **Define what trustworthy data means, record the decision in a Data Contract, validate it against the real pipeline, and control where that exact version can be used.**
 
+[Data Contract approval and activation](#data-contract-lifecycle) · [Guardrail enforcement](#how-do-guardrails-protect-pipeline-data) · [Data Quality rules](reference/dq-rules/index.md) · [Classification](reference/data-sensitivity-assessment.md) · [Sensitive data treatments](reference/sensitive-data-treatments.md) · [Metadata and lineage](reference/metadata.md)
+
 <div class="fabricops-status-row">
   <span class="fabricops-release-status fabricops-release-status--live">Stewards and Agreements: Live</span>
   <span class="fabricops-release-status fabricops-release-status--preview">Contract authoring and activation: Preview</span>
