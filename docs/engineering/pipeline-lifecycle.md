@@ -41,6 +41,22 @@ Across all 31 possible waits, the scheduled waiting budget is **3.1–212.6 seco
 
     Local Delta workloads passed at 5, 10 and 20 simultaneous synthetic workspace/user identities; the earlier 12-attempt budget was insufficient at width 20. These results do not establish a supported maximum concurrency or signed-in Fabric acceptance. See [Shared Metadata Lakehouse concurrency](../maintainer/concurrent-metadata-reliability-plan.md) for writer coverage, retained record checks and the outstanding Fabric acceptance procedure.
 
+## What does FabricOps add to Microsoft Fabric?
+
+Microsoft Fabric provides notebooks, Spark, Lakehouses, Warehouses and deployment tooling. A project still has to wire together locations, table identities, incremental bounds, Write strategies, retries, profiling, lineage and governance checks. FabricOps provides one configuration and orchestration pattern for that work.
+
+| Daily engineering concern | FabricOps support |
+| --- | --- |
+| Read several tables in one notebook | Call [`orchestrate_read()`](../api/reference/orchestrate_read.md) for each configured table; each result carries its DataFrame and stable table identity. |
+| Write several targets | Call [`orchestrate_write()`](../api/reference/orchestrate_write.md) independently for each prepared DataFrame and destination. |
+| Move between Lakehouses and Warehouses | Use logical store keys; FabricOps selects the configured OneLake or Warehouse connector path. |
+| Run Full or Incremental | Choose `read_mode` per source. |
+| Overwrite, append or retain history | Choose `write_mode` per target: Overwrite, Append All, Append New Only, SCD1 or SCD2. |
+| Preview safely | Dry Run uses real reads and transformations but publishes no target or operational state. |
+| Capture operational evidence | Profiling, pipeline participation, run outcomes and Guardrail results are produced at the normal boundaries. |
+
+Fabric notebooks can of course read multiple DataFrames directly. The missing convenience FabricOps addresses is **portable, configuration-driven resolution and one consistent lifecycle across multiple items and store types**, without attaching the whole pipeline to one default Lakehouse or repeating workspace/item IDs throughout project code.
+
 ## What do I configure in my notebook?
 
 | Location | Required Engineering configuration |
