@@ -10,12 +10,12 @@
 
 FabricOps supports a **1:N:N operating model**: one central Governance workspace, multiple Engineering workspaces, and multiple project-specific Fabric Consumption workspaces. Systems and files provide external data; published engineering data can be consumed inside Fabric or through permitted external applications and AI agents.
 
-The diagram illustrates a multi-team Data Exchange (DEX) deployment. Team sandboxes surround the Central Sandbox DEX DE, a code-only development workspace, which sits above the Central Prod DEX DE, where production code and storage reside. These links illustrate logical collaboration, not automatic access, data replication, or deployment paths. A single Engineering workspace remains sufficient to build, validate and run a governed pipeline; separate Engineering workspaces are optional for team isolation or deployment separation.
+The diagram illustrates a multi-team Data Exchange (DEX) deployment. Each team-specific DEX sandbox contains its own storage and code. These team sandboxes surround the Central Sandbox DEX DE, a code-only development workspace, which sits above the Central Prod DEX DE, where production code and storage reside. These links illustrate logical collaboration, not automatic access, data replication, or deployment paths. A single Engineering workspace remains sufficient to build, validate and run a governed pipeline; separate Engineering workspaces are optional for team isolation or deployment separation.
 
 | Area | Responsibility | FabricOps assets or workloads |
 | --- | --- | --- |
 | **Governance Workspace (1)** | Owns stewards, agreements and governed table definitions; shares metadata with Engineering. | `00_env_config`, `01_governance`, shared Metadata Lakehouse |
-| **Engineering Workspaces (N)** | Develop and validate pipelines in team and central sandboxes; publish production data from the central production workspace in the illustrated arrangement. | `00_env_config`, `02_pipeline`; source, operations, analytics and release stores in Production |
+| **Engineering Workspaces (N)** | Develop and validate pipelines in team and central sandboxes; publish production data from the central production workspace in the illustrated arrangement. | `00_env_config`, `02_pipeline`; team sandbox stores and code; central production source, operations, analytics and release stores |
 | **Fabric Consumption Workspaces (N)** | Provide isolated, project-specific consumer workloads with permitted read access to Engineering data. | Power BI dashboards, Fabric Data Agents |
 | **External Data Sources** | Supply data to Engineering. | Systems and files |
 | **External Consumption** | Consume published data through authorised interfaces. | External applications and AI agents |
