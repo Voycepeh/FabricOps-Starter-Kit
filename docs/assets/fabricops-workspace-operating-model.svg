@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="832" viewBox="0 0 900 520" role="img" aria-labelledby="workspace-operating-model-title workspace-operating-model-desc">
+  <title id="workspace-operating-model-title">FabricOps workspace operating model</title>
+  <desc id="workspace-operating-model-desc">One Governance Workspace, multiple engineering workspaces with central Sandbox and Prod DEX DE and team sandboxes each containing storage and code, and multiple project-specific Fabric Consumption Workspaces. External systems and files supply data; external applications and AI agents consume it. Team sandboxes link to Central Prod. Central Sandbox is code-only, with default access for all ODI in this example. Links indicate logical collaboration, not automatic access permissions or deployment paths.</desc>
+  <defs>
+    <marker id="purple-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0L7 3.5L0 7Z" fill="#6418ad"/></marker>
+    <marker id="blue-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0L7 3.5L0 7Z" fill="#1687d1"/></marker>
+    <marker id="orange-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0L7 3.5L0 7Z" fill="#e87519"/></marker>
+    <marker id="green-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0L7 3.5L0 7Z" fill="#219345"/></marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="520" rx="8" fill="#fff"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <!-- Governance -->
+    <rect x="164" y="12" width="572" height="92" rx="12" fill="#f6edff" stroke="#6418ad" stroke-width="2.5"/>
+    <text x="180" y="38" font-size="20" font-weight="700" fill="#6418ad">Governance Workspace</text>
+    <text x="720" y="38" font-size="18" font-weight="700" text-anchor="end" fill="#6418ad">1</text>
+    <rect x="180" y="50" width="540" height="42" rx="6" fill="#fff" stroke="#ad92cb"/>
+    <path d="M198 64L214 55L230 64V85H198Z M198 78L207 71L214 77L222 66L230 75" stroke="#6418ad" stroke-width="2" stroke-linejoin="round" fill="none"/>
+    <text x="246" y="67" font-size="15" font-weight="700" fill="#27134f">Metadata Lakehouse</text>
+    <text x="246" y="83" font-size="11.5" fill="#27134f">Pipelines · Contracts · Runs · Profiling · Lineage</text>
+    <path d="M450 108V147" stroke="#6418ad" stroke-width="2.5" marker-start="url(#purple-arrow)" marker-end="url(#purple-arrow)"/>
+    <text x="463" y="131" font-size="11" font-weight="700" fill="#6418ad">Read / Write Metadata</text>
+    <!-- Engineering -->
+    <rect x="164" y="152" width="572" height="244" rx="12" fill="#eaf6ff" stroke="#1687d1" stroke-width="2.5"/>
+    <text x="180" y="179" font-size="20" font-weight="700" fill="#103f7c">Engineering Workspaces</text>
+    <text x="720" y="179" font-size="18" font-weight="700" text-anchor="end" fill="#1687d1">N</text>
+    <g fill="none" stroke="#5998c5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M292 232H306Q314 232 314 240V318Q314 326 322 326H340"/>
+      <path d="M608 232H594Q586 232 586 240V318Q586 326 578 326H560"/>
+      <path d="M292 350H340"/>
+      <path d="M608 350H560"/>
+      <path d="M450 280V308" stroke="#1687d1" stroke-width="2.5"/>
+    </g>
+    <g>
+      <rect x="180" y="204" width="112" height="56" rx="6" fill="#fff" stroke="#70b4e3" stroke-width="1.2"/>
+      <text x="236" y="222" text-anchor="middle" font-size="15" font-weight="700" fill="#103f7c">DEX IT</text>
+      <text x="236" y="236" text-anchor="middle" font-size="11" fill="#326d9d">Sandbox</text>
+      <text x="236" y="249" text-anchor="middle" font-size="11" fill="#326d9d">Storage + Code</text>
+    </g>
+    <g>
+      <rect x="608" y="204" width="112" height="56" rx="6" fill="#fff" stroke="#70b4e3" stroke-width="1.2"/>
+      <text x="664" y="222" text-anchor="middle" font-size="15" font-weight="700" fill="#103f7c">DEX HR</text>
+      <text x="664" y="236" text-anchor="middle" font-size="11" fill="#326d9d">Sandbox</text>
+      <text x="664" y="249" text-anchor="middle" font-size="11" fill="#326d9d">Storage + Code</text>
+    </g>
+    <g>
+      <rect x="180" y="322" width="112" height="56" rx="6" fill="#fff" stroke="#70b4e3" stroke-width="1.2"/>
+      <text x="236" y="340" text-anchor="middle" font-size="15" font-weight="700" fill="#103f7c">DEX EDU</text>
+      <text x="236" y="354" text-anchor="middle" font-size="11" fill="#326d9d">Sandbox</text>
+      <text x="236" y="367" text-anchor="middle" font-size="11" fill="#326d9d">Storage + Code</text>
+    </g>
+    <g>
+      <rect x="608" y="322" width="112" height="56" rx="6" fill="#fff" stroke="#70b4e3" stroke-width="1.2"/>
+      <text x="664" y="340" text-anchor="middle" font-size="15" font-weight="700" fill="#103f7c">DEX GDD</text>
+      <text x="664" y="354" text-anchor="middle" font-size="11" fill="#326d9d">Sandbox</text>
+      <text x="664" y="367" text-anchor="middle" font-size="11" fill="#326d9d">Storage + Code</text>
+    </g>
+    <rect x="340" y="192" width="220" height="88" rx="7" fill="#fff" stroke="#1687d1" stroke-width="1.5"/>
+    <path d="M443 206L435 214L443 222M457 206L465 214L457 222M454 204L446 224" stroke="#1687d1" stroke-width="1.8" fill="none"/>
+    <text x="450" y="241" font-size="14" font-weight="700" text-anchor="middle" fill="#103f7c">Central Sandbox DEX DE</text>
+    <text x="450" y="257" font-size="12" text-anchor="middle" fill="#326d9d">Code Only</text>
+    <text x="450" y="271" font-size="11" text-anchor="middle" fill="#326d9d">Default access: all ODI</text>
+    <rect x="340" y="308" width="220" height="72" rx="7" fill="#fff" stroke="#1687d1" stroke-width="2"/>
+    <path d="M425 323L437 315L449 323V339H425Z M425 333L431 327L437 332L443 324L449 330M461 319L454 327L461 335M472 319L479 327L472 335M469 317L464 337" stroke="#1687d1" fill="none" stroke-width="1.7" stroke-linejoin="round"/>
+    <text x="450" y="355" font-size="15" font-weight="700" text-anchor="middle" fill="#103f7c">Central Prod DEX DE</text>
+    <text x="450" y="370" font-size="12" text-anchor="middle" fill="#326d9d">Storage + Code</text>
+    <!-- External data sources and consumption -->
+    <rect x="8" y="218" width="136" height="100" rx="10" fill="#f6f6fa" stroke="#33345b" stroke-width="1.5"/>
+    <text x="76" y="239" font-size="16" font-weight="700" text-anchor="middle" fill="#202048">External</text>
+    <text x="76" y="257" font-size="16" font-weight="700" text-anchor="middle" fill="#202048">Data Sources</text>
+    <rect x="20" y="265" width="112" height="20" rx="4" fill="#fff"/>
+    <rect x="20" y="290" width="112" height="20" rx="4" fill="#fff"/>
+    <text x="76" y="280" font-size="12" font-weight="700" text-anchor="middle" fill="#333">Systems</text>
+    <text x="76" y="305" font-size="12" font-weight="700" text-anchor="middle" fill="#333">Files</text>
+    <path d="M144 268H160" stroke="#1687d1" stroke-width="2.5" marker-end="url(#blue-arrow)"/>
+    <rect x="756" y="218" width="136" height="100" rx="10" fill="#edf8ed" stroke="#219345" stroke-width="1.6"/>
+    <text x="824" y="239" font-size="16" font-weight="700" text-anchor="middle" fill="#176136">External</text>
+    <text x="824" y="257" font-size="16" font-weight="700" text-anchor="middle" fill="#176136">Consumption</text>
+    <rect x="764" y="265" width="120" height="20" rx="4" fill="#fff"/>
+    <rect x="764" y="290" width="120" height="20" rx="4" fill="#fff"/>
+    <text x="824" y="280" font-size="12" text-anchor="middle" font-weight="700" fill="#176136">External Apps</text>
+    <text x="824" y="305" font-size="12" text-anchor="middle" font-weight="700" fill="#176136">AI Agents</text>
+    <path d="M736 268H752" stroke="#219345" stroke-width="2.5" marker-end="url(#green-arrow)"/>
+    <!-- Project-specific Fabric consumption -->
+    <path d="M450 400V428" stroke="#e87519" stroke-width="2.5" marker-end="url(#orange-arrow)"/>
+    <text x="462" y="417" font-size="11" font-weight="700" fill="#b45309">Read Only</text>
+    <rect x="164" y="432" width="572" height="78" rx="12" fill="#fff1e5" stroke="#e87519" stroke-width="2.5"/>
+    <text x="180" y="457" font-size="19" font-weight="700" fill="#c45110">Fabric Consumption Workspaces</text>
+    <text x="720" y="457" font-size="18" font-weight="700" text-anchor="end" fill="#b45309">N</text>
+    <rect x="180" y="466" width="262" height="32" rx="5" fill="#fff" stroke="#efba91"/>
+    <rect x="458" y="466" width="262" height="32" rx="5" fill="#fff" stroke="#efba91"/>
+    <g stroke="#e87519" stroke-width="1.6" fill="none"><rect x="194" y="478" width="5" height="13" rx="1"/><rect x="202" y="474" width="5" height="17" rx="1"/><rect x="210" y="470" width="5" height="21" rx="1"/></g>
+    <text x="324" y="486" font-size="14" font-weight="700" text-anchor="middle" fill="#8f3e0d">Power BI Dashboards</text>
+    <g stroke="#e87519" stroke-width="1.6" fill="none"><rect x="474" y="475" width="22" height="15" rx="3"/><path d="M485 475V470M471 479V486M499 479V486"/><circle cx="480" cy="482" r="1"/><circle cx="490" cy="482" r="1"/></g>
+    <text x="608" y="486" font-size="14" font-weight="700" text-anchor="middle" fill="#8f3e0d">Fabric Data Agents</text>
+  </g>
+</svg>

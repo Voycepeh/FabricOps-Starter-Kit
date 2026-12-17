@@ -38,11 +38,11 @@ FabricOps keeps project-specific PySpark visible between governed boundaries. Go
   <span class="fabricops-metadata-preview__body">
     <span class="fabricops-metadata-preview__eyebrow">Architecture</span>
     <strong class="fabricops-metadata-preview__title">See how FabricOps fits together</strong>
-    <span class="fabricops-metadata-preview__description">Understand Governance, Engineering, optional Consumption workspaces, shared metadata, Data Contracts, and workspace-scoped approvals.</span>
+    <span class="fabricops-metadata-preview__description">Explore central Governance, connected Engineering workspaces, project-specific Fabric Consumption, and external data flows.</span>
     <span class="fabricops-metadata-preview__action">Explore Architecture <span aria-hidden="true">→</span></span>
   </span>
   <span class="fabricops-metadata-preview__image" aria-hidden="true">
-    <img src="assets/fabricops-workspace-operating-model.png" alt="" loading="eager" decoding="async">
+    <img src="assets/fabricops-workspace-operating-model.svg" alt="" loading="eager" decoding="async">
   </span>
 </a>
 
