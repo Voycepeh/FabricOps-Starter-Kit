@@ -5814,9 +5814,9 @@ def main() -> None:
             "key": "engineering",
             "title": "Engineering Functions",
             "note": "Recommended pipeline sequence",
-            "description": "Set up the notebook and pipeline, read, optionally profile transformed data, write, and finalize. Standard reads and writes already include automatic profiling.",
+            "description": "Set up the environment, notebook and pipeline, read, optionally profile transformed data, write, and finalize. Standard reads and writes already include automatic profiling.",
             "functions": (
-                "setup_notebook", "setup_pipeline", "orchestrate_read",
+                "setup_environment_config", "setup_notebook", "setup_pipeline", "orchestrate_read",
                 "profile_table", "orchestrate_write", "finalize_pipeline",
             ),
             "open": True,
@@ -5856,10 +5856,10 @@ def main() -> None:
         {
             "key": "preview",
             "title": "Preview / In Development",
-            "note": "Configuration, access and consumption capabilities",
-            "description": "Evaluate environment configuration, the OneLake access inventory, and the governed Production table to Data Agent handoff.",
+            "note": "Access and consumption capabilities",
+            "description": "Evaluate the OneLake access inventory and the governed Production table to Data Agent handoff.",
             "functions": (
-                "setup_environment_config", "scan_onelake_role_members", "create_data_agent",
+                "scan_onelake_role_members", "create_data_agent",
             ),
             "open": False,
         },

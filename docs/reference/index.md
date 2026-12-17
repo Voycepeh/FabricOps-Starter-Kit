@@ -50,9 +50,14 @@ Use the finder below to search 28 public functions. Config classes stay out of t
 Expand a group to browse its public functions. Engineering Functions is open by default.
 
 <details class="reference-function-group" data-callable-group="engineering" data-default-open="true" open>
-<summary><span class="reference-function-group-title">Engineering Functions</span><span class="reference-function-group-meta">6 functions · Recommended pipeline sequence</span></summary>
-<p class="reference-function-group-description">Set up the notebook and pipeline, read, optionally profile transformed data, write, and finalize. Standard reads and writes already include automatic profiling.</p>
+<summary><span class="reference-function-group-title">Engineering Functions</span><span class="reference-function-group-meta">7 functions · Recommended pipeline sequence</span></summary>
+<p class="reference-function-group-description">Set up the environment, notebook and pipeline, read, optionally profile transformed data, write, and finalize. Standard reads and writes already include automatic profiling.</p>
 <div class="reference-catalogue-list">
+<article id="config.setup_environment_config-setup_environment_config" class="reference-catalogue-item" data-callable-row="true" data-callable-name="setup_environment_config" data-callable-module="config" data-callable-starter-path="00_env_config" data-callable-usage-source="00_env_config" data-function-type="public-starter-kit" data-callable-purpose="Build the caller workspace’s store mappings and route Metadata to the central Governance Lakehouse.">
+  <h3 class="reference-catalogue-item-name"><a class="reference-catalogue-item-title" href="../api/reference/setup_environment_config/"><code>setup_environment_config</code></a></h3>
+  <p class="reference-catalogue-item-purpose">Build the caller workspace’s store mappings and route Metadata to the central Governance Lakehouse.</p>
+  <p class="reference-catalogue-item-meta reference-catalogue-item-badges"><span class="reference-chip reference-lifecycle-chip reference-lifecycle-live reference-lifecycle-chip-prominent">Live</span><span class="reference-chip reference-lifecycle-chip reference-lifecycle-live">Live since 0.5.4</span><span class="reference-chip">00_env_config</span></p>
+</article>
 <article id="config.setup_notebook-setup_notebook" class="reference-catalogue-item" data-callable-row="true" data-callable-name="setup_notebook" data-callable-module="config" data-callable-starter-path="00C_demo_setup, 01_governance, 02_pipeline, 02A_full_refresh_demo, 02B_incremental_append_demo, 02C_scd_demo" data-callable-usage-source="00C_demo_setup, 01_governance, 02_pipeline, 02A_full_refresh_demo, 02B_incremental_append_demo, 02C_scd_demo" data-function-type="public-starter-kit" data-callable-purpose="Prepare a FabricOps notebook by validating configuration, resolving workspace targets, and returning reusable runtime context.">
   <h3 class="reference-catalogue-item-name"><a class="reference-catalogue-item-title" href="../api/reference/setup_notebook/"><code>setup_notebook</code></a></h3>
   <p class="reference-catalogue-item-purpose">Prepare a FabricOps notebook by validating configuration, resolving workspace targets, and returning reusable runtime context.</p>
@@ -204,14 +209,9 @@ Expand a group to browse its public functions. Engineering Functions is open by 
 </details>
 
 <details class="reference-function-group" data-callable-group="preview" data-default-open="false">
-<summary><span class="reference-function-group-title">Preview / In Development</span><span class="reference-function-group-meta">3 functions · Configuration, access and consumption capabilities</span></summary>
-<p class="reference-function-group-description">Evaluate environment configuration, the OneLake access inventory, and the governed Production table to Data Agent handoff.</p>
+<summary><span class="reference-function-group-title">Preview / In Development</span><span class="reference-function-group-meta">2 functions · Access and consumption capabilities</span></summary>
+<p class="reference-function-group-description">Evaluate the OneLake access inventory and the governed Production table to Data Agent handoff.</p>
 <div class="reference-catalogue-list">
-<article id="config.setup_environment_config-setup_environment_config" class="reference-catalogue-item" data-callable-row="true" data-callable-name="setup_environment_config" data-callable-module="config" data-callable-starter-path="00_env_config" data-callable-usage-source="00_env_config" data-function-type="public-starter-kit" data-callable-purpose="Build the caller workspace’s store mappings and route Metadata to the central Governance Lakehouse.">
-  <h3 class="reference-catalogue-item-name"><a class="reference-catalogue-item-title" href="../api/reference/setup_environment_config/"><code>setup_environment_config</code></a></h3>
-  <p class="reference-catalogue-item-purpose">Build the caller workspace’s store mappings and route Metadata to the central Governance Lakehouse.</p>
-  <p class="reference-catalogue-item-meta reference-catalogue-item-badges"><span class="reference-chip reference-lifecycle-chip reference-lifecycle-preview reference-lifecycle-chip-prominent">Preview</span><span class="reference-chip">00_env_config</span></p>
-</article>
 <article id="access_scanner.scan_onelake_role_members-scan_onelake_role_members" class="reference-catalogue-item" data-callable-row="true" data-callable-name="scan_onelake_role_members" data-callable-module="access_scanner.scan_onelake_role_members" data-function-type="public-starter-kit" data-callable-purpose="Inventory observable OneLake role, workspace, and item-access assignments and optionally map them to active Catalogue tables.">
   <h3 class="reference-catalogue-item-name"><a class="reference-catalogue-item-title" href="../api/reference/scan_onelake_role_members/"><code>scan_onelake_role_members</code></a></h3>
   <p class="reference-catalogue-item-purpose">Inventory observable OneLake role, workspace, and item-access assignments and optionally map them to active Catalogue tables.</p>

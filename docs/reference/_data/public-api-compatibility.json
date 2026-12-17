@@ -5029,7 +5029,7 @@
         {
           "change_type": "added",
           "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
+          "lifecycle_after": "Live",
           "lifecycle_before": null,
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
@@ -9810,7 +9810,7 @@
         {
           "change_type": "added",
           "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
+          "lifecycle_after": "Live",
           "lifecycle_before": null,
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
@@ -14662,7 +14662,7 @@
         {
           "change_type": "added",
           "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
+          "lifecycle_after": "Live",
           "lifecycle_before": null,
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
@@ -17708,7 +17708,7 @@
         {
           "change_type": "added",
           "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
+          "lifecycle_after": "Live",
           "lifecycle_before": null,
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
@@ -20493,7 +20493,7 @@
         {
           "change_type": "added",
           "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
+          "lifecycle_after": "Live",
           "lifecycle_before": null,
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
@@ -23190,7 +23190,7 @@
         {
           "change_type": "added",
           "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
+          "lifecycle_after": "Live",
           "lifecycle_before": null,
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
@@ -25847,7 +25847,7 @@
         {
           "change_type": "added",
           "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
+          "lifecycle_after": "Live",
           "lifecycle_before": null,
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
@@ -28833,7 +28833,7 @@
         {
           "change_type": "added",
           "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
+          "lifecycle_after": "Live",
           "lifecycle_before": null,
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
@@ -31741,7 +31741,7 @@
         {
           "change_type": "added",
           "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
+          "lifecycle_after": "Live",
           "lifecycle_before": null,
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
@@ -34805,7 +34805,7 @@
         {
           "change_type": "added",
           "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
+          "lifecycle_after": "Live",
           "lifecycle_before": null,
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
@@ -34855,12 +34855,12 @@
         },
         {
           "change_type": "removed",
-          "classification": "review_required",
+          "classification": "potentially_breaking",
           "lifecycle_after": null,
-          "lifecycle_before": "Preview",
+          "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
-            "Preview public API removed."
+            "Live public API removed."
           ],
           "signature_after": null,
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
@@ -35390,9 +35390,9 @@
         "added": 16,
         "modified": 10,
         "nonbreaking": 16,
-        "potentially_breaking": 21,
+        "potentially_breaking": 22,
         "removed": 18,
-        "review_required": 7,
+        "review_required": 6,
         "total": 44
       },
       "target": "v0.1.0"
@@ -35438,12 +35438,12 @@
         },
         {
           "change_type": "removed",
-          "classification": "review_required",
+          "classification": "potentially_breaking",
           "lifecycle_after": null,
-          "lifecycle_before": "Preview",
+          "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
-            "Preview public API removed."
+            "Live public API removed."
           ],
           "signature_after": null,
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
@@ -35924,9 +35924,9 @@
         "added": 15,
         "modified": 11,
         "nonbreaking": 15,
-        "potentially_breaking": 20,
+        "potentially_breaking": 21,
         "removed": 15,
-        "review_required": 6,
+        "review_required": 5,
         "total": 41
       },
       "target": "v0.2.0"
@@ -36008,12 +36008,12 @@
         },
         {
           "change_type": "removed",
-          "classification": "review_required",
+          "classification": "potentially_breaking",
           "lifecycle_after": null,
-          "lifecycle_before": "Preview",
+          "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
-            "Preview public API removed."
+            "Live public API removed."
           ],
           "signature_after": null,
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
@@ -36510,9 +36510,9 @@
         "added": 17,
         "modified": 15,
         "nonbreaking": 18,
-        "potentially_breaking": 21,
+        "potentially_breaking": 22,
         "removed": 11,
-        "review_required": 4,
+        "review_required": 3,
         "total": 43
       },
       "target": "v0.2.5"
@@ -36594,12 +36594,12 @@
         },
         {
           "change_type": "removed",
-          "classification": "review_required",
+          "classification": "potentially_breaking",
           "lifecycle_after": null,
-          "lifecycle_before": "Preview",
+          "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
-            "Preview public API removed."
+            "Live public API removed."
           ],
           "signature_after": null,
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
@@ -36835,9 +36835,9 @@
         "added": 8,
         "modified": 6,
         "nonbreaking": 8,
-        "potentially_breaking": 10,
+        "potentially_breaking": 11,
         "removed": 9,
-        "review_required": 5,
+        "review_required": 4,
         "total": 23
       },
       "target": "v0.3.0"
@@ -36919,12 +36919,12 @@
         },
         {
           "change_type": "removed",
-          "classification": "review_required",
+          "classification": "potentially_breaking",
           "lifecycle_after": null,
-          "lifecycle_before": "Preview",
+          "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
-            "Preview public API removed."
+            "Live public API removed."
           ],
           "signature_after": null,
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
@@ -37160,9 +37160,9 @@
         "added": 8,
         "modified": 6,
         "nonbreaking": 8,
-        "potentially_breaking": 10,
+        "potentially_breaking": 11,
         "removed": 9,
-        "review_required": 5,
+        "review_required": 4,
         "total": 23
       },
       "target": "v0.3.1"
@@ -37244,12 +37244,12 @@
         },
         {
           "change_type": "removed",
-          "classification": "review_required",
+          "classification": "potentially_breaking",
           "lifecycle_after": null,
-          "lifecycle_before": "Preview",
+          "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
-            "Preview public API removed."
+            "Live public API removed."
           ],
           "signature_after": null,
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
@@ -37445,9 +37445,9 @@
         "added": 8,
         "modified": 4,
         "nonbreaking": 8,
-        "potentially_breaking": 9,
+        "potentially_breaking": 10,
         "removed": 8,
-        "review_required": 3,
+        "review_required": 2,
         "total": 20
       },
       "target": "v0.4.0"
@@ -37529,12 +37529,12 @@
         },
         {
           "change_type": "removed",
-          "classification": "review_required",
+          "classification": "potentially_breaking",
           "lifecycle_after": null,
-          "lifecycle_before": "Preview",
+          "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
-            "Preview public API removed."
+            "Live public API removed."
           ],
           "signature_after": null,
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
@@ -37730,9 +37730,9 @@
         "added": 8,
         "modified": 4,
         "nonbreaking": 8,
-        "potentially_breaking": 9,
+        "potentially_breaking": 10,
         "removed": 8,
-        "review_required": 3,
+        "review_required": 2,
         "total": 20
       },
       "target": "v0.4.1"
@@ -37802,12 +37802,12 @@
         },
         {
           "change_type": "removed",
-          "classification": "review_required",
+          "classification": "potentially_breaking",
           "lifecycle_after": null,
-          "lifecycle_before": "Preview",
+          "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
-            "Preview public API removed."
+            "Live public API removed."
           ],
           "signature_after": null,
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
@@ -37857,9 +37857,9 @@
         "added": 4,
         "modified": 2,
         "nonbreaking": 4,
-        "potentially_breaking": 2,
+        "potentially_breaking": 3,
         "removed": 3,
-        "review_required": 3,
+        "review_required": 2,
         "total": 9
       },
       "target": "v0.5.0"
@@ -37869,12 +37869,12 @@
       "changes": [
         {
           "change_type": "removed",
-          "classification": "review_required",
+          "classification": "potentially_breaking",
           "lifecycle_after": null,
-          "lifecycle_before": "Preview",
+          "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
-            "Preview public API removed."
+            "Live public API removed."
           ],
           "signature_after": null,
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
@@ -37924,9 +37924,9 @@
         "added": 0,
         "modified": 2,
         "nonbreaking": 0,
-        "potentially_breaking": 2,
+        "potentially_breaking": 3,
         "removed": 2,
-        "review_required": 2,
+        "review_required": 1,
         "total": 4
       },
       "target": "v0.5.1"
@@ -37936,12 +37936,12 @@
       "changes": [
         {
           "change_type": "removed",
-          "classification": "review_required",
+          "classification": "potentially_breaking",
           "lifecycle_after": null,
-          "lifecycle_before": "Preview",
+          "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
           "reasons": [
-            "Preview public API removed."
+            "Live public API removed."
           ],
           "signature_after": null,
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
@@ -37951,9 +37951,9 @@
         "added": 0,
         "modified": 0,
         "nonbreaking": 0,
-        "potentially_breaking": 0,
+        "potentially_breaking": 1,
         "removed": 1,
-        "review_required": 1,
+        "review_required": 0,
         "total": 1
       },
       "target": "main"
@@ -55330,7 +55330,7 @@
         {
           "certainty": "certain",
           "extraction_error": null,
-          "lifecycle": "Preview",
+          "lifecycle": "Live",
           "parameters": [
             {
               "annotation": "str",
@@ -57054,7 +57054,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:394792f09541f15798bd2100b1465fd13d4e0b78738cedb28f701f5e1443e3ef",
+      "source_digest": "sha256:7a8adeb5c1e408bc3583420662a9ad12a6cce06d2bac58852f432c5bde7348cc",
       "source_kind": "working_tree",
       "version": "working-tree"
     }

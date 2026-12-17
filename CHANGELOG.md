@@ -16,7 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - Simplify `00_env_config` to a flat list of stores. Fabric supplies the caller workspace ID. Each store declares the workspace and item IDs of its physical Lakehouse or Warehouse.
-- Move configuration validation and handoff into the Preview `setup_environment_config()` helper. Run `00_env_config` directly with `INITIALIZE_METADATA = True` to create, validate, or upgrade the Metadata tables. When `02_pipeline` calls `setup_notebook()`, it only loads configuration. The direct run guard already existed in the 0.5.3 template and is now enforced by the package.
+- Move configuration validation and handoff into the Live `setup_environment_config()` helper. Run `00_env_config` directly with `INITIALIZE_METADATA = True` to create, validate, or upgrade the Metadata tables. When `02_pipeline` calls `setup_notebook()`, it only loads configuration. The direct run guard already existed in the 0.5.3 template and is now enforced by the package.
 - Restore the default Read and Write outcome table in `finalize_pipeline()`. It appears above the timing table and uses recorded operation data without extra Spark jobs.
 
 ### Upgrade instructions

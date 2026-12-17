@@ -13,10 +13,11 @@
 ## Formal release scope
 
 <details class="fabricops-release-inventory" markdown>
-<summary>21 Live functions</summary>
+<summary>22 Live functions</summary>
 
 | Function | Description |
 | --- | --- |
+| [`setup_environment_config`](functions/setup_environment_config.md) <span class="fabricops-release-asset-status fabricops-release-asset-status--new">NEW</span> | Validate and serve the deployment settings from 00_env_config. |
 | [`finalize_pipeline`](functions/finalize_pipeline.md) | Finalize execution or reopen persisted Engineering deployment/recovery controls. |
 | [`orchestrate_demo_reset`](functions/orchestrate_demo_reset.md) | Preview or reset the Guided Demo data and its processing progress to Day 1. |
 | [`orchestrate_read`](functions/orchestrate_read.md) | Read a source using the active pipeline's contracts and runtime. |
@@ -71,7 +72,7 @@
 ### Changed
 
 - Simplify `00_env_config` to a flat list of stores. Fabric supplies the caller workspace ID. Each store declares the workspace and item IDs of its physical Lakehouse or Warehouse.
-- Move configuration validation and handoff into the Preview `setup_environment_config()` helper. Run `00_env_config` directly with `INITIALIZE_METADATA = True` to create, validate, or upgrade the Metadata tables. When `02_pipeline` calls `setup_notebook()`, it only loads configuration. The direct run guard already existed in the 0.5.3 template and is now enforced by the package.
+- Move configuration validation and handoff into the Live `setup_environment_config()` helper. Run `00_env_config` directly with `INITIALIZE_METADATA = True` to create, validate, or upgrade the Metadata tables. When `02_pipeline` calls `setup_notebook()`, it only loads configuration. The direct run guard already existed in the 0.5.3 template and is now enforced by the package.
 - Restore the default Read and Write outcome table in `finalize_pipeline()`. It appears above the timing table and uses recorded operation data without extra Spark jobs.
 
 ### Upgrade instructions
