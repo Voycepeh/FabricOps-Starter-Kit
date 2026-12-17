@@ -160,14 +160,19 @@ def write_lakehouse_file(
         raise
     except Exception as exc:
         failure = RuntimeError("Lakehouse Files write failed; check destination permissions and shortcut write/rename support.")
-        if retain_staging:
-            recovery = [str(staging), *getattr(exc, "recovery_paths", ())]
+        publication_confirmed = getattr(exc, "published", False)
+        if publication_confirmed:
+            # A failed backup deletion does not make the staged output needed for recovery.
+            retain_staging = False
+        recovery = [str(staging)] if retain_staging else []
+        recovery.extend(getattr(exc, "recovery_paths", ()))
+        if recovery:
             failure.recovery_paths = list(dict.fromkeys(recovery))
             failure.args = (str(failure) + " Recovery paths retained for inspection: " + ", ".join(failure.recovery_paths),)
         failure.output_layout = "single_file" if actual_single_file else "dataset_folder"
         failure.overflow_occurred = overflow_reason is not None
         failure.overflow_reason = overflow_reason
-        if getattr(exc, "published", False):
+        if publication_confirmed:
             failure.published = True
             failure.resolved_path = path
             failure.publication_status = "published"

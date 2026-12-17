@@ -52,7 +52,7 @@ def configuration_runtime(monkeypatch, request):
     monkeypatch.setattr(importlib.import_module('fabricops_kit.io.shared'), 'get_spark_session', lambda *_args, **_kwargs: spark)
     cells = json.loads(Path('templates/notebooks/00_env_config.ipynb').read_text())['cells']
 
-    settings = SimpleNamespace(workspaces=None, conflicting_governance_workspace=False)
+    settings = SimpleNamespace()
 
     def run(name, timeout, arguments, *, workspace):
         assert name == '00_env_config'
@@ -72,8 +72,9 @@ def configuration_runtime(monkeypatch, request):
                     continue
                 source = ''.join(cell['source'])
                 for placeholder, value in {
-                    '<ENGINEERING_WORKSPACE_ID>': 'metadata-ws' if settings.conflicting_governance_workspace else 'dev-ws', '<TEST_WORKSPACE_ID>': 'test-ws',
-                    '<PROD_WORKSPACE_ID>': 'prod-ws', '<GOVERNANCE_WORKSPACE_ID>': 'metadata-ws',
+                    '<GOVERNANCE_WORKSPACE_ID>': 'metadata-ws',
+                    '<BRONZE_WORKSPACE_ID>': 'source-ws', '<SILVER_WORKSPACE_ID>': 'target-ws',
+                    '<GOLD_WORKSPACE_ID>': 'target-ws',
                     '<GOVERNANCE_METADATA_LAKEHOUSE_ID>': 'metadata-item', '<BRONZE_ITEM_ID>': 'bronze-item',
                     '<SILVER_ITEM_ID>': 'silver-item', '<GOLD_ITEM_ID>': 'gold-item',
                     '<METADATA_LAKEHOUSE_NAME>': 'lh_Metadata', '<BRONZE_NAME>': 'lh_Bronze', '<SILVER_NAME>': 'lh_Silver', '<GOLD_NAME>': 'wh_Gold',
@@ -81,12 +82,6 @@ def configuration_runtime(monkeypatch, request):
                     source = source.replace(placeholder, value)
                 # This fixture exercises configuration loading, not metadata deployment.
                 source = source.replace('INITIALIZE_METADATA = True', 'INITIALIZE_METADATA = False')
-                if 'ENGINEERING_WORKSPACES = {' in source:
-                    selected = settings.workspaces or ['dev-ws', 'test-ws', 'prod-ws']
-                    ids = ['metadata-ws'] if settings.conflicting_governance_workspace else selected
-                    source = source.replace('def _required_config_value(value, label):',
-                        f'ENGINEERING_WORKSPACES = {{key: dict(next(iter(ENGINEERING_WORKSPACES.values()))) for key in {ids!r}}}\n'
-                        'def _required_config_value(value, label):')
                 # Fabric keeps child output in its execution snapshot.
                 with redirect_stdout(StringIO()):
                     exec(compile(source, '<00_env_config>', 'exec'), namespace)
@@ -110,7 +105,7 @@ def test_engineering_loads_central_config_for_caller_workspace(configuration_run
     result = setup_notebook(config_workspace_id="central-ws")
     assert result.workspace_id == workspace_id
     assert set(result.paths) == {'Bronze', 'Silver', 'Gold', 'Metadata'}
-    assert result.paths['Silver'].workspace_id == workspace_id
+    assert result.paths['Silver'].workspace_id == 'target-ws'
     assert result.paths['Gold'].name == 'wh_Gold'
     assert result.paths['Metadata'].workspace_id == 'metadata-ws'
     assert result.run_id == 'caller-run'
@@ -129,10 +124,11 @@ def test_governance_loads_its_separate_local_deployment(configuration_runtime):
         '00_env_config', 120, {'caller_workspace_id': 'metadata-ws'}, workspace='metadata-ws')
 
 
-def test_unknown_workspace_is_rejected_by_central_notebook(configuration_runtime, monkeypatch):
-    configuration_runtime.runtime.context['currentWorkspaceId'] = 'unregistered'
-    with pytest.raises(ValueError, match='Unknown workspace ID'):
-        setup_notebook(config_workspace_id='central-ws')
+def test_shared_config_uses_runtime_caller_without_a_declared_workspace_key(configuration_runtime):
+    configuration_runtime.runtime.context['currentWorkspaceId'] = 'another-caller'
+    result = setup_notebook(config_workspace_id='central-ws')
+    assert result.workspace_id == 'another-caller'
+    assert result.paths['Bronze'].workspace_id == 'source-ws'
 
 
 def test_missing_runtime_workspace_fails_before_notebook_execution(configuration_runtime):
@@ -212,15 +208,6 @@ def test_pipeline_reuses_workspace_initialization(configuration_runtime, monkeyp
             import atexit
             atexit.unregister(session.close)
         shared._ACTIVE_PIPELINE.reset(token)
-
-
-def test_duplicate_workspace_assignments_are_rejected(configuration_runtime):
-    for cell in configuration_runtime.cells:
-        cell['source'] = [line.replace('for registered_id, definition in ENGINEERING_WORKSPACES.items():',
-            'ENGINEERING_WORKSPACES["DEV-WS"] = dict(next(iter(ENGINEERING_WORKSPACES.values())))\n'
-            'for registered_id, definition in ENGINEERING_WORKSPACES.items():') for line in cell['source']]
-    with pytest.raises(ValueError, match='Workspace IDs must be unique'):
-        setup_notebook()
 
 
 def test_setup_replaces_stale_notebook_namespace_context(configuration_runtime, monkeypatch):
@@ -430,11 +417,9 @@ def test_failed_config_load_does_not_print_success_summary(configuration_runtime
     assert capsys.readouterr().out == ''
 
 
-@pytest.mark.parametrize("workspaces", [None, ["dev-ws"]])
-def test_governance_is_metadata_only_with_one_or_multiple_engineering_environments(configuration_runtime, workspaces):
+def test_governance_receives_only_the_metadata_store(configuration_runtime):
     fabric = configuration_runtime
     fabric.runtime.context['currentWorkspaceId'] = 'metadata-ws'
-    fabric.settings.workspaces = workspaces
     result = setup_notebook()
     assert result.workspace_id == 'metadata-ws'
     assert set(result.paths) == {'Metadata'}
@@ -443,13 +428,12 @@ def test_governance_is_metadata_only_with_one_or_multiple_engineering_environmen
     config, active_workspace_id, _context = resolve_fabric_context()
     assert active_workspace_id == 'metadata-ws'
     assert set(config.path_config.paths['metadata-ws']) == {'Metadata'}
-    assert config.path_config.paths['dev-ws']['Silver'].workspace_id == 'dev-ws'
+    assert set(config.path_config.paths) == {'metadata-ws'}
 
 
-def test_governance_summary_filters_targets_without_restricting_config(configuration_runtime, capsys):
+def test_governance_summary_displays_only_metadata(configuration_runtime, capsys):
     fabric = configuration_runtime
     fabric.runtime.context['currentWorkspaceId'] = 'metadata-ws'
-    fabric.settings.workspaces = ['dev-ws']
     result = setup_notebook(required_targets=['Metadata'])
     output = capsys.readouterr().out
     assert set(result.paths) == {'Metadata'}
@@ -457,7 +441,7 @@ def test_governance_summary_filters_targets_without_restricting_config(configura
     assert 'Resolved workspace: metadata-ws' in output
     assert 'store="Metadata"' in output
     assert all(f'store="{name}"' not in output for name in ['Bronze', 'Silver', 'Gold'])
-    assert set(resolve_fabric_context()[0].path_config.paths['dev-ws']) == {'Bronze', 'Silver', 'Gold', 'Metadata'}
+    assert set(resolve_fabric_context()[0].path_config.paths) == {'metadata-ws'}
 
 
 def test_setup_uses_namespace_session_once_for_readiness_and_timezone(configuration_runtime, monkeypatch):
@@ -480,11 +464,9 @@ def test_setup_uses_namespace_session_once_for_readiness_and_timezone(configurat
 def test_governance_config_runs_directly_without_caller_parameter(configuration_runtime):
     """Running 00_env_config in Governance uses its real runtime workspace."""
     fabric = configuration_runtime
-    fabric.settings.workspaces = ['dev-ws']
     result = fabric.notebook.run('00_env_config', 120, {'caller_workspace_id': ''}, workspace='metadata-ws')
     assert result == ''  # Direct execution does not emit a JSON exit payload.
     namespace = fabric.settings.last_namespace
-    assert namespace['WORKSPACE_ID'] == 'metadata-ws'
     config = namespace['CONFIG']
     assert list(config.path_config.paths['metadata-ws']) == ['Metadata']
     assert config.path_config.paths['metadata-ws']['Metadata'].workspace_id == 'metadata-ws'
@@ -493,13 +475,6 @@ def test_governance_config_runs_directly_without_caller_parameter(configuration_
 def test_engineering_workspace_mapping_is_unchanged(configuration_runtime):
     """Engineering resolves from its workspace ID, not the central Governance scope."""
     assert setup_notebook(config_workspace_id='central-ws').workspace_id == 'dev-ws'
-
-
-def test_governance_workspace_must_not_alias_an_engineering_workspace(configuration_runtime):
-    """Ambiguous workspace ownership must fail configuration loading."""
-    configuration_runtime.settings.conflicting_governance_workspace = True
-    with pytest.raises(ValueError, match='Governance cannot also be Engineering'):
-        setup_notebook()
 
 
 def test_pipeline_requires_setup_notebook_even_with_manual_config(configuration_runtime, monkeypatch):

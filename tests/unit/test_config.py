@@ -119,18 +119,18 @@ def test_get_store_requires_exact_canonical_metadata_case():
         get_store(canonical, "dev", "metadata")
 
 
-def test_env_config_uses_physical_item_keys_without_duplicate_names():
-    """The starter configuration exposes only its four physical item names."""
+def test_env_config_declares_explicit_physical_store_settings():
+    """The starter configuration defines one physical destination per alias."""
     notebook = json.loads(Path("templates/notebooks/00_env_config.ipynb").read_text(encoding="utf-8"))
-    source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
+    settings = next("".join(cell["source"]) for cell in notebook["cells"] if "STORES = {\n" in cell["source"])
+    namespace = {}
+    exec(compile(settings, "<00_env_config settings>", "exec"), namespace)
 
-    for key in ("Bronze", "Silver", "Gold"):
-        assert f'"{key}": {{' in source
-    assert 'WORKSPACE_PATHS[registered_id][alias] = FabricStore(' in source
-    assert 'WORKSPACE_PATHS[registered_id] = {"Metadata": METADATA_STORE}' in source
-    for removed_alias in ("source", "unified", "product"):
-        assert f'"{removed_alias}": FabricStore(' not in source
-    assert 'name=_required_config_value(item.get("name")' in source
+    assert set(namespace["STORES"]) == {"Bronze", "Silver", "Gold"}
+    for alias, definition in namespace["STORES"].items():
+        assert definition["workspace_id"] == f"<{alias.upper()}_WORKSPACE_ID>"
+        assert definition["item_id"] == f"<{alias.upper()}_ITEM_ID>"
+        assert definition["name"] == f"<{alias.upper()}_NAME>"
 
 
 def test_framework_config_allows_shared_metadata_store_across_environments():
@@ -1104,10 +1104,8 @@ def test_env_config_template_exposes_audit_timezone_setting():
     configured_timezone = timezone_assignment.group(1)
     assert _validate_audit_timezone(configured_timezone) == configured_timezone
     assert "FABRICOPS_AUDIT_TIMEZONE" in source
-    assert "_validate_audit_timezone" in source or "audit_timezone=FABRICOPS_AUDIT_TIMEZONE" in source
     assert "audit_timezone=FABRICOPS_AUDIT_TIMEZONE" in source
-    assert '"config": asdict(CONFIG)' in source
-    assert source.index("CONFIG = FrameworkConfig(") < source.index('notebookutils.notebook.exit(')
+    assert source.index("FABRICOPS_AUDIT_TIMEZONE =") < source.index("CONFIG = setup_environment_config(")
 
 
 def test_downstream_notebooks_use_config_aware_audit_timestamps_only():
@@ -1209,7 +1207,7 @@ def test_env_config_template_imports_config_from_root_only():
     notebook = json.loads(Path("templates/notebooks/00_env_config.ipynb").read_text(encoding="utf-8"))
     source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
 
-    assert "from fabricops_kit import (" in source
+    assert "from fabricops_kit import setup_environment_config" in source
     assert "from fabricops_kit.config" not in source
     assert "NotebookRuntimeConfig" not in source
     assert "NOTEBOOK_PREFIXES" not in source

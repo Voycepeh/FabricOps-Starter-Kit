@@ -352,6 +352,7 @@ def markdown_anchor(value: str) -> str:
 
 PUBLIC_MODULE_PREFERRED_NAMES = {
     "config.shared": "config",
+    "config.setup_environment_config": "config",
     "config.setup_notebook": "config",
     "config.setup_metadata_tables": "config",
     "pipeline.profile_table": "pipeline",
@@ -5813,9 +5814,9 @@ def main() -> None:
             "key": "engineering",
             "title": "Engineering Functions",
             "note": "Recommended pipeline sequence",
-            "description": "Set up the notebook and pipeline, read, optionally profile transformed data, write, and finalize. Standard reads and writes already include automatic profiling.",
+            "description": "Set up the environment, notebook and pipeline, read, optionally profile transformed data, write, and finalize. Standard reads and writes already include automatic profiling.",
             "functions": (
-                "setup_notebook", "setup_pipeline", "orchestrate_read",
+                "setup_environment_config", "setup_notebook", "setup_pipeline", "orchestrate_read",
                 "profile_table", "orchestrate_write", "finalize_pipeline",
             ),
             "open": True,

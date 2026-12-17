@@ -43,8 +43,8 @@ def _normalize_table_name(table: str) -> str:
         raise ValueError("table is required.")
     if any(separator in value for separator in ("/", "\\", ".")):
         raise ValueError("table must be a simple table name; pass schema separately and do not use paths or dots.")
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value):
-        raise ValueError("table must contain only letters, numbers, and underscores, and must not start with a number.")
+    if not re.fullmatch(r"[A-Za-z0-9_]+", value):
+        raise ValueError("table must contain only letters, numbers, and underscores.")
     return value
 
 

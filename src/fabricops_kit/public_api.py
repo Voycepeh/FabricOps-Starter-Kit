@@ -3,6 +3,7 @@
 # Live public functions carry the supported compatibility guarantee for the
 # current release line. Importability alone does not imply Live support.
 SUPPORTED_PUBLIC_API = (
+    "fabricops_kit.config.setup_environment_config.setup_environment_config",
     "fabricops_kit.config.setup_notebook.setup_notebook",
     "fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset",
     "fabricops_kit.config.setup_metadata_tables.setup_metadata_tables",

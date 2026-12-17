@@ -265,6 +265,7 @@ def test_public_callable_list_uses_compact_contract_authoring_surface():
         'FrameworkConfig',
         'ConfigSmokeCheckResult',
         'NotebookSetupContext',
+        'setup_environment_config',
         'setup_notebook',
         'setup_metadata_tables',
         'orchestrate_demo_reset',

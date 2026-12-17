@@ -154,7 +154,7 @@ No related guides documented.
 
 `fabricops_kit/io/write_lakehouse_file.py:20`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/io/write_lakehouse_file.py#L20-L200">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/io/write_lakehouse_file.py#L20-L205">View on GitHub</a>
 </div>
 
 
@@ -180,6 +180,7 @@ No related guides documented.
 | Live | 0.5.1 |
 | Live | 0.5.2 |
 | Live | 0.5.3 |
+| Live | 0.5.4 |
 
 ### Live-critical dependencies
 
