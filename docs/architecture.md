@@ -8,17 +8,15 @@
 
 ## Workspace operating model
 
-FabricOps supports a **1:N:N operating model**: one central Governance workspace, multiple Engineering workspaces, and multiple project-specific Fabric Consumption workspaces. Systems and files provide external data; published engineering data can be consumed inside Fabric or through permitted external applications and AI agents.
+FabricOps supports a **1:N:N operating model**: one Governance workspace, multiple Engineering workspaces, and project-specific Fabric Consumption workspaces.
 
-The diagram illustrates a multi-team Data Exchange (DEX) deployment. Each team-specific DEX sandbox contains its own storage and code and connects logically to the Central Prod DEX DE, where production code and storage reside. The Central Sandbox DEX DE sits above Central Prod and contains code only. In this illustrated ODI deployment, the intended default is shared access to Central Sandbox for all ODI staff, configured through native Fabric workspace permissions. The diagram's links illustrate logical collaboration, not automatic access, data replication, or deployment paths. A single Engineering workspace remains sufficient to build, validate and run a governed pipeline; separate Engineering workspaces are optional for team isolation or deployment separation.
+Team DEX sandboxes have storage and code and connect to Central Prod. Central Sandbox is code-only, with default access for all ODI staff through Fabric permissions. A single Engineering workspace is also supported; the connections illustrate collaboration, not automatic access or deployment paths.
 
 | Area | Responsibility | FabricOps assets or workloads |
 | --- | --- | --- |
 | **Governance Workspace (1)** | Owns stewards, agreements and governed table definitions; shares metadata with Engineering. | `00_env_config`, `01_governance`, shared Metadata Lakehouse |
 | **Engineering Workspaces (N)** | Develop and validate pipelines in team and central sandboxes; publish production data from the central production workspace in the illustrated arrangement. | `00_env_config`, `02_pipeline`; team sandbox stores and code; central production source, operations, analytics and release stores |
 | **Fabric Consumption Workspaces (N)** | Provide isolated, project-specific consumer workloads with permitted read access to Engineering data. | Power BI dashboards, Fabric Data Agents |
-| **External Data Sources** | Supply data to Engineering. | Systems and files |
-| **External Consumption** | Consume published data through authorised interfaces. | External applications and AI agents |
 
 `00_env_config` maps logical store names to configured workspaces and items. The pipeline addresses configured stores instead of assuming the notebook's default Lakehouse. Teams may keep the pipeline in one Engineering workspace or clone `02_pipeline` into another workspace with its own `00_env_config`. A clone must be validated there, have Contracts activated for its physical tables, and receive a separate Governance approval for its exact submission before governed execution. Promotion and cloning do not transfer metadata authority or Fabric permissions.
 
