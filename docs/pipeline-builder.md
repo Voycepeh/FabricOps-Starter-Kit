@@ -2,6 +2,8 @@
 
 Install the **FabricOps Pipeline Builder** skill in your data project and ask your coding agent to generate a Microsoft Fabric notebook. The project keeps its own transformations and Git history. FabricOps is installed as a dependency.
 
+This example pins 0.5.0. For a newer project, check the [release notes](releases/index.md) and use the same version for installation and validation. For the manual workflow, start with the [pipeline template](guided-demo/02-build-and-run-etl.md).
+
 ## 1. Prepare the consumer repository
 
 Create an empty Git repository or open the one you already use for Fabric. Identify the branch and directory your development workspace will sync, for example `main` and `fabric/`. Keep the agent skill outside that directory when possible. Follow [Microsoft's Git integration setup](https://learn.microsoft.com/en-us/fabric/cicd/git-integration/git-get-started).

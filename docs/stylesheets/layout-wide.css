@@ -82,14 +82,8 @@
   margin-right: 0;
 }
 
-/* Desktop navigation lives in the top hover menus. Reclaim both permanent
-   side rails so documentation pages can use the full desktop canvas. */
+/* Keep Material's section navigation and page outline available on desktop. */
 @media screen and (min-width: 76.25em) {
-  .md-sidebar--primary,
-  .md-sidebar--secondary {
-    display: none;
-  }
-
   .md-content {
     min-width: 0;
   }

@@ -4,6 +4,8 @@
 
 **FabricOps gives you the Plug-and-play Data Engineering and Data Governance foundations.**
 
+[Download FabricOps](releases/index.md) · [Notebook templates](https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks) · [Guided Demo](guided-demo.md) · [Pipeline Builder](pipeline-builder.md) · [Function Reference](reference/index.md)
+
 <video class="fabricops-page-video" controls preload="metadata" aria-label="FabricOps Starter Kit overview video">
   <source src="assets/FabricOps_Overview_Video_web.mp4" type="video/mp4">
   Your browser does not support embedded video. <a href="assets/FabricOps_Overview_Video_web.mp4">Open the FabricOps overview video</a>.
@@ -28,7 +30,7 @@ FabricOps keeps project-specific PySpark visible between governed boundaries. Go
         <source src="assets/plug-and-play-pipeline-preview.mp4" type="video/mp4">
       </video>
     </span>
-    <span class="fabricops-card-video-action">Watch the pipeline walkthrough →</span>
+    <span class="fabricops-card-video-action">Explore Engineering →</span>
   </a>
 </div>
 
