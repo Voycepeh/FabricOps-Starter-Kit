@@ -12,7 +12,35 @@ Governance can configure additional classification levels.
 
 ## Policy basis
 
-FabricOps defaults use **National University of Singapore (NUS) Data Management Policy v4.0** as their design and policy reference basis. NUS classification principles inform the independently authored synthetic teaching examples, including student-data scenarios.
+FabricOps defaults use the **National University of Singapore (NUS) Data Management Policy v4.0**, effective 23 September 2024, as their design basis. Your organisation's configured policy takes precedence.
+
+### Business contact information and personal contact details
+
+The NUS policy includes work contact details in business contact information (BCI) when they were “not provided by the individual solely for his personal purposes”. The same email or phone format can appear in a work directory and a private contact record. *Source: Appendix 1, p. 12.*
+
+| What the assessment can establish | FabricOps recommendation under the NUS-based defaults |
+| --- | --- |
+| Name, organisation, job title, work email, office number or business address supplied as professional contact information | **Restricted**. *Appendix 3, p. 28.* |
+| A home address, private email, personal emergency number or other contact detail supplied for personal use | **Confidential**. *Appendix 3, pp. 24–25.* |
+| The field looks like an email or phone number and its purpose is unclear | **Unknown** pending review. Ask how the contact information was supplied and what interim handling applies. |
+| A business directory also contains private contact details or other Confidential information | **Confidential** for the combined dataset. Assess the business contact columns on their own merits. *Appendix 3, p. 23.* |
+
+The policy classifies compilations by “the highest classification of the data included.” It also calls for escalation when the disclosure impact or sensitive identification meets its criteria. BCI's treatment under the PDPA and its classification under the NUS policy are separate. The policy lists BCI as NUS Restricted and applies its authorisation rules for sharing Restricted data. *Sources: §4.4 and Appendix 3, pp. 23–24, 28.*
+
+### Highly sensitive business categories
+
+The calculator prompt and the FabricOps assessment use the following business categories to explain what a column contains. Confirmed records in these categories ordinarily warrant **Confidential** handling under the NUS-based defaults. The categories support the assessment alongside the classification levels.
+
+| Category | Definition | Examples |
+| --- | --- | --- |
+| Payroll Data | Staff compensation information | Salaries, bonuses, tax and CPF contributions, payslips |
+| Performance Management | Staff performance information from appraisals | Performance ratings, appraisal comments and recommendations |
+| Donation Data | Donor information and contributions to the University | Donor details, donation amounts, payment methods, funding purposes and donor agreements |
+| Health & Wellbeing Data | Student physical, mental or emotional health information | Hearing or visual impairments, dyslexia, ADHD, OCD and support requirements |
+| Disciplinary Action Data | Student misconduct investigations and outcomes | Investigation reports, disciplinary hearing outcomes, sanctions and academic misconduct records |
+| Not Applicable | The available evidence shows that the field falls outside these five categories | An official work email. Other data in this category may still be Confidential for a different reason. |
+
+These categories describe FabricOps assessment guidance. The NUS policy places related payroll, donor, medical, appraisal, special-needs and student offence records under NUS Confidential. When the available context is insufficient, the assessment leaves the category unknown for review. *Sources: Appendix 3, pp. 26–27, and Appendix 5, p. 33.*
 
 ## How the review works
 
@@ -26,7 +54,7 @@ The dataset and its Responsible Data Steward are assessed against the DMP 4.0 po
 2. View the statistical profile.
 3. Download the assessment prompt as a Markdown file.
 4. Open it in your organisation-approved AI assistant.
-5. Receive a readable column-by-column assessment table, dataset summary and downloadable JSON result.
+5. Review the column classifications and highly sensitive business categories, the dataset summary and the downloadable JSON result.
 
 **No Fabric workspace or FabricOps installation is required.**
 
