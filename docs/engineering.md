@@ -9,6 +9,8 @@
   <span class="fabricops-release-status fabricops-release-status--preview">Governed execution: gated</span>
 </div>
 
+<span id="plug-and-play-pipelines-and-orchestration"></span>
+
 FabricOps provides the **Setup → Read → Transform → Write → Finalize** lifecycle. FabricOps manages the repeatable execution boundaries, physical-store resolution, processing state and operational evidence; projects own their PySpark transformations.
 
 ![Setup, Read, Transform, Write, and Finalize with project-owned PySpark.](assets/engineering/pipeline-lifecycle.svg){ .fabricops-section-evidence }
@@ -19,8 +21,8 @@ FabricOps provides the **Setup → Read → Transform → Write → Finalize** l
 | --- | --- |
 | [Pipeline Lifecycle and Configuration](engineering/pipeline-lifecycle.md) | Environment configuration, setup, identity, workspace promotion, execution and metadata coordination. |
 | [Read and Write Internals](engineering/read-write.md) | Source resolution, SQL, write modes, files, idempotency and publication boundaries. |
-| [Governance and Source Evaluation](engineering/governance.md) | Freshness, Source Drift, Data Contracts and enforcement. |
-| [Observability and Operational Evidence](engineering/observability.md) | Profiling, run records, lineage-related evidence, file metadata and samples. |
+| <span id="how-does-metadata-driven-freshness-detect-changes"></span>[Governance and Source Evaluation](engineering/governance.md) | Freshness, Source Drift, Data Contracts and enforcement. |
+| <span id="how-is-file-metadata-persisted"></span>[Observability and Operational Evidence](engineering/observability.md) | Profiling, run records, lineage-related evidence, file metadata and samples. |
 
 ## Execution contract
 
