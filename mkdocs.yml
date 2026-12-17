@@ -22,7 +22,12 @@ theme:
 nav:
   - Home: index.md
   - Architecture: architecture.md
-  - Engineering: engineering.md
+  - Engineering:
+      - Overview: engineering.md
+      - Pipeline Lifecycle and Configuration: engineering/pipeline-lifecycle.md
+      - Read and Write Internals: engineering/read-write.md
+      - Governance and Source Evaluation: engineering/governance.md
+      - Observability and Operational Evidence: engineering/observability.md
   - Governance: governance.md
   - Guided Demo:
       - Overview: guided-demo.md
