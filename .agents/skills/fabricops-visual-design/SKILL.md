@@ -33,6 +33,12 @@ Before styling, sketch the primary task as a short vertical outline. For an inte
 - Use side-by-side placement locally when readers need to compare two items or operate closely related controls together. Stack those groups in the same order when the available width gets tight.
 - Review the full flow at wide and narrow widths. Check that readers can find the next action or result by continuing down the page.
 
+## Approved widget and dashboard reference
+
+For operational notebook widgets, read [the approved dashboard design](../fabricops-widget-ui/references/operations-dashboard-design.md) and inspect [its interactive HTML](../fabricops-widget-ui/assets/operations-dashboard-approved.html). Preserve its compact, continuous overview → workspace → pipeline → inline-table flow and the owner's later interaction refinements. Keep exact counts in tables, peer KPI typography aligned, normal details expanded, timings in accessible popovers, and context/reset/search actions near the work they control. Do not add a diagram, Gantt or decorative chart that repeats an existing table.
+
+The reference is authoritative for its approved UX, not for synthetic sample telemetry or a replacement brand palette. Apply `design/brand.json` and real source/metadata contracts. Keep diagram-specific semantic and external Diagram Design requirements for actual diagrams; do not use them to force a process illustration into a simple operational count table. Generalise the owner's preference for clarity and compactness without copying dashboard-specific metrics into unrelated Governance forms.
+
 ## Browser UI review
 
 - Use the bundled [Vercel Web Interface Guidelines skill](../web-design-guidelines/SKILL.md) on the browser UI files in scope. Apply the rules that fit the interface and its stack. FabricOps owns the brand tokens, copy conventions, and task layout. Limit URL state to shareable navigation context.
