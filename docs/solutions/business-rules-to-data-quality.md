@@ -1,9 +1,9 @@
-<meta http-equiv="refresh" content="0; url=../../governance/#business-rules-and-data-quality">
-<link rel="canonical" href="../../governance/#business-rules-and-data-quality">
+<meta http-equiv="refresh" content="0; url=../../governance/guardrails/#business-rules-and-data-quality">
+<link rel="canonical" href="../../governance/guardrails/#business-rules-and-data-quality">
 
 # This page moved
 
-Business-rule authoring, AI-assisted Data Quality proposals and deterministic enforcement now live on [Governance](../governance.md#business-rules-and-data-quality).
+Business-rule authoring, AI-assisted Data Quality proposals and deterministic enforcement now live on [Governance](../governance/guardrails.md#business-rules-and-data-quality).
 
 - [Open Governance](../governance.md)
 - [Inspect Data Quality Rules](../reference/dq-rules/index.md)

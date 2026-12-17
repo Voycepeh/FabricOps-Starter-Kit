@@ -1,9 +1,9 @@
-<meta http-equiv="refresh" content="0; url=../../governance/#sensitive-data-discovery-classification-and-treatment">
-<link rel="canonical" href="../../governance/#sensitive-data-discovery-classification-and-treatment">
+<meta http-equiv="refresh" content="0; url=../../governance/guardrails/#sensitive-data-discovery-classification-and-treatment">
+<link rel="canonical" href="../../governance/guardrails/#sensitive-data-discovery-classification-and-treatment">
 
 # This page moved
 
-Sensitive-data discovery, classification, treatment and AI-assisted authoring now live on [Governance](../governance.md#sensitive-data-discovery-classification-and-treatment).
+Sensitive-data discovery, classification, treatment and AI-assisted authoring now live on [Governance](../governance/guardrails.md#sensitive-data-discovery-classification-and-treatment).
 
 - [Open Governance](../governance.md)
 - [Inspect Sensitive Data Treatments](../reference/sensitive-data-treatments.md)

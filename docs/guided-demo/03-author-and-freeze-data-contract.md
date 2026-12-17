@@ -29,7 +29,7 @@ contract_state = widget_data_contract(
 Explicit widget arguments take precedence over published settings, existing notebook settings, and package defaults.
 The selector and editor show the effective model, reasoning and verbosity before any request.
 Stronger models and higher reasoning can increase consumption and latency; see
-[AI consumption and monitoring](../governance.md#optional-ai-authoring-and-consumption).
+[AI consumption and monitoring](../governance/ai-authoring.md#optional-ai-authoring-and-consumption).
 
 Choose **Open Data Contract** to open the manual-first editor. Opening, switching
 sections or columns, and lifecycle actions make zero AI requests and do not initialize
