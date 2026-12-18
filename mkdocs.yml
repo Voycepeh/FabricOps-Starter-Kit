@@ -28,7 +28,14 @@ nav:
       - Read and Write Internals: engineering/read-write.md
       - Governance and Source Evaluation: engineering/governance.md
       - Observability and Operational Evidence: engineering/observability.md
-  - Governance: governance.md
+  - Governance:
+      - Overview: governance.md
+      - Data Contracts and Activation: governance/data-contracts.md
+      - Guardrails and Data Quality: governance/guardrails.md
+      - Data Sensitivity and Classification: reference/data-sensitivity-assessment.md
+      - Sensitive Data Treatments: reference/sensitive-data-treatments.md
+      - AI-Assisted Authoring: governance/ai-authoring.md
+      - Pipeline Approval and Monitoring: governance/pipeline-oversight.md
   - Guided Demo:
       - Overview: guided-demo.md
       - "0A - Prepare Fabric Artifacts": guided-demo/00A-prepare-fabric-artifacts.md
@@ -54,8 +61,6 @@ nav:
       - Read & Write Modes: reference/read-and-load-strategies.md
       - Data Quality Rules: reference/dq-rules/index.md
       - Metadata Tables: reference/metadata.md
-      - Data Sensitivity and Classification: reference/data-sensitivity-assessment.md
-      - Sensitive Data Treatments: reference/sensitive-data-treatments.md
       - OneLake Access Inventory: solutions/effective-data-access.md
       - PySpark Transformation: reference/pyspark-transformation.md
       - Glossary: glossary.md      
