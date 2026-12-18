@@ -304,10 +304,16 @@ def test_dataset_classification_and_description_use_persisted_empty_column_id():
         'table':[{'column_id':'','enrichment_type':'Classification','value':'Confidential'},
                  {'column_id':'','enrichment_type':'Description','value':'Customer records'}],
         'columns':[{'column_id':'id','enrichment_type':'Classification','value':'Restricted'},
-                   {'column_id':'id','enrichment_type':'Description','value':'Customer identifier'}]}}
+                   {'column_id':'id','enrichment_type':'Description','value':'Customer identifier'}]},
+        'sensitivity_assessment':{'history':[{'recommendations':{'dataset_classification':'Public',
+            'dataset_rationale':'An earlier unapproved suggestion'}}]}}
     rendered=m._render_classification({'contract':payload,'operation':_operation()})
     assert '<td>Dataset</td><td>Confidential</td><td>Customer records</td>' in rendered
     assert '<td>Customer ID</td><td>Restricted</td><td>Customer identifier</td>' in rendered
+    assert 'Verified as per Data Contract' in rendered
+    assert 'Public' not in rendered and 'unapproved suggestion' not in rendered
+    unverified=m._render_classification({'contract':None,'operation':_operation()})
+    assert 'Unverified' in unverified and 'Confidential' not in unverified
 
 
 def test_timing_popover_keeps_missing_and_overlapping_measurements_truthful():

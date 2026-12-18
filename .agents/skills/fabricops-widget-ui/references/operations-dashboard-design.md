@@ -81,7 +81,7 @@ Persisted measurements must support any historical timing breakdown. Never recon
 Clicking a table opens the separate top-level **Table details** tab. Keep the selected Run, timeframe, filters and loaded evidence when returning with **Back to pipeline**, without another metadata read. Use exactly this tab order within Table details:
 
 1. **Guardrails** — exact rules used, expected/observed values, pass/fail outcomes and continuation/blocking action for this Run.
-2. **Classification** — exact Contract version used, final dataset/column classifications, column descriptions and retained AI-suggested assessment/reasoning when present. Distinguish AI suggestions from final steward decisions.
+2. **Classification** — show dataset and column classifications and descriptions recorded in the exact verified Data Contract version used by the Run. Label recorded classifications as verified under that Contract. Do not show retained AI assessment history beside approved values. When no exact Contract can be verified, show an unverified state. Show a suggested classification only when a separately recorded suggestion is available, and label it **Suggested · unverified · no verified Data Contract**. Never infer a suggestion from the current table or another Contract version.
 3. **Data profile** — selected-Run snapshot, scope, row limit, metrics and origin/timestamp. Label any permitted historical fallback prominently.
 4. **Sample** — existing validated saved sample, loaded on request. Never scan a source dataset to manufacture a preview.
 

@@ -706,23 +706,17 @@ def _render_guardrails(data):
 def _render_classification(data):
     payload = data["contract"]
     if payload is None:
-        return _wrap('<p>No verified exact Contract classification available.</p>')
+        return _wrap('<p>Unverified — no validated Data Contract classification for this operation. No approved classification is available.</p>')
     op = data["operation"]
     columns = (payload.get("table") or {}).get("columns") or []
     enrichment = payload.get("enrichment") or {}
     entries = [*enrichment.get("table", []), *enrichment.get("columns", [])]
     def value(column, kind):
         return next((e.get("value") for e in entries if e.get("column_id") == column and str(e.get("enrichment_type", "")).lower() == kind), None)
-    html = f'<p>Exact Contract version {_text(op["contract_version"])} used by this Run. Final values are steward-authored Contract decisions.</p>'
-    html += _table("Final classification and descriptions", ("Dataset / column", "Classification", "Description"),
+    html = f'<p>Verified as per Data Contract version {_text(op["contract_version"])} used by this Run. These are the approved steward-authored values.</p>'
+    html += _table("Approved classification and descriptions", ("Dataset / column", "Classification", "Description"),
         [("Dataset", value("", "classification"), value("", "description")),
          *[(c["column_name"], value(c["column_id"], "classification"), value(c["column_id"], "description")) for c in columns[:100]]], truncated=len(columns)>100)
-    for history in (payload.get("sensitivity_assessment") or {}).get("history", [])[-5:]:
-        rec = history.get("recommendations") or {}
-        html += _table("Retained AI suggestions", ("Subject", "Suggestion", "Reasoning"),
-            [("Dataset", rec.get("dataset_classification"), rec.get("dataset_rationale")),
-             *[(r.get("column_name") or r.get("column_id"), r.get("ai_suggested_classification"), r.get("rationale")) for r in rec.get("columns", [])[:100]]],
-            note=f'Advisory, separate from final steward decisions. Assessed {history.get("assessed_at")}; method {history.get("method")}.')
     return _wrap(html)
 
 
