@@ -325,6 +325,9 @@ def pipeline_write(
     again. Append New Only deduplicates incoming hashes and appends a distributed
     anti-join against target hashes. A changed hash is additional content, not an update.
     An empty unseen scope is an explicit no-op and does not advance Processing State.
+    New Run metrics record zero Write bytes only for explicit empty-scope,
+    no-unseen-hash or verified-retry branches that skip the physical writer.
+    Zero changed rows alone never imply zero physical bytes; old Runs are not filled.
     Target leases in the existing Serializable Pipeline Registry exclude concurrent
     managed writers; interrupted leases require reconciliation before another writer.
 
@@ -532,7 +535,8 @@ def pipeline_write(
             not value.get("has_data", True) for value in incremental_scopes.values()
         ):
             record_pipeline_publication(target_table_id, "empty_incremental_scope", context=context)
-            write_metrics.update(rows_committed=0, measurement_source="empty_incremental_scope")
+            write_metrics.update(rows_committed=0, measurement_source="empty_incremental_scope",
+                write_bytes=0, byte_measurement_source="execution_no_physical_write_v1", byte_measurement_scope="no_physical_write")
             if verbose:
                 print("FabricOps Write → empty incremental scope; no publication or checkpoint commit")
             prepared_df = batch.materialize_caller_snapshot(add_target_audit_fields(batch.dataframe, audit))
@@ -573,7 +577,8 @@ def pipeline_write(
             output_rows = prepared_df.count()
             if output_rows == 0:
                 record_pipeline_publication(target_table_id, "no_unseen_hashes", context=context)
-                write_metrics.update(rows_committed=0, rows_inserted=0, measurement_source="no_unseen_hashes")
+                write_metrics.update(rows_committed=0, rows_inserted=0, measurement_source="no_unseen_hashes",
+                    write_bytes=0, byte_measurement_source="execution_no_physical_write_v1", byte_measurement_scope="no_physical_write")
                 prepared_df = batch.materialize_caller_snapshot(prepared_df)
                 return {"table_id": target_table_id, "strategy": strategy, "published": False,
                         "publication_status": "no_unseen_hashes", "write_metrics": write_metrics,
@@ -627,6 +632,7 @@ def pipeline_write(
 
         if batch.already_applied:
             _record_recovered_metrics(write_metrics, strategy)
+            write_metrics.update(write_bytes=0, byte_measurement_source="execution_no_physical_write_v1", byte_measurement_scope="no_physical_write")
             if verbose:
                 label = "metadata-finalization recovery" if batch.finalization_recovery else "already-applied exact batch"
                 print(f"5. Physical publication → {label}; exact batch verified")

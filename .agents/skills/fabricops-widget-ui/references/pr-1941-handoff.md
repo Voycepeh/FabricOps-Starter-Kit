@@ -59,7 +59,7 @@ Primary PR owners:
 | Latest Run ranking, incomplete treated as failing | Retain semantics; count unique workspace/pipeline identities, and show selected-day pass/fail beside each workspace. |
 | Usual-duration baseline, ratio/attention sorting | Remove performance ratings, recommendations and baseline comparisons. Incremental loads are not like-for-like benchmarks. |
 | Global duration/workload matrix, daily governed/ungoverned charts | Replace with the newest-first daily size-group **count table**. No overview chart or duplicate daily-count disclosure. |
-| Overview/Pipeline/Dataset tabs, Run and dataset selectors | Keep overview and pipeline context, shared timeframe and Latest reset; use clickable Run history and inline table tabs. Remove standalone Dataset navigation and Run dropdown. |
+| Overview/Pipeline/Dataset tabs, Run and dataset selectors | Keep overview and pipeline context, shared timeframe and Latest reset; use clickable Run history and a separate Table details tab. Back to pipeline preserves the selected Run, filters and loaded evidence without another metadata read. Remove the old Dataset navigation and Run dropdown. |
 | Shared-axis Gantt/timeline | Remove. Put a data bar, elapsed duration and percentage in each operation row. |
 | Per-operation metric rendering and stages table | Use elapsed hover/focus/tap popovers, backed by actual persisted timing; keep the measured total if child timing is absent. |
 | Catalogue/current Contract inventory and profile fallback | Join exact Contract/Guardrail results for the selected Run; separate Guardrails, Classification, Data profile and Sample tabs. Label historical fallback origin. |
@@ -80,7 +80,7 @@ The approved HTML intentionally has synthetic timings, byte counters, commits, s
 | Write bytes | Current metrics have `output_bytes`; the inspected file writer captures resulting target size. Table writers do not provide a general Write-byte counter. | Audit attribution and meaning before using it. Entire target size after append/merge is not automatically bytes written by this Run. Extend capture where a reliable native receipt/commit provides it. |
 | Historical stage-duration popover | Stages persist only `stage`, `status`, `evaluation_status`. `OperationObservation.complete()` strips timing. Main 0.5.3 `execution_timing` is explicitly **in memory only**. | Persist a bounded, versioned timing summary from the real monotonic execution tracker for new Runs. Keep status, inclusive/exclusive relationships and clock boundary; never reconstruct fractions from total elapsed. |
 | Guardrail rules and results | `METADATA_GUARDRAIL_RESULTS` has exact Contract/version, Run, physical identity, continuation and `result_payload_json`. #1941 does not load these results. | Join exact Run/physical asset/Contract references, disambiguating operation/evaluation identity when needed. Use expected/observed aggregate outcomes, not fabricated failed rows. |
-| Classification and column descriptions | Authored Enrichment/Guardrails are in exact `METADATA_DATA_CONTRACT.contract_payload_json`; #1941 loads Contract summaries. | Load the exact referenced immutable version and verify its hash. Reuse payload decoders; distinguish final steward decisions and retained AI suggestions. No “latest active” substitution for historical Runs. |
+| Classification and column descriptions | Authored Enrichment/Guardrails are in exact `METADATA_DATA_CONTRACT.contract_payload_json`; #1941 loads Contract summaries. | Load the exact referenced immutable version and verify its hash. Show approved classifications from that Contract without its AI assessment history. If no exact Contract is verified, mark classification unverified and show a suggested value only when separately recorded. No “latest active” substitution for historical Runs. |
 | Selected-Run profile and saved sample | Existing loaders prefer the selected Run and the sample uses `load_profile_sample`. | Preserve exact physical and snapshot association, bounded loading, provenance labels and permission boundaries. |
 
 Do not backfill invented values into existing Runs. Preserve released schema decoders, payload hashes and finalisation behaviour. For any new fields, inspect the current Run version and add the smallest supported versioned contract; follow existing release-to-main migration rules rather than treating an unreleased PR schema as a release. Do not repurpose canonical metadata tables or create a dashboard-specific metadata store.
@@ -95,7 +95,7 @@ The requested no-“Unknown size” UI is an exclusion/presentation rule, not pe
 4. Implement the final state model and query aggregates: period-wide distinct count/latest-success bytes; selected-day latest-per-pipeline workspace health; measured successful daily size bands; committed-date ordering and workspace-local failure sort.
 5. Port the approved hierarchy and interactions to native notebook widgets. Reuse existing composers; do not embed the demo application's synthetic data engine or inline scripting assumptions as the product implementation.
 6. Add quick jump over bounded metadata names/participation, independent of visible-page pagination. Keep scope and physical identity in result labels. Add race guards and explicit empty/loading states.
-7. Implement shared timeframe/Latest, newest-first expanded history above the operation rows, date/Run/quick-jump scroll-to-top, operation data bars, keyboard/touch timing popovers and inline detail tabs.
+7. Implement shared timeframe/Latest, newest-first expanded history above the operation rows, date/Run/quick-jump scroll-to-top, operation data bars, keyboard/touch timing popovers and the separate Table details tab.
 8. Update Preview docs/tests/exports intentionally. The approved default window is seven days; honour explicitly supplied `days` and workspace parameters. Resolve any Preview default adjustment deliberately and document it; Latest restores the invocation's default recent window.
 9. Regenerate affected outputs with their official generators, repeat generation and check for no new diff. Update the PR title/body to the final behaviour and remaining Fabric gates.
 
@@ -108,12 +108,12 @@ The requested no-“Unknown size” UI is an exclusion/presentation rule, not pe
 - [ ] Fail count sorts that workspace's results failures-first without filtering; actual committed timestamp is the default descending sort and visible in rows.
 - [ ] Selecting a date or historical Run changes the result and scrolls to the widget/page start, respecting reduced motion and focus. Tab/tooltip changes remain stable.
 - [ ] Timeframe and prominent icon+text Latest action appear on overview and pipeline; Latest recovers an empty historical range and retains workspace/pipeline.
-- [ ] Quick-jump search opens the intended pipeline or inline table directly, disambiguates duplicate names, handles keyboard input and respects query limits/scope.
+- [ ] Quick-jump search opens the intended pipeline or its Table details tab directly, disambiguates duplicate names, handles keyboard input and respects query limits/scope.
 - [ ] Run duration is a simple historical line without recommendations. Expanded Run history appears above the selected Run's read/write breakdown. No Run dropdown or Gantt.
 - [ ] Operation rows show elapsed bars and % of actual pipeline elapsed, rows, columns and bytes. No repeated row-role suffixes or Supporting-work column.
 - [ ] Hover/focus/tap elapsed shows actual timing and compact supporting details; old Runs without stage timings remain truthful.
-- [ ] Table click retains the pipeline page and opens Guardrails → Classification → Data profile → Sample, using exact Run/Contract/profile identities.
-- [ ] Detail sections start expanded; no standalone operation/Dataset page, duplicated metadata page or parallel inspector workflow.
+- [ ] Table click opens the separate Table details tab with Guardrails → Classification → Data profile → Sample, using exact Run/Contract/profile identities.
+- [ ] Detail sections start expanded; Back to pipeline preserves Run and filters without another metadata read; no old Dataset page, duplicated metadata page or parallel inspector workflow.
 - [ ] Failure, empty, partial-measurement, missing Contract/profile/sample, long-name, overlapping-operation and stale-response cases are covered.
 - [ ] Dashboard navigation performs no business-data scans, extra row counts, hidden profiling/assessment execution, or source permission expansion.
 

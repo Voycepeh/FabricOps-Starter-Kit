@@ -424,3 +424,30 @@ def test_summary_groups_numeric_values_without_changing_fields(verbose, capsys):
         assert expected in output
     assert fields[0][1] == 333298
     assert "00:00:01" in output
+
+
+def test_selected_input_bytes_are_bounded_metadata_without_spark_actions():
+    """Use only selected file status receipts and stop on oversized selections."""
+    from fabricops_kit.io.shared import measure_selected_file_bytes
+    frame=Mock()
+    frame._jdf.inputFiles.return_value=['one','two','one']
+    stat=SimpleNamespace(isFile=lambda:True,getLen=lambda:12)
+    fs=SimpleNamespace(getFileStatus=lambda path:stat)
+    path=SimpleNamespace(getFileSystem=lambda config:fs)
+    frame.sparkSession._jvm.org.apache.hadoop.fs.Path.return_value=path
+    assert measure_selected_file_bytes(frame)['read_bytes']==24
+    frame.count.assert_not_called();frame.collect.assert_not_called()
+    frame._jdf.inputFiles.return_value=list(range(1025))
+    assert measure_selected_file_bytes(frame)=={}
+    frame._jdf.inputFiles.side_effect=RuntimeError('unsupported reader')
+    assert measure_selected_file_bytes(frame)=={}
+
+
+def test_tagged_write_receipt_retains_bytes_without_second_commit_read():
+    """Capture native byte metrics during the existing bounded receipt read."""
+    from fabricops_kit.io.shared import DeltaCommitMetrics
+    attempt=DeltaCommitMetrics('token')
+    with patch.object(attempt,'read_metrics',return_value={'numOutputRows':4,'numOutputBytes':120}) as read:
+        assert attempt.read(object(),'/target')==4
+        assert attempt.native_metrics['numOutputBytes']==120
+        assert read.call_count==1

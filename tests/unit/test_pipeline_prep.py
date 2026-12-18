@@ -1044,6 +1044,8 @@ def test_non_scd_retry_skips_verified_exact_batch(monkeypatch, strategy):
     assert result["table_id"] == "target"
     assert result["write_metrics"]["rows_committed"] == 0
     assert result["write_metrics"]["measurement_source"] == "already_applied"
+    assert result["write_metrics"]["write_bytes"] == 0
+    assert result["write_metrics"]["byte_measurement_scope"] == "no_physical_write"
 
 
 @pytest.mark.parametrize("has_data,committed", [(True, 3), (False, 0)])
@@ -1064,6 +1066,35 @@ def test_incremental_append_preserves_physical_commit_metrics(monkeypatch, has_d
     result = write_module.pipeline_write(object(), table_id="target", source_table_ids=["source"], verbose=False)
     assert result["write_metrics"]["rows_committed"] == committed
     assert result["write_metrics"]["input_rows"] is None
+
+
+def test_proven_empty_incremental_scope_records_zero_bytes_without_writer(monkeypatch):
+    _patch_write(monkeypatch, strategy='append_all')
+    monkeypatch.setattr(write_module,'incremental_publication_scopes',lambda **kw:{'source':{'first_run':False,'has_data':False}})
+    original=BatchDouble.__enter__
+    def empty(batch):
+        batch.input_rows=0
+        return original(batch)
+    monkeypatch.setattr(BatchDouble,'__enter__',empty)
+    monkeypatch.setattr(io_package,'write_lakehouse_table',lambda *a,**k:pytest.fail('No physical write is permitted'))
+    result=write_module.pipeline_write(object(),table_id='target',source_table_ids=['source'],verbose=False)
+    assert result['published'] is False
+    assert result['write_metrics']['write_bytes']==0
+    assert result['write_metrics']['byte_measurement_source']=='execution_no_physical_write_v1'
+
+
+def test_no_unseen_hashes_records_zero_bytes_without_writer(monkeypatch):
+    _patch_write(monkeypatch,strategy='append_new_only')
+    class Empty:
+        def persist(self,*args):return self
+        def count(self):return 0
+    frame=Empty()
+    monkeypatch.setattr(write_module,'filter_unpublished_rows',lambda *a,**k:frame)
+    monkeypatch.setattr(io_package,'write_lakehouse_table',lambda *a,**k:pytest.fail('No physical write is permitted'))
+    result=write_module.pipeline_write(frame,table_id='target',source_table_ids=[],verbose=False)
+    assert result['publication_status']=='no_unseen_hashes'
+    assert result['write_metrics']['write_bytes']==0
+    assert result['write_metrics']['byte_measurement_scope']=='no_physical_write'
 
 
 @pytest.mark.parametrize("strategy", ["scd1", "scd2"])
@@ -1089,6 +1120,7 @@ def test_scd_bootstrap_reports_only_measured_insertions(monkeypatch, spark_sessi
     metrics = result["write_metrics"]
     assert metrics["rows_committed"] == 8
     assert metrics["rows_inserted" if strategy == "scd1" else "versions_inserted"] == 8
+    assert metrics.get("write_bytes") is None  # Zero changed rows would not prove zero physical bytes either.
     assert metrics["rows_updated" if strategy == "scd1" else "versions_expired"] == 0
     assert metrics["rows_unchanged"] == 0
 
@@ -1145,3 +1177,4 @@ def test_warehouse_receipt_metrics_only_after_confirmation(monkeypatch, strategy
     expected = 0 if already_applied else None if strategy in {"scd1", "scd2"} else 4
     assert result["write_metrics"]["rows_committed"] == expected
     assert result["write_metrics"]["input_rows"] == 4
+    assert result['write_metrics'].get('write_bytes') == (0 if already_applied else None)

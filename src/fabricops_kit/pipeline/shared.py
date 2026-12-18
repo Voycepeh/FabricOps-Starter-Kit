@@ -28,7 +28,7 @@ _PIPELINE_OPERATION = ContextVar("fabricops_pipeline_operation", default=None)
 
 
 class ExecutionTiming:
-    """Measure in-memory notebook phases without changing persisted Run contracts."""
+    """Measure notebook phases and capture optional versioned operation summaries."""
 
     def __init__(self, name, *, parent=None, action=None):
         """Open one monotonic interval and retain a precise audit timestamp."""
@@ -164,6 +164,44 @@ class ExecutionTiming:
                 "operation_key": self.operation_key,
                 "invocation_counts": {name: sum(span["name"] == name for span in spans if not span.get("aggregate"))
                                       for name in {span["name"] for span in spans}}}
+
+    def persisted_operation(self, start):
+        """Bound actual monotonic phase intervals to the accepted operation.
+
+        Excludes the final Run persistence and notebook rendering, which cannot
+        be included in the metadata write measuring itself. Inclusive parent
+        spans and exclusive child allocations are retained separately.
+        """
+        snapshot = self.snapshot()
+        if sum(span.get("start") is not None for span in snapshot["phases"]) > 256:
+            # Do not reassign omitted children to a parent's exclusive time.
+            # Keep the measured operation total; omit the optional breakdown.
+            return None
+        end = snapshot["end"]
+        phases = []
+        for span in snapshot["phases"]:
+            if span.get("start") is None:
+                continue
+            a, b = max(start, span["start"]), min(end, span["end"])
+            if b < a:
+                a = b = min(end, max(start, b))
+            phases.append({"id": span["id"], "parent_id": span["parent_id"], "name": span["name"],
+                "status": span["status"], "start_seconds": a-start, "end_seconds": b-start,
+                "inclusive_seconds": b-a, "exclusive_seconds": 0.0})
+        points = sorted({0.0, end-start, *(v for phase in phases for v in (phase["start_seconds"], phase["end_seconds"]))})
+        for a, b in zip(points, points[1:]):
+            active = [p for p in phases if p["start_seconds"] < b and p["end_seconds"] > a]
+            parents = {p["parent_id"] for p in active}
+            leaves = [p for p in active if p["id"] not in parents]
+            if len(leaves) == 1:
+                leaves[0]["exclusive_seconds"] += b-a
+        for phase in phases:
+            # The active exit-metadata span ends at this persisted boundary.
+            if phase["status"] == "running":
+                phase["status"] = "failed" if self.status == "failed" else "boundary_captured"
+            phase["exclusive_seconds"] = min(phase["exclusive_seconds"], phase["inclusive_seconds"])
+        return {"version": 1, "boundary": "accepted_operation_to_pre_persistence", "duration_seconds": end-start,
+                "coverage": "complete", "phases": phases}
 
     @staticmethod
     def status_for(value):
@@ -3291,6 +3329,9 @@ def write_guardrail_result_row(
         for key, value in result.items()
         if key not in {"dataframe", "support_mapping"}
     }
+    timing = ExecutionTiming.current()
+    if timing is not None and timing.root.operation_key:
+        payload["operation_key"] = timing.root.operation_key
     rule_context = result.get("rule_context") or {}
     if not rule_context:
         try:
@@ -4115,6 +4156,9 @@ def execute_lakehouse_processing(
         )
         if native is None:
             return
+        if type(native.get("numTargetBytesAdded")) is int and 0 <= native["numTargetBytesAdded"] < 2**63:
+            metrics.update(write_bytes=native["numTargetBytesAdded"], byte_measurement_source="tagged_delta_merge_v1",
+                           byte_measurement_scope="new_data_files_added_by_merge")
         inserted = native.get("numTargetRowsInserted")
         updated = native.get("numTargetRowsUpdated")
         if inserted is None:
@@ -5267,7 +5311,8 @@ def check_dq_runtime(
                       + ("within tolerance." if check["passed"] else "tolerance exceeded."),
             "expected_value_json": json.dumps({key: value for key, value in rule.items() if key not in {"description", "guardrail_rule_id", "rule_id", "rule_key", "severity"}}, default=str, sort_keys=True),
             "actual_value_json": json.dumps({"failed_count": check["failed_count"], "failed_percent": check["failed_percent"], "total_count": check["total_count"]}, sort_keys=True),
-            "result_payload_json": json.dumps(check, default=str, sort_keys=True),
+            "result_payload_json": json.dumps({**check, **({"operation_key": ExecutionTiming.current().root.operation_key}
+                if ExecutionTiming.current() is not None and ExecutionTiming.current().root.operation_key else {})}, default=str, sort_keys=True),
             **audit,
         })
     plan = (context or {}).get("execution_plan")
@@ -6298,12 +6343,13 @@ def read_file_participant(identity, *, context, spark_session):
     _, _, path = resolve_configured_file_path(identity["store"], identity["relative_path"], context=context)
     frame = readers[identity["file_format"]](identity["relative_path"], store=identity["store"],
         context={**context, "_spark_session": spark_session, "_fabricops_suppress_io_log": True}, **identity["reader_options"])
+    from fabricops_kit.io.shared import measure_selected_file_bytes
     return {**file_participant_source(identity), "store": identity["store"], "dataframe": frame,
             "source_location": {"asset_workspace_id": identity["asset_workspace_id"], "item_id": identity["item_id"],
                                 "relative_path": identity["relative_path"]},
             "resolved_path": path, "read_mode": "full", "is_query": False,
             "_reader_name": readers[identity["file_format"]].__name__,
-            "read_metrics": {"rows_read": None, "columns": len(frame.columns), "measurement_source": None}}
+            "read_metrics": {"rows_read": None, "columns": len(frame.columns), "measurement_source": None, **measure_selected_file_bytes(frame)}}
 
 
 def _file_profiling_event(plan, source_id, operation, activity, *, executed_at, **outcome):
@@ -7317,6 +7363,7 @@ def pipeline_run_row(plan, *, status, completed_at=None, durable=False):
                     "started_at", "completed_at", "rows_read", "rows_written", "observed_columns_json")},
                 "metrics": dict(actual.get("metrics") or {}),
                 **({"lineage": actual["lineage"]} if "lineage" in actual else {}),
+                **({"timing": actual["timing"]} if actual.get("timing") is not None else {}),
                 "source_assets": actual.get("source_assets", []),
                 "status": actual["status"], "stages": actual["stages"]})
     config = plan.runtime_context["config"]
@@ -7546,6 +7593,7 @@ class PipelineOperation:
             timing = ExecutionTiming.current()
             if timing is not None:
                 timing.root.operation_key = key
+            self.timing_started = time.perf_counter()
             self.record = {"status": "incomplete", "stages": [],
                            "started_at": datetime.now(UTC).isoformat()}
             plan.evidence["operations"][key] = self.record
@@ -7683,6 +7731,10 @@ class PipelineOperation:
                     if self.arguments.get("relative_path") is not None:
                         self.record["output_path"] = getattr(exc, "resolved_path", None) or self.record.get("output_path")
                 plan.evidence["failures"].append({"code": "operation_failed", "exception_type": exc_type.__name__})
+            self.record["completed_at"] = datetime.now(UTC).isoformat()
+            timing = ExecutionTiming.current()
+            if timing is not None and hasattr(self, "timing_started"):
+                self.record["timing"] = timing.root.persisted_operation(self.timing_started)
             try:
                 persist_pipeline_run(plan, spark_session=self.arguments.get("spark_session"))
             except RuntimeError as persistence_error:

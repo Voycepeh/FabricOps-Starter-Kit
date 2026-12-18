@@ -66,7 +66,7 @@ Use this order:
 3. A simple Run-duration history line, with no “usual”, “slower”, anomaly or performance recommendations.
 4. Expanded Run-history table, newest first.
 5. **Latest Pipeline · N reads – M writes** and the selected Run's table list. Use “Pipeline run” for a deliberately selected historical Run rather than mislabelling it latest.
-6. Inline details for the selected table.
+6. A table selection opens the separate Table details tab.
 
 Make the elapsed cell a data bar whose width is operation elapsed / pipeline elapsed, labelled with both the human duration and percentage. Keep actual elapsed values; do not normalise percentages against the sum of operation durations. Overlapping work and uncovered Run time must not be double-counted or disguised as a fully reconciled allocation.
 
@@ -78,10 +78,10 @@ Hovering an elapsed data bar shows a compact timing popover. Also support keyboa
 
 Persisted measurements must support any historical timing breakdown. Never reconstruct measured stage durations from fixed fractions, console text, operation totals, or the latest notebook session's in-memory timers. For older Runs without stage durations, show the measured operation total and a short “Stage timing not recorded for this Run” state.
 
-Clicking a table opens an inline inspector on the pipeline page, retaining the Run history, timeframe and pipeline context. Use exactly this tab order:
+Clicking a table opens the separate top-level **Table details** tab. Keep the selected Run, timeframe, filters and loaded evidence when returning with **Back to pipeline**, without another metadata read. Use exactly this tab order within Table details:
 
 1. **Guardrails** — exact rules used, expected/observed values, pass/fail outcomes and continuation/blocking action for this Run.
-2. **Classification** — exact Contract version used, final dataset/column classifications, column descriptions and retained AI-suggested assessment/reasoning when present. Distinguish AI suggestions from final steward decisions.
+2. **Classification** — show dataset and column classifications and descriptions recorded in the exact verified Data Contract version used by the Run. Label recorded classifications as verified under that Contract. Do not show retained AI assessment history beside approved values. When no exact Contract can be verified, show an unverified state. Show a suggested classification only when a separately recorded suggestion is available, and label it **Suggested · unverified · no verified Data Contract**. Never infer a suggestion from the current table or another Contract version.
 3. **Data profile** — selected-Run snapshot, scope, row limit, metrics and origin/timestamp. Label any permitted historical fallback prominently.
 4. **Sample** — existing validated saved sample, loaded on request. Never scan a source dataset to manufacture a preview.
 
@@ -89,7 +89,7 @@ Use `METADATA_DATA_CONTRACT`, `METADATA_GUARDRAIL_RESULTS`, `METADATA_DATA_PROFI
 
 ## Navigation and state
 
-- Put a quick-jump search on the overview, matching pipeline and table names within the selected workspace/time scope. Disambiguate results with workspace and pipeline names; open the chosen pipeline or inline table directly.
+- Put a quick-jump search on the overview, matching pipeline and table names within the selected workspace/time scope. Disambiguate results with workspace and pipeline names; open the chosen pipeline or its Table details tab directly.
 - Use metadata and retained Run participation for search. Do not read source/target data or search only a paginated visible slice while claiming complete results. Bound server queries and disclose limits.
 - Share date/workspace scope between overview and pipeline. Selecting a date or historical Run updates the result, returns to the widget/page start and makes the chosen date visible. Respect reduced motion and preserve focus. Ordinary tab switches and tooltip updates must not trigger scroll jumps.
 - Make Latest prominent when away from the default current view. Include a reset icon and visible text. Reset must recover an empty historical range without changing the pipeline or workspace.
@@ -110,4 +110,4 @@ Use these distinctions throughout:
 
 ## Acceptance scenarios
 
-Verify: 100 reruns do not inflate unique counts or latest-success bytes; failed-only pipelines remain in workspace failures but not size groups; a later pass clears an earlier failure; same-name pipelines in different workspaces remain distinct; midnight/DST respect the audit timezone; newest committed sorting and failure-first sorting work independently per workspace; selecting historical data and pressing Latest preserves context; date/Run selections scroll to the top; quick jump opens the correct physical table/Run; inline tabs preserve the pipeline page; timing popovers work with mouse, keyboard and touch; sections begin expanded; and no source-data reads are caused by dashboard navigation.
+Verify: 100 reruns do not inflate unique counts or latest-success bytes; failed-only pipelines remain in workspace failures but not size groups; a later pass clears an earlier failure; same-name pipelines in different workspaces remain distinct; midnight/DST respect the audit timezone; newest committed sorting and failure-first sorting work independently per workspace; selecting historical data and pressing Latest preserves context; date/Run selections scroll to the top; quick jump opens the correct physical table/Run; Table details and Back to pipeline preserve the selected Run and filters without another metadata read; timing popovers work with mouse, keyboard and touch; sections begin expanded; and no source-data reads are caused by dashboard navigation.

@@ -304,6 +304,9 @@ def pipeline_read(
     Returns
     -------
     dict
+        Full Lakehouse selections may also retain bounded stored input-file
+        bytes and their source/scope. Incremental and query bytes stay unavailable.
+
         ``read_metrics`` contains the rows actually returned by this full,
         query, bootstrap, or target-specific incremental scope, plus ``columns``
         from schema metadata. A known empty incremental scope is exactly zero;
@@ -626,10 +629,14 @@ def pipeline_read(
         row = table_catalogue_observation(identity, context=context, dataframe=dataframe if query is None else None)
         record_table_observation(row, context=context, spark_session=spark_session)
 
+    from fabricops_kit.io.shared import measure_selected_file_bytes
+
     return {
         "source_observation_recovery": recovery,
         "full_source_observation": full_observation,
         "read_metrics": {
+            **(measure_selected_file_bytes(dataframe)
+               if store_kind == "lakehouse" and read_mode == "full" and query is None else {}),
             "rows_read": rows_read,
             "columns": len(dataframe.columns) if hasattr(dataframe, "columns") else None,
             "measurement_source": measurement_source,

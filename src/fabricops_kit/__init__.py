@@ -89,6 +89,7 @@ PIPELINE_EXPORTS = (
 )
 
 WIDGET_EXPORTS = (
+    "widget_operations_dashboard",
     "widget_data_contract",
     "widget_activate_pipeline",
     "widget_activate_data_contract",
