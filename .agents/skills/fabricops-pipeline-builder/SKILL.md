@@ -11,7 +11,7 @@ Use this workflow when the agent supports `/start` for the skill, or when asked 
 
 - Read the consumer's `AGENTS.md`, dependency declarations and lockfiles, existing pipeline items, and deployment instructions. Find the directory connected to Fabric Git and the intended development workspace. Check the installed version with `python -c "from importlib.metadata import version; print(version('fabricops-kit'))"` in the consumer's Python environment. Reuse the project's pin and Environment. If FabricOps is absent, use the team's approved wheel source and pin the version in its existing dependency workflow. The bundled example uses v0.5.0.
 - Discover configured aliases, store types, schema conventions and the `00_env_config` deployment from existing configuration or the maintainer. Use only non-sensitive information in committed files, prompts and validation output. Fabric resolves physical workspace and item IDs in the runtime configuration. Confirm what each alias maps to and whether different aliases could refer to the same location.
-- Match the [released 02_pipeline template and API reference](https://voycepeh.github.io/FabricOps-Starter-Kit/releases/) to the installed version. The example and operation checks use the v0.5.0 authoring conventions. Other releases need compatible behavior as well as signatures. If the installed release uses different authoring conventions for the requested behavior, explain the gap and ask for a supported alternative or an approved version change. Use the [current canonical notebook](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/templates/notebooks/02_pipeline.ipynb) to understand the structure.
+- Match the [released 02_pipeline template and API reference](https://voycepeh.github.io/FabricOps-Starter-Kit/releases/) to the installed version. Treat the bundled example as a structural scaffold, not as the consumer's package-version baseline. Other releases need compatible behavior as well as signatures. If the installed release uses different authoring conventions for the requested behavior, explain the gap and ask for a supported alternative or an approved version change. Use the [current canonical notebook](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/templates/notebooks/02_pipeline.ipynb) to understand the structure.
 
 ## Resolve missing decisions
 
@@ -19,10 +19,45 @@ Ask only for information discovery and the request did not answer. Group related
 
 - **Source and destination.** Get the configured store aliases, physical table schemas and names, or Lakehouse Files paths and formats. For tables in schemaless stores use `schema=None`. For multiple targets, confirm one owning pipeline per target and whether independent publication is acceptable. Confirm the notebook name and Git folder when discovery leaves them ambiguous.
 - **Transform and keys.** Confirm input/output columns, filters, joins, grain, and null handling where relevant. For latest-row deduplication, confirm the business key and an order that breaks ties deterministically. Distinguish transformation keys, incremental watermarks, and SCD processing keys.
-- **Read and Write modes.** Confirm Full or Incremental Read per source and a Write strategy per target. Use the installed release's [Read & Write Modes](https://voycepeh.github.io/FabricOps-Starter-Kit/reference/read-and-load-strategies/) and callable docs. In v0.5.0, Incremental Read needs target store, schema and table coordinates and an explicit `read_parameters={"watermark_column": "..."}`. Pair Incremental Read with a compatible table Write. Ask for explicit Overwrite intent and complete input scope. For SCD1 require key columns, and for SCD2 require key columns and the effective column. Append New Only compares row hashes across runs. Choose SCD1 when the requirement is to update an existing business key. Files use Full Read and, where supported by the release, Overwrite or Append All Write.
+- **Read and Write modes.** Confirm Full or Incremental Read per table source and a Write strategy per target. Use the installed release's [Read & Write Modes](https://voycepeh.github.io/FabricOps-Starter-Kit/reference/read-and-load-strategies/) and callable docs. For the current Incremental API, require `read_mode="incremental"`, `read_parameters={"watermark_column": "..."}`, and explicit target store/schema/table coordinates that match one table Write exactly. Caller-owned `query` SQL cannot be combined with Incremental; Files use Full Read only. The first read without an accepted source-to-target checkpoint is a full bootstrap, and progress is committed only after the matching target publication succeeds. Choose Append All for immutable append-only events, SCD1 with stable business keys for mutable current-state records, and Append New Only only for whole-row hash deduplication (not business-key updates). Append All bootstrap requires a new or empty target. Use a populated, reliable watermark that advances for every new or changed source record; event/received time is safe for append-only sources only when late arrivals cannot occur.
 - **Execution mode.** Default the review candidate to `Dry Run`. Use `Ungoverned` only when explicitly requested for an approved ungoverned target. For a Governed requirement, author a Dry Run candidate and document the existing Governance and Pipeline Promotion steps. Preserve the release's runtime admission gate. Git approval and an edited mode string cannot grant Governed authority.
 
 If an essential alias, target, key, or mode choice remains unknown, show the missing decisions before producing a PR-ready notebook.
+
+## Incremental Read pattern
+
+Use Incremental only for a governed table source with a reliable source watermark and one explicit target. It is not a caller-authored SQL filter.
+
+```python
+source = orchestrate_read(
+    store="Bronze",
+    schema="demo",
+    table_name="order_events",
+    read_mode="incremental",
+    read_parameters={"watermark_column": "ingested_at"},
+    target_store="Silver",
+    target_schema="demo",
+    target_table_name="orders",
+)
+
+transformed_df = transform(source["dataframe"])
+
+writes["orders"] = orchestrate_write(
+    transformed_df,
+    store="Silver",
+    schema="demo",
+    table_name="orders",
+    write_mode="scd1",
+    write_parameters={"key_columns": ["order_id"]},
+)
+```
+
+- Keep `query=None`; put supported row transformations in the Transform section. If source-side filtering is essential, use a physical source view/table whose watermark still represents every eligible new or changed row.
+- The first Incremental Read with no accepted checkpoint for this exact source-to-target pair reads the full eligible source as a bootstrap. Later reads return rows after that target's accepted watermark. Reading alone never advances progress; the matching successful `orchestrate_write()` commits it. A failed publication leaves the batch eligible for retry. The first Append All bootstrap requires a new or empty target.
+- Choose a watermark that exists in the source and advances for every new or changed row. For append-only data, use an ingestion timestamp or increasing source sequence when available. A received/event timestamp can miss late-arriving records; use it only when that cannot happen. A mutable source needs a last-modified value updated on every change.
+- `orchestrate_write()` adds `_row_hash` and its standard target audit columns automatically: `_committed_at`, `_committed_by`, `_activity_id`, `_workspace_id`, `_notebook_id`, and `_notebook_name`. Do not add these again. These are target-write fields, not automatically available on every source. The lower-level `write_lakehouse_table()` does not inject them; use `_committed_at` as a source watermark only when it is already present and genuinely records source ingestion.
+- Do not promise that Incremental eliminates every full-source scan. Current Lakehouse source observation aggregates the physical source before applying the incremental DataFrame filter; Warehouse observation uses a source-wide watermark aggregate. Due Standard profiling can also inspect the physical source. Incremental limits the batch passed to transformations and publication, but the observation and profiling costs still need to be measured.
+- Do not add custom checkpoint tables, new audit columns, Delta Change Data Feed, or another incremental mechanism when the installed public API does not expose it. Use the supported watermark contract and explain its limits.
 
 ## Generate the Fabric item
 
