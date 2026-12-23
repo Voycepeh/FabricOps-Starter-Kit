@@ -59,6 +59,14 @@ writes["orders"] = orchestrate_write(
 - Do not promise that Incremental eliminates every full-source scan. Current Lakehouse source observation aggregates the physical source before applying the incremental DataFrame filter; Warehouse observation uses a source-wide watermark aggregate. Due Standard profiling can also inspect the physical source. Incremental limits the batch passed to transformations and publication, but the observation and profiling costs still need to be measured.
 - Do not add custom checkpoint tables, new audit columns, Delta Change Data Feed, or another incremental mechanism when the installed public API does not expose it. Use the supported watermark contract and explain its limits.
 
+### High-volume performance
+
+For large incremental sources, prefer the Warehouse reader when the source is in a Warehouse: FabricOps generates the watermark predicate as SQL and pushes the batch extraction into Warehouse. Incremental does not accept caller-owned `query`; when projection, business filters or a historical lower bound must execute in SQL, expose them through a Warehouse view and read that view. Keep the watermark column in the view and do not filter out records that must remain eligible for later processing.
+
+Be explicit about the remaining costs: Warehouse incremental observation currently aggregates the source/view to establish its watermark (including MAX, COUNT_BIG and MIN); Lakehouse incremental currently reads the complete physical table before applying its Spark watermark filter. Profiling, Source Drift or other configured physical-source checks can add further full-source work. Do not promise that an incremental batch means no full-source scan.
+
+For throughput-focused pipelines, disable optional work that is not required: `profiling_enabled=False`, `data_sample_enabled=False`, `sensitivity_assessment_enabled=False`, `grain_discovery_enabled=False`, `frequency_enabled=False`, and `source_drift_enabled=False`. Set `dq_diagnostics="none"` to omit failed-row samples while retaining applicable Guardrail checks. Avoid extra `count()`, `display()`, manual `profile_table()`, and forced `repartition_by` actions unless they serve a specific need; repartitioning triggers a shuffle. If profiling is requested, prefer one deliberate profile after the final Write rather than profiling every large Read and Write.
+
 ## Generate the Fabric item
 
 Use the [Bronze-to-Silver example](examples/bronze_to_silver.Notebook/notebook-content.py) as a source scaffold. Preserve its five section headings for the validator, the Fabric cell headers and PySpark metadata, and the canonical lifecycle.
