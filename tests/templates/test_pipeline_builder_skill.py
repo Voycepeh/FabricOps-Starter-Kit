@@ -82,6 +82,8 @@ def test_skill_documents_incremental_performance_tradeoffs():
         "data_sample_enabled=False",
         'dq_diagnostics="none"',
         "repartitioning triggers a shuffle",
+        "`orchestrate_write(repartition_by=64)`",
+        "keyed SCD1/SCD2 merges do not use this simple-write repartition path",
         "Warehouse view",
     ):
         assert phrase in content
