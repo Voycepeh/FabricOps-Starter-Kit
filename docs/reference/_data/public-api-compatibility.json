@@ -6980,7 +6980,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
         },
         {
@@ -13365,7 +13365,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
         },
         {
@@ -19985,14 +19985,16 @@
             "Optional parameter added: dq_diagnostics.",
             "Optional parameter added: existing_mapping.",
             "Optional parameter added: file_format.",
+            "Optional parameter added: partition_by.",
             "Optional parameter added: relative_path.",
             "Optional parameter added: write_options.",
+            "Annotation changed for repartition_by: int | None to int | str | list[int | str] | tuple[int | str, ...] | None.",
             "Parameter became optional: schema.",
             "Parameter became optional: table_name.",
             "Annotation changed for table_name: str to str | None.",
             "Default changed for verbose: True to False."
           ],
-          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, sources: Iterable[dict[str, Any]], store: str, schema: str | None, table_name: str, write_mode: str, write_parameters: dict[str, Any] | None = None, contracts: dict[str, Any] | None = None, repartition_by: int | None = None, frequency_enabled: bool = True, frequency_top_n: int | None = 5, spark_session = None, verbose: bool = True) -> dict[str, Any]"
         },
         {
@@ -23770,13 +23772,15 @@
           "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
           "reasons": [
             "Optional parameter added: file_format.",
+            "Optional parameter added: partition_by.",
             "Optional parameter added: relative_path.",
             "Optional parameter added: write_options.",
+            "Annotation changed for repartition_by: int | None to int | str | list[int | str] | tuple[int | str, ...] | None.",
             "Parameter became optional: schema.",
             "Parameter became optional: table_name.",
             "Annotation changed for table_name: str to str | None."
           ],
-          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None, table_name: str, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample') -> dict[str, Any]"
         },
         {
@@ -27518,13 +27522,15 @@
           "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
           "reasons": [
             "Optional parameter added: file_format.",
+            "Optional parameter added: partition_by.",
             "Optional parameter added: relative_path.",
             "Optional parameter added: write_options.",
+            "Annotation changed for repartition_by: int | None to int | str | list[int | str] | tuple[int | str, ...] | None.",
             "Parameter became optional: schema.",
             "Parameter became optional: table_name.",
             "Annotation changed for table_name: str to str | None."
           ],
-          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None, table_name: str, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample') -> dict[str, Any]"
         },
         {
@@ -31058,13 +31064,15 @@
           "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
           "reasons": [
             "Optional parameter added: file_format.",
+            "Optional parameter added: partition_by.",
             "Optional parameter added: relative_path.",
             "Optional parameter added: write_options.",
+            "Annotation changed for repartition_by: int | None to int | str | list[int | str] | tuple[int | str, ...] | None.",
             "Parameter became optional: schema.",
             "Parameter became optional: table_name.",
             "Annotation changed for table_name: str to str | None."
           ],
-          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None, table_name: str, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample') -> dict[str, Any]"
         },
         {
@@ -34558,13 +34566,15 @@
           "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
           "reasons": [
             "Optional parameter added: file_format.",
+            "Optional parameter added: partition_by.",
             "Optional parameter added: relative_path.",
             "Optional parameter added: write_options.",
+            "Annotation changed for repartition_by: int | None to int | str | list[int | str] | tuple[int | str, ...] | None.",
             "Parameter became optional: schema.",
             "Parameter became optional: table_name.",
             "Annotation changed for table_name: str to str | None."
           ],
-          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None, table_name: str, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample') -> dict[str, Any]"
         },
         {
@@ -37862,6 +37872,19 @@
         },
         {
           "change_type": "modified",
+          "classification": "review_required",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Optional parameter added: partition_by.",
+            "Annotation changed for repartition_by: int | None to int | str | list[int | str] | tuple[int | str, ...] | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
+          "change_type": "modified",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
           "lifecycle_before": "Live",
@@ -37903,12 +37926,12 @@
       ],
       "summary": {
         "added": 4,
-        "modified": 2,
+        "modified": 3,
         "nonbreaking": 6,
         "potentially_breaking": 0,
         "removed": 4,
-        "review_required": 4,
-        "total": 10
+        "review_required": 5,
+        "total": 11
       },
       "target": "working-tree"
     },
@@ -40959,6 +40982,19 @@
         },
         {
           "change_type": "modified",
+          "classification": "review_required",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Optional parameter added: partition_by.",
+            "Annotation changed for repartition_by: int | None to int | str | list[int | str] | tuple[int | str, ...] | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
+          "change_type": "modified",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
           "lifecycle_before": "Live",
@@ -41000,12 +41036,12 @@
       ],
       "summary": {
         "added": 3,
-        "modified": 2,
+        "modified": 3,
         "nonbreaking": 5,
         "potentially_breaking": 0,
         "removed": 0,
-        "review_required": 0,
-        "total": 5
+        "review_required": 1,
+        "total": 6
       },
       "target": "working-tree"
     },
@@ -44077,6 +44113,19 @@
           "signature_before": null
         },
         {
+          "change_type": "modified",
+          "classification": "review_required",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Optional parameter added: partition_by.",
+            "Annotation changed for repartition_by: int | None to int | str | list[int | str] | tuple[int | str, ...] | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
@@ -44091,12 +44140,12 @@
       ],
       "summary": {
         "added": 2,
-        "modified": 0,
+        "modified": 1,
         "nonbreaking": 2,
         "potentially_breaking": 0,
         "removed": 0,
-        "review_required": 0,
-        "total": 2
+        "review_required": 1,
+        "total": 3
       },
       "target": "working-tree"
     },
@@ -47168,6 +47217,19 @@
           "signature_before": null
         },
         {
+          "change_type": "modified",
+          "classification": "review_required",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Optional parameter added: partition_by.",
+            "Annotation changed for repartition_by: int | None to int | str | list[int | str] | tuple[int | str, ...] | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
@@ -47182,12 +47244,12 @@
       ],
       "summary": {
         "added": 2,
-        "modified": 0,
+        "modified": 1,
         "nonbreaking": 2,
         "potentially_breaking": 0,
         "removed": 0,
-        "review_required": 0,
-        "total": 2
+        "review_required": 1,
+        "total": 3
       },
       "target": "working-tree"
     },
@@ -50393,6 +50455,19 @@
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
         },
         {
+          "change_type": "modified",
+          "classification": "review_required",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Optional parameter added: partition_by.",
+            "Annotation changed for repartition_by: int | None to int | str | list[int | str] | tuple[int | str, ...] | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
@@ -50407,12 +50482,12 @@
       ],
       "summary": {
         "added": 1,
-        "modified": 1,
+        "modified": 2,
         "nonbreaking": 2,
         "potentially_breaking": 0,
         "removed": 0,
-        "review_required": 0,
-        "total": 2
+        "review_required": 1,
+        "total": 3
       },
       "target": "working-tree"
     },
@@ -53484,6 +53559,19 @@
           "signature_before": null
         },
         {
+          "change_type": "modified",
+          "classification": "review_required",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Optional parameter added: partition_by.",
+            "Annotation changed for repartition_by: int | None to int | str | list[int | str] | tuple[int | str, ...] | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
@@ -53498,12 +53586,12 @@
       ],
       "summary": {
         "added": 2,
-        "modified": 0,
+        "modified": 1,
         "nonbreaking": 2,
         "potentially_breaking": 0,
         "removed": 0,
-        "review_required": 0,
-        "total": 2
+        "review_required": 1,
+        "total": 3
       },
       "target": "working-tree"
     },
@@ -53800,7 +53888,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -54409,7 +54497,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -55007,6 +55095,7 @@
             "Parameter removed: dq_diagnostics.",
             "Parameter removed: existing_mapping.",
             "Parameter removed: file_format.",
+            "Parameter removed: partition_by.",
             "Parameter removed: relative_path.",
             "Parameter removed: write_options.",
             "Optional parameter added: contracts.",
@@ -55014,13 +55103,14 @@
             "Optional parameter added: frequency_top_n.",
             "Required parameter added: sources.",
             "Optional parameter added: spark_session.",
+            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None.",
             "Parameter became required: schema.",
             "Parameter became required: table_name.",
             "Annotation changed for table_name: str | None to str.",
             "Default changed for verbose: False to True."
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, sources: Iterable[dict[str, Any]], store: str, schema: str | None, table_name: str, write_mode: str, write_parameters: dict[str, Any] | None = None, contracts: dict[str, Any] | None = None, repartition_by: int | None = None, frequency_enabled: bool = True, frequency_top_n: int | None = 5, spark_session = None, verbose: bool = True) -> dict[str, Any]",
-          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -55386,14 +55476,16 @@
           "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
           "reasons": [
             "Parameter removed: file_format.",
+            "Parameter removed: partition_by.",
             "Parameter removed: relative_path.",
             "Parameter removed: write_options.",
+            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None.",
             "Parameter became required: schema.",
             "Parameter became required: table_name.",
             "Annotation changed for table_name: str | None to str."
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None, table_name: str, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample') -> dict[str, Any]",
-          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -55723,14 +55815,16 @@
           "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
           "reasons": [
             "Parameter removed: file_format.",
+            "Parameter removed: partition_by.",
             "Parameter removed: relative_path.",
             "Parameter removed: write_options.",
+            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None.",
             "Parameter became required: schema.",
             "Parameter became required: table_name.",
             "Annotation changed for table_name: str | None to str."
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None, table_name: str, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample') -> dict[str, Any]",
-          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -56060,14 +56154,16 @@
           "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
           "reasons": [
             "Parameter removed: file_format.",
+            "Parameter removed: partition_by.",
             "Parameter removed: relative_path.",
             "Parameter removed: write_options.",
+            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None.",
             "Parameter became required: schema.",
             "Parameter became required: table_name.",
             "Annotation changed for table_name: str | None to str."
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None, table_name: str, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample') -> dict[str, Any]",
-          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -56357,14 +56453,16 @@
           "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
           "reasons": [
             "Parameter removed: file_format.",
+            "Parameter removed: partition_by.",
             "Parameter removed: relative_path.",
             "Parameter removed: write_options.",
+            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None.",
             "Parameter became required: schema.",
             "Parameter became required: table_name.",
             "Annotation changed for table_name: str | None to str."
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None, table_name: str, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample') -> dict[str, Any]",
-          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -56594,6 +56692,19 @@
           "classification": "potentially_breaking",
           "lifecycle_after": "Live",
           "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Parameter removed: partition_by.",
+            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
           "reasons": [
             "Parameter removed: data_sample_enabled.",
@@ -56632,12 +56743,12 @@
       ],
       "summary": {
         "added": 4,
-        "modified": 2,
+        "modified": 3,
         "nonbreaking": 4,
-        "potentially_breaking": 3,
+        "potentially_breaking": 4,
         "removed": 4,
         "review_required": 3,
-        "total": 10
+        "total": 11
       },
       "target": "v0.5.0"
     },
@@ -56667,6 +56778,19 @@
           ],
           "signature_after": null,
           "signature_before": "assess_data_sensitivity(profile_result, *, description = None, column_definitions = None, target_classification = None, sensitive_linkage = None, ai_sample_values: bool | None = None, ai_model: str | None = None, ai_reasoning_effort: str | None = None, ai_verbosity: str | None = None, context = None)"
+        },
+        {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Parameter removed: partition_by.",
+            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "modified",
@@ -56711,12 +56835,12 @@
       ],
       "summary": {
         "added": 0,
-        "modified": 2,
+        "modified": 3,
         "nonbreaking": 0,
-        "potentially_breaking": 3,
+        "potentially_breaking": 4,
         "removed": 3,
         "review_required": 2,
-        "total": 5
+        "total": 6
       },
       "target": "v0.5.1"
     },
@@ -56736,6 +56860,19 @@
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
         },
         {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Parameter removed: partition_by.",
+            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "removed",
           "classification": "review_required",
           "lifecycle_after": null,
@@ -56750,12 +56887,12 @@
       ],
       "summary": {
         "added": 0,
-        "modified": 0,
+        "modified": 1,
         "nonbreaking": 0,
-        "potentially_breaking": 1,
+        "potentially_breaking": 2,
         "removed": 2,
         "review_required": 1,
-        "total": 2
+        "total": 3
       },
       "target": "v0.5.2"
     },
@@ -56775,6 +56912,19 @@
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
         },
         {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Parameter removed: partition_by.",
+            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "removed",
           "classification": "review_required",
           "lifecycle_after": null,
@@ -56789,12 +56939,12 @@
       ],
       "summary": {
         "added": 0,
-        "modified": 0,
+        "modified": 1,
         "nonbreaking": 0,
-        "potentially_breaking": 1,
+        "potentially_breaking": 2,
         "removed": 2,
         "review_required": 1,
-        "total": 2
+        "total": 3
       },
       "target": "v0.5.3"
     },
@@ -56814,6 +56964,19 @@
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
         },
         {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Parameter removed: partition_by.",
+            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "removed",
           "classification": "review_required",
           "lifecycle_after": null,
@@ -56828,12 +56991,12 @@
       ],
       "summary": {
         "added": 0,
-        "modified": 1,
+        "modified": 2,
         "nonbreaking": 0,
-        "potentially_breaking": 1,
+        "potentially_breaking": 2,
         "removed": 1,
         "review_required": 1,
-        "total": 2
+        "total": 3
       },
       "target": "v0.5.4"
     },
@@ -56853,6 +57016,19 @@
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
         },
         {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Parameter removed: partition_by.",
+            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "removed",
           "classification": "review_required",
           "lifecycle_after": null,
@@ -56867,12 +57043,12 @@
       ],
       "summary": {
         "added": 0,
-        "modified": 0,
+        "modified": 1,
         "nonbreaking": 0,
-        "potentially_breaking": 1,
+        "potentially_breaking": 2,
         "removed": 2,
         "review_required": 1,
-        "total": 2
+        "total": 3
       },
       "target": "main"
     }
@@ -80857,7 +81033,15 @@
               "required": false
             },
             {
-              "annotation": "int | None",
+              "annotation": "str | list[str] | tuple[str, ...] | None",
+              "default": "None",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "partition_by",
+              "required": false
+            },
+            {
+              "annotation": "int | str | list[int | str] | tuple[int | str, ...] | None",
               "default": "None",
               "has_default": true,
               "kind": "keyword_only",
@@ -80915,7 +81099,7 @@
           ],
           "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
           "return_annotation": "dict[str, Any]",
-          "signature": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "source_path": "src/fabricops_kit/pipeline/orchestrate_write.py",
           "source_qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write"
         },
@@ -81406,7 +81590,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:f351e9df83d989a063dd35b9def0e64cad5dde5dd73703b4a884afd8b2a17412",
+      "source_digest": "sha256:2bbb344a2ca9259ac4307e056ec6374eef0a43824ce61cedd1f8e4b780071736",
       "source_kind": "working_tree",
       "version": "working-tree"
     }
