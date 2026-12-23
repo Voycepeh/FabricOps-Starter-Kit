@@ -55,6 +55,45 @@ def test_incremental_can_feed_matching_scd1_target(installed_skill):
     assert result.returncode == 0, result.stderr
 
 
+def test_skill_documents_incremental_read_lifecycle_and_audit_ownership():
+    """Explain bootstrap, target-specific progress, watermark choice and automatic write audit fields."""
+    content = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    for phrase in (
+        "full bootstrap",
+        '"initial_watermark": "2025-12-31"',
+        "Existing accepted checkpoints take precedence",
+        "23:59:59",
+        'partition_by="event_date"',
+        'repartition_by=(64, "event_date")',
+        "exact source-to-target pair",
+        "matching successful",
+        "read_parameters={\"watermark_column\": \"...\"}",
+        "Caller-owned `query` SQL cannot be combined with Incremental",
+        "`_committed_at`",
+        "`write_lakehouse_table()` does not inject them",
+        "Current Lakehouse source observation aggregates the physical source",
+        "Warehouse observation uses a source-wide watermark aggregate",
+    ):
+        assert phrase in content
+
+
+def test_skill_documents_incremental_performance_tradeoffs():
+    """Keep high-volume advice aligned with the current Warehouse and Lakehouse readers."""
+    content = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    for phrase in (
+        "Warehouse incremental observation currently aggregates",
+        "Lakehouse incremental currently reads the complete physical table",
+        "profiling_enabled=False",
+        "data_sample_enabled=False",
+        'dq_diagnostics="none"',
+        "repartitioning triggers a shuffle",
+        "`orchestrate_write(repartition_by=64)`",
+        "keyed SCD1/SCD2 merges do not use this simple-write repartition path",
+        "Warehouse view",
+    ):
+        assert phrase in content
+
+
 def test_disjoint_file_paths_can_share_a_store(installed_skill):
     """A matching filename prefix alone does not make two exact paths overlap."""
     result = _validate(installed_skill, [
@@ -68,6 +107,8 @@ def test_disjoint_file_paths_can_share_a_store(installed_skill):
 
 
 @pytest.mark.parametrize(("edits", "message"), [
+    ([('read_mode="full",', INCREMENTAL.replace('"updated_at"', '"updated_at", "initial_watermark": "2025-02-30"'))],
+     "initial_watermark requires YYYY-MM-DD"),
     ([("# ## Transform", "# ## Read")], "Duplicate section Read"),
     ([("synapse_pyspark", "python")], "Use the synapse_pyspark kernel"),
     ([("orchestrate_read, orchestrate_write", "pipeline_read, orchestrate_write")], "pipeline entry points"),

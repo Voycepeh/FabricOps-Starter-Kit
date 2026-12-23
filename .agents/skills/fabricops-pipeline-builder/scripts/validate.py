@@ -5,6 +5,7 @@ import ast
 import inspect
 import json
 import re
+from datetime import date
 from importlib.metadata import version
 from pathlib import Path
 from uuid import UUID
@@ -245,9 +246,16 @@ def validate(notebook, stores, expected_version):
         if read["read_mode"] == "incremental":
             if read.get("query") is not None:
                 raise ValueError("Incremental Read cannot use caller SQL.")
-            if (not isinstance(read_parameters, dict) or read_parameters.keys() != {"watermark_column"}
-                    or not _text(read_parameters["watermark_column"])):
+            if (not isinstance(read_parameters, dict) or read_parameters.keys() - {"watermark_column", "initial_watermark"}
+                    or not _text(read_parameters.get("watermark_column"))):
                 raise ValueError("Incremental Read requires an explicit read_parameters.watermark_column.")
+            if "initial_watermark" in read_parameters:
+                seed = read_parameters["initial_watermark"]
+                try:
+                    if date.fromisoformat(seed).isoformat() != seed:
+                        raise ValueError
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("initial_watermark requires YYYY-MM-DD.") from exc
             incremental_targets.append(_location(target, stores, write=True))
         else:
             if read_parameters is not None:
@@ -264,6 +272,13 @@ def validate(notebook, stores, expected_version):
         modes = ("overwrite", "append_all") if target[1] == "files" else TABLE_WRITE_MODES
         if not _text(strategy) or strategy not in modes:
             raise ValueError("Choose a supported Write strategy for the target.")
+        layout = write.get("partition_by")
+        if layout is not None:
+            columns = [layout] if isinstance(layout, str) else layout
+            if (target[1] == "files" or strategy in ("scd1", "scd2")
+                    or not isinstance(columns, (list, tuple)) or not columns
+                    or not all(map(_text, columns)) or len(set(columns)) != len(columns)):
+                raise ValueError("partition_by requires distinct columns on a simple Lakehouse table Write.")
         parameters = write.get("write_parameters")
         if parameters is not None and (not isinstance(parameters, dict) or target[1] == "files"):
             raise ValueError("Only table targets accept a write_parameters dictionary.")
