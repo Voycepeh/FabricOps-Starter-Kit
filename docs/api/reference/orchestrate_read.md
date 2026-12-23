@@ -76,7 +76,7 @@ Required describes the Python signature. An optional parameter may still be need
 | `table_name` | `str \| None` | No | `None` | Physical source table name. |
 | `read_mode` | `str` | No | `'full'` | Full reads profile the source; incremental reads retain checkpoint bounds. |
 | `query` | `str \| None` | No | `None` | Read-only Spark SQL on a Lakehouse or T-SQL on a Warehouse, for full reads only. Lakehouse SQL binds the declared source through configured OneLake routing. Simple integer TOP projections can convert to LIMIT; complex T-SQL requires native Spark SQL and otherwise raises ValueError. |
-| `read_parameters` | `dict[str, Any] \| None` | No | `None` | Required for incremental reads; Engineering watermark_column captured by Pipeline Activation. |
+| `read_parameters` | `dict[str, Any] \| None` | No | `None` | Required for incremental reads; supply watermark_column. After a verified manual backfill, optional initial_watermark="2025-12-31" starts strictly after 23:59:59 on that business date for second-precision timestamps. Use a Singapore wall-clock column for Singapore days. A missing or empty target fails. Accepted checkpoints take precedence. Only a successful nonempty publication advances progress to the observed maximum. |
 | `target_store` | `str \| None` | No | `None` | Configured target store key; required for incremental reads. |
 | `target_schema` | `str \| None` | No | `None` | Physical target schema; omit for a schemaless store or configured default. |
 | `target_table_name` | `str \| None` | No | `None` | Physical target table name; required for incremental reads. The resolved target must be an authorized target participant in the active plan. Source and target stores may route to different workspaces. |
@@ -96,6 +96,7 @@ Required describes the Python signature. An optional parameter may still be need
 orders = orchestrate_read(store="Bronze", schema="demo", table_name="orders")
 changes = orchestrate_read(
     store="Bronze", schema="demo", table_name="orders", read_mode="incremental",
+    read_parameters={"watermark_column": "modified_at"},
     target_store="Silver", target_schema="demo", target_table_name="orders_clean",
 )
 ```
@@ -202,7 +203,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/orchestrate_read.py:31`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L31-L278">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L31-L284">View on GitHub</a>
 </div>
 
 
@@ -218,7 +219,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 356 |
+| Live-critical dependencies | 358 |
 
 ### Release history
 
@@ -403,6 +404,8 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.pipeline_read._warehouse_incremental_query</code></li>
 <li><code>fabricops_kit.pipeline.pipeline_read._warehouse_watermark_literal</code></li>
 <li><code>fabricops_kit.pipeline.pipeline_read.pipeline_read</code></li>
+<li><code>fabricops_kit.pipeline.pipeline_write._target_has_rows</code></li>
+<li><code>fabricops_kit.pipeline.pipeline_write._warehouse_target_exists</code></li>
 <li><code>fabricops_kit.pipeline.resolve_table_id.resolve_table_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._actual_schema</code></li>
 <li><code>fabricops_kit.pipeline.shared._apply_bypass_post_review_warning</code></li>

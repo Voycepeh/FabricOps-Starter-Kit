@@ -110,7 +110,12 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     read_mode : {"full", "incremental"}
         Full reads profile the source; incremental reads retain checkpoint bounds.
     read_parameters : dict, optional
-        Required for incremental reads; Engineering watermark_column captured by Pipeline Activation.
+        Required for incremental reads; supply watermark_column. After a verified manual
+        backfill, optional initial_watermark="2025-12-31" starts strictly after
+        23:59:59 on that business date for second-precision timestamps. Use a
+        Singapore wall-clock column for Singapore days. A missing or empty
+        target fails. Accepted checkpoints take precedence. Only a successful
+        nonempty publication advances progress to the observed maximum.
     target_store : str, optional
         Configured target store key; required for incremental reads.
     target_schema : str, optional
@@ -156,6 +161,7 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     >>> orders = orchestrate_read(store="Bronze", schema="demo", table_name="orders")
     >>> changes = orchestrate_read(
     ...     store="Bronze", schema="demo", table_name="orders", read_mode="incremental",
+    ...     read_parameters={"watermark_column": "modified_at"},
     ...     target_store="Silver", target_schema="demo", target_table_name="orders_clean",
     ... )
 

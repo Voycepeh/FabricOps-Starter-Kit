@@ -2333,7 +2333,7 @@ def _verify_publication_progress(batch, history):
             history, source_table_id=source_id, target_table_id=batch.identity["table_id"], workspace_id=batch.context["scope_workspace_id"],
         )
         progress = max((row["max_change_value"] for row in accepted if row.get("max_change_value") is not None), key=_progress_key, default=None)
-        expected = [scope.get("after")]
+        expected = [None if scope.get("seeded") else scope.get("after")]
         if batch.already_applied:
             expected.append(scope.get("through"))
         if not any((progress is None and value is None) or (
@@ -2709,6 +2709,7 @@ def resolve_incremental_source_scope(
     source_table_id: str,
     target_table_id: str,
     observation: Any,
+    initial_watermark: str | None = None,
     context=None,
 ) -> dict[str, Any]:
     """Resolve and stage the unconsumed scope for one source-to-target relationship."""
@@ -2784,11 +2785,22 @@ def resolve_incremental_source_scope(
             value = row.get("partition_value")
             if value not in (None, ""):
                 row["partition_value"] = _watermark_timestamp(value)
+    seeded = not previous and initial_watermark is not None
+    if seeded:
+        from fabricops_kit.pipeline.pipeline_write import _target_has_rows
+
+        day = date.fromisoformat(initial_watermark)
+        if day.isoformat() != initial_watermark or first.get("watermark_type") not in {"timestamp", "timestamp_ntz"}:
+            raise ValueError("initial_watermark requires YYYY-MM-DD and a timestamp watermark column.")
+        spark = context.get("_pipeline_spark")
+        target = resolve_catalogue_table_identity(config, active_workspace_id, target_table_id,
+                                                  context=context, spark_session=spark)
+        if not _target_has_rows(identity=target, context=context, spark_session=spark):
+            raise ValueError("initial_watermark requires an existing populated target. Verify the manual backfill.")
     has_rows = any(int(row.get("row_count") or 0) > 0 for row in current)
     pending = [dict(row) for row in current] if has_rows else []
     key = (active_workspace_id, activity_id, source_table_id, target_table_id)
     _ensure_unambiguous_source_observation(key, pending, accepted=previous)
-    _PENDING_SOURCE_OBSERVATIONS[key] = pending
 
     previous_values = [
         str(row["max_change_value"])
@@ -2811,7 +2823,11 @@ def resolve_incremental_source_scope(
         default=None,
     )
 
-    if not previous:
+    if seeded:
+        # Warehouse datetime2 is a wall clock. Its SQL literal is rendered
+        # from the UTC component of the connector's TimestampType encoding.
+        baseline = initial_watermark + "T23:59:59" + (".000000Z" if timestamp_watermark else ".000000")
+    if not previous and not seeded:
         scope = {
             "type": "full",
             "first_run": True,
@@ -2831,6 +2847,9 @@ def resolve_incremental_source_scope(
             "after": baseline,
             "through": current_max,
         }
+    if seeded:
+        scope["seeded"] = True
+    _PENDING_SOURCE_OBSERVATIONS[key] = pending if scope["has_data"] else []
     _INCREMENTAL_SOURCE_SCOPES[key] = scope
     return scope
 
@@ -3987,20 +4006,33 @@ def validated_pipeline_processing(*, role, read_mode, write_mode, read_parameter
         if read_mode not in {"full", "incremental"} or write_mode is not None or write_parameters is not None or repartition_by is not None:
             raise ValueError("Invalid source processing configuration.")
         parameters = read_parameters if read_parameters is not None else {}
-        if not isinstance(parameters, dict) or set(parameters) - {"watermark_column"}:
-            raise ValueError("Invalid read_parameters; only watermark_column is supported.")
+        if not isinstance(parameters, dict) or set(parameters) - {"watermark_column", "initial_watermark"}:
+            raise ValueError("Invalid read_parameters; expected watermark_column and optional initial_watermark.")
         if read_mode == "incremental":
             if not isinstance(parameters.get("watermark_column"), str) or not parameters["watermark_column"].strip():
                 raise ValueError("Incremental reads require an explicit watermark_column.")
+            if "initial_watermark" in parameters:
+                seed = parameters["initial_watermark"]
+                try:
+                    if date.fromisoformat(seed).isoformat() != seed:
+                        raise ValueError
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("initial_watermark must be a YYYY-MM-DD business date.") from exc
         elif parameters:
             raise ValueError("Full reads do not accept read_parameters.")
         return {"read_parameters": dict(parameters), "write_parameters": None, "repartition_by": None}
     if role != "target" or read_mode is not None or read_parameters is not None:
         raise ValueError("Invalid target processing configuration.")
     parameters = write_parameters if write_parameters is not None else {}
-    if not isinstance(parameters, dict) or set(parameters) - {"watermark_column", "key_columns", "effective_column", "tracked_columns"}:
+    if not isinstance(parameters, dict) or set(parameters) - {"watermark_column", "key_columns", "effective_column", "tracked_columns", "partition_by", "repartition_columns"}:
         raise ValueError("Invalid write_parameters.")
-    validated_processing({**parameters, "load_strategy": write_mode})
+    layout = {key: parameters[key] for key in ("partition_by", "repartition_columns") if key in parameters}
+    for name, columns in layout.items():
+        if (write_mode not in {"append_all", "append_new_only", "overwrite"} or not isinstance(columns, list)
+                or not columns or any(not isinstance(c, str) or not c.strip() for c in columns)
+                or len(set(columns)) != len(columns)):
+            raise ValueError(f"Invalid {name} for simple table write.")
+    validated_processing({**{k: v for k, v in parameters.items() if k not in layout}, "load_strategy": write_mode})
     if repartition_by is not None and (type(repartition_by) is not int or repartition_by < 1):
         raise ValueError("repartition_by must be a positive integer.")
     return {"read_parameters": None, "write_parameters": json.loads(canonical_pipeline_json(parameters)), "repartition_by": repartition_by}

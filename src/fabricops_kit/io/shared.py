@@ -345,8 +345,21 @@ def read_json_path(spark_obj, path: str, *, options: dict[str, Any]):
 
 def repartition_dataframe_for_write(df, repartition_by):
     """Return ``df`` or a repartitioned DataFrame for a write operation."""
+    count, columns = split_repartition(repartition_by)
+    if not columns:
+        return df if count is None else df.repartition(count)
+    available = getattr(df, "columns", None)
+    if available:
+        missing = [column for column in columns if column not in available]
+        if missing:
+            raise ValueError(f"repartition_by column(s) do not exist in df: {', '.join(missing)}.")
+    return df.repartition(count, *columns) if count is not None else df.repartition(*columns)
+
+
+def split_repartition(repartition_by):
+    """Separate the Spark count from column names for execution and Run records."""
     if repartition_by is None:
-        return df
+        return None, []
     if isinstance(repartition_by, bool):
         raise ValueError(
             "repartition_by must be a positive integer, column name, or non-empty list/tuple of column names."
@@ -354,7 +367,7 @@ def repartition_dataframe_for_write(df, repartition_by):
     if isinstance(repartition_by, int):
         if repartition_by <= 0:
             raise ValueError("repartition_by integer partition count must be greater than zero.")
-        return df.repartition(repartition_by)
+        return repartition_by, []
     partition_count = None
     if isinstance(repartition_by, str):
         columns = [repartition_by]
@@ -369,7 +382,7 @@ def repartition_dataframe_for_write(df, repartition_by):
             if partition_count <= 0:
                 raise ValueError("repartition_by integer partition count must be greater than zero.")
             if not values:
-                return df.repartition(partition_count)
+                return partition_count, []
         if not all(isinstance(column, str) for column in values):
             raise ValueError(
                 "repartition_by list or tuple values must be column names, optionally preceded by a positive integer."
@@ -383,14 +396,7 @@ def repartition_dataframe_for_write(df, repartition_by):
     normalized_columns = [column.strip() for column in columns]
     if any(not column for column in normalized_columns):
         raise ValueError("repartition_by column names must be non-empty strings.")
-    available_columns = list(getattr(df, "columns", []) or [])
-    if available_columns:
-        missing = [column for column in normalized_columns if column not in available_columns]
-        if missing:
-            raise ValueError(f"repartition_by column(s) do not exist in df: {', '.join(missing)}.")
-    if partition_count is not None:
-        return df.repartition(partition_count, *normalized_columns)
-    return df.repartition(*normalized_columns)
+    return partition_count, normalized_columns
 
 
 def retry_delta_metadata(action):

@@ -170,7 +170,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 22 |
+| Live-critical dependencies | 23 |
 
 ### Release history
 
@@ -203,6 +203,7 @@ No related guides documented.
 <li><code>fabricops_kit.io.shared.resolve_lakehouse_file_location</code></li>
 <li><code>fabricops_kit.io.shared.resolve_lakehouse_file_path</code></li>
 <li><code>fabricops_kit.io.shared.resolve_store</code></li>
+<li><code>fabricops_kit.io.shared.split_repartition</code></li>
 <li><code>fabricops_kit.io.shared.validate_dataframe_writer</code></li>
 <li><code>fabricops_kit.io.shared.validate_file_write</code></li>
 <li><code>fabricops_kit.io.write_lakehouse_file._publish_staged</code></li>
