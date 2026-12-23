@@ -60,6 +60,11 @@ def test_skill_documents_incremental_read_lifecycle_and_audit_ownership():
     content = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     for phrase in (
         "full bootstrap",
+        '"initial_watermark": "2025-12-31"',
+        "Existing accepted checkpoints take precedence",
+        "23:59:59",
+        'partition_by="event_date"',
+        'repartition_by=(64, "event_date")',
         "exact source-to-target pair",
         "matching successful",
         "read_parameters={\"watermark_column\": \"...\"}",
@@ -102,6 +107,8 @@ def test_disjoint_file_paths_can_share_a_store(installed_skill):
 
 
 @pytest.mark.parametrize(("edits", "message"), [
+    ([('read_mode="full",', INCREMENTAL.replace('"updated_at"', '"updated_at", "initial_watermark": "2025-02-30"'))],
+     "initial_watermark requires YYYY-MM-DD"),
     ([("# ## Transform", "# ## Read")], "Duplicate section Read"),
     ([("synapse_pyspark", "python")], "Use the synapse_pyspark kernel"),
     ([("orchestrate_read, orchestrate_write", "pipeline_read, orchestrate_write")], "pipeline entry points"),
