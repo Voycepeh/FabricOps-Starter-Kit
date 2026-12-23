@@ -355,7 +355,7 @@ make one write faster.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 25 |
+| Live-critical dependencies | 26 |
 
 ### Release history
 
@@ -398,6 +398,7 @@ make one write faster.
 <li><code>fabricops_kit.io.shared.resolve_lakehouse_table_location</code></li>
 <li><code>fabricops_kit.io.shared.resolve_store</code></li>
 <li><code>fabricops_kit.io.shared.retry_delta_metadata</code></li>
+<li><code>fabricops_kit.io.shared.split_repartition</code></li>
 <li><code>fabricops_kit.io.shared.validate_dataframe_writer</code></li>
 <li><code>fabricops_kit.io.shared.validate_metadata_primary_key</code></li>
 <li><code>fabricops_kit.io.shared.write_delta_path</code></li>

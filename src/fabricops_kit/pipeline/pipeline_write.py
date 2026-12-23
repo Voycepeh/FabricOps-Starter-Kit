@@ -172,6 +172,20 @@ def _record_recovered_metrics(metrics, strategy):
         metrics["rows_inserted"] = 0
 
 
+def _check_delta_layout(identity, columns, *, context, spark_session):
+    """Reject incompatible partitioning before any publication or overwrite."""
+    from delta.tables import DeltaTable
+    from fabricops_kit.io.shared import resolve_configured_lakehouse_table
+
+    *_, path = resolve_configured_lakehouse_table(
+        identity["store"], identity["table_name"], identity.get("schema"), context=context,
+    )
+    if DeltaTable.isDeltaTable(spark_session, path):
+        existing = DeltaTable.forPath(spark_session, path).detail().select("partitionColumns").first()[0]
+        if existing != columns:
+            raise ValueError(f"partition_by {columns} conflicts with existing Delta layout {existing}.")
+
+
 def pipeline_write(
     df,
     *,
@@ -182,7 +196,7 @@ def pipeline_write(
     load_strategy: str | None = None,
     load_strategy_parameters: dict[str, Any] | None = None,
     source_table_ids: list[str] | tuple[str, ...] | None = None,
-    repartition_by=None,
+    partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None,
     options: dict[str, Any] | None = None,
     verbose: bool = True,
     context=None,
@@ -229,6 +243,8 @@ def pipeline_write(
         this publication. Orchestration supplies successful Reads registered
         so far. This association does not prove which sources contributed to
         the target DataFrame; no transformation dependency is inferred.
+    partition_by : str or list or tuple, optional
+        Ordered physical Delta columns for simple Lakehouse writes.
     repartition_by : int or str or list[str] or tuple[str, ...], optional
         Optional Spark repartitioning passed to simple physical writes.
     options : dict, optional
@@ -462,6 +478,15 @@ def pipeline_write(
         target_parts.append(f"Schema: {identity['schema']}")
     target_parts.append(f"Table: {identity['table_name']}")
     input_columns = getattr(df, "columns", None)
+    if partition_by is not None:
+        if store_kind != "lakehouse" or strategy not in {"append_all", "append_new_only", "overwrite"}:
+            raise ValueError("partition_by requires a simple Lakehouse table write.")
+        columns = [partition_by] if isinstance(partition_by, str) else partition_by
+        if (not isinstance(columns, (list, tuple)) or not columns
+                or any(not isinstance(c, str) or not c.strip() or c not in (input_columns or []) for c in columns)
+                or len(set(columns)) != len(columns)):
+            raise ValueError("partition_by requires distinct existing DataFrame columns.")
+        _check_delta_layout(identity, list(columns), context=context, spark_session=spark_session)
     write_metrics = {
         "input_columns": len(input_columns) if input_columns is not None else None,
         "input_rows": None, "rows_committed": None, "total_target_rows": None,
@@ -531,9 +556,7 @@ def pipeline_write(
             batch.target_hashes = validate_target_row_hash(identity, context=context, cache_hashes=True)
         audit = batch.audit
         write_metrics["input_rows"] = batch.input_rows
-        if batch.input_rows == 0 and incremental_scopes and all(
-            not value.get("has_data", True) for value in incremental_scopes.values()
-        ):
+        if batch.input_rows == 0 and incremental_scopes and not batch.already_applied:
             record_pipeline_publication(target_table_id, "empty_incremental_scope", context=context)
             write_metrics.update(rows_committed=0, measurement_source="empty_incremental_scope",
                 write_bytes=0, byte_measurement_source="execution_no_physical_write_v1", byte_measurement_scope="no_physical_write")
@@ -644,7 +667,7 @@ def pipeline_write(
                     store=str(identity["store"]),
                     schema=identity.get("schema"),
                     mode="append" if strategy in {"append_all", "append_new_only"} else "overwrite",
-                    repartition_by=repartition_by,
+                    partition_by=partition_by, repartition_by=repartition_by,
                     options=physical_options,
                     verbose=False,
                     context=io_context,

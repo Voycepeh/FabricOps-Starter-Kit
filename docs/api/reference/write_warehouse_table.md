@@ -308,7 +308,7 @@ or when physical Delta partitioning is required.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 19 |
+| Live-critical dependencies | 20 |
 
 ### Release history
 
@@ -347,6 +347,7 @@ or when physical Delta partitioning is required.
 <li><code>fabricops_kit.io.shared.resolve_store</code></li>
 <li><code>fabricops_kit.io.shared.resolve_warehouse_name</code></li>
 <li><code>fabricops_kit.io.shared.resolve_warehouse_table_location</code></li>
+<li><code>fabricops_kit.io.shared.split_repartition</code></li>
 <li><code>fabricops_kit.io.shared.validate_dataframe_writer</code></li>
 <li><code>fabricops_kit.io.shared.write_warehouse_synapsesql</code></li>
 </ul>

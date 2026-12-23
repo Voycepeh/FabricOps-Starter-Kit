@@ -284,7 +284,7 @@ def pipeline_read(
         read. ``incremental`` resolves unconsumed work from the last Source
         Observation committed for this exact source-to-target relationship.
     read_parameters : dict, optional
-        Required for incremental mode; supports only watermark_column.
+        Required for incremental mode; supports watermark_column and optional initial_watermark.
         Engineering owns this configuration and Pipeline Activation approves it.
         For incremental mode, provide ``{"watermark_column": "modified_at"}``.
         Data Contracts contain no watermark processing configuration.
@@ -447,7 +447,7 @@ def pipeline_read(
             raise ValueError("read_parameters must be a dictionary.")
         if read_mode != "incremental":
             raise ValueError("read_parameters is supported only for incremental reads.")
-        unexpected = set(read_parameters) - {"watermark_column"}
+        unexpected = set(read_parameters) - {"watermark_column", "initial_watermark"}
         if unexpected:
             raise ValueError(f"Unsupported read_parameters: {', '.join(sorted(unexpected))}.")
         value = read_parameters.get("watermark_column")
@@ -539,7 +539,7 @@ def pipeline_read(
             )
             scope = resolve_incremental_source_scope(
                 source_table_id=str(identity["table_id"]),
-                target_table_id=str(canonical_target_id),
+                target_table_id=str(canonical_target_id), initial_watermark=(read_parameters or {}).get("initial_watermark"),
                 observation=observation, context=context,
             )
             dataframe = _filter_lakehouse_incremental(complete_dataframe, scope)
@@ -560,7 +560,7 @@ def pipeline_read(
         )
         scope = resolve_incremental_source_scope(
             source_table_id=str(identity["table_id"]),
-            target_table_id=str(canonical_target_id),
+            target_table_id=str(canonical_target_id), initial_watermark=(read_parameters or {}).get("initial_watermark"),
             observation=observation, context=context,
         )
         dataframe = read_warehouse_query(
