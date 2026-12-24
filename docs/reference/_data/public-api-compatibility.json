@@ -6932,7 +6932,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -7188,18 +7188,6 @@
           "signature_before": "widget_enrich_table_metadata(guardrail_state: Mapping[str, Any], *, spark_session: Any, context: dict[str, Any] | None = None, source_notebook_type: str = '02_pipeline', created_by_role: str = 'engineering') -> dict[str, Any]"
         },
         {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
-        },
-        {
           "change_type": "removed",
           "classification": "review_required",
           "lifecycle_after": null,
@@ -7273,13 +7261,13 @@
         }
       ],
       "summary": {
-        "added": 20,
+        "added": 19,
         "modified": 10,
-        "nonbreaking": 20,
+        "nonbreaking": 19,
         "potentially_breaking": 10,
         "removed": 16,
         "review_required": 16,
-        "total": 46
+        "total": 45
       },
       "target": "working-tree"
     },
@@ -13269,7 +13257,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -13546,18 +13534,6 @@
           "signature_before": null
         },
         {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
-        },
-        {
           "change_type": "removed",
           "classification": "potentially_breaking",
           "lifecycle_after": null,
@@ -13607,13 +13583,13 @@
         }
       ],
       "summary": {
-        "added": 17,
+        "added": 16,
         "modified": 11,
-        "nonbreaking": 17,
+        "nonbreaking": 16,
         "potentially_breaking": 16,
         "removed": 15,
         "review_required": 10,
-        "total": 43
+        "total": 42
       },
       "target": "working-tree"
     },
@@ -19879,7 +19855,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -20174,18 +20150,6 @@
           "signature_before": null
         },
         {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
-        },
-        {
           "change_type": "removed",
           "classification": "potentially_breaking",
           "lifecycle_after": null,
@@ -20235,13 +20199,13 @@
         }
       ],
       "summary": {
-        "added": 13,
+        "added": 12,
         "modified": 15,
-        "nonbreaking": 13,
+        "nonbreaking": 12,
         "potentially_breaking": 20,
         "removed": 17,
         "review_required": 12,
-        "total": 45
+        "total": 44
       },
       "target": "working-tree"
     },
@@ -23776,7 +23740,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -23960,18 +23924,6 @@
           "signature_before": null
         },
         {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
-        },
-        {
           "change_type": "removed",
           "classification": "potentially_breaking",
           "lifecycle_after": null,
@@ -23997,13 +23949,13 @@
         }
       ],
       "summary": {
-        "added": 11,
+        "added": 10,
         "modified": 6,
-        "nonbreaking": 12,
+        "nonbreaking": 11,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 7,
-        "total": 25
+        "total": 24
       },
       "target": "working-tree"
     },
@@ -27538,7 +27490,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -27722,18 +27674,6 @@
           "signature_before": null
         },
         {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
-        },
-        {
           "change_type": "removed",
           "classification": "potentially_breaking",
           "lifecycle_after": null,
@@ -27759,13 +27699,13 @@
         }
       ],
       "summary": {
-        "added": 11,
+        "added": 10,
         "modified": 6,
-        "nonbreaking": 12,
+        "nonbreaking": 11,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 7,
-        "total": 25
+        "total": 24
       },
       "target": "working-tree"
     },
@@ -31092,7 +31032,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -31236,18 +31176,6 @@
           "signature_before": null
         },
         {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
-        },
-        {
           "change_type": "removed",
           "classification": "potentially_breaking",
           "lifecycle_after": null,
@@ -31273,13 +31201,13 @@
         }
       ],
       "summary": {
-        "added": 10,
+        "added": 9,
         "modified": 4,
-        "nonbreaking": 10,
+        "nonbreaking": 9,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 6,
-        "total": 22
+        "total": 21
       },
       "target": "working-tree"
     },
@@ -34606,7 +34534,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -34750,18 +34678,6 @@
           "signature_before": null
         },
         {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
-        },
-        {
           "change_type": "removed",
           "classification": "potentially_breaking",
           "lifecycle_after": null,
@@ -34787,13 +34703,13 @@
         }
       ],
       "summary": {
-        "added": 10,
+        "added": 9,
         "modified": 4,
-        "nonbreaking": 10,
+        "nonbreaking": 9,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 6,
-        "total": 22
+        "total": 21
       },
       "target": "working-tree"
     },
@@ -37951,7 +37867,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -38006,28 +37922,16 @@
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 5,
+        "added": 4,
         "modified": 3,
-        "nonbreaking": 7,
+        "nonbreaking": 6,
         "potentially_breaking": 0,
         "removed": 4,
         "review_required": 5,
-        "total": 12
+        "total": 11
       },
       "target": "working-tree"
     },
@@ -41073,7 +40977,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -41128,28 +41032,16 @@
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 4,
+        "added": 3,
         "modified": 3,
-        "nonbreaking": 6,
+        "nonbreaking": 5,
         "potentially_breaking": 0,
         "removed": 0,
         "review_required": 1,
-        "total": 7
+        "total": 6
       },
       "target": "working-tree"
     },
@@ -44229,7 +44121,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -44244,28 +44136,16 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 3,
+        "added": 2,
         "modified": 1,
-        "nonbreaking": 3,
+        "nonbreaking": 2,
         "potentially_breaking": 0,
         "removed": 0,
         "review_required": 1,
-        "total": 4
+        "total": 3
       },
       "target": "working-tree"
     },
@@ -47345,7 +47225,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -47360,28 +47240,16 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 3,
+        "added": 2,
         "modified": 1,
-        "nonbreaking": 3,
+        "nonbreaking": 2,
         "potentially_breaking": 0,
         "removed": 0,
         "review_required": 1,
-        "total": 4
+        "total": 3
       },
       "target": "working-tree"
     },
@@ -50595,7 +50463,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -50610,28 +50478,16 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 2,
+        "added": 1,
         "modified": 2,
-        "nonbreaking": 3,
+        "nonbreaking": 2,
         "potentially_breaking": 0,
         "removed": 0,
         "review_required": 1,
-        "total": 4
+        "total": 3
       },
       "target": "working-tree"
     },
@@ -53711,7 +53567,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -53726,28 +53582,16 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
-        "added": 3,
+        "added": 2,
         "modified": 1,
-        "nonbreaking": 3,
+        "nonbreaking": 2,
         "potentially_breaking": 0,
         "removed": 0,
         "review_required": 1,
-        "total": 4
+        "total": 3
       },
       "target": "working-tree"
     },
@@ -53996,7 +53840,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -54251,18 +54095,6 @@
           "signature_before": null
         },
         {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
-        },
-        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
@@ -54340,9 +54172,9 @@
         "modified": 10,
         "nonbreaking": 16,
         "potentially_breaking": 22,
-        "removed": 20,
-        "review_required": 8,
-        "total": 46
+        "removed": 19,
+        "review_required": 7,
+        "total": 45
       },
       "target": "v0.1.0"
     },
@@ -54557,7 +54389,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -54833,18 +54665,6 @@
           "signature_before": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
-        },
-        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -54898,9 +54718,9 @@
         "modified": 11,
         "nonbreaking": 15,
         "potentially_breaking": 21,
-        "removed": 17,
-        "review_required": 7,
-        "total": 43
+        "removed": 16,
+        "review_required": 6,
+        "total": 42
       },
       "target": "v0.2.0"
     },
@@ -55151,7 +54971,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -55445,18 +55265,6 @@
           "signature_before": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
-        },
-        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -55510,9 +55318,9 @@
         "modified": 15,
         "nonbreaking": 18,
         "potentially_breaking": 22,
-        "removed": 13,
-        "review_required": 5,
-        "total": 45
+        "removed": 12,
+        "review_required": 4,
+        "total": 44
       },
       "target": "v0.2.5"
     },
@@ -55637,7 +55445,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -55820,18 +55628,6 @@
           "signature_before": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
-        },
-        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -55861,9 +55657,9 @@
         "modified": 6,
         "nonbreaking": 8,
         "potentially_breaking": 11,
-        "removed": 11,
-        "review_required": 6,
-        "total": 25
+        "removed": 10,
+        "review_required": 5,
+        "total": 24
       },
       "target": "v0.3.0"
     },
@@ -55988,7 +55784,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56171,18 +55967,6 @@
           "signature_before": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
-        },
-        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -56212,9 +55996,9 @@
         "modified": 6,
         "nonbreaking": 8,
         "potentially_breaking": 11,
-        "removed": 11,
-        "review_required": 6,
-        "total": 25
+        "removed": 10,
+        "review_required": 5,
+        "total": 24
       },
       "target": "v0.3.1"
     },
@@ -56339,7 +56123,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56482,18 +56266,6 @@
           "signature_before": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
-        },
-        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -56523,9 +56295,9 @@
         "modified": 4,
         "nonbreaking": 8,
         "potentially_breaking": 10,
-        "removed": 10,
-        "review_required": 4,
-        "total": 22
+        "removed": 9,
+        "review_required": 3,
+        "total": 21
       },
       "target": "v0.4.0"
     },
@@ -56650,7 +56422,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56793,18 +56565,6 @@
           "signature_before": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
-        },
-        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -56834,9 +56594,9 @@
         "modified": 4,
         "nonbreaking": 8,
         "potentially_breaking": 10,
-        "removed": 10,
-        "review_required": 4,
-        "total": 22
+        "removed": 9,
+        "review_required": 3,
+        "total": 21
       },
       "target": "v0.4.1"
     },
@@ -56925,7 +56685,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56979,18 +56739,6 @@
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         }
       ],
       "summary": {
@@ -56998,9 +56746,9 @@
         "modified": 3,
         "nonbreaking": 4,
         "potentially_breaking": 4,
-        "removed": 5,
-        "review_required": 4,
-        "total": 12
+        "removed": 4,
+        "review_required": 3,
+        "total": 11
       },
       "target": "v0.5.0"
     },
@@ -57029,7 +56777,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -57083,18 +56831,6 @@
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         }
       ],
       "summary": {
@@ -57102,9 +56838,9 @@
         "modified": 3,
         "nonbreaking": 0,
         "potentially_breaking": 4,
-        "removed": 4,
-        "review_required": 3,
-        "total": 7
+        "removed": 3,
+        "review_required": 2,
+        "total": 6
       },
       "target": "v0.5.1"
     },
@@ -57133,7 +56869,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -57147,18 +56883,6 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         }
       ],
       "summary": {
@@ -57166,9 +56890,9 @@
         "modified": 1,
         "nonbreaking": 0,
         "potentially_breaking": 2,
-        "removed": 3,
-        "review_required": 2,
-        "total": 4
+        "removed": 2,
+        "review_required": 1,
+        "total": 3
       },
       "target": "v0.5.2"
     },
@@ -57197,7 +56921,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -57211,18 +56935,6 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         }
       ],
       "summary": {
@@ -57230,9 +56942,9 @@
         "modified": 1,
         "nonbreaking": 0,
         "potentially_breaking": 2,
-        "removed": 3,
-        "review_required": 2,
-        "total": 4
+        "removed": 2,
+        "review_required": 1,
+        "total": 3
       },
       "target": "v0.5.3"
     },
@@ -57261,7 +56973,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -57275,18 +56987,6 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         }
       ],
       "summary": {
@@ -57294,9 +56994,9 @@
         "modified": 2,
         "nonbreaking": 0,
         "potentially_breaking": 2,
-        "removed": 2,
-        "review_required": 2,
-        "total": 4
+        "removed": 1,
+        "review_required": 1,
+        "total": 3
       },
       "target": "v0.5.4"
     },
@@ -57325,7 +57025,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -57339,18 +57039,6 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         }
       ],
       "summary": {
@@ -57358,9 +57046,9 @@
         "modified": 1,
         "nonbreaking": 0,
         "potentially_breaking": 2,
-        "removed": 3,
-        "review_required": 2,
-        "total": 4
+        "removed": 2,
+        "review_required": 1,
+        "total": 3
       },
       "target": "main"
     }
@@ -81053,20 +80741,28 @@
           "lifecycle": "Preview",
           "parameters": [
             {
+              "annotation": "str",
+              "default": "'dashboards/operations'",
+              "has_default": true,
+              "kind": "positional_or_keyword",
+              "name": "relative_path",
+              "required": false
+            },
+            {
+              "annotation": "str",
+              "default": "'Metadata'",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "store",
+              "required": false
+            },
+            {
               "annotation": "dict[str, str]",
               "default": null,
               "has_default": false,
               "kind": "keyword_only",
               "name": "audiences",
               "required": true
-            },
-            {
-              "annotation": "str",
-              "default": "'dashboards/operations'",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "output_root",
-              "required": false
             },
             {
               "annotation": "int",
@@ -81087,7 +80783,7 @@
           ],
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "return_annotation": "dict",
-          "signature": "generate_operations_dashboard(*, audiences: dict[str, str], output_root: str = 'dashboards/operations', days: int = 7, context: dict | None = None) -> dict",
+          "signature": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
           "source_path": "src/fabricops_kit/operations/generate_operations_dashboard.py",
           "source_qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard"
         },
@@ -81894,50 +81590,6 @@
           "signature": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "source_path": "src/fabricops_kit/widgets/widget_data_steward.py",
           "source_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
-        },
-        {
-          "certainty": "certain",
-          "extraction_error": null,
-          "lifecycle": "Preview",
-          "parameters": [
-            {
-              "annotation": "int",
-              "default": "7",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "days",
-              "required": false
-            },
-            {
-              "annotation": "str | None",
-              "default": "None",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "workspace_id",
-              "required": false
-            },
-            {
-              "annotation": "int",
-              "default": "25",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "row_limit",
-              "required": false
-            },
-            {
-              "annotation": "dict | None",
-              "default": "None",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "context",
-              "required": false
-            }
-          ],
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "return_annotation": "dict",
-          "signature": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-          "source_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
         }
       ],
       "certainty": "certain",
@@ -81946,7 +81598,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:82f52dd81fc7b5f51ae6cfefe59b44c3cb7908f78eb5c1beb84a8ac31f07ac5d",
+      "source_digest": "sha256:8a6267c05479e0589ab71910b4ac8d89cd6d7b5aa7d20102753657acc916afdd",
       "source_kind": "working_tree",
       "version": "working-tree"
     }

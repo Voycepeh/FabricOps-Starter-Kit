@@ -15,7 +15,7 @@ EXPECTED_GROUPS = [
     ("governance", "Governance Functions", [
         "setup_metadata_tables", "widget_data_steward", "widget_data_agreement",
         "widget_data_contract", "assess_data_sensitivity",
-        "widget_activate_data_contract", "widget_activate_pipeline", "widget_operations_dashboard",
+        "widget_activate_data_contract", "widget_activate_pipeline", "generate_operations_dashboard",
     ]),
     ("foundational-io", "Foundational I/O", [
         "read_lakehouse_csv", "read_lakehouse_excel", "read_lakehouse_json",
@@ -24,7 +24,7 @@ EXPECTED_GROUPS = [
     ]),
     ("demo", "Demo Only", ["orchestrate_demo_reset"]),
     ("preview", "Preview / In Development", [
-        "scan_onelake_role_members", "create_data_agent", "generate_operations_dashboard",
+        "scan_onelake_role_members", "create_data_agent",
     ]),
 ]
 

@@ -6,8 +6,11 @@
 
 > This function is available for evaluation but is not part of the supported Live release contract. It may change without backward-compatibility guarantees.
 
-Publish standalone Operations Dashboard snapshots in the Metadata Lakehouse.
+Publish standalone Operations Dashboard snapshots to a configured Lakehouse.
 
+<p class="reference-catalogue-item-meta reference-catalogue-item-badges">
+<span class="reference-chip">01_governance</span>
+</p>
 
 ## Usage notes
 
@@ -19,7 +22,7 @@ Export a central snapshot and separate workspace audiences for offline review.
 <div class="reference-example-usage" markdown="1">
 
 ```python
-result = generate_operations_dashboard(audiences={workspace_id: "finance"})
+result = generate_operations_dashboard("dashboards/operations", store="Metadata", audiences={workspace_id: "finance"})
 if result["errors"]:
     raise RuntimeError(result["errors"])
 ```
@@ -35,9 +38,10 @@ if result["errors"]:
 
 ```python
 def generate_operations_dashboard(
+    relative_path: str='dashboards/operations',
     *,
+    store: str='Metadata',
     audiences: dict[str, str],
-    output_root: str='dashboards/operations',
     days: int=7,
     context: dict | None=None,
 ) -> dict:
@@ -55,8 +59,9 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `relative_path` | `str` | No | `'dashboards/operations'` | Dedicated output directory relative to the selected Lakehouse Files area. |
+| `store` | `str` | No | `'Metadata'` | Configured private Lakehouse key for all outputs, including the internal snapshot. Source tables always come from the configured Metadata store. |
 | `audiences` | `dict[str, str]` | Yes | `—` | Nonempty mapping of exact execution workspace IDs to unique folder names. |
-| `output_root` | `str` | No | `'dashboards/operations'` | Dedicated path relative to Files in the configured Metadata Lakehouse. |
 | `days` | `int` | No | `7` | Recent calendar days including today in the audit timezone, from 1 to 90. |
 | `context` | `dict \| None` | No | `None` | Notebook setup context. Uses the current FabricOps context by default. |
 
@@ -89,9 +94,9 @@ entire output root private. The snapshot must fit in driver memory.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/operations/generate_operations_dashboard.py:281`
+`fabricops_kit/operations/generate_operations_dashboard.py:283`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_operations_dashboard.py#L281-L345">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_operations_dashboard.py#L283-L355">View on GitHub</a>
 </div>
 
 

@@ -42,7 +42,6 @@ LIVE_WIDGETS = {
     "widget_activate_data_contract",
     "widget_data_steward",
     "widget_data_agreement",
-    "widget_operations_dashboard",
 }
 
 

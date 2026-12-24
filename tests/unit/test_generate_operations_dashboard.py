@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from fabricops_kit import generate_operations_dashboard
+from fabricops_kit import FabricStore, PathConfig, generate_operations_dashboard
 from fabricops_kit.config.metadata_schemas import metadata_table_schema_registry
 
 dashboard = import_module("fabricops_kit.operations.generate_operations_dashboard")
@@ -80,8 +80,65 @@ def _run(identity, workspace="north", asset="north"):
 def test_reject_before_metadata_access(mapping, root, monkeypatch):
     """Refuse missing, ambiguous and escaping destinations before setup."""
     monkeypatch.setattr(dashboard, "resolve_fabric_context", lambda **kw: pytest.fail("read before validation"))
-    result = generate_operations_dashboard(audiences=mapping, output_root=root)
+    result = generate_operations_dashboard(audiences=mapping, relative_path=root)
     assert result["errors"] and not result["outputs"]
+
+
+def test_default_store_and_invalid_destinations(monkeypatch):
+    """Resolve Files through configured Lakehouse keys and deny any implicit fallback."""
+    context = {
+        "config": PathConfig(
+            {
+                "publisher": {
+                    "Metadata": FabricStore("private", "lake", "lakehouse"),
+                    "Warehouse": FabricStore("other", "warehouse", "warehouse"),
+                }
+            }
+        ),
+        "scope_workspace_id": "publisher",
+        "_spark_session": object(),
+    }
+    roots = []
+    monkeypatch.setattr(dashboard, "_snapshot", lambda *args: [])
+
+    def publish(spark, root, metadata, rows, audiences):
+        roots.append(root)
+        return {}
+
+    monkeypatch.setattr(dashboard, "_publish", publish)
+    args = {"audiences": {"north": "finance"}, "context": context}
+    assert not generate_operations_dashboard(**args)["errors"]
+    assert len(roots) == 1 and roots[0].endswith("/lake/Files/dashboards/operations")
+    for key in ("", " ", None, "Unknown", "Warehouse"):
+        assert generate_operations_dashboard(store=key, **args)["errors"]
+    assert len(roots) == 1
+
+
+@pytest.mark.parametrize("days", [0, True, 91])
+def test_invalid_days_fail_before_access(days, monkeypatch):
+    """Keep the reporting window bounded."""
+    monkeypatch.setattr(dashboard, "resolve_fabric_context", lambda **kw: pytest.fail("read before validation"))
+    assert generate_operations_dashboard(audiences={"north": "finance"}, days=days)["errors"]
+
+
+def test_rerun_metrics_keep_missing_bytes_and_incomplete_outcomes():
+    """Count a physical table once and include only measured bytes with provenance."""
+    record = _run("incomplete")
+    record.update(
+        started_at=1,
+        completed_at=None,
+        _committed_at=5,
+        foreign_results=0,
+        guardrail_results=None,
+        blocking_results=None,
+        boundary_completed=False,
+    )
+    source, target = json.loads(record["operations"])
+    target["metrics"] = {"output_bytes": 500}
+    record["operations"] = json.dumps([source, dict(source, operation_key="other"), target])
+    row = dashboard._project(record, ZoneInfo("UTC"))
+    assert row["outcome"] == "Failing" and row["duration_seconds"] is None
+    assert row["tables_read"] == 1 and row["read_bytes"] == 40 and row["write_bytes"] is None
 
 
 def test_nested_ownership_and_measurement_gaps():
@@ -163,14 +220,15 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
         return spark_session.createDataFrame(values, StructType(fields))
 
     def resolve(store, relative_path, *, context):
-        assert store == "Metadata" and relative_path == "reports/ops"
+        assert store == "PrivateReports" and relative_path == "reports/ops"
         return None, relative_path, tmp_path.as_uri()
 
     monkeypatch.setattr(dashboard, "read_lakehouse_table", read)
     monkeypatch.setattr(dashboard, "resolve_configured_file_path", resolve)
     result = generate_operations_dashboard(
         audiences={"north": "finance", "secret-other": "south", "absent": "empty"},
-        output_root="reports/ops",
+        store="PrivateReports",
+        relative_path="reports/ops",
         context={
             "config": {
                 "engineering_metadata_schema": "engineering_test",

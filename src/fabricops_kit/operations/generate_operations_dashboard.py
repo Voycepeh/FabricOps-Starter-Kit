@@ -1,4 +1,4 @@
-"""Generate a single, immutable Operations Dashboard snapshot in Metadata Files."""
+"""Generate a single, immutable Operations Dashboard snapshot in Lakehouse Files."""
 
 import csv
 import json
@@ -49,14 +49,16 @@ _FIELDS = (
 _COMPONENT = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}")
 
 
-def _validate(audiences, output_root, days):
+def _validate(audiences, relative_path, store, days):
+    if not isinstance(store, str) or not store.strip() or store != store.strip():
+        raise ValueError("Use a configured Lakehouse store key.")
     if type(days) is not int or not 1 <= days <= 90:
         raise ValueError("Use 1 to 90 calendar days.")
     if not isinstance(audiences, dict) or not audiences:
         raise ValueError("Provide a nonempty workspace ID to folder mapping.")
-    if not isinstance(output_root, str):
-        raise ValueError("Use a relative Metadata Files root.")
-    parts = output_root.split("/")
+    if not isinstance(relative_path, str):
+        raise ValueError("Use a relative Lakehouse Files path.")
+    parts = relative_path.split("/")
     for value in [*parts, *audiences, *audiences.values()]:
         if not isinstance(value, str) or not _COMPONENT.fullmatch(value):
             raise ValueError("Use simple workspace IDs and path components without separators or dots.")
@@ -279,16 +281,24 @@ def _publish(spark, root, metadata, rows, audiences):
 
 
 def generate_operations_dashboard(
-    *, audiences: dict[str, str], output_root: str = "dashboards/operations", days: int = 7, context: dict | None = None
+    relative_path: str = "dashboards/operations",
+    *,
+    store: str = "Metadata",
+    audiences: dict[str, str],
+    days: int = 7,
+    context: dict | None = None,
 ) -> dict:
     """Publish a standalone Operations Dashboard and data files for each approved workspace.
 
     Parameters
     ----------
+    relative_path : str, default="dashboards/operations"
+        Dedicated output directory relative to the selected Lakehouse Files area.
+    store : str, default="Metadata"
+        Configured private Lakehouse key for all outputs, including the internal
+        snapshot. Source tables always come from the configured Metadata store.
     audiences : dict[str, str]
         Nonempty mapping of exact execution workspace IDs to unique folder names.
-    output_root : str, default="dashboards/operations"
-        Dedicated path relative to Files in the configured Metadata Lakehouse.
     days : int, default=7
         Recent calendar days including today in the audit timezone, from 1 to 90.
     context : dict | None, optional
@@ -308,7 +318,7 @@ def generate_operations_dashboard(
 
     Examples
     --------
-    >>> result = generate_operations_dashboard(audiences={workspace_id: "finance"})
+    >>> result = generate_operations_dashboard("dashboards/operations", store="Metadata", audiences={workspace_id: "finance"})
     >>> if result["errors"]:
     ...     raise RuntimeError(result["errors"])
 
@@ -319,11 +329,11 @@ def generate_operations_dashboard(
     try:
         if isinstance(audiences, dict):
             audiences = dict(audiences)
-        _validate(audiences, output_root, days)
-        phase = "Metadata setup"
+        _validate(audiences, relative_path, store, days)
+        phase = "Lakehouse setup"
         config, _, runtime = resolve_fabric_context(context=context)
         spark = get_spark_session(context=runtime)
-        _, _, root = resolve_configured_file_path("Metadata", output_root, context=runtime)
+        _, _, root = resolve_configured_file_path(store, relative_path, context=runtime)
         zone = ZoneInfo(get_audit_timezone(config))
         now = datetime.now(UTC)
         last = now.astimezone(zone).date()

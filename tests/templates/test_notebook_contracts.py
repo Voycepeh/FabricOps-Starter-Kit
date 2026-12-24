@@ -246,6 +246,8 @@ def test_01_governance_supports_the_complete_governance_lifecycle():
     assert 'mode="explore"' not in source
     assert 'store="Metadata"' not in source
     assert 'TABLE_ID = table_selection["table_id"]' not in source
+    assert direct_calls.count("generate_operations_dashboard") == 1
+    assert "widget_operations_dashboard" not in source
     assert direct_calls.count("widget_data_contract") == 1
     assert direct_calls.count("widget_activate_pipeline") == 1
     assert "Data Steward" in source

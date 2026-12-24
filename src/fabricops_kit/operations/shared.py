@@ -1,4 +1,4 @@
-"""Run metrics for the notebook and standalone Operations Dashboards."""
+"""Run metrics for the standalone Operations Dashboard."""
 
 
 def dashboard_operation_counts(operations):
