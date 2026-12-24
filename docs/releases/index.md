@@ -1,4 +1,4 @@
-<!-- Generated file. Edit docs/releases/manifests/0.5.4.yml or the authoritative source metadata and regenerate. -->
+<!-- Generated file. Edit docs/releases/manifests/0.5.5.yml or the authoritative source metadata and regenerate. -->
 
 # Releases
 
@@ -6,6 +6,7 @@
 
 | Release | Release date | Description |
 | --- | --- | --- |
+| [FabricOps Starter Kit 0.5.5](0.5.5/index.md) | 2026-12-24 | Resume incremental processing after backfills, control Delta partitioning and inspect Pipeline Run evidence. |
 | [FabricOps Starter Kit 0.5.4](0.5.4/index.md) | 2026-12-16 | Support table names that begin with digits and simplify configuration and Metadata setup in 00_env_config. |
 | [FabricOps Starter Kit 0.5.3](0.5.3/index.md) | 2026-12-10 | Reduce redundant orchestrator metadata work and simplify notebook summaries while preserving durable Run and write recovery safeguards. |
 | [FabricOps Starter Kit 0.5.2](0.5.2/index.md) | 2026-12-10 | Fix HTTP 403 during Catalogue registration when data access is granted without workspace-details access. |

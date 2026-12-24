@@ -119,6 +119,7 @@ No related guides documented.
 | Status | Version |
 | --- | --- |
 | Live | 0.5.4 |
+| Live | 0.5.5 |
 
 ### Live-critical dependencies
 

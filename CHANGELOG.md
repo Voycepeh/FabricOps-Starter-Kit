@@ -6,6 +6,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-24
+
+### Added
+
+- After verifying a full backfill into a populated target, set `initial_watermark` alongside `watermark_column` in `orchestrate_read(read_parameters=...)`. Incremental reads start strictly after 23:59:59 on that `YYYY-MM-DD` date. Use second-precision timestamps in the intended business clock. An accepted checkpoint takes precedence.
+- In `orchestrate_write()`, use the optional keyword `partition_by` for physical Delta layout on Lakehouse table writes with `append_all`, `append_new_only` or `overwrite`. Existing layouts must match. For Spark repartitioning, `repartition_by` still accepts a positive count and now accepts column names, optionally preceded by a count such as `(64, "day")`. Pass both options directly to the function.
+- Pipeline Run operations can record phase timing from acceptance until just before persistence, with complete or partial coverage. Measured bytes cover selected source files, published replacement files or new Delta data files where available. Missing measurements, including historical gaps, remain unknown.
+
+### Fixed
+
+- Empty incremental results skip physical publication and leave the checkpoint unchanged. Only successful nonempty publication advances it to the observed maximum.
+
+### Preview
+
+- Drill from workspace to pipeline, Run and table in `widget_operations_dashboard()` to inspect guardrails, classifications, profiles and available samples. The widget is outside the Live compatibility guarantee.
+- Sensitivity review flags unresolved classifications for follow-up and identifies where to add context before reassessment.
+
+### Documentation
+
+- The Pipeline Builder skill and guides clarify backfills, partitioning and performance measurement. Sensitivity guidance distinguishes contact details from highly sensitive data. These resources evolve separately from the package contract.
+
+### Upgrade instructions
+
+- Install the 0.5.5 wheel and restart the Fabric session. Standard 0.5.4 `02_pipeline` calls need no edits. The new parameters, timing and metrics are optional fields in existing Run operations JSON. Keep existing metadata tables and Run history.
+- The corrected registry and manifest record `setup_environment_config()` as Live since 0.5.4. Its calling convention is unchanged.
+
+### Validation limits
+
+- The maintainer reported a successful existing pipeline run in Fabric without specifying strategy coverage. Signed-in checks remain for Warehouse connector clocks and business-day boundaries, Delta layout and receipt recovery, and the Preview dashboard.
+
 ## [0.5.4] - 2026-12-16
 
 ### Fixed
