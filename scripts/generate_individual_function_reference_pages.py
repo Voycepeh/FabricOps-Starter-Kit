@@ -5856,10 +5856,10 @@ def main() -> None:
         {
             "key": "preview",
             "title": "Preview / In Development",
-            "note": "Access and consumption capabilities",
-            "description": "Evaluate the OneLake access inventory and the governed Production table to Data Agent handoff.",
+            "note": "Access, reporting and consumption",
+            "description": "Evaluate the OneLake access inventory, the governed Production table to Data Agent handoff and offline Operations Dashboard exports.",
             "functions": (
-                "scan_onelake_role_members", "create_data_agent",
+                "scan_onelake_role_members", "create_data_agent", "generate_operations_dashboard",
             ),
             "open": False,
         },

@@ -13,6 +13,7 @@ from fabricops_kit.config.shared import get_audit_timezone, resolve_fabric_conte
 from fabricops_kit.data_contract.shared import load_profile_sample
 from fabricops_kit.io.read_lakehouse_table import read_lakehouse_table
 from fabricops_kit.io.shared import get_spark_session
+from fabricops_kit.operations.shared import dashboard_asset_identity, dashboard_operation_bytes, dashboard_operation_counts, dashboard_outcome
 from fabricops_kit.widgets import shared
 
 _RUN_COLUMNS = ("run_id", "pipeline_id", "workspace_id", "started_at", "completed_at", "status", "_committed_at",
@@ -101,18 +102,6 @@ def _operations(row):
     decoded = decode_metadata_row("METADATA_PIPELINE_RUN", {
         "operations": row["operations"], "run_schema_version": row.get("run_schema_version")})
     return [migrate_asset_references(op) for op in decoded["operations"] if op.get("status") != "not_started"]
-
-
-def _operation_counts(operations):
-    def count(role, kind):
-        return len({_asset_identity(op) for op in operations
-                    if op.get("pipeline_role") == role and op.get("asset_type") == kind})
-    return {"tables_read": count("source", "TABLE"), "tables_written": count("target", "TABLE"),
-            "files_read": count("source", "FILE"), "files_written": count("target", "FILE")}
-
-
-def _asset_identity(asset):
-    return str(asset.get('asset_workspace_id') or '').lower(), asset.get('table_id'), asset.get('asset_type')
 
 
 def _asset_frame(table, columns, context, asset):
@@ -226,17 +215,7 @@ def _byte_pair(raw, version):
         ops = _operations({"operations": raw, "run_schema_version": version})
     except (TypeError, KeyError, ValueError):
         return None, None
-    return _operation_bytes(ops)
-
-
-def _operation_bytes(ops):
-    values = []
-    for role, key in (("source", "read_bytes"), ("target", "write_bytes")):
-        current = [o.get("metrics") or {} for o in ops if o["pipeline_role"] == role]
-        known = bool(current) and all(type(m.get(key)) is int and m[key] >= 0 and m.get("byte_measurement_source") and m.get("byte_measurement_scope") for m in current)
-        value = sum(m[key] for m in current) if known else None
-        values.append(value if value is None or value < 2**63 else None)
-    return tuple(values)
+    return dashboard_operation_bytes(ops)
 
 
 def _measured(frame):
@@ -294,9 +273,9 @@ def _load_overview(context, filters, limit, page=0, selected_day=None, workspace
             .orderBy(*order).drop("_global_slot"), limit, page*limit)
         for row in summaries["rows"]:
             try:
-                row.update(_operation_counts(_operations(row)))
+                row.update(dashboard_operation_counts(_operations(row)))
             except (TypeError, KeyError, ValueError):
-                row.update(dict.fromkeys(_operation_counts([])))
+                row.update(dict.fromkeys(dashboard_operation_counts([])))
             row.pop("operations", None)
         workspaces = [r.asDict() for r in latest_day.groupBy("workspace_id").agg(
             F.max_by("_workspace_name", F.struct("_committed_at", "run_id")).alias("_workspace_name"),
@@ -415,7 +394,7 @@ def _load_details(context, run, operation):
         frame = _asset_frame("METADATA_GUARDRAIL_RESULTS", cols, context, asset).where(
             (F.col("run_id") == run["run_id"]) & (F.col("execution_workspace_id") == run["workspace_id"])
             & (F.col("contract_id") == operation["contract_id"]) & (F.col("contract_version") == operation["contract_version"]))
-        same_asset = [op for op in run["operations"] if _asset_identity(op) == _asset_identity(asset)]
+        same_asset = [op for op in run["operations"] if dashboard_asset_identity(op) == dashboard_asset_identity(asset)]
         frame = frame.withColumn('result_payload_json', _bounded_json('result_payload_json'))
         key = F.get_json_object('result_payload_json', '$.operation_key')
         if len(same_asset) > 1 and frame.where(key.isNull()).limit(1).count():
@@ -453,7 +432,7 @@ def _load_run_evidence(context, run):
     from pyspark.sql import functions as F
     frames = {}
     scoped = {**context, '_dashboard_frames': frames}
-    keys = list({_asset_identity(o) for o in run['operations']})
+    keys = list({dashboard_asset_identity(o) for o in run['operations']})
     if not keys:
         return []
     try:
@@ -509,10 +488,6 @@ def _bytes(value):
         if value >= divisor:
             return f"{value/divisor:,.1f} {unit}"
     return f"{value:,} B"
-
-
-def _outcome(run):
-    return "Passing" if run.get("status") in {"succeeded", "ungoverned_completed"} and run.get("boundary_completed") and run.get("completed_at") is not None else "Failing"
 
 
 def _status(value):
@@ -601,12 +576,12 @@ def _run_aggregates(run, details):
                 key = 'pass' if status == 'passed' else 'fail' if status in {'failed','blocked','error'} else 'other'
                 guardrails[key] += count
                 if key == 'fail':
-                    affected.setdefault(_asset_identity(op), index)
+                    affected.setdefault(dashboard_asset_identity(op), index)
         elif op.get('contract_id'):
             guardrails['unresolved'] += 1
         if op['asset_type'] != 'TABLE':
             continue
-        entry = tables.setdefault(_asset_identity(op), {'labels':set(), 'unresolved':False, 'missing_label':False, 'profiles':[], 'index':index})
+        entry = tables.setdefault(dashboard_asset_identity(op), {'labels':set(), 'unresolved':False, 'missing_label':False, 'profiles':[], 'index':index})
         payload = data['contract']
         if payload is None:
             entry['unresolved'] = bool(op.get('contract_id')) or entry['unresolved']
@@ -1009,8 +984,8 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
         if generation!=state['generation']:return
         state['run']=run
         state['selected_day']=datetime.fromtimestamp(run['started_at'],ZoneInfo(state['timezone_name'])).date()
-        pair=_operation_bytes(run['operations'])
-        run_summary.value=_wrap('<div class="fo-ops-summary">'+_status(_outcome(run))+''.join(f'<span>{_text(k)}<strong>{_text(v)}</strong></span>' for k,v in (('Mode',run['execution_mode']),('Elapsed',_duration(_elapsed(run))),('Bytes in',_bytes(pair[0])),('Bytes out',_bytes(pair[1]))))+'</div>')
+        pair=dashboard_operation_bytes(run['operations'])
+        run_summary.value=_wrap('<div class="fo-ops-summary">'+_status(dashboard_outcome(run))+''.join(f'<span>{_text(k)}<strong>{_text(v)}</strong></span>' for k,v in (('Mode',run['execution_mode']),('Elapsed',_duration(_elapsed(run))),('Bytes in',_bytes(pair[0])),('Bytes out',_bytes(pair[1]))))+'</div>')
         points=sorted(state['pipeline']['history'],key=lambda r:(r['started_at'],r['run_id']))
         chart.value=_wrap(_chart('Run duration',[(r['started_at'],[r['duration_seconds']/60 if r['duration_seconds'] is not None else None]) for r in points],unit='Minutes',series_labels=('Elapsed',),timezone_name=state['timezone_name'],colors=('#2563EB',))+'<p>Up to 500 matching Runs. Ordered by Run start time.</p>')
         render_history()
@@ -1024,7 +999,7 @@ def widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = Non
             button.on_click(event(lambda index=index:open_operation(index)))
             affected.append(button)
         run_insights.children=[html(_render_run_aggregates(run,summary)),*([html('<b>Affected tables</b>'),widgets.HBox(affected,layout=layout(flex_flow='row wrap'))] if affected else [])]
-        ops=run['operations'];counts=_operation_counts(ops)
+        ops=run['operations'];counts=dashboard_operation_counts(ops)
         newest=state['pipeline']['runs']['rows']
         label='Latest Pipeline' if state['run_page']==0 and newest and newest[0]['run_id']==run_id else 'Pipeline run'
         operation_heading.value=_wrap(f'<h3>{label} · {counts["tables_read"]+counts["files_read"]} reads – {counts["tables_written"]+counts["files_written"]} writes</h3><p>{_time(run["started_at"],state["timezone_name"])}</p>')

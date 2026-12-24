@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Operations Dashboard · FabricOps Starter Kit</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; color: #19243A; font: 15px/1.5 "Segoe UI", Arial, sans-serif; overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums; border-top: 4px solid #2563EB }
+main { max-width: 1152px; padding: clamp(14px, 3vw, 36px); margin: auto }
+h1,h2,h3,p { margin: 0; text-wrap: pretty }
+h1 { font-size: 1.8rem; letter-spacing: -.03em }
+h2 { margin: 24px 0 8px; font-size: 1.15rem }
+h3,summary { font-size: 1rem; font-weight: 600 }
+summary { padding: 10px 0; cursor: pointer }
+p,small,label { color: #52627A }
+header small { color: #1D4ED8; font-weight: 600; letter-spacing: .08em; text-transform: uppercase }
+form,.metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 20px 0 12px }
+form { grid-template-columns: 1fr 1fr 1.3fr auto; align-items: end }
+input,select,button { font: inherit; border-radius: 5px; background: white; color: #19243A; padding: 8px; border: 1px solid #52627A }
+input,select { width: 100%; display: block; margin-top: 4px; height: 41px }
+button,summary { touch-action: manipulation }
+button { cursor: pointer; color: #1D4ED8; border: 0; font-weight: 600 }
+button[type=reset] { color: white; background: #1D4ED8; padding-inline: 20px }
+button:hover,summary:hover { text-decoration: underline }
+:focus-visible { outline: 3px solid #2563EB; outline-offset: 2px }
+.metrics div { padding: 14px 18px; background: #F6F8FF; border-radius: 6px }
+strong { display: block; font-size: 1.6rem; font-weight: 600 }
+.scroll { overflow: auto; max-height: 355px; border-block: 1px solid #DDE3F3; margin: 6px 0 14px }
+table { width: 100%; border-collapse: collapse; font-size: .9rem }
+tr { content-visibility: auto }
+td,th { text-align: right; padding: 9px 12px; border-bottom: 1px solid #DDE3F3; min-width: 95px; max-width: 290px }
+th { position: sticky; top: 0; background: #F6F8FF; z-index: 1; font-weight: 600 }
+td:first-child,th:first-child { text-align: left; min-width: 140px }
+td button { padding: 3px; text-align: left; background: transparent }
+tr:has([aria-pressed=true]) { background: #F6F8FF }
+[aria-pressed=true] { text-decoration: underline }
+.Passing { color: #15803D }
+.Failing { color: #B91C1C }
+.bar { display: block; min-width: 1px; height: 5px; margin-top: 4px; background: #2563EB }
+#detail { scroll-margin-top: 12px }
+@media(max-width: 720px) {
+  form,.metrics { grid-template-columns: minmax(0,1fr) }
+  .metrics div { padding: 8px 12px }
+  strong { font-size: 1.3rem }
+}
+</style>
+</head>
+<body>
+<main>
+<header><small>FabricOps Starter Kit</small><h1>Operations Dashboard</h1><p id="stamp"></p></header>
+<noscript>Enable JavaScript to explore this offline snapshot.</noscript>
+<form id="filters">
+<label>Workspace<select name="workspace" id="workspace"></select></label>
+<label>Run start day<select name="day" id="day"></select></label>
+<label>Pipeline or table<input type="search" name="search" id="search" autocomplete="off" placeholder="Search by name or ID…"></label>
+<button type="reset">Reset</button>
+</form>
+<div id="metrics" class="metrics"></div>
+<p id="coverage" role="status"></p>
+<section id="overview"></section>
+<section id="detail" tabindex="-1"></section>
+</main>
+<script type="application/json" id="snapshot">__SNAPSHOT__</script>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const snapshot = JSON.parse(byId("snapshot").textContent);
+const {rows, first_day, last_day} = snapshot;
+const workspace = byId("workspace"), day = byId("day"), search = byId("search");
+const overview = byId("overview"), detail = byId("detail");
+const number = new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
+const date = new Intl.DateTimeFormat(undefined,{timeZone:snapshot.timezone,dateStyle:"medium",timeStyle:"medium"});
+const time = instant => instant ? date.format(new Date(instant)) : "—";
+const key = row => JSON.stringify([row.workspace_id,row.pipeline_id]);
+const name = row => row.pipeline || row.pipeline_id;
+const measured = row => row.read_bytes !== null && row.write_bytes !== null;
+const workspaces = new Map();
+const days = [];
+let filtered = [];
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text ?? "—";
+  if (className) node.className = className;
+  return node;
+}
+function action(label, handler, selected) {
+  const button = element("button", label);
+  button.type = "button";
+  button.onclick = handler;
+  if (selected !== undefined) button.setAttribute("aria-pressed", selected);
+  return button;
+}
+function table(title, headers, records) {
+  const box = element("div", undefined, "scroll");
+  box.tabIndex = 0;
+  box.setAttribute("role","region");
+  box.setAttribute("aria-label", title);
+  const grid = element("table");
+  const head = grid.createTHead().insertRow();
+  for (const label of headers) head.append(element("th", label));
+  const body = grid.createTBody();
+  for (const values of records) {
+    const tr = body.insertRow();
+    for (const value of values) tr.insertCell().append(value ?? "—");
+  }
+  box.append(grid);
+  return box;
+}
+function bytes(value) {
+  if (value === null) return "—";
+  const index = [1e3,1e6,1e9,1e12].filter(limit => value >= limit).length;
+  return number.format(value / 1000 ** index) + " " + ["B","KB","MB","GB","TB"][index];
+}
+// Rows arrive in descending metadata commit order, with Run ID as the tie-breaker.
+function latest(records) {
+  const seen = new Set();
+  return records.filter(row => {
+    if (seen.has(key(row))) return false;
+    seen.add(key(row));
+    return true;
+  });
+}
+function outcome(row) {
+  return element("b", row.outcome, row.outcome);
+}
+function investigate(selected) {
+  const history = filtered.filter(row => key(row) === key(selected));
+  const longest = history.reduce((max,row) => Math.max(max,row.duration_seconds ?? 0),0);
+  const attempts = history.map(row => {
+    const elapsed = element("span", row.duration_seconds === null ? "—" : number.format(row.duration_seconds)+" s");
+    if (row.duration_seconds > 0) {
+      const bar = element("span",undefined,"bar");
+      bar.style.width = 100 * row.duration_seconds / longest + "%";
+      elapsed.append(bar);
+    }
+    return [action(time(row.committed_at), () => investigate(row), row === selected),time(row.started_at),
+      outcome(row),row.status,elapsed,bytes(row.read_bytes),bytes(row.write_bytes),row.failure_code];
+  });
+  detail.replaceChildren(element("h2",name(selected)+" · Run history"),
+    element("p",workspaces.get(selected.workspace_id)+" · "+selected.pipeline_id),
+    table("Run history",["Committed","Started","Health","Status","Elapsed","Read","Write","First failure"],attempts),
+    element("h3","Run "+selected.run_id+" · "+selected.execution_mode),
+    element("p",selected.guardrail_results+" stored Guardrail Results · "+selected.blocking_results+" blocking"));
+  if (selected.operations.length) {
+    detail.append(table("Run operations",["Asset","Kind","Role","Status","Read or input rows","Committed rows"],
+      selected.operations.map(op => [op.name || op.table_id,op.kind,op.role,op.status,op.rows,op.rows_committed])));
+  } else detail.append(element("p","No operations started."));
+  detail.focus({preventScroll:true});
+  detail.scrollIntoView();
+}
+function render() {
+  detail.replaceChildren();
+  overview.replaceChildren();
+  const query = search.value.trim().toLowerCase();
+  const scoped = rows.filter(r => !workspace.value || workspace.value === JSON.stringify(r.workspace_id));
+  const matches = new Set(scoped.filter(r => [r.pipeline,r.pipeline_id,...r.operations.flatMap(o => [o.name,o.table_id])]
+    .some(value => value && value.toLowerCase().includes(query))).map(key));
+  filtered = scoped.filter(r => matches.has(key(r)) && (!day.value || day.value === r.day));
+  const health = latest(filtered);
+  const passed = filtered.filter(r => r.outcome === "Passing");
+  const successful = latest(passed);
+  const covered = successful.filter(measured);
+  const total = field => bytes(covered.length ? covered.reduce((sum,r) => sum+r[field],0) : null);
+  byId("metrics").replaceChildren(...[["Unique pipelines",health.length],["Read · latest success",total("read_bytes")],
+    ["Write · latest success",total("write_bytes")]].map(([label,value]) => {
+      const metric = element("div",label);
+      metric.append(element("strong",value));
+      return metric;
+    }));
+  byId("coverage").textContent = filtered.length
+    ? covered.length+" of "+successful.length+" successful pipelines have both byte measurements."
+    : "No Runs match this selection.";
+  if (!filtered.length) return;
+  if (!day.value) {
+    const buckets = new Map(days.map(d => [d,[0,0,0,0,0]]));
+    const seen = new Set();
+    for (const r of passed) {
+      const id = r.day+key(r);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (!measured(r)) continue;
+      const band = [1e8,1e9,1e10].filter(n => r.read_bytes+r.write_bytes >= n).length;
+      buckets.get(r.day)[band]++;
+      buckets.get(r.day)[4]++;
+    }
+    overview.append(element("h2","Daily pipelines by data size"),table("Daily measured pipelines",
+      ["Day","Under 100 MB","100 MB–<1 GB","1–<10 GB","10 GB+","Total"],
+      days.map(d => [action(d, () => { day.value = d; render(); day.focus(); }),...buckets.get(d)])));
+  }
+  overview.append(element("h2","Workspace health · latest Run per pipeline"));
+  for (const [id,label] of workspaces) {
+    const pipelines = health.filter(r => r.workspace_id === id);
+    if (!pipelines.length) continue;
+    const failures = pipelines.filter(r => r.outcome === "Failing").length;
+    const group = element("details");
+    group.open = true;
+    group.append(element("summary",label+" · "+(pipelines.length-failures)+" passing · "+failures+" failing"),
+      table(label,["Pipeline","Committed","Health","Tables read / written","Files read / written","Read","Write"],
+        pipelines.map(r => [action(name(r),() => investigate(r)),time(r.committed_at),outcome(r),
+          r.tables_read+" / "+r.tables_written,r.files_read+" / "+r.files_written,bytes(r.read_bytes),bytes(r.write_bytes)])));
+    overview.append(group);
+  }
+}
+byId("stamp").textContent = snapshot.scope+" · "+first_day+" – "+last_day+" · Generated "+time(snapshot.generated_at)+" ("+snapshot.timezone+")";
+workspace.add(new Option("All workspaces",""));
+for (const row of rows) {
+  if (workspaces.has(row.workspace_id)) continue;
+  const label = [row.workspace,row.workspace_id].filter(Boolean).join(" · ") || "Unassigned";
+  workspaces.set(row.workspace_id,label);
+  workspace.add(new Option(label,JSON.stringify(row.workspace_id)));
+}
+day.add(new Option("Whole period",""));
+for (let d = new Date(last_day); d >= new Date(first_day); d.setUTCDate(d.getUTCDate()-1)) {
+  const value = d.toISOString().slice(0,10);
+  days.push(value);
+  day.add(new Option(value,value));
+}
+byId("filters").oninput = render;
+byId("filters").onsubmit = event => event.preventDefault();
+byId("filters").onreset = () => setTimeout(render,0);
+render();
+</script>
+</body>
+</html>

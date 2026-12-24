@@ -34,6 +34,7 @@ from .io import (
     write_lakehouse_table,
     write_warehouse_table,
 )
+from .operations import generate_operations_dashboard
 from .pipeline import (
     finalize_pipeline,
     setup_pipeline,
@@ -78,6 +79,8 @@ IO_EXPORTS = (
     "read_warehouse_query",
     "write_warehouse_table",
 )
+
+OPERATIONS_EXPORTS = ("generate_operations_dashboard",)
 
 PIPELINE_EXPORTS = (
     "finalize_pipeline",
@@ -128,4 +131,4 @@ def _load_package_version() -> str:
 
 __version__ = _load_package_version()
 
-__all__ = [*ACCESS_EXPORTS, *CONFIG_EXPORTS, *DATA_AGENT_EXPORTS, *IO_EXPORTS, *PIPELINE_EXPORTS, *WIDGET_EXPORTS]
+__all__ = [*ACCESS_EXPORTS, *CONFIG_EXPORTS, *DATA_AGENT_EXPORTS, *IO_EXPORTS, *OPERATIONS_EXPORTS, *PIPELINE_EXPORTS, *WIDGET_EXPORTS]
