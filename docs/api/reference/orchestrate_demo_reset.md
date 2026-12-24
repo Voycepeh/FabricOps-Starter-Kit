@@ -165,6 +165,7 @@ is recommended; the Metadata Lakehouse need not be empty or demo-only.
 | Live | 0.5.2 |
 | Live | 0.5.3 |
 | Live | 0.5.4 |
+| Live | 0.5.5 |
 
 ### Live-critical dependencies
 
