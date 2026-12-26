@@ -8,10 +8,6 @@ Download these notebooks and import them into Microsoft Fabric.
 | `01_governance.ipynb` | Manage Governance metadata and Data Contracts. |
 | `02_pipeline.ipynb` | Reusable governed Read → PySpark Transform → Write scaffold. |
 | `03_access_scan.ipynb` | Workspace Admin helper to inventory configured Lakehouse assignments and publish mapped observations to central `METADATA_DATA_ACCESS`. |
-| `04_operations_dashboard.ipynb` | Generate scoped HTML, CSV and JSON and return the generation ID to a Fabric Data Pipeline. |
-| `setup_dashboard_delivery.ipynb` | Preview routes and optionally create the SharePoint delivery pipeline once. |
-
-See [Dashboard delivery in Fabric](../../docs/metadata-dashboard-architecture.md#trigger-generation-and-delivery-in-fabric) for connection permissions, folder configuration and testing.
 
 ## Access inventory helper
 
