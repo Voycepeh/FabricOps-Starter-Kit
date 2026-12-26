@@ -160,6 +160,30 @@ def test_rerun_metrics_keep_missing_bytes_and_incomplete_outcomes():
     assert row["tables_read"] == 1 and row["read_bytes"] == 40 and row["write_bytes"] is None
 
 
+def test_invalid_duration_is_not_a_success():
+    """A reversed clock must not displace a valid success in the volume totals."""
+    record = dict(_run("bad-clock"), started_at=20, completed_at=10, _committed_at=25)
+    row = dashboard._project(record, ZoneInfo("UTC"))
+    assert row["duration_seconds"] is None and row["outcome"] == "Failing"
+
+
+def test_repeated_decode_reuses_schema_but_still_validates_each_run(monkeypatch):
+    """Only schema definitions are shared across Runs, including failed decodes."""
+    from unittest.mock import Mock
+
+    from fabricops_kit.config import metadata_schemas
+
+    metadata_schemas._decoder_fields.cache_clear()
+    schema = Mock(wraps=metadata_schemas.metadata_json_schema)
+    monkeypatch.setattr(metadata_schemas, "metadata_json_schema", schema)
+    record = _run("valid")
+    dashboard._decode(record)["operations"].clear()
+    assert len(dashboard._decode(record)["operations"]) == 2
+    with pytest.raises(ValueError):
+        dashboard._decode(dict(record, operations="invalid"))
+    schema.assert_called_once_with(dashboard._RUN)
+
+
 def test_nested_ownership_and_measurement_gaps():
     """Keep mixed Runs internal even when a foreign operation never started."""
     record = _run("a")
@@ -316,6 +340,39 @@ def test_legacy_profile_binding(physical_workspace, eligible):
     for key in ("started_at", "completed_at", "_committed_at"):
         record[key] = record[key].timestamp()
     assert dashboard._project(record, ZoneInfo("UTC"))["single_workspace"] is eligible
+
+
+@pytest.mark.spark
+def test_snapshot_window_and_commit_order(spark_session, monkeypatch):
+    """Apply local midnight bounds before decoding, with null commits last and descending ties."""
+    from pyspark.sql.types import StructType
+
+    schemas = metadata_table_schema_registry()
+    zone = ZoneInfo("America/New_York")
+    start = datetime(2026, 3, 8, tzinfo=zone)
+    stop = start + timedelta(days=1)  # The spring transition makes this a 23-hour day.
+    tick = timedelta(microseconds=1)
+    records = [
+        dict(_run("before"), started_at=start - tick, operations="invalid"),
+        dict(_run("a"), started_at=start, _committed_at=stop),
+        dict(_run("no-commit"), started_at=start, _committed_at=None),
+        dict(_run("latest"), started_at=start, _committed_at=stop + tick),
+        dict(_run("z"), started_at=stop - tick, _committed_at=stop),
+        dict(_run("after"), started_at=stop, operations="invalid"),
+    ]
+
+    def read(table, **kwargs):
+        if table == dashboard._RESULTS:
+            return spark_session.createDataFrame([], schemas[table])
+        assert table == dashboard._RUN
+        schema = StructType([field for field in schemas[table] if field.name in records[0]])
+        schema["_committed_at"].nullable = True
+        return spark_session.createDataFrame(records, schema)
+
+    monkeypatch.setattr(dashboard, "read_lakehouse_table", read)
+    rows = dashboard._snapshot({"config": {}}, start.date(), start.date(), zone)
+    assert [row["run_id"] for row in rows] == ["latest", "z", "a", "no-commit"]
+    assert {row["day"] for row in rows} == {"2026-03-08"}
 
 
 @pytest.mark.spark
@@ -627,6 +684,9 @@ def test_timing_and_integrity():
     assert target["timing"]["parts"] == {"Main activity": 24, "Guardrails": 10, "Profiling": 4, "Unallocated": 2}
     assert target["timing"]["seconds"] / row["duration_seconds"] == 0.4
     assert row["outcome"] == "Failing" and target["publication_status"] == "published"
+    ambiguous = dict(result, result_payload_json='{"operation_key":"source","operation_key":"target"}')
+    with pytest.raises(ValueError, match="result_payload_json"):
+        dashboard._project(run, ZoneInfo("UTC"), contracts=contracts, results=[ambiguous])
     contract["contract_payload_json"] += " "
     row = dashboard._project(run, ZoneInfo("UTC"), contracts=contracts, results=[result])
     assert row["guardrail_results"] == 0 and not row["operations"][1]["classification"]
@@ -637,7 +697,7 @@ def test_verification_and_cleanup_preserve_failure(monkeypatch):
     from unittest.mock import Mock
 
     jvm, fs = Mock(), Mock()
-    jvm.org.apache.commons.io.IOUtils.toByteArray.return_value = b"bad"
+    jvm.org.apache.commons.codec.digest.DigestUtils.sha256Hex.return_value = "bad"
     fs.exists.return_value = False
     fs.delete.side_effect = PermissionError("denied cleanup")
     monkeypatch.setattr(

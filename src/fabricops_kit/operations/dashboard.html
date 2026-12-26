@@ -152,7 +152,14 @@ const measured = r => r.read_bytes != null && r.write_bytes != null;
 function scoped(r) {
   return r.day >= state.start && r.day <= state.end && (state.workspace === null || state.workspace === r.workspace_id);
 }
-const historyRows = () => rows.filter(r => scoped(r) && identity(r) === state.pipeline);
+// Preserve commit order and avoid rescanning unrelated pipelines on every interaction.
+const histories = new Map();
+for (const r of rows) {
+  const key=identity(r);
+  if (!histories.has(key)) histories.set(key,[]);
+  histories.get(key).push(r);
+}
+const historyRows = () => histories.get(state.pipeline).filter(scoped);
 const nf = new Intl.NumberFormat("en",{maximumFractionDigits:2});
 const num = n => n == null ? "—" : nf.format(n);
 const human = s => s?.replaceAll("_"," ");
@@ -167,7 +174,10 @@ function duration(s) {
   const h = Math.floor(s/3600), m = Math.floor(s%3600/60);
   return [h && h+" hr",m && m+" min",(s%60 || !s) && num(s%60)+" s"].filter(Boolean).join(" ");
 }
-const dateLabel = (d,year=false) => new Date(d.slice(0,10)).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:year?"numeric":undefined,timeZone:"UTC"});
+const dateOptions = {day:"numeric",month:"short",timeZone:"UTC"};
+const shortDate = new Intl.DateTimeFormat("en-GB",dateOptions);
+const fullDate = new Intl.DateTimeFormat("en-GB",{...dateOptions,year:"numeric"});
+const dateLabel = (d,year=false) => (year?fullDate:shortDate).format(new Date(d.slice(0,10)));
 const stamp = t => t ? dateLabel(t,true)+" · "+t.slice(11,19)+" "+t.slice(-6) : "Unavailable";
 const period = () => dateLabel(state.start,true)+" – "+dateLabel(state.end,true);
 const latestLabel = limited ? "Latest eligible run in this snapshot" : "Latest run in this snapshot";
@@ -226,6 +236,7 @@ function disclosure(key,title,body) {
 }
 function result(ok,text) {
   const icon=el("span","result "+(ok?"Passing":"Failing"),ok?"✓":"×");
+  icon.setAttribute("role","img");
   icon.setAttribute("aria-label",text);
   icon.title=text;
   return icon;
@@ -297,14 +308,18 @@ function quickJump() {
     if (!query) return;
     const found=new Map();
     function add(r,op,values) {
+      if (!values.some(v=>v?.toLowerCase().includes(query))) return;
       const key=JSON.stringify([identity(r),op && operationKey(op)]);
-      if (found.has(key) || !values.some(v=>v?.toLowerCase().includes(query))) return;
-      found.set(key,[r,op]);
+      if (!found.has(key)) found.set(key,[r,op]);
     }
     for (const r of rows) {
       if (!scoped(r) || (state.dayPicked && state.day!==r.day)) continue;
       add(r,null,[r.pipeline,r.pipeline_id]);
-      for (const o of r.operations) add(r,o,[o.name,o.table_id]);
+      for (const o of r.operations) {
+        if (found.size>30) break;
+        add(r,o,[o.name,o.table_id]);
+      }
+      if (found.size>30) break;
     }
     for (const [r,o] of [...found.values()].slice(0,30)) {
       const action=button(o ? role(o)+" · "+asset(o) : nameOf(r),()=>openRun(r,o));
@@ -494,6 +509,7 @@ function line(series,label,metric,format,height) {
   axis.style.height=height+"px";
   const canvas=el("canvas");
   canvas.width=2000;canvas.height=height*2;
+  canvas.setAttribute("aria-hidden","true");
   axis.append(canvas);
   const ctx=canvas.getContext("2d");
   ctx.strokeStyle="#2563eb";ctx.lineWidth=3;
@@ -543,6 +559,7 @@ function charts(history) {
     }));
   }
   const series=history.map(r=>{
+    if (state.chart==="Duration") return {r};
     const matches=r.operations.filter(a=>operationKey(a)===state.series);
     return {r,o:matches.length===1 ? matches[0] : null};
   });
@@ -589,7 +606,7 @@ function pipeline(page) {
   const latest=history[0];
   const r=history.includes(state.run)?state.run:latest;
   state.run=r;
-  const root=r || rows.find(item=>identity(item)===state.pipeline);
+  const root=r || histories.get(state.pipeline)[0];
   page.append(crumbs(root),row(div("",el("h1","",nameOf(root)),el("p","",workspaces.get(root.workspace_id)+" · "+(r?stamp(r.started_at):period()))),controls(false)));
   if (!r) {page.append(note("No eligible runs in this timeframe. Choose Latest to restore the snapshot."));return;}
   const fact=(label,value)=>el("span","",label,bold(value));
@@ -617,7 +634,9 @@ function pipeline(page) {
   grid.id="history";
   page.append(disclosure("history","Run history · "+history.length+" runs in period",grid));
   const reads=r.operations.filter(o=>o.role==="source").length;
-  page.append(row(el("h2","",(r===latest?(limited?latestLabel:"Latest Pipeline"):"Pipeline run")+" · "+reads+" reads – "+(r.operations.length-reads)+" writes"),small(stamp(r.started_at))),
+  const writes=r.operations.length-reads;
+  const counts=reads+(reads===1?" read":" reads")+" – "+writes+(writes===1?" write":" writes");
+  page.append(row(el("h2","",(r===latest?(limited?latestLabel:"Latest Pipeline"):"Pipeline run")+" · "+counts),small(stamp(r.started_at))),
     r.operations.length?operationRows(r):note("No participating operations."),small("Run "+r.run_id+" · Metadata committed "+stamp(r.committed_at)));
 }
 

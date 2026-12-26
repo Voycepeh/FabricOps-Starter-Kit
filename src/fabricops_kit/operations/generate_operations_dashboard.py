@@ -181,31 +181,35 @@ def _snapshot(context, first, last, zone):
         for row in frame.join(key_frame, list(columns), "left_semi").select(*fields).toLocalIterator():
             yield row.asDict()
 
-    start = datetime.combine(first, time.min, zone).timestamp()
-    stop = datetime.combine(last + timedelta(days=1), time.min, zone).timestamp()
-    runs = read(_RUN).select(
-        "workspace_id",
-        "pipeline_id",
-        "run_id",
-        "_workspace_id",
-        "_workspace_name",
-        "_notebook_name",
-        "execution_mode",
-        "status",
-        "boundary_completed",
-        "run_schema_version",
-        *(bounded(c) for c in ("operations", "profiling", "failures")),
-        *(F.col(c).cast("double").alias(c) for c in ("started_at", "completed_at", "_committed_at")),
-    )
-    runs = runs.where(
-        (F.col("started_at") >= start)
-        & (F.col("started_at") < stop)
-        & F.col("execution_mode").isin("governed", "ungoverned")
+    # Keep the timestamp column unmodified in the predicate for Delta file pruning.
+    start = datetime.combine(first, time.min, zone)
+    stop = datetime.combine(last + timedelta(days=1), time.min, zone)
+    runs = (
+        read(_RUN)
+        .where(
+            (F.col("started_at") >= start)
+            & (F.col("started_at") < stop)
+            & F.col("execution_mode").isin("governed", "ungoverned")
+        )
+        .select(
+            "workspace_id",
+            "pipeline_id",
+            "run_id",
+            "_workspace_id",
+            "_workspace_name",
+            "_notebook_name",
+            "execution_mode",
+            "status",
+            "boundary_completed",
+            "run_schema_version",
+            *(bounded(c) for c in ("operations", "profiling", "failures")),
+            *(F.col(c).cast("double").alias(c) for c in ("started_at", "completed_at", "_committed_at")),
+        )
     )
     history = {}
     versions = set()
     snapshots = set()
-    for record in runs.orderBy(F.desc_nulls_last("_committed_at"), F.desc("run_id")).toLocalIterator():
+    for record in runs.toLocalIterator():
         run = record.asDict()
         if any(
             value and dashboard_label(value) != value
@@ -215,6 +219,8 @@ def _snapshot(context, first, last, zone):
         if not record.run_id or record.run_id in history:
             raise ValueError("Missing or duplicate Pipeline Run ID in snapshot.")
         journals = _decode(run)
+        for field in ("operations", "profiling", "failures"):
+            del run[field]
         history[record.run_id] = (run, journals)
         for op in journals["operations"]:
             if op.get("contract_id") and op.get("contract_version") and op["status"] != "not_started":
@@ -267,10 +273,26 @@ def _snapshot(context, first, last, zone):
     )
     for row in selected(_PROFILE, ("run_id", "profile_snapshot_id"), snapshots, fields):
         profiles[row["run_id"]].append(row)
-    return [
-        _project(run, zone, journals=journals, contracts=contracts, results=results[key], profiles=profiles[key])
-        for key, (run, journals) in history.items()
-    ]
+
+    # Sort the IDs already on the driver instead of shuffling the full journals in Spark.
+    def commit_order(key):
+        stamp = history[key][0]["_committed_at"]
+        return stamp is not None, stamp, key
+
+    rows = []
+    for key in sorted(history, key=commit_order, reverse=True):
+        run, journals = history.pop(key)
+        rows.append(
+            _project(
+                run,
+                zone,
+                journals=journals,
+                contracts=contracts,
+                results=results.pop(key, ()),
+                profiles=profiles.pop(key, ()),
+            )
+        )
+    return rows
 
 
 def _json(value):
@@ -290,8 +312,9 @@ def _artifacts(template, metadata, rows):
     csv_data = StringIO(newline="")
     writer = csv.writer(csv_data)
     writer.writerow([*metadata, *_FIELDS])
+    prefix = tuple(map(_cell, metadata.values()))
     for row in rows:
-        writer.writerow([*map(_cell, metadata.values()), *(_cell(row[k]) for k in _FIELDS)])
+        writer.writerow([*prefix, *(_cell(row[k]) for k in _FIELDS)])
     return {
         "data.json": data,
         "data.csv": csv_data.getvalue(),
@@ -308,7 +331,8 @@ def _write_verified(jvm, fs, path, content):
         stream.close()
     stream = fs.open(path)
     try:
-        if bytes(jvm.org.apache.commons.io.IOUtils.toByteArray(stream)) != data:
+        # Stream the readback in the JVM so only the digest crosses back to Python.
+        if jvm.org.apache.commons.codec.digest.DigestUtils.sha256Hex(stream) != sha256(data).hexdigest():
             raise OSError("Staged dashboard verification failed.")
     finally:
         stream.close()

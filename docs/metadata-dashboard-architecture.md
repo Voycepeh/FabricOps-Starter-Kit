@@ -48,7 +48,7 @@ Files/dashboards/operations/<generation_id>/
 
 The default layout above uses example IDs. For other columns, use the returned paths. The generator keeps simple IDs as folder names and adds a deterministic suffix to labels containing spaces or other unsupported characters. Distinct values that would collide on a case-insensitive filesystem stop publication.
 
-The generator reads back each staged file and checks its bytes before renaming the entire staging directory. It refuses an existing generation. Consume only paths returned by a successful call. An interrupted job can leave a private staging directory. Check for active writers before cleaning up abandoned stages or expired generations.
+The generator reads back each staged file in the Spark JVM and compares its SHA-256 digest with the original bytes before renaming the entire staging directory. Only the digest travels back to Python. It refuses an existing generation. Consume only paths returned by a successful call. An interrupted job can leave a private staging directory. Check for active writers before cleaning up abandoned stages or expired generations.
 
 ## Assemble one row per Run
 
@@ -69,7 +69,7 @@ Choose a historical Run and open a table or file for Guardrails, Classification,
 
 The HTML embeds the same JSON as `data.json`. CSV repeats the generation details on each Run row, uses blank cells for nulls and stores the nested operation and Source Drift evidence as compact JSON with sorted keys. Formula-like text gets a leading apostrophe for spreadsheet safety. Empty scopes produce an empty dashboard, an empty JSON row list and a header-only CSV.
 
-The snapshot fits in driver and browser memory only for modest volumes. Select a shorter period for larger estates. Each export reuses one materialized result, but the source tables have no shared transaction. Schedule after Run finalization for a consistent reporting boundary. Each journal, Contract or result JSON field is limited to 2 MiB before collection. Allow driver memory for selected Runs, matching evidence and serialized files, including readback. The browser holds the full scoped snapshot in memory.
+The snapshot fits in driver and browser memory only for modest volumes. Select a shorter period for larger estates. Each export reuses one materialized result, but the source tables have no shared transaction. Schedule after Run finalization for a consistent reporting boundary. Each journal, Contract or result JSON field is limited to 2 MiB before collection. Allow driver memory for selected Runs, matching records and serialized files. The generator sorts Run IDs on the driver and releases decoded journals as it builds the output rows. The browser holds the full scoped snapshot in memory.
 
 ## Review split files before distribution
 

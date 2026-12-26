@@ -257,6 +257,16 @@ def test_dashboard_offline():
             assert page.locator("h1").inner_text() == "Reporting"
             assert page.get_by_label("Workspace", exact=True).count() == 0
             assert "Latest eligible run in this snapshot" in page.locator("section").inner_text()
+            many = [dict(rows[0], pipeline_id=str(i), pipeline=f"Orders {i}") for i in range(40)]
+            page.set_content(_bundle(many)["dashboard.html"])
+            search = page.get_by_label("Quick jump")
+            search.fill("Orders")
+            assert page.locator(".matches button").count() == 30
+            assert "First 30" in page.locator(".matches").inner_text()
+            search.fill("Orders 39")
+            search.press("Enter")
+            assert page.locator("h1").inner_text() == "Orders 39"
+            assert page.locator(".history tbody tr").count() == 1
             page.set_content(_bundle([])["dashboard.html"])
             check("empty")
             assert "No eligible runs" in page.locator("section").inner_text()

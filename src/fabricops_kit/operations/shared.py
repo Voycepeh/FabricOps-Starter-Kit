@@ -1,12 +1,12 @@
 """Run metrics for the standalone Operations Dashboard."""
 
-import json
 import math
 import re
 from collections import defaultdict
 from datetime import datetime
 
 from fabricops_kit.activated_pipeline.shared import validate_activation_contract_payload
+from fabricops_kit.config.metadata_schemas import parse_metadata_json
 
 
 def dashboard_operation_counts(operations):
@@ -58,6 +58,7 @@ def dashboard_outcome(run):
         if run.get("status") in {"succeeded", "ungoverned_completed"}
         and run.get("boundary_completed")
         and run.get("completed_at") is not None
+        and run["completed_at"] >= run["started_at"]
         else "Failing"
     )
 
@@ -277,7 +278,7 @@ def _guardrails(run, ops, rules, results):
         ):
             local = False
             continue
-        payload = json.loads(row["result_payload_json"])
+        payload = parse_metadata_json(row["result_payload_json"], field="result_payload_json")
         if not isinstance(payload, dict):
             local = False
             continue
