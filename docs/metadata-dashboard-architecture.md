@@ -23,12 +23,12 @@ result = generate_operations_dashboard(
     relative_path="dashboards/operations",
     store="Metadata",
     audiences=approved_workspaces,
-    days=7,
+    days=90,
 )
 print(result["generation_id"])
 ```
 
-The default destination is `dashboards/operations` under the private Metadata Lakehouse’s `Files` area. Override `store` with a configured Lakehouse key, `relative_path` with a dedicated directory, and `days` with 1–90 calendar days including today (default 7). The optional `context` takes a runtime dictionary. Normal calls use the mapping registered by setup. Passing the setup result itself is invalid.
+The default destination is `dashboards/operations` under the private Metadata Lakehouse’s `Files` area. Override `store` with a configured Lakehouse key, `relative_path` with a dedicated directory, and `days` with 1–90 calendar days including today (default 90). The optional `context` takes a runtime dictionary. Normal calls use the mapping registered by setup. Passing the setup result itself is invalid.
 
 Invalid arguments raise `ValueError`. Setup, metadata and publication failures raise `RuntimeError` and stop the notebook. Only a successful call returns a generation ID and `outputs`, keyed by relative folder with `row_count` and file `paths`. Each invocation creates a new generation. The publisher needs Metadata read access and permission to create, read, rename and clean up staged files in the destination.
 

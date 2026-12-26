@@ -489,10 +489,18 @@ def test_governance_cells(monkeypatch):
     assert "result" not in env
     export = export.replace("approved_workspaces = {}", 'approved_workspaces = {"north":"north"}')
     monkeypatch.setattr(dashboard, "get_spark_session", lambda **_: object())
-    monkeypatch.setattr(dashboard, "_snapshot", lambda *args: [])
+    windows = []
+
+    def snapshot(runtime, first, last, zone):
+        windows.append((last - first).days + 1)
+        return []
+
+    monkeypatch.setattr(dashboard, "_snapshot", snapshot)
     monkeypatch.setattr(dashboard, "_publish", lambda *args: {})
     exec(export, env)
     assert set(env["result"]) == {"generation_id", "outputs"}
+    generate_operations_dashboard(audiences=env["approved_workspaces"], days=7)
+    assert windows == [90, 7]
 
     def deny(*args):
         raise PermissionError("abfss://sensitive")

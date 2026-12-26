@@ -360,7 +360,7 @@ def generate_operations_dashboard(
     *,
     store: str = "Metadata",
     audiences: dict[str, str],
-    days: int = 7,
+    days: int = 90,
     context: dict | None = None,
 ) -> dict:
     """Publish a standalone Operations Dashboard and data files for each approved workspace.
@@ -374,7 +374,7 @@ def generate_operations_dashboard(
         snapshot. Source tables always come from the configured Metadata store.
     audiences : dict[str, str]
         Nonempty mapping of exact execution workspace IDs to unique folder names.
-    days : int, default=7
+    days : int, default=90
         Recent calendar days including today in the audit timezone, from 1 to 90.
     context : dict | None, optional
         Explicit runtime mapping. Defaults to the active mapping registered by setup_notebook().

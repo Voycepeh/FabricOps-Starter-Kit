@@ -6932,7 +6932,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -13257,7 +13257,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -19855,7 +19855,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -23740,7 +23740,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -27490,7 +27490,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -31032,7 +31032,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -34534,7 +34534,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -37867,7 +37867,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -40977,7 +40977,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -44121,7 +44121,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -47225,7 +47225,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -50463,7 +50463,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -53567,7 +53567,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -53840,7 +53840,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -54389,7 +54389,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -54971,7 +54971,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -55445,7 +55445,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -55784,7 +55784,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56123,7 +56123,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56422,7 +56422,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56685,7 +56685,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56777,7 +56777,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56869,7 +56869,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -56921,7 +56921,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -56973,7 +56973,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -57025,7 +57025,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -80766,7 +80766,7 @@
             },
             {
               "annotation": "int",
-              "default": "7",
+              "default": "90",
               "has_default": true,
               "kind": "keyword_only",
               "name": "days",
@@ -80783,7 +80783,7 @@
           ],
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "return_annotation": "dict",
-          "signature": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 7, context: dict | None = None) -> dict",
+          "signature": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', audiences: dict[str, str], days: int = 90, context: dict | None = None) -> dict",
           "source_path": "src/fabricops_kit/operations/generate_operations_dashboard.py",
           "source_qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard"
         },
@@ -81598,7 +81598,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:9439fc73e915e1fe39e12d71fb315e8b16c53787e5db5e583fc3abbe4c02b6a6",
+      "source_digest": "sha256:94515d1a531d7d8b1ddc72889831f828cb35ea4bb1c16ba79529cbd8fb260387",
       "source_kind": "working_tree",
       "version": "working-tree"
     }

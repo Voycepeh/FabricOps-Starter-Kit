@@ -40,7 +40,7 @@ def generate_operations_dashboard(
     *,
     store: str='Metadata',
     audiences: dict[str, str],
-    days: int=7,
+    days: int=90,
     context: dict | None=None,
 ) -> dict:
 ```
@@ -60,7 +60,7 @@ Required describes the Python signature. An optional parameter may still be need
 | `relative_path` | `str` | No | `'dashboards/operations'` | Dedicated output directory relative to the selected Lakehouse Files area. |
 | `store` | `str` | No | `'Metadata'` | Configured private Lakehouse key for all outputs, including the internal snapshot. Source tables always come from the configured Metadata store. |
 | `audiences` | `dict[str, str]` | Yes | `—` | Nonempty mapping of exact execution workspace IDs to unique folder names. |
-| `days` | `int` | No | `7` | Recent calendar days including today in the audit timezone, from 1 to 90. |
+| `days` | `int` | No | `90` | Recent calendar days including today in the audit timezone, from 1 to 90. |
 | `context` | `dict \| None` | No | `None` | Explicit runtime mapping. Defaults to the active mapping registered by setup_notebook(). |
 
 </div>

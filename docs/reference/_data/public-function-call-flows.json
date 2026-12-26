@@ -10344,7 +10344,7 @@
       "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
       "raises_documentation": "ValueError\n    Invalid audience, destination, period or runtime argument.\nRuntimeError\n    Setup, snapshot assembly, staged verification or publication failed.",
       "returns_documentation": "dict\n    Generation ID and outputs keyed by relative folder with paths and row counts.",
-      "signature": "def generate_operations_dashboard(relative_path: str='dashboards/operations', *, store: str='Metadata', audiences: dict[str, str], days: int=7, context: dict | None=None) -> dict",
+      "signature": "def generate_operations_dashboard(relative_path: str='dashboards/operations', *, store: str='Metadata', audiences: dict[str, str], days: int=90, context: dict | None=None) -> dict",
       "source_end_line": 445,
       "source_path": "src/fabricops_kit/operations/generate_operations_dashboard.py",
       "source_start_line": 358,
