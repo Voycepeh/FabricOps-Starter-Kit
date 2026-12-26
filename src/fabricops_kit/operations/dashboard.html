@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Operations Dashboard · FabricOps Starter Kit</title>
+<style>
+:root {
+  --ink:#19243a; --muted:#52627a; --line:#dde3f3; --soft:#f6f8ff;
+  --blue:#2563eb; --link:#1d4ed8; --pass:#15803d; --fail:#b91c1c; --warn:#b45309;
+  --selected:#ebf3ff;
+}
+* {box-sizing:border-box}
+body {margin:24px auto; max-width:1112px; padding:0 16px; font:14px/1.5 "Segoe UI",Arial,sans-serif;
+  color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+main {border:1px solid var(--line); border-radius:10px}
+header {background:var(--soft); padding:16px 24px 0; border-radius:10px 10px 0 0; border-bottom:1px solid var(--line)}
+section {padding:22px 24px 26px}
+footer {border-top:1px solid var(--line); margin:0 24px; padding:14px 0 22px; font-size:12px}
+h1,h2,p {margin:0; text-wrap:pretty}
+h1 {font-size:24px; letter-spacing:-.025em; line-height:1.3; margin:0 0 6px}
+h1:focus {outline:none}
+h2 {font-size:16px}
+p,small,label,footer,.muted {color:var(--muted)}
+small,footer {font-size:12px}
+small {display:block}
+.row,.start,nav,.switch,.legend {display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+.row {justify-content:space-between}
+.row>*,.start>*,.switch>* {min-width:0; max-width:100%}
+.controls {align-items:end}
+.brand {font-size:15px}
+button,input,select {font:inherit; color:inherit; border:1px solid var(--line); background:white; border-radius:5px;
+  padding:7px 11px; max-width:100%; min-width:0}
+input,select {display:block; width:100%; margin-top:3px; color:var(--ink); height:36px}
+label {font-size:13px}
+button,summary {cursor:pointer; touch-action:manipulation}
+button:hover,summary:hover {color:var(--link); text-decoration:underline}
+button:disabled {cursor:default; color:var(--muted); background:var(--soft); text-decoration:none}
+button.primary:enabled,.switch [aria-pressed=true] {background:var(--link); color:white; border-color:var(--link)}
+:focus-visible {outline:3px solid var(--blue); outline-offset:2px}
+nav {margin-top:10px; gap:20px}
+nav button,.link {background:none; border:0; text-align:left; padding:4px 0; border-radius:0; color:var(--link); font-weight:600}
+nav button {padding:11px 0; border-bottom:3px solid transparent; font-weight:400; color:var(--muted)}
+nav [aria-current=page] {font-weight:600; color:var(--ink); border-color:var(--blue)}
+.crumbs {font-size:13px; margin:-4px 0 12px; gap:8px; color:var(--muted)}
+.jump {position:relative; width:320px}
+.matches,#popup {border:1px solid var(--line); border-radius:6px; box-shadow:0 5px 18px #19243a20; background:white;
+  z-index:5; max-height:45vh; overflow:auto; padding:10px}
+.matches {position:absolute; top:100%; margin-top:4px; width:100%}
+.matches button {display:block; padding:8px; width:100%; border-bottom:1px solid var(--line)}
+.stats {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:20px 0 24px}
+.stats>div {border:1px solid var(--line); border-radius:6px; padding:15px 16px; color:var(--muted); font-size:13px}
+.stats b {display:block; font-size:22px; margin-top:5px; color:var(--ink)}
+.scroll {max-height:390px; overflow:auto; margin:8px 0 16px; scroll-padding-top:46px}
+table {width:100%; border-collapse:collapse; font-size:13px}
+th,td {text-align:right; padding:10px 12px; border-bottom:1px solid var(--line); min-width:84px; max-width:360px}
+th {position:sticky; top:0; color:var(--muted); font-weight:600; background:var(--soft); z-index:1}
+th:first-child,td:first-child {text-align:left; min-width:135px}
+.daily td,.daily th {padding-block:8px}
+.daily td:first-child,.daily th:first-child {min-width:92px}
+.evidence :is(th,td) {text-align:left; min-width:130px}
+.evidence td {white-space:pre-line}
+tr.current {background:var(--selected)}
+tr.current .link {text-decoration:underline}
+tbody tr:hover {background:var(--soft)}
+summary {font-weight:600; padding:8px 0}
+details {margin-top:12px; border-top:1px solid var(--line)}
+summary button {margin-left:14px}
+.Passing {color:var(--pass)}
+.Failing {color:var(--fail)}
+.warning {color:var(--warn)}
+.result {font-size:17px; font-weight:600}
+.notice {padding:11px 14px; background:var(--selected); border-left:3px solid var(--blue); margin:12px 0}
+.empty {margin:16px 0; padding:20px; border:1px dashed var(--line)}
+.facts {padding:14px 0; gap:12px 22px}
+.facts b {margin-left:6px}
+.switch {gap:3px}
+.switch button {padding:5px 10px; font-size:13px}
+.chart {margin:8px 0 18px; border-top:1px solid var(--line); padding-top:16px}
+.chart label {display:block; margin:10px 0; max-width:490px}
+.axis {position:relative; margin:18px 14px 14px; border-bottom:1px solid var(--line);
+  background:linear-gradient(transparent 49%,var(--soft) 49%,var(--soft) 51%,transparent 51%)}
+.axis canvas {width:100%; height:100%; position:absolute; inset:0}
+.point {padding:0; position:absolute; width:24px; height:24px; border:0; transform:translate(-50%,-50%);
+  display:grid; place-items:center; background:transparent}
+.point::before {content:""; background:currentColor; width:9px; height:9px; border:1px solid white; border-radius:100%}
+.point.Failing::before {border-radius:1px; transform:rotate(45deg)}
+.point.missing::before {background:white; border:2px dashed var(--muted)}
+.point[aria-pressed=true],.point:hover,.point:focus-visible {z-index:2}
+.point[aria-pressed=true]::before,.point:hover::before {outline:2px solid var(--blue); outline-offset:2px}
+.plot {margin:14px 0 20px}
+.plot .row {font-size:12px; color:var(--muted); gap:4px}
+.legend {font-size:12px; color:var(--muted); margin:10px 0}
+.swatch {display:inline-block; width:10px; height:10px; margin-right:4px}
+.stack {display:flex; height:18px; min-width:140px; background:var(--soft)}
+.elapsed {padding:6px 9px; background:linear-gradient(to right,#d4e4fa var(--portion),var(--soft) 0);
+  display:flex; justify-content:space-between; gap:12px; width:100%; min-width:194px; border:0}
+.elapsed.write {background:linear-gradient(to right,#f7e1ca var(--portion),var(--soft) 0)}
+#popup {position:fixed; width:min(320px,92vw); max-height:54vh; padding:14px}
+#popup .row {margin:4px 0}
+#popup button {padding:4px 8px}
+.tabs {border-bottom:1px solid var(--line); margin:18px 0}
+.tabs+div h2 {margin:18px 0 6px}
+@media(max-width:680px) {
+  body {margin:8px auto; padding:0 6px}
+  header {padding:12px 12px 0}
+  section {padding:16px 12px}
+  footer {margin:0 12px}
+  .stats {grid-template-columns:1fr; gap:6px; margin:12px 0}
+  .stats>div {padding:8px 10px; display:flex; align-items:center; justify-content:space-between; gap:4px}
+  .stats b {font-size:18px; margin:0}
+  nav {gap:4px 12px; font-size:13px}
+  .switch button {padding:7px}
+  th,td {padding:8px}
+  .controls {gap:8px}
+  .controls label {flex:1 1 105px}
+  .jump {width:100%}
+}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<aside id="popup" hidden aria-label="Measurement details"></aside>
+<noscript>Enable JavaScript to explore this offline snapshot.</noscript>
+<script type="application/json" id="snapshot">__SNAPSHOT__</script>
+<script>
+(() => {
+"use strict";
+const snapshot = JSON.parse(document.getElementById("snapshot").textContent);
+const app = document.getElementById("app"), popup = document.getElementById("popup");
+const {rows, first_day:firstDay, last_day:lastDay, timezone} = snapshot;
+const limited = snapshot.split_by != null;
+const days = [];
+for (let t = Date.parse(lastDay); t >= Date.parse(firstDay); t -= 86400000)
+  days.push(new Date(t).toISOString().slice(0,10));
+const workspaces = new Map();
+for (const r of rows) if (!workspaces.has(r.workspace_id)) workspaces.set(r.workspace_id,r.workspace || r.workspace_id || "Unassigned");
+const state = {
+  view:"home", workspace:null, start:firstDay, end:lastDay, day:lastDay, period:"export",
+  pipeline:null, run:null, op:null, tab:0, chart:"Duration", series:null, failFirst:new Set()
+};
+const closed = new Set();
+const identity = r => JSON.stringify([r.workspace_id,r.pipeline_id]);
+const operationKey = o => JSON.stringify([o.asset_workspace_id,o.table_id,o.kind,o.role,o.mode]);
+const nameOf = r => r.pipeline || r.pipeline_id;
+const role = o => o.role === "source" ? "Read" : "Write";
+const asset = o => o.name || o.table_id || o.kind;
+const mode = o => /^scd[12]$/i.test(o.mode) ? o.mode.toUpperCase() : human(o.mode) || "Mode unavailable";
+const passing = r => r.outcome === "Passing";
+const measured = r => r.read_bytes != null && r.write_bytes != null;
+function scoped(r) {
+  return r.day >= state.start && r.day <= state.end && (state.workspace === null || state.workspace === r.workspace_id);
+}
+// Preserve commit order and avoid rescanning unrelated pipelines on every interaction.
+const histories = new Map();
+for (const r of rows) {
+  const key=identity(r);
+  if (!histories.has(key)) histories.set(key,[]);
+  histories.get(key).push(r);
+}
+const historyRows = () => histories.get(state.pipeline).filter(scoped);
+const nf = new Intl.NumberFormat("en",{maximumFractionDigits:2});
+const num = n => n == null ? "—" : nf.format(n);
+const human = s => s?.replaceAll("_"," ");
+function bytes(n) {
+  if (n == null) return "—";
+  const i = n < 1 ? 0 : Math.min(5,Math.floor(Math.log10(n)/3));
+  return num(n/1000**i)+" "+["B","KB","MB","GB","TB","PB"][i];
+}
+function duration(s) {
+  if (s == null) return "—";
+  if (s > 0 && s < 1) return "Under 1 second";
+  const h = Math.floor(s/3600), m = Math.floor(s%3600/60);
+  return [h && h+" hr",m && m+" min",(s%60 || !s) && num(s%60)+" s"].filter(Boolean).join(" ");
+}
+const dateOptions = {day:"numeric",month:"short",timeZone:"UTC"};
+const shortDate = new Intl.DateTimeFormat("en-GB",dateOptions);
+const fullDate = new Intl.DateTimeFormat("en-GB",{...dateOptions,year:"numeric"});
+const dateLabel = (d,year=false) => (year?fullDate:shortDate).format(new Date(d.slice(0,10)));
+const stamp = t => t ? dateLabel(t,true)+" · "+t.slice(11,19)+" "+t.slice(-6) : "Unavailable";
+const period = () => dateLabel(state.start,true)+" – "+dateLabel(state.end,true);
+const latestLabel = limited ? "Latest eligible run in this snapshot" : "Latest run in this snapshot";
+
+// Metadata is always text. Only code supplies element names, classes and handlers.
+function el(tag,cls,...children) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  const flex = cls?.split(" ").some(c=>c==="row" || c==="start");
+  for (const child of children) {
+    if (child!=null) node.append(flex && typeof child==="string"?el("span","",child):child);
+  }
+  return node;
+}
+const div = (cls,...c) => el("div",cls,...c);
+const small = (...c) => el("small","",...c);
+const bold = t => el("b","",t);
+const note = t => div("empty muted",t);
+const row = (...c) => div("row",...c);
+function button(text,fn,cls="link") {
+  const b = el("button",cls,text);
+  b.type="button";
+  b.onclick=fn;
+  return b;
+}
+function choose(label,items,current,change) {
+  const select = el("select");
+  select.setAttribute("aria-label",label);
+  items.forEach(([key,text,disabled],i) => {
+    const option = new Option(text,i,false,key===current);
+    option.disabled=!!disabled;
+    select.add(option);
+  });
+  select.onchange=() => change(items[select.selectedIndex][0]);
+  return el("label","",label,select);
+}
+function table(head,body,cls="") {
+  const t=el("table",cls,el("thead","",el("tr","",...head.map(x=>el("th","",x)))));
+  const tbody=el("tbody");
+  for (const [cells,active] of body) {
+    const tr=el("tr",active?"current":"",...cells.map(x=>el("td","",x ?? "—")));
+    if (active) tr.setAttribute("aria-current","true");
+    tbody.append(tr);
+  }
+  t.append(tbody);
+  const wrap=div("scroll",t);
+  wrap.tabIndex=0;
+  return wrap;
+}
+function disclosure(key,title,body) {
+  const summary=el("summary","",title);
+  const block=el("details","",summary,body);
+  block.open=!closed.has(key);
+  block.ontoggle=()=>block.open ? closed.delete(key) : closed.add(key);
+  return block;
+}
+function result(ok,text) {
+  const icon=el("span","result "+(ok?"Passing":"Failing"),ok?"✓":"×");
+  icon.setAttribute("role","img");
+  icon.setAttribute("aria-label",text);
+  icon.title=text;
+  return icon;
+}
+function status(r) {
+  const recorded=human(r.status) || "Unknown";
+  if (!r.boundary_completed || r.duration_seconds==null)
+    return recorded==="incomplete" ? "Incomplete" : "Incomplete · "+recorded;
+  return recorded;
+}
+function latestPerPipeline(list) {
+  // Python sends metadata commits newest first, including the deterministic tie break.
+  const seen=new Map();
+  for (const r of list) if (!seen.has(identity(r))) seen.set(identity(r),r);
+  return [...seen.values()];
+}
+function setWindow(key,start,end) {
+  Object.assign(state,{period:key,start,end,day:end,dayPicked:false,run:null});
+  render(true);
+}
+function controls(overview) {
+  const options=[[1,"Today"],[7,"Last 7 days"],[30,"Last 30 days"]].map(([n,text])=>[n,text+(n>days.length?" · unavailable":""),n>days.length]);
+  if (![1,7,30].includes(days.length)) options.push(["export","All "+days.length+" days"]);
+  options.push(["custom","Custom"]);
+  const current=state.period==="export" && [1,7,30].includes(days.length)?days.length:state.period;
+  const box=div("start controls",choose("Timeframe",options,current,k=>{
+    if (k==="custom") setWindow(k,state.start,state.end);
+    else setWindow(k,k==="export"?firstDay:days[k-1],lastDay);
+  }));
+  if (current==="custom") {
+    for (const [key,text] of [["start","From"],["end","Through"]]) {
+      const input=el("input");
+      Object.assign(input,{type:"date",value:state[key],min:key==="start"?firstDay:state.start,max:key==="end"?lastDay:state.end});
+      input.onchange=()=>{
+        if (!input.value || !input.checkValidity()) {input.value=state[key];return;}
+        setWindow("custom",key==="start"?input.value:state.start,key==="end"?input.value:state.end);
+      };
+      box.append(el("label","",text,input));
+    }
+  }
+  if (overview && workspaces.size>1) {
+    box.append(choose("Workspace",[[null,"All workspaces"],...[...workspaces].filter(([k])=>k!=null)],state.workspace,key=>{
+      state.workspace=key; render(true);
+    }));
+  }
+  const latest=button("↶  Latest",()=>setWindow("export",firstDay,lastDay),"primary");
+  latest.disabled=state.start===firstDay && state.end===lastDay && state.day===lastDay && (overview ? !state.dayPicked : state.run===historyRows()[0]);
+  latest.title="Restore the full snapshot and latest available run";
+  box.append(latest);
+  return box;
+}
+
+function openRun(r,op=null) {
+  Object.assign(state,{pipeline:identity(r),run:r,chart:"Duration",series:op && operationKey(op),view:"pipeline"});
+  if (op) openTable(op,true);
+  else render(true);
+}
+function quickJump() {
+  const input=el("input");
+  Object.assign(input,{type:"search",placeholder:"Find a pipeline, table or file…",autocomplete:"off"});
+  const menu=div("matches");
+  menu.hidden=true;
+  input.setAttribute("aria-label","Quick jump");
+  const box=div("jump",el("label","","Quick jump",input),menu);
+  input.oninput=()=>{
+    const query=input.value.trim().toLowerCase();
+    menu.replaceChildren();
+    menu.hidden=!query;
+    if (!query) return;
+    const found=new Map();
+    function add(r,op,values) {
+      if (!values.some(v=>v?.toLowerCase().includes(query))) return;
+      const key=JSON.stringify([identity(r),op && operationKey(op)]);
+      if (!found.has(key)) found.set(key,[r,op]);
+    }
+    for (const r of rows) {
+      if (!scoped(r) || (state.dayPicked && state.day!==r.day)) continue;
+      add(r,null,[r.pipeline,r.pipeline_id]);
+      for (const o of r.operations) {
+        if (found.size>30) break;
+        add(r,o,[o.name,o.table_id]);
+      }
+      if (found.size>30) break;
+    }
+    for (const [r,o] of [...found.values()].slice(0,30)) {
+      const action=button(o ? role(o)+" · "+asset(o) : nameOf(r),()=>openRun(r,o));
+      action.append(small([workspaces.get(r.workspace_id),o && nameOf(r),o && mode(o),stamp(r.started_at)].filter(Boolean).join(" · ")));
+      menu.append(action);
+    }
+    if (!found.size) menu.append("No matching runs in this scope.");
+    if (found.size>30) menu.append(small("First 30 of "+found.size+" matches. Refine your search."));
+  };
+  input.onfocus=()=>{if (input.value) input.oninput();};
+  box.onkeydown=e=>{
+    const items=[...menu.querySelectorAll("button")], index=items.indexOf(e.target);
+    if (e.key==="Escape") {input.focus();menu.hidden=true;}
+    if (e.key==="Enter" && index<0 && !menu.hidden) items[0]?.click();
+    if (["ArrowDown","ArrowUp"].includes(e.key)) {
+      e.preventDefault();
+      (items[index+(e.key==="ArrowDown"?1:-1)] || input).focus();
+    }
+  };
+  box.onfocusout=e=>{if (!box.contains(e.relatedTarget)) menu.hidden=true;};
+  return box;
+}
+
+// One floating surface for KPI coverage, actual point values and pinned timing.
+let pinned=false, anchor=null;
+function dismiss() {
+  popup.hidden=true; pinned=false; anchor=null;
+}
+function show(anchorNode,content,pin=false) {
+  if (pinned && !pin) return;
+  pinned=pin;
+  anchor=anchorNode;
+  popup.replaceChildren(content);
+  if (pin) {
+    const close=button("Close",()=>{anchorNode.focus();dismiss();},"");
+    popup.append(close);
+  }
+  popup.hidden=false;
+  if (pin) popup.lastChild.focus({preventScroll:true});
+  const b=anchorNode.getBoundingClientRect();
+  popup.style.left=Math.max(6,Math.min(b.left,innerWidth-popup.offsetWidth-8))+"px";
+  popup.style.top=Math.max(6,b.bottom+popup.offsetHeight+8<innerHeight?b.bottom+5:b.top-popup.offsetHeight-5)+"px";
+}
+function hint(b,content,canPin=false) {
+  b.onmouseenter=b.onfocus=()=>show(b,content());
+  b.onmouseleave=b.onblur=()=>{if (!pinned && anchor===b) dismiss();};
+  if (canPin) b.onclick=()=>show(b,content(),true);
+}
+document.addEventListener("keydown",e=>{
+  if (e.key==="Escape" && anchor) {if (pinned) anchor.focus();dismiss();}
+});
+document.addEventListener("pointerdown",e=>{
+  if (!popup.contains(e.target) && !anchor?.contains(e.target)) dismiss();
+});
+window.addEventListener("resize",dismiss);
+
+function overview(page) {
+  const list=rows.filter(scoped), unique=latestPerPipeline(list);
+  const successes=latestPerPipeline(list.filter(passing)), sized=successes.filter(measured);
+  const coverage=sized.length+" of "+successes.length+" latest successful runs have both byte measurements. "+unique.length+" unique pipelines in scope.";
+  const single=workspaces.size===1;
+  const heading=state.workspace!==null ? workspaces.get(state.workspace)
+    : single ? [...workspaces.values()][0] || "Workspace overview" : "Across your workspaces";
+  const scope=limited ? human(snapshot.split_by)+" = "+snapshot.split_value : "All recorded runs in this period";
+  page.append(row(div("",el("h1","",heading),el("p","",period()+" · "+scope)),controls(true)));
+  const stats=div("stats",div("","Unique pipelines",bold(num(unique.length))));
+  for (const [k,label] of [["read_bytes","Read"],["write_bytes","Write"]]) {
+    const card=div("",label+" · latest success",bold(sized.length ? bytes(sized.reduce((v,r)=>v+r[k],0)) : "—"));
+    card.tabIndex=0;
+    card.setAttribute("role","button");
+    card.onkeydown=e=>{
+      if (e.key==="Enter" || e.key===" ") {
+        e.preventDefault();
+        card.click();
+      }
+    };
+    card.setAttribute("aria-description",coverage);
+    hint(card,()=>div("",coverage),true);
+    stats.append(card);
+  }
+  page.append(stats);
+  if (!list.length) {page.append(note("No eligible runs in this period.")); return;}
+  if (state.dayPicked) page.append(div("notice","Workspace results and Quick jump · "+dateLabel(state.day,true)));
+  const daily=new Map();
+  for (const r of list) {
+    if (!daily.has(r.day)) daily.set(r.day,[]);
+    daily.get(r.day).push(r);
+  }
+  const counts=days.filter(d=>d>=state.start && d<=state.end).map(d=>{
+    const bins=[0,0,0,0];
+    for (const r of latestPerPipeline((daily.get(d)||[]).filter(passing)).filter(measured)) {
+      const size=r.read_bytes+r.write_bytes;
+      bins[size<1e8?0:size<1e9?1:size<1e10?2:3]++;
+    }
+    const day=button(dateLabel(d),()=>{state.day=d;state.dayPicked=true;render(true);});
+    day.setAttribute("aria-pressed",String(d===state.day));
+    return [[day,...bins.map(num),bold(num(bins.reduce((a,b)=>a+b)))],d===state.day];
+  });
+  page.append(row(el("h2","","Daily pipelines by data size"),small("Unique pipelines · Latest successful run per day")),
+    table(["Day","Under 100 MB","100 MB–<1 GB","1–<10 GB","10 GB+","Total"],counts,"daily"),
+    row(el("h2","","Workspace results · "+dateLabel(state.day,true)),small(latestLabel+" per pipeline on this day")));
+  const grouped=new Map();
+  for (const r of latestPerPipeline(daily.get(state.day)||[])) {
+    if (!grouped.has(r.workspace_id)) grouped.set(r.workspace_id,[]);
+    grouped.get(r.workspace_id).push(r);
+  }
+  if (!grouped.size) page.append(note("No eligible runs on this day. Choose another date above."));
+  for (const [id,group] of grouped) {
+    const fail=group.filter(r=>!passing(r)).length;
+    const sorted=state.failFirst.has(id);
+    if (sorted) group.sort((a,b)=>Number(passing(a))-Number(passing(b)));
+    const block=disclosure("workspace-"+id,workspaces.get(id),null);
+    const summary=block.firstChild;
+    const order=button("Committed "+(sorted?"":"↓"),()=>{state.failFirst.delete(id);render();});
+    const toggle=button(fail+" fail",e=>{
+      e.preventDefault();
+      if (sorted) state.failFirst.delete(id); else state.failFirst.add(id);
+      render();
+      document.getElementById("fail-"+id)?.focus({preventScroll:true});
+    },"link Failing");
+    toggle.id="fail-"+id;
+    toggle.setAttribute("aria-pressed",String(sorted));
+    toggle.title=sorted?"Restore commit order":"Show failing pipelines first";
+    summary.append(el("span","Passing"," · "+(group.length-fail)+" pass"),toggle);
+    block.append(table(["Pipeline","Result",order,"Elapsed","Bytes in","Bytes out"],group.map(r=>[[
+      button(nameOf(r),()=>openRun(r)),result(passing(r),status(r)),stamp(r.committed_at),duration(r.duration_seconds),bytes(r.read_bytes),bytes(r.write_bytes)
+    ]])));
+    page.append(block);
+  }
+}
+
+const palette={"Main activity":"#2563eb",Guardrails:"#b45309",Profiling:"#15803d",Sampling:"#7951ab","Supporting work":"#52627a",Unallocated:"#c4ccde"};
+function timingInfo(o) {
+  const t=o.timing, info=div("",bold(role(o)+" · "+asset(o)),row("Operation total",duration(t.seconds)));
+  if (t.parts) {
+    for (const [k,v] of Object.entries(t.parts)) if (v>0) info.append(row(k,duration(v)));
+    if (t.overlap) info.append(row("Overlap",duration(t.overlap)));
+    info.append(small("Exclusive timing · "+t.coverage+" coverage. Supporting work includes operation self time."));
+  } else info.append(small("Stage timing not recorded for this Run."));
+  return info;
+}
+function selectRun(r,focus) {
+  state.run=r;
+  state.day=r.day;
+  state.dayPicked=true;
+  closed.delete("history");
+  render(true);
+  if (focus) document.getElementById(focus)?.focus({preventScroll:true});
+}
+function stageChart(series) {
+  const legend=div("legend");
+  // Use one seconds scale across all bars, including any uncovered time.
+  const scale=series.reduce((max,{o})=>Math.max(max,o?.timing.seconds||0),0);
+  for (const [label,color] of Object.entries(palette)) {
+    const swatch=el("span","swatch");
+    swatch.style.background=color;
+    legend.append(el("span","",swatch,label));
+  }
+  const body=series.map(({r,o})=>{
+    const t=o?.timing;
+    const stack=div("stack");
+    if (t?.parts) {
+      for (const [key,color] of Object.entries(palette)) {
+        const value=t.parts[key];
+        if (!value) continue;
+        const segment=el("span");
+        segment.style.background=color;
+        segment.style.width=(100*value/(scale||1))+"%";
+        stack.append(segment);
+      }
+    }
+    const action=button(stamp(r.started_at),()=>selectRun(r));
+    const bar=button(t?.parts?stack:o?"Stage timing not recorded":"Operation unavailable",()=>selectRun(r));
+    bar.style.width="100%";
+    bar.setAttribute("aria-label","Select "+stamp(r.started_at)+" · "+(t?.parts?Object.entries(t.parts).map(([k,v])=>k+" "+duration(v)).join(", "):bar.textContent));
+    if (o) hint(bar,()=>timingInfo(o));
+    return [[action,result(passing(r),status(r)),bar,duration(t?.seconds)],r===state.run];
+  });
+  return div("",legend,table(["Run","Result","Exclusive seconds","Total"],body,"stages"),
+    small("Recorded operation boundary. Spark may execute lazily. Operation totals can overlap and differ from Run elapsed time."));
+}
+function line(series,label,metric,format,height) {
+  const points=series.map(({r,o})=>({r,y:metric(r,o),t:Date.parse(r.started_at)}));
+  const peak=points.reduce((m,p)=>Math.max(m,p.y||0),0);
+  const first=points[0].t,last=points.at(-1).t;
+  const axis=div("axis");
+  axis.style.height=height+"px";
+  const canvas=el("canvas");
+  canvas.width=2000;canvas.height=height*2;
+  canvas.setAttribute("aria-hidden","true");
+  axis.append(canvas);
+  const ctx=canvas.getContext("2d");
+  ctx.strokeStyle="#2563eb";ctx.lineWidth=3;
+  let gap=true;
+  for (const {r,y,t} of points) {
+    const x=first===last ? 0.5 : (t-first)/(last-first);
+    const top=y==null?1:1-y/(peak||1);
+    if (y!=null) ctx[gap?"moveTo":"lineTo"](x*canvas.width,top*canvas.height);
+    gap=y==null;
+    const desc=stamp(r.started_at)+" · "+status(r)+" · "+label+" "+(y==null?"unavailable":format(y));
+    const mark=button("",()=>selectRun(r),"point "+r.outcome+(gap?" missing":""));
+    mark.setAttribute("aria-label",desc);
+    mark.setAttribute("aria-pressed",String(r===state.run));
+    mark.style.left=x*100+"%"; mark.style.top=top*100+"%";
+    hint(mark,()=>div("",desc));
+    axis.append(mark);
+  }
+  ctx.stroke();
+  const selected=points.find(p=>p.r===state.run);
+  return div("plot",row(bold(label), "Selected · "+format(selected.y), "Peak · "+(points.some(p=>p.y!=null)?format(peak):"—")),axis,
+    row(dateLabel(points[0].r.day)+" · "+points[0].r.started_at.slice(11,16),dateLabel(points.at(-1).r.day)+" · "+points.at(-1).r.started_at.slice(11,16)));
+}
+function charts(history) {
+  const box=div("chart"), controls=div("switch");
+  for (const label of ["Duration","Volume","Stage time"]) {
+    const b=button(label,()=>{
+      state.chart=label;render();
+      document.querySelector(".switch [aria-pressed=true]").focus({preventScroll:true});
+    },"");
+    b.setAttribute("aria-pressed",String(label===state.chart));
+    controls.append(b);
+  }
+  box.append(row(el("h2","","Run performance"),controls));
+  const ops=new Map();
+  for (const r of [state.run,...history]) {
+    for (const o of r.operations) {
+      const key=operationKey(o);
+      if (!ops.has(key)) ops.set(key,o);
+    }
+  }
+  if (!ops.has(state.series)) state.series=ops.keys().next().value;
+  const o=ops.get(state.series);
+  if (state.chart!=="Duration") {
+    if (!o) {box.append(note("No participating operations."));return box;}
+    box.append(choose("Operation and mode",[...ops].map(([key,value])=>[key,role(value)+" · "+asset(value)+" · "+mode(value)]),state.series,key=>{
+      state.series=key;render();document.querySelector(".chart select").focus({preventScroll:true});
+    }));
+  }
+  const series=history.map(r=>{
+    if (state.chart==="Duration") return {r};
+    const matches=r.operations.filter(a=>operationKey(a)===state.series);
+    return {r,o:matches.length===1 ? matches[0] : null};
+  });
+  if (state.chart==="Stage time") {
+    box.append(stageChart(series));
+    return box;
+  }
+  series.sort((a,b)=>Date.parse(a.r.started_at)-Date.parse(b.r.started_at));
+  box.append(line(series,"Run duration",(r)=>r.duration_seconds,duration,state.chart==="Duration"?128:64));
+  if (state.chart==="Volume") {
+    const fields=o.role==="source"?[["rows_read","Rows read"]]:[["input_rows","Input rows"],["rows_committed","Committed changes"],["rows_inserted","Rows inserted"],["rows_updated","Rows updated"],["versions_inserted","Versions inserted"],["versions_expired","Versions expired"]];
+    for (const [key,label] of fields) {
+      if (["rows_read","input_rows","rows_committed"].includes(key) || series.some(p=>p.o?.[key]!=null))
+        box.append(line(series,label,(_,op)=>op?.[key],num,54));
+    }
+    box.append(line(series,role(o)+" bytes",(_,op)=>op?.bytes,bytes,54));
+    if (!series.find(p=>p.r===state.run).o) box.append(small("No unique match for this operation and mode in the selected Run."));
+  }
+  box.append(small("Run start · ● Passing   ◆ Failing   ◌ Unavailable   ◎ Selected · Choose an attempt in Run history for coincident points."));
+  return box;
+}
+
+function operationRows(r) {
+  return table(["Table or file","Result","Elapsed · % of pipeline time","Rows","Columns","Bytes"],r.operations.map((o,i)=>{
+    const read=o.role==="source", t=o.timing.seconds;
+    const pct=t!=null && r.duration_seconds>0 ? t/r.duration_seconds*100 : null;
+    const text=pct==null?"—":num(pct)+"%";
+    const elapsed=button(duration(t),null,"elapsed"+(read?"":" write"));
+    elapsed.append(bold(text));
+    elapsed.style.setProperty("--portion",Math.min(pct||0,100)+"%");
+    elapsed.setAttribute("aria-label",asset(o)+" · "+duration(t)+" · "+text+" · Pin timing");
+    hint(elapsed,()=>div("",timingInfo(o),small(text+" of Run elapsed")),true);
+    const link=button(asset(o),()=>openTable(o));
+    link.id="operation-"+i;
+    const label=div("",link,small(role(o)+" · "+mode(o)));
+    if (!read) label.append(small("Publication · "+(human(o.publication_status)||"Unknown")));
+    const statusText=human(o.status)||"Unknown";
+    const symbol=["passed","succeeded","completed"].includes(o.status)?result(true,statusText):o.status==="failed"?result(false,statusText):statusText;
+    return [[label,symbol,elapsed,num(read?o.rows_read:o.input_rows),num(read?o.columns:o.input_columns),bytes(o.bytes)]];
+  }));
+}
+function pipeline(page) {
+  const history=historyRows();
+  const latest=history[0];
+  const r=history.includes(state.run)?state.run:latest;
+  state.run=r;
+  const root=r || histories.get(state.pipeline)[0];
+  page.append(crumbs(root),row(div("",el("h1","",nameOf(root)),el("p","",workspaces.get(root.workspace_id)+" · "+(r?stamp(r.started_at):period()))),controls(false)));
+  if (!r) {page.append(note("No eligible runs in this timeframe. Choose Latest to restore the snapshot."));return;}
+  const fact=(label,value)=>el("span","",label,bold(value));
+  const modes=[...new Set(r.operations.map(mode))].join(" · ");
+  page.append(div("start facts",div("",result(passing(r),status(r))," "+status(r)),r.execution_mode,modes,
+    fact("Elapsed",duration(r.duration_seconds)),fact("Bytes in",bytes(r.read_bytes)),fact("Bytes out",bytes(r.write_bytes))));
+  if (r.source_drift) page.append(small("Source Drift · "+human(r.source_drift.status)+" · "+actionText(r.source_drift)));
+  if (!passing(r)) {
+    const notice=div("notice",bold(status(r)+" · "+(r.failure_code||"Run investigation")));
+    for (const o of r.operations.filter(o=>o.role==="target")) {
+      notice.append(div("",asset(o)+" · Publication "+(human(o.publication_status)||"unknown")+" · Write "+human(o.status),
+        small([human(o.measurement_source),...o.stages.map(s=>human(s.stage)+" "+human(s.status))].filter(Boolean).join(" · "))));
+    }
+    page.append(notice);
+  }
+  page.append(charts(history));
+  const body=history.map((item,i)=>{
+    const pick=button(stamp(item.started_at),()=>selectRun(item,"attempt-"+i));
+    pick.id="attempt-"+i;
+    pick.title=item.run_id;
+    pick.setAttribute("aria-pressed",String(item===r));
+    return [[pick,result(passing(item),status(item)),duration(item.duration_seconds),bytes(item.read_bytes),bytes(item.write_bytes)],item===r];
+  });
+  const grid=table(["Run","Result","Elapsed","Bytes in","Bytes out"],body,"history");
+  grid.id="history";
+  page.append(disclosure("history","Run history · "+history.length+" runs in period",grid));
+  const reads=r.operations.filter(o=>o.role==="source").length;
+  const writes=r.operations.length-reads;
+  const counts=reads+(reads===1?" read":" reads")+" – "+writes+(writes===1?" write":" writes");
+  page.append(row(el("h2","",(r===latest?(limited?latestLabel:"Latest Pipeline"):"Pipeline run")+" · "+counts),small(stamp(r.started_at))),
+    r.operations.length?operationRows(r):note("No participating operations."),small("Run "+r.run_id+" · Metadata committed "+stamp(r.committed_at)));
+}
+
+let restore;
+function openTable(op,direct=false) {
+  restore=direct?null:{y:scrollY,x:scrollX,offsets:[...app.querySelectorAll(".scroll")].map(n=>[n.scrollLeft,n.scrollTop])};
+  Object.assign(state,{op,tab:0,view:"table"});
+  render(true);
+}
+function back() {
+  const index=state.run.operations.indexOf(state.op);
+  state.view="pipeline";
+  render(!restore);
+  if (restore) {
+    app.querySelectorAll(".scroll").forEach((n,i)=>n.scrollTo(...restore.offsets[i]));
+    window.scrollTo(restore.x,restore.y);
+    document.getElementById("operation-"+index)?.focus({preventScroll:true});
+  }
+}
+function home() {state.view="home";render(true);}
+function crumbs(r,o) {
+  const group=div("start crumbs",button("Workspaces",home),"›",workspaces.get(r.workspace_id),"›");
+  if (o) group.append(button(nameOf(r),back),el("span","","›"),el("span","",role(o)+" · "+asset(o)));
+  else group.append(nameOf(r));
+  return group;
+}
+function actionText(rule) {
+  if (rule.action==="Block" && rule.can_continue===false) return "Blocked";
+  return [rule.action,rule.can_continue==null?null:rule.can_continue?"Continue":"Blocked"].filter(Boolean).join(" · ")||"—";
+}
+function expectations(rule) {
+  const expected=[],observed=[];
+  const unit=rule.observed_metric?.endsWith("_percent")?"%":"";
+  if (rule.threshold_value!=null) expected.push([human(rule.observed_metric),rule.operator,num(rule.threshold_value)+unit].filter(Boolean).join(" "));
+  if (rule.required_columns!=null) expected.push(num(rule.required_columns)+" required columns");
+  if (rule.maximum_age) expected.push("Maximum age "+rule.maximum_age);
+  if (rule.expected!=null) expected.push(num(rule.expected));
+  if (rule.observed!=null) observed.push(num(rule.observed));
+  if (rule.failed_count!=null) observed.push(num(rule.failed_count)+" violations");
+  if (rule.failed_percent!=null && rule.observed_value==null) observed.push(num(rule.failed_percent)+"% failed");
+  if (rule.applicable_count!=null) observed.push(num(rule.applicable_count)+" applicable");
+  if (rule.observed_value!=null && rule.observed_metric!=="failed_count") observed.push([human(rule.observed_metric),num(rule.observed_value)+unit].filter(Boolean).join(" "));
+  if (rule.evidence_outcome) observed.push(human(rule.evidence_outcome));
+  for (const key of ["missing_columns","unexpected_columns","datatype_mismatches"])
+    if (rule[key]!=null) observed.push(num(rule[key])+" "+human(key));
+  return [expected.join("\n")||"—",observed.join("\n")||"—"];
+}
+function guardrails(o) {
+  const block=div("",el("h2","","Guardrails for this run"));
+  if (!o.rules.length) block.append(note("No verified rules available for this operation."));
+  else {
+    block.append(table(["Guardrail from contract","Expected","Observed in this run","Result","Action"],o.rules.map(rule=>{
+      const label=[rule.column,human(rule.type),human(rule.rule)].filter(Boolean).join(" · ");
+      const value=rule.status?human(rule.status):rule.active?"No recorded result":"Inactive";
+      const icon=rule.status==="passed"?result(true,value):rule.status==="failed"?result(false,value):null;
+      return [[div("",label,small("Revision "+rule.version)),...expectations(rule),div(rule.status==="warning"?"warning":"",icon," "+value),actionText(rule)]];
+    }),"evidence"),small("Violations are per rule and may overlap. Continuation can be allowed within tolerance."));
+  }
+  return block;
+}
+function detailsTab(o,index) {
+  const verified=o.contract_version!=null;
+  const body=div("");
+  if (index<2) body.append(small(verified?"Verified contract · "+o.contract_id+" · v"+o.contract_version+" used in this run":"Unverified · No matching immutable contract."));
+  if (index===0) body.append(guardrails(o));
+  if (index===1) {
+    body.append(el("h2","","Approved classification and descriptions"));
+    body.append(verified?table(["Dataset / column","Classification","Description"],o.classification.map(c=>[[c.name,c.classification,c.description]]),"evidence"):note("No verified classification available."));
+  }
+  if (index===2) {
+    body.append(el("h2","","Data profile"));
+    if (o.profile.length) {
+      const p=o.profile[0];
+      body.append(small("Selected run · "+stamp(p.at)+" · "+(human(p.scope)||"Scope unavailable")+" · Row limit "+num(p.profiling_max_rows)),
+        table(["Column","Type","Rows","Nulls","Null %","Distinct"],o.profile.map(c=>[[c.name,c.data_type,num(c.row_count),num(c.null_count),num(c.null_percent),num(c.distinct_count)]])));
+    } else body.append(note("No verified profile recorded for this operation and Run."));
+  }
+  if (index===3) body.append(el("h2","","Sample"),el("p","","Capture · "+(human(o.sample_status)||"Unavailable")+" · Scope · "+(human(o.scope)||"Unavailable")),note("Sample rows are withheld from portable exports."));
+  return body;
+}
+function tableDetails(page) {
+  const {run:r,op:o}=state;
+  const tabs=el("nav","tabs");
+  tabs.setAttribute("aria-label","Table evidence");
+  ["Guardrails","Classification","Data profile","Sample"].forEach((label,i)=>{
+    const b=button(label,()=>{state.tab=i;render();document.querySelector(".tabs [aria-current]").focus({preventScroll:true});},"");
+    if (i===state.tab) b.setAttribute("aria-current","page");
+    tabs.append(b);
+  });
+  page.append(crumbs(r,o),row(div("",el("h1","",asset(o)),el("p","",role(o)+" · "+nameOf(r)+" · "+stamp(r.started_at))),button("Back to pipeline",back,"")),
+    tabs,detailsTab(o,state.tab));
+  const measurement=[human(o.measurement_source),human(o.byte_measurement_source),human(o.byte_measurement_scope)].filter(Boolean);
+  page.append(el("details","",el("summary","","Operation evidence"),
+    el("p","",role(o)+" · "+mode(o)+" · "+human(o.status)),
+    o.role==="target"?el("p","","Publication · "+(human(o.publication_status)||"Unknown")+" · Committed changes "+num(o.rows_committed)):null,
+    ...o.stages.map(s=>el("p","",human(s.stage)+" · "+human(s.status)+" · "+(human(s.evaluation_status)||"—"))),
+    small("Measurement · "+(measurement.join(" · ")||"Unavailable")),small(o.kind+" · "+o.table_id+" · Run "+r.run_id)));
+}
+function render(top=false) {
+  dismiss();
+  const overviewActive=state.view==="home", inTable=state.view==="table";
+  const nav=el("nav");
+  nav.setAttribute("aria-label","Dashboard");
+  nav.append(button("Workspace overview",home,""));
+  if (!overviewActive) nav.append(button("Pipeline",inTable?back:()=>{},""));
+  if (inTable) nav.append(button("Table details",()=>{},""));
+  nav.lastChild.setAttribute("aria-current","page");
+  const chrome=el("header","",row(div("start",el("b","brand","FabricOps"),el("span","muted","Engineering overview · Offline snapshot")),overviewActive?quickJump():null),nav);
+  const page=el("section");
+  if (overviewActive) overview(page);
+  else if (inTable) tableDetails(page);
+  else pipeline(page);
+  app.replaceChildren(chrome,page,el("footer","row",timezone+" · "+period(),limited?latestLabel:"Generated "+snapshot.generated_at));
+  for (const tr of page.querySelectorAll("tr.current")) {
+    const box=tr.closest(".scroll");
+    if (box && box.clientHeight) box.scrollTop=tr.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientHeight/2;
+  }
+  if (top) {
+    const heading=page.querySelector("h1");
+    heading.tabIndex=-1;
+    heading.focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+}
+render();
+})();
+</script>
+</body>
+</html>

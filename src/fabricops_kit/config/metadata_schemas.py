@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from functools import lru_cache
 from typing import Any
 
 
@@ -965,6 +966,12 @@ def parse_metadata_json(value: str, *, field: str) -> Any:
         raise ValueError(f"{field} contains invalid JSON: {exc}") from exc
 
 
+@lru_cache(maxsize=16)
+def _decoder_fields(table_name: str):
+    """Reuse only the decoder's private schema definitions, never row values or caller-owned schemas."""
+    return tuple(metadata_json_schema(table_name).items())
+
+
 def decode_metadata_row(table_name: str, row: dict[str, Any]) -> dict[str, Any]:
     """Decode physical JSON metadata into validated logical dictionaries/lists.
 
@@ -978,7 +985,7 @@ def decode_metadata_row(table_name: str, row: dict[str, Any]) -> dict[str, Any]:
     legacy_run = required and (row.get("run_schema_version") != 4 or any(
         has_retained_asset_workspaces(parse_metadata_json(row[name], field=name)
             if isinstance(row.get(name), str) else row.get(name)) for name in ("operations", "profiling")))
-    for name, kind in metadata_json_schema(table_name).items():
+    for name, kind in _decoder_fields(table_name):
         if name not in result:
             continue
         value = result[name]

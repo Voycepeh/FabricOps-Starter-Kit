@@ -6928,6 +6928,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Public API added."
@@ -7174,18 +7186,6 @@
           ],
           "signature_after": null,
           "signature_before": "widget_enrich_table_metadata(guardrail_state: Mapping[str, Any], *, spark_session: Any, context: dict[str, Any] | None = None, source_notebook_type: str = '02_pipeline', created_by_role: str = 'engineering') -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         },
         {
           "change_type": "removed",
@@ -13253,6 +13253,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Public API added."
@@ -13519,18 +13531,6 @@
             "Public API added."
           ],
           "signature_after": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
-          "signature_before": null
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -19851,6 +19851,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Public API added."
@@ -20135,18 +20147,6 @@
             "Public API added."
           ],
           "signature_after": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
-          "signature_before": null
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -23736,6 +23736,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Public API added."
@@ -23909,18 +23921,6 @@
             "Public API added."
           ],
           "signature_after": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
-          "signature_before": null
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -27486,6 +27486,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Public API added."
@@ -27659,18 +27671,6 @@
             "Public API added."
           ],
           "signature_after": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
-          "signature_before": null
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -31028,6 +31028,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Public API added."
@@ -31161,18 +31173,6 @@
             "Public API added."
           ],
           "signature_after": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
-          "signature_before": null
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -34530,6 +34530,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Public API added."
@@ -34663,18 +34675,6 @@
             "Public API added."
           ],
           "signature_after": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
-          "signature_before": null
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -37863,6 +37863,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Public API added."
@@ -37910,18 +37922,6 @@
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
@@ -40973,6 +40973,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Public API added."
@@ -41020,18 +41032,6 @@
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
@@ -44113,6 +44113,18 @@
           "signature_before": null
         },
         {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
           "change_type": "modified",
           "classification": "review_required",
           "lifecycle_after": "Live",
@@ -44124,18 +44136,6 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
@@ -47217,6 +47217,18 @@
           "signature_before": null
         },
         {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
           "change_type": "modified",
           "classification": "review_required",
           "lifecycle_after": "Live",
@@ -47228,18 +47240,6 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
@@ -50455,6 +50455,18 @@
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
         },
         {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
           "change_type": "modified",
           "classification": "review_required",
           "lifecycle_after": "Live",
@@ -50466,18 +50478,6 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
@@ -53559,6 +53559,18 @@
           "signature_before": null
         },
         {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_before": null
+        },
+        {
           "change_type": "modified",
           "classification": "review_required",
           "lifecycle_after": "Live",
@@ -53570,18 +53582,6 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "added",
-          "classification": "nonbreaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": null,
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Public API added."
-          ],
-          "signature_after": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "signature_before": null
         }
       ],
       "summary": {
@@ -53835,6 +53835,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Preview public API removed."
@@ -54081,18 +54093,6 @@
           ],
           "signature_after": "widget_enrich_table_metadata(guardrail_state: Mapping[str, Any], *, spark_session: Any, context: dict[str, Any] | None = None, source_notebook_type: str = '02_pipeline', created_by_role: str = 'engineering') -> dict[str, Any]",
           "signature_before": null
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         },
         {
           "change_type": "added",
@@ -54384,6 +54384,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Preview public API removed."
@@ -54651,18 +54663,6 @@
           ],
           "signature_after": null,
           "signature_before": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         },
         {
           "change_type": "added",
@@ -54966,6 +54966,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Preview public API removed."
@@ -55253,18 +55265,6 @@
           "signature_before": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
-        },
-        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -55440,6 +55440,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Preview public API removed."
@@ -55614,18 +55626,6 @@
           ],
           "signature_after": null,
           "signature_before": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         },
         {
           "change_type": "added",
@@ -55779,6 +55779,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Preview public API removed."
@@ -55955,18 +55967,6 @@
           "signature_before": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
-        },
-        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -56118,6 +56118,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Preview public API removed."
@@ -56252,18 +56264,6 @@
           ],
           "signature_after": null,
           "signature_before": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         },
         {
           "change_type": "added",
@@ -56417,6 +56417,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Preview public API removed."
@@ -56553,18 +56565,6 @@
           "signature_before": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
-        },
-        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -56680,6 +56680,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Preview public API removed."
@@ -56727,18 +56739,6 @@
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         }
       ],
       "summary": {
@@ -56772,6 +56772,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity",
           "reasons": [
             "Preview public API removed."
@@ -56819,18 +56831,6 @@
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         }
       ],
       "summary": {
@@ -56860,6 +56860,18 @@
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
         },
         {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
           "change_type": "modified",
           "classification": "potentially_breaking",
           "lifecycle_after": "Live",
@@ -56871,18 +56883,6 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         }
       ],
       "summary": {
@@ -56912,6 +56912,18 @@
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
         },
         {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
           "change_type": "modified",
           "classification": "potentially_breaking",
           "lifecycle_after": "Live",
@@ -56923,18 +56935,6 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         }
       ],
       "summary": {
@@ -56964,6 +56964,18 @@
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
         },
         {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
           "change_type": "modified",
           "classification": "potentially_breaking",
           "lifecycle_after": "Live",
@@ -56975,18 +56987,6 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         }
       ],
       "summary": {
@@ -57016,6 +57016,18 @@
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
         },
         {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
           "change_type": "modified",
           "classification": "potentially_breaking",
           "lifecycle_after": "Live",
@@ -57027,18 +57039,6 @@
           ],
           "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "removed",
-          "classification": "review_required",
-          "lifecycle_after": null,
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "reasons": [
-            "Preview public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict"
         }
       ],
       "summary": {
@@ -80741,6 +80741,58 @@
           "lifecycle": "Preview",
           "parameters": [
             {
+              "annotation": "str",
+              "default": "'dashboards/operations'",
+              "has_default": true,
+              "kind": "positional_or_keyword",
+              "name": "relative_path",
+              "required": false
+            },
+            {
+              "annotation": "str",
+              "default": "'Metadata'",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "store",
+              "required": false
+            },
+            {
+              "annotation": "str | None",
+              "default": "'workspace_id'",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "split_by",
+              "required": false
+            },
+            {
+              "annotation": "int",
+              "default": "90",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "days",
+              "required": false
+            },
+            {
+              "annotation": "dict | None",
+              "default": "None",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "context",
+              "required": false
+            }
+          ],
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "return_annotation": "dict",
+          "signature": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "source_path": "src/fabricops_kit/operations/generate_operations_dashboard.py",
+          "source_qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard"
+        },
+        {
+          "certainty": "certain",
+          "extraction_error": null,
+          "lifecycle": "Preview",
+          "parameters": [
+            {
               "annotation": null,
               "default": null,
               "has_default": false,
@@ -81538,50 +81590,6 @@
           "signature": "widget_data_steward(*, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "source_path": "src/fabricops_kit/widgets/widget_data_steward.py",
           "source_qualified_name": "fabricops_kit.widgets.widget_data_steward.widget_data_steward"
-        },
-        {
-          "certainty": "certain",
-          "extraction_error": null,
-          "lifecycle": "Preview",
-          "parameters": [
-            {
-              "annotation": "int",
-              "default": "7",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "days",
-              "required": false
-            },
-            {
-              "annotation": "str | None",
-              "default": "None",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "workspace_id",
-              "required": false
-            },
-            {
-              "annotation": "int",
-              "default": "25",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "row_limit",
-              "required": false
-            },
-            {
-              "annotation": "dict | None",
-              "default": "None",
-              "has_default": true,
-              "kind": "keyword_only",
-              "name": "context",
-              "required": false
-            }
-          ],
-          "qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard",
-          "return_annotation": "dict",
-          "signature": "widget_operations_dashboard(*, days: int = 7, workspace_id: str | None = None, row_limit: int = 25, context: dict | None = None) -> dict",
-          "source_path": "src/fabricops_kit/widgets/widget_operations_dashboard.py",
-          "source_qualified_name": "fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard"
         }
       ],
       "certainty": "certain",
@@ -81590,7 +81598,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:2bbb344a2ca9259ac4307e056ec6374eef0a43824ce61cedd1f8e4b780071736",
+      "source_digest": "sha256:eb0ce0c49267732f7a96ce071fc62493163c5f1e47f84d5818413a3841832075",
       "source_kind": "working_tree",
       "version": "working-tree"
     }
