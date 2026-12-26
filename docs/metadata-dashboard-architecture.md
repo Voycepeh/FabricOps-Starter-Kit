@@ -19,7 +19,12 @@ from fabricops_kit import generate_operations_dashboard, setup_notebook
 
 setup_notebook()
 approved_workspaces = {"workspace-a": "finance", "workspace-b": "logistics"}
-result = generate_operations_dashboard(audiences=approved_workspaces)
+result = generate_operations_dashboard(
+    relative_path="dashboards/operations",
+    store="Metadata",
+    audiences=approved_workspaces,
+    days=7,
+)
 print(result["generation_id"])
 ```
 
@@ -77,17 +82,40 @@ The snapshot fits in driver and browser memory only for modest volumes. Select a
 
 ## Trigger generation and delivery in Fabric
 
-FabricOps finishes when the verified generation is in Lakehouse Files. A separate Fabric Data Pipeline can orchestrate both steps. The package does not install a pipeline, manage external credentials or upload files.
+The Fabric Data Pipeline runs the export notebook and copies three files into each approved SharePoint folder. Run or schedule the pipeline in Fabric. The generator itself only writes to Lakehouse Files.
 
-1. Put the setup and generation example in a dedicated notebook. Let generation exceptions fail the activity. For a pipeline run, replace the print statement with `notebookutils.notebook.exit(result["generation_id"])` in a final cell. Only the ID needs to leave the notebook.
-2. Add a [Notebook activity](https://learn.microsoft.com/en-us/fabric/data-factory/notebook-activity). Connect the distribution step using **On success**. Use the returned generation ID and an approved mapping to select exactly the three files in each `audiences/<folder>` directory. Never copy the generation root. Retry delivery against the same generation.
-3. [Run the pipeline in Fabric](https://learn.microsoft.com/en-us/fabric/data-factory/pipeline-runs) manually, on a schedule, or from an upstream event. Keep triggers away from generated files to prevent repeated runs. Another authorized Fabric notebook can also [start a pipeline job through the Fabric REST API](https://learn.microsoft.com/en-us/fabric/data-factory/pipeline-rest-api-capabilities).
+### Configure once
 
-| Destination | Delivery option to validate |
+1. In the pipeline workspace, configure `00_env_config` and import `templates/notebooks/04_operations_dashboard.ipynb` and `templates/notebooks/setup_dashboard_delivery.ipynb`. Attach a Fabric Environment containing this Preview. Confirm that the first code cell of `04_operations_dashboard` is a **Parameters** cell defining `dashboard_config`. Record the notebook item ID. The run identity needs access to the notebooks, Environment, Metadata and private output Lakehouse, including permission to read the published files.
+2. In **Manage connections and gateways**, create a [SharePoint Online File (Preview)](https://learn.microsoft.com/en-us/fabric/data-factory/connector-sharepoint-online-file-overview) connection for the site. Select **Organizational account** and sign in with your work account. Fabric sign-in alone does not authorize SharePoint delivery. No custom Graph app or notebook secret is required. Allow the pipeline runner to use the connection. Renew its credentials if required by tenant policy.
+3. Precreate the audience folders. Verify that the connection account can create and replace all three file types. Check inherited permissions with separate recipient accounts. Use one connection per pipeline and distinct, non-overlapping destinations. Copy the folder paths as shown by the [Copy activity destination browser](https://learn.microsoft.com/en-us/fabric/data-factory/connector-sharepoint-online-file-copy-activity), relative to the connection. Omit the site URL, leading slash, generation ID and filename.
+4. Set the following values in `setup_dashboard_delivery`. Use exact execution workspace IDs from Run metadata. Each route supplies both the generator's audience mapping and the SharePoint destination.
+
+```python
+EXPORT_NOTEBOOK_ID = "<04_operations_dashboard-item-guid>"
+SHAREPOINT_CONNECTION_ID = "<fabric-connection-guid>"
+STORE = "Metadata"
+RELATIVE_PATH = "dashboards/operations"
+DAYS = 7
+ROUTES = [
+    {"workspace_id": "<workspace-guid>", "audience": "Finance",
+     "destination": "Shared Documents/Reports/Finance"},
+]
+```
+
+Run setup with `CREATE_PIPELINE = False`. Review the resolved routes, then set it to `True` and run only the last cell once. The setup notebook uses Semantic Link's Fabric REST client under the current identity, which needs permission to create a Data Pipeline. It creates a new pipeline without starting it, scheduling it or overwriting an existing one. If creation times out, check the operation in Fabric before retrying. The sample `templates/pipelines/pipeline-content.json` is for review. The setup notebook generates the bound definition from your configuration.
+
+### Run and verify
+
+The [Notebook activity](https://learn.microsoft.com/en-us/fabric/data-factory/notebook-activity) checks that the configured store still points to the expected Lakehouse, calls the generator and validates the returned file paths. On success, `notebookutils.notebook.exit(generation_id)` passes the generation ID to the pipeline through `@activity('Generate dashboard').output.result.exitValue`. The loop uses only the approved routes and explicit filenames. It never enumerates the private root or copies `internal`.
+
+| Location | Example folder |
 | --- | --- |
-| SharePoint | Microsoft documents [SharePoint Online File (Preview)](https://learn.microsoft.com/en-us/fabric/data-factory/connector-sharepoint-online-file-copy-activity) as a Copy activity destination with binary format support. Check tenant availability, file policies and folder permissions. Preserve file names and bytes. |
-| Dropbox | Use an authenticated delivery notebook or service that calls the Dropbox API. Verify upload permissions and retries before enabling the pipeline. Native Copy destination support remains unconfirmed. |
+| Private Lakehouse source | `Files/dashboards/operations/<generation_id>/audiences/Finance/` |
+| SharePoint destination | `Shared Documents/Reports/Finance/` |
 
-Download the HTML to open it locally if the destination blocks JavaScript previews. Test each destination with a recipient identity before scheduling delivery.
+Each audience gets binary copies of `data.csv`, then `data.json`, then `dashboard.html`. Each copy depends on the previous one succeeding. Repeated runs target the same three filenames. **SharePoint updates are file by file.** A failure can leave files from different generations. Inspect the failed activity, resolve the cause and rerun the pipeline. A full rerun produces a fresh generation. Compare generation IDs before relying on the set.
+
+[Run the pipeline manually](https://learn.microsoft.com/en-us/fabric/data-factory/pipeline-runs) twice in a restricted test location. Confirm that your tenant supports the Preview connector, that the second run replaces all three files at the same paths, and that each recipient sees only their approved data. Download the HTML to open locally if SharePoint restricts JavaScript previews. Schedule the pipeline after metadata finalization once these checks pass. Keep the setup notebook and any bound definitions private.
 
 See the [generator reference](api/reference/generate_operations_dashboard.md) for the Python contract.
