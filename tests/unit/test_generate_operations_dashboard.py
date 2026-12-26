@@ -199,7 +199,7 @@ def _billing(run):
                 ]
             },
             "guardrails": [
-                {**rule, "column_id": "id", "rule_parameters": {"redacted": "withheld"}},
+                {**rule, "column_id": "id", "rule_parameters": {"redacted": "private-evidence-canary-1961"}},
                 dict(rule, guardrail_rule_id="missing", rule_type="unique"),
             ],
         }
@@ -238,7 +238,7 @@ def _billing(run):
         results_persisted=True,
         profile_snapshot_id="snap",
         profile_scope="bounded_selection",
-        data_sample={"sample_id": "withheld", "capture_status": "saved"},
+        data_sample={"sample_id": "private-evidence-canary-1961", "capture_status": "saved"},
     )
     run["profiling"] = json.dumps([event])
     audit = dict(run_id=run["run_id"], _workspace_id="north", _committed_at=run["started_at"])
@@ -256,7 +256,7 @@ def _billing(run):
         distinct_count=1444,
         profile_scope="bounded_selection",
         profiling_max_rows=2000,
-        min_value="withheld",
+        min_value="private-evidence-canary-1961",
     )
     result = dict(
         asset,
@@ -278,7 +278,7 @@ def _billing(run):
                 "observed_metric": "failed_count",
                 "observed_value": 22,
                 "applicable_count": 1500,
-                "description": "withheld",
+                "description": "private-evidence-canary-1961",
             }
         ),
     )
@@ -341,8 +341,12 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
         profile,
         profile,
         dict(profile, run_id="bad-profile", _workspace_id="secret-other"),
-        dict(profile, profile_snapshot_id="future", column_name="withheld"),
-        dict(profile, _committed_at=profile["_committed_at"] + timedelta(days=2), column_name="withheld"),
+        dict(profile, profile_snapshot_id="future", column_name="private-evidence-canary-1961"),
+        dict(
+            profile,
+            _committed_at=profile["_committed_at"] + timedelta(days=2),
+            column_name="private-evidence-canary-1961",
+        ),
     ]
     reads = []
 
@@ -409,7 +413,7 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
             assert target["sample_status"] == "saved"
             for name in output["paths"]:
                 text = (root / folder / name).read_text()
-                assert "withheld" not in text and "private@example" not in text
+                assert "private-evidence-canary-1961" not in text and "private@example" not in text
                 assert "secret-other" not in text and "secret-run" not in text and "mixed" not in text
             assert "<script>alert" not in (root / folder / "dashboard.html").read_text()
             assert "'=Orders" in (root / folder / "data.csv").read_text()
