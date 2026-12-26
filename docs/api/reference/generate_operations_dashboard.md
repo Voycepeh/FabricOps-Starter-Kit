@@ -22,9 +22,7 @@ Export a central snapshot and separate workspace audiences for offline review.
 <div class="reference-example-usage" markdown="1">
 
 ```python
-result = generate_operations_dashboard("dashboards/operations", store="Metadata", audiences={workspace_id: "finance"})
-if result["errors"]:
-    raise RuntimeError(result["errors"])
+result = generate_operations_dashboard(audiences=approved_workspaces)
 ```
 
 </div>
@@ -63,19 +61,21 @@ Required describes the Python signature. An optional parameter may still be need
 | `store` | `str` | No | `'Metadata'` | Configured private Lakehouse key for all outputs, including the internal snapshot. Source tables always come from the configured Metadata store. |
 | `audiences` | `dict[str, str]` | Yes | `—` | Nonempty mapping of exact execution workspace IDs to unique folder names. |
 | `days` | `int` | No | `7` | Recent calendar days including today in the audit timezone, from 1 to 90. |
-| `context` | `dict \| None` | No | `None` | Notebook setup context. Uses the current FabricOps context by default. |
+| `context` | `dict \| None` | No | `None` | Explicit runtime mapping. Defaults to the active mapping registered by setup_notebook(). |
 
 </div>
 
 ## Returns
 
 dict
-    Generation ID, outputs keyed by relative folder with paths and row counts,
-    and errors. On failure outputs is empty. Distribute only successful generations.
+    Generation ID and outputs keyed by relative folder with paths and row counts.
 
 ## Raises / Errors
 
-Not documented yet
+ValueError
+    Invalid audience, destination, period or runtime argument.
+RuntimeError
+    Setup, snapshot assembly, staged verification or publication failed.
 
 ## Notes
 
@@ -94,9 +94,9 @@ entire output root private. The snapshot must fit in driver memory.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/operations/generate_operations_dashboard.py:283`
+`fabricops_kit/operations/generate_operations_dashboard.py:366`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_operations_dashboard.py#L283-L355">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_operations_dashboard.py#L366-L453">View on GitHub</a>
 </div>
 
 

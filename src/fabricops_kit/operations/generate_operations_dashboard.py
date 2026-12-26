@@ -3,6 +3,8 @@
 import csv
 import json
 import re
+from collections import defaultdict
+from contextlib import suppress
 from datetime import UTC, datetime, time, timedelta
 from importlib.resources import files
 from io import StringIO
@@ -17,10 +19,22 @@ from fabricops_kit.config.metadata_schemas import (
 from fabricops_kit.config.shared import get_audit_timezone, resolve_fabric_context
 from fabricops_kit.io.read_lakehouse_table import read_lakehouse_table
 from fabricops_kit.io.shared import get_spark_session, lakehouse_file_filesystem, resolve_configured_file_path
-from fabricops_kit.operations.shared import dashboard_operation_bytes, dashboard_operation_counts, dashboard_outcome
+from fabricops_kit.operations.shared import (
+    dashboard_operation_bytes,
+    dashboard_operation_counts,
+    dashboard_outcome,
+    dashboard_asset_identity,
+    dashboard_evidence,
+    dashboard_label,
+    dashboard_profile_key,
+)
 
 _RUN = "METADATA_PIPELINE_RUN"
 _RESULTS = "METADATA_GUARDRAIL_RESULTS"
+_CONTRACT = "METADATA_DATA_CONTRACT"
+_PROFILE = "METADATA_DATA_PROFILED"
+_ASSET = ("asset_workspace_id", "table_id", "asset_type")
+_VERSION = ("contract_id", "contract_version")
 _FIELDS = (
     "workspace_id",
     "workspace",
@@ -34,6 +48,8 @@ _FIELDS = (
     "status",
     "outcome",
     "failure_code",
+    "boundary_completed",
+    "source_drift",
     "duration_seconds",
     "read_bytes",
     "write_bytes",
@@ -50,7 +66,7 @@ _COMPONENT = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}")
 
 
 def _validate(audiences, relative_path, store, days):
-    if not isinstance(store, str) or not store.strip() or store != store.strip():
+    if not isinstance(store, str) or not _COMPONENT.fullmatch(store):
         raise ValueError("Use a configured Lakehouse store key.")
     if type(days) is not int or not 1 <= days <= 90:
         raise ValueError("Use 1 to 90 calendar days.")
@@ -62,7 +78,7 @@ def _validate(audiences, relative_path, store, days):
     for value in [*parts, *audiences, *audiences.values()]:
         if not isinstance(value, str) or not _COMPONENT.fullmatch(value):
             raise ValueError("Use simple workspace IDs and path components without separators or dots.")
-    if any(p.lower() in {"internal", "audiences", "files"} for p in [*parts, *audiences.values()]):
+    if any(p.lower() in {"internal", "audiences", "files"} for p in [*parts, *audiences, *audiences.values()]):
         raise ValueError("Choose a dedicated root and audience folders without reserved names.")
     for values in (audiences, audiences.values()):
         if len({v.lower() for v in values}) != len(audiences):
@@ -74,8 +90,15 @@ def _local_assets(workspace, operations, profiles):
     # references carry only type and ID and must resolve to an actual local Read.
     if not workspace or any(op.get("asset_workspace_id") != workspace for op in operations):
         return False
-    sources = {(op["asset_type"], op["table_id"]) for op in operations if op["pipeline_role"] == "source"}
+    sources = {
+        (op["asset_type"], op["table_id"])
+        for op in operations
+        if op["pipeline_role"] == "source" and op["status"] != "not_started"
+    }
+    targets = {op["table_id"] for op in operations if op["pipeline_role"] == "target"}
     for op in operations:
+        if op.get("incremental_target_table_id") and op["incremental_target_table_id"] not in targets:
+            return False
         if any((s["asset_type"], s["table_id"]) not in sources for s in op["source_assets"]):
             return False
         for node in (op.get("lineage") or {}).get("nodes", []):
@@ -84,33 +107,42 @@ def _local_assets(workspace, operations, profiles):
             ):
                 return False
     return all(
-        p.get("asset_workspace_id") == workspace
+        dashboard_profile_key(p)[0] == workspace
         and p.get("workspace_id") in (None, workspace)
         and (p.get("physical") or {}).get("asset_workspace_id", workspace) == workspace
         for p in profiles
     )
 
 
-def _project(run, zone):
-    """Allowlist operational fields before serializing any data."""
+def _decode(run):
     journals = decode_metadata_row(
         _RUN, {k: run[k] for k in ("run_schema_version", "operations", "profiling", "failures")}
     )
-    operations = migrate_asset_references(journals["operations"])
+    journals["operations"] = migrate_asset_references(journals["operations"])
+    return journals
+
+
+def _project(run, zone, *, journals=None, contracts=None, results=(), profiles=()):
+    """Project a single authoritative Run and its verified evidence."""
+    journals = journals or _decode(run)
+    operations = journals["operations"]
+    active = [op for op in operations if op["status"] != "not_started"]
+    verified, evidence = dashboard_evidence(
+        run, active, journals["profiling"], contracts or {}, results, profiles, zone
+    )
     local = (
-        run["_workspace_id"] == run["workspace_id"]
-        and not run["foreign_results"]
+        verified
+        and run["_workspace_id"] == run["workspace_id"]
         and _local_assets(run["workspace_id"], operations, journals["profiling"])
     )
-    active = [op for op in operations if op["status"] != "not_started"]
     read, written = dashboard_operation_bytes(active)
     start, end = run["started_at"], run["completed_at"]
     started = datetime.fromtimestamp(start, zone)
     return {
         "workspace_id": run["workspace_id"],
-        "workspace": run["_workspace_name"],
+        "workspace": dashboard_label(run["_workspace_name"]),
         "pipeline_id": run["pipeline_id"],
-        "pipeline": run["_notebook_name"],
+        "pipeline": dashboard_label(run["_notebook_name"]),
         "run_id": run["run_id"],
         "day": started.date().isoformat(),
         "started_at": started.isoformat(),
@@ -118,28 +150,16 @@ def _project(run, zone):
         if run["_committed_at"] is not None
         else None,
         "execution_mode": run["execution_mode"],
-        "status": run["status"],
+        "status": run["status"] if _COMPONENT.fullmatch(run["status"]) else None,
         "outcome": dashboard_outcome(run),
-        "failure_code": next((f["code"] for f in journals["failures"]), None),
+        "failure_code": next((f["code"] for f in journals["failures"] if _COMPONENT.fullmatch(f["code"])), None),
         "duration_seconds": round(end - start, 6) if end is not None and end >= start else None,
         "read_bytes": read,
         "write_bytes": written,
         **dashboard_operation_counts(active),
-        "guardrail_results": run["guardrail_results"] or 0,
-        "blocking_results": run["blocking_results"] or 0,
         "single_workspace": local,
-        "operations": [
-            {
-                "role": op["pipeline_role"],
-                "kind": op["asset_type"],
-                "table_id": op["table_id"],
-                "name": op["destination"].get("table_name"),
-                "status": op["status"],
-                "rows": (op.get("metrics") or {}).get("rows_read" if op["pipeline_role"] == "source" else "input_rows"),
-                "rows_committed": (op.get("metrics") or {}).get("rows_committed"),
-            }
-            for op in active
-        ],
+        "boundary_completed": run["boundary_completed"],
+        **evidence,
     }
 
 
@@ -154,6 +174,25 @@ def _snapshot(context, first, last, zone):
             context={**context, "_fabricops_suppress_io_log": True},
         )
 
+    def bounded(name):
+        # Reject oversized journals in Spark before they reach the driver.
+        value = F.col(name)
+        return (
+            F.when(
+                F.length(F.encode(value, "UTF-8")) > 2 * 1024 * 1024, F.raise_error("Dashboard payload limit exceeded")
+            )
+            .otherwise(value)
+            .alias(name)
+        )
+
+    def selected(table, columns, keys, fields):
+        if not keys:
+            return
+        frame = read(table)
+        key_frame = frame.sparkSession.createDataFrame(sorted(keys), frame.select(*columns).schema)
+        for row in frame.join(key_frame, list(columns), "left_semi").select(*fields).toLocalIterator():
+            yield row.asDict()
+
     start = datetime.combine(first, time.min, zone).timestamp()
     stop = datetime.combine(last + timedelta(days=1), time.min, zone).timestamp()
     runs = read(_RUN).select(
@@ -167,9 +206,7 @@ def _snapshot(context, first, last, zone):
         "status",
         "boundary_completed",
         "run_schema_version",
-        "operations",
-        "profiling",
-        "failures",
+        *(bounded(c) for c in ("operations", "profiling", "failures")),
         *(F.col(c).cast("double").alias(c) for c in ("started_at", "completed_at", "_committed_at")),
     )
     runs = runs.where(
@@ -177,29 +214,75 @@ def _snapshot(context, first, last, zone):
         & (F.col("started_at") < stop)
         & F.col("execution_mode").isin("governed", "ungoverned")
     )
-    # Count stored results, not verified rules. Reduce to the join key before joining to Runs.
-    results = (
-        read(_RESULTS)
-        .groupBy(F.col("execution_workspace_id").alias("workspace_id"), "run_id")
-        .agg(
-            F.count("*").alias("guardrail_results"),
-            F.count(F.when(~F.col("can_continue"), 1)).alias("blocking_results"),
-            F.count(F.when(~F.col("asset_workspace_id").eqNullSafe(F.col("execution_workspace_id")), 1)).alias(
-                "foreign_results"
-            ),
-        )
+    history = {}
+    versions = set()
+    snapshots = set()
+    for record in runs.orderBy(F.desc_nulls_last("_committed_at"), F.desc("run_id")).toLocalIterator():
+        run = record.asDict()
+        if any(
+            value and dashboard_label(value) != value
+            for value in (record.run_id, record.pipeline_id, record.workspace_id)
+        ):
+            raise ValueError("Invalid Run identity.")
+        if not record.run_id or record.run_id in history:
+            raise ValueError("Missing or duplicate Pipeline Run ID in snapshot.")
+        journals = _decode(run)
+        history[record.run_id] = (run, journals)
+        for op in journals["operations"]:
+            if op.get("contract_id") and op.get("contract_version") and op["status"] != "not_started":
+                versions.add((*dashboard_asset_identity(op), op["contract_id"], op["contract_version"]))
+        for event in journals["profiling"]:
+            if event["activity"] == "standard" and event.get("profile_snapshot_id") and event.get("results_persisted"):
+                snapshots.add((record.run_id, event["profile_snapshot_id"]))
+
+    contracts = {}
+    keys = (*_ASSET, *_VERSION)
+    for row in selected(_CONTRACT, keys, versions, (*keys, "status", bounded("contract_payload_json"))):
+        key = tuple(row[k] for k in keys)
+        contracts[key] = None if key in contracts else row
+
+    audit = ("run_id", "_workspace_id", F.col("_committed_at").cast("double").alias("_committed_at"))
+    results = defaultdict(list)
+    fields = (
+        *audit,
+        *_ASSET,
+        *_VERSION,
+        "execution_workspace_id",
+        "execution_type",
+        "guardrail_result_id",
+        "guardrail_rule_id",
+        "guardrail_version",
+        "guardrail_type",
+        "rule_type",
+        "action",
+        "status",
+        "can_continue",
+        bounded("result_payload_json"),
     )
-    frame = runs.join(results, ["workspace_id", "run_id"], "left").orderBy(
-        F.desc_nulls_last("_committed_at"), F.desc("run_id")
+    for row in selected(_RESULTS, ("run_id",), {(key,) for key in history}, fields):
+        results[row["run_id"]].append(row)
+    profiles = defaultdict(list)
+    fields = (
+        *audit,
+        *_ASSET,
+        "profile_snapshot_id",
+        "pipeline_role",
+        "column_id",
+        "column_name",
+        "data_type",
+        "row_count",
+        "null_count",
+        "null_percent",
+        "distinct_count",
+        "profile_scope",
+        "profiling_max_rows",
     )
-    rows = []
-    seen = set()
-    for record in frame.toLocalIterator():
-        if record.run_id in seen:
-            raise ValueError("Duplicate Pipeline Run ID in snapshot.")
-        seen.add(record.run_id)
-        rows.append(_project(record.asDict(), zone))
-    return rows
+    for row in selected(_PROFILE, ("run_id", "profile_snapshot_id"), snapshots, fields):
+        profiles[row["run_id"]].append(row)
+    return [
+        _project(run, zone, journals=journals, contracts=contracts, results=results[key], profiles=profiles[key])
+        for key, (run, journals) in history.items()
+    ]
 
 
 def _json(value):
@@ -254,15 +337,15 @@ def _publish(spark, root, metadata, rows, audiences):
     template = files(__package__).joinpath("dashboard.html").read_text(encoding="utf-8")
     if template.count("__SNAPSHOT__") != 1:
         raise ValueError("Invalid packaged dashboard template.")
+    grouped = defaultdict(list)
+    for row in rows:
+        if row["single_workspace"] and row["workspace_id"] in audiences:
+            grouped[row["workspace_id"]].append(row)
     outputs = {}
     try:
         for workspace, folder in [(None, "internal"), *audiences.items()]:
             relative = "audiences/" + folder if workspace else "internal"
-            selected = (
-                rows
-                if workspace is None
-                else [row for row in rows if row["workspace_id"] == workspace and row["single_workspace"]]
-            )
+            selected = rows if workspace is None else grouped[workspace]
             scope = {**metadata, "scope": workspace or "internal"}
             artifacts = _artifacts(template, scope, selected)
             for name, content in artifacts.items():
@@ -274,7 +357,7 @@ def _publish(spark, root, metadata, rows, audiences):
         if fs.exists(target) or not fs.rename(stage, target):
             raise OSError("Could not publish generation.")
     except Exception:
-        if fs.exists(stage):
+        with suppress(Exception):
             fs.delete(stage, True)
         raise
     return outputs
@@ -302,13 +385,19 @@ def generate_operations_dashboard(
     days : int, default=7
         Recent calendar days including today in the audit timezone, from 1 to 90.
     context : dict | None, optional
-        Notebook setup context. Uses the current FabricOps context by default.
+        Explicit runtime mapping. Defaults to the active mapping registered by setup_notebook().
 
     Returns
     -------
     dict
-        Generation ID, outputs keyed by relative folder with paths and row counts,
-        and errors. On failure outputs is empty. Distribute only successful generations.
+        Generation ID and outputs keyed by relative folder with paths and row counts.
+
+    Raises
+    ------
+    ValueError
+        Invalid audience, destination, period or runtime argument.
+    RuntimeError
+        Setup, snapshot assembly, staged verification or publication failed.
 
     Notes
     -----
@@ -318,23 +407,28 @@ def generate_operations_dashboard(
 
     Examples
     --------
-    >>> result = generate_operations_dashboard("dashboards/operations", store="Metadata", audiences={workspace_id: "finance"})
-    >>> if result["errors"]:
-    ...     raise RuntimeError(result["errors"])
+    >>> result = generate_operations_dashboard(audiences=approved_workspaces)
 
     """
+    if context is not None and not isinstance(context, dict):
+        raise ValueError("Omit context after setup_notebook() or provide a runtime mapping.")
+    if isinstance(audiences, dict):
+        audiences = dict(audiences)
+    _validate(audiences, relative_path, store, days)
     generation = uuid4().hex
-    result = {"generation_id": generation, "outputs": {}, "errors": []}
-    phase = "validation"
     try:
-        if isinstance(audiences, dict):
-            audiences = dict(audiences)
-        _validate(audiences, relative_path, store, days)
-        phase = "Lakehouse setup"
         config, _, runtime = resolve_fabric_context(context=context)
         spark = get_spark_session(context=runtime)
-        _, _, root = resolve_configured_file_path(store, relative_path, context=runtime)
         zone = ZoneInfo(get_audit_timezone(config))
+    except Exception:
+        raise RuntimeError("Dashboard setup failed. Check setup_notebook(), Spark and the audit timezone.") from None
+    try:
+        _, _, root = resolve_configured_file_path(store, relative_path, context=runtime)
+    except (KeyError, ValueError, TypeError):
+        raise ValueError("Choose a configured Lakehouse store and relative Files path.") from None
+    except Exception:
+        raise RuntimeError("Dashboard destination setup failed. Check the Lakehouse configuration.") from None
+    try:
         now = datetime.now(UTC)
         last = now.astimezone(zone).date()
         first = last - timedelta(days=days - 1)
@@ -345,11 +439,15 @@ def generate_operations_dashboard(
             "first_day": first.isoformat(),
             "last_day": last.isoformat(),
         }
-        phase = "snapshot assembly"
         rows = _snapshot(runtime, first, last, zone)
-        phase = "publication"
-        result["outputs"] = _publish(spark, root, metadata, rows, audiences)
-    except Exception as exc:
-        # Never include raw Spark messages, paths or journal content in notebook output.
-        result["errors"].append(str(exc) if phase == "validation" else f"{phase} failed ({type(exc).__name__})")
-    return result
+    except Exception:
+        raise RuntimeError(
+            "Dashboard snapshot assembly failed. Check Metadata access, journal sizes and Run identities."
+        ) from None
+    try:
+        outputs = _publish(spark, root, metadata, rows, audiences)
+    except Exception:
+        raise RuntimeError(
+            "Dashboard verification or publication failed. Check Files permissions, staging and generation collisions."
+        ) from None
+    return {"generation_id": generation, "outputs": outputs}

@@ -1,6 +1,8 @@
 """Verify standalone Operations Dashboard publication at the configured Metadata boundary."""
 
 import csv
+import hashlib
+from pathlib import Path
 import json
 import re
 from datetime import UTC, datetime, timedelta
@@ -11,6 +13,8 @@ import pytest
 
 from fabricops_kit import FabricStore, PathConfig, generate_operations_dashboard
 from fabricops_kit.config.metadata_schemas import metadata_table_schema_registry
+
+from tests.unit.test_workspace_configuration import configuration_runtime  # noqa: F401
 
 dashboard = import_module("fabricops_kit.operations.generate_operations_dashboard")
 
@@ -80,8 +84,8 @@ def _run(identity, workspace="north", asset="north"):
 def test_reject_before_metadata_access(mapping, root, monkeypatch):
     """Refuse missing, ambiguous and escaping destinations before setup."""
     monkeypatch.setattr(dashboard, "resolve_fabric_context", lambda **kw: pytest.fail("read before validation"))
-    result = generate_operations_dashboard(audiences=mapping, relative_path=root)
-    assert result["errors"] and not result["outputs"]
+    with pytest.raises(ValueError):
+        generate_operations_dashboard(audiences=mapping, relative_path=root)
 
 
 def test_default_store_and_invalid_destinations(monkeypatch):
@@ -107,10 +111,11 @@ def test_default_store_and_invalid_destinations(monkeypatch):
 
     monkeypatch.setattr(dashboard, "_publish", publish)
     args = {"audiences": {"north": "finance"}, "context": context}
-    assert not generate_operations_dashboard(**args)["errors"]
+    assert set(generate_operations_dashboard(**args)) == {"generation_id", "outputs"}
     assert len(roots) == 1 and roots[0].endswith("/lake/Files/dashboards/operations")
     for key in ("", " ", None, "Unknown", "Warehouse"):
-        assert generate_operations_dashboard(store=key, **args)["errors"]
+        with pytest.raises(ValueError):
+            generate_operations_dashboard(store=key, **args)
     assert len(roots) == 1
 
 
@@ -118,7 +123,8 @@ def test_default_store_and_invalid_destinations(monkeypatch):
 def test_invalid_days_fail_before_access(days, monkeypatch):
     """Keep the reporting window bounded."""
     monkeypatch.setattr(dashboard, "resolve_fabric_context", lambda **kw: pytest.fail("read before validation"))
-    assert generate_operations_dashboard(audiences={"north": "finance"}, days=days)["errors"]
+    with pytest.raises(ValueError):
+        generate_operations_dashboard(audiences={"north": "finance"}, days=days)
 
 
 def test_rerun_metrics_keep_missing_bytes_and_incomplete_outcomes():
@@ -128,9 +134,6 @@ def test_rerun_metrics_keep_missing_bytes_and_incomplete_outcomes():
         started_at=1,
         completed_at=None,
         _committed_at=5,
-        foreign_results=0,
-        guardrail_results=None,
-        blocking_results=None,
         boundary_completed=False,
     )
     source, target = json.loads(record["operations"])
@@ -146,7 +149,6 @@ def test_nested_ownership_and_measurement_gaps():
     record = _run("a")
     for key in ("started_at", "completed_at", "_committed_at"):
         record[key] = record[key].timestamp()
-    record.update(foreign_results=0, guardrail_results=None, blocking_results=None)
     ops = json.loads(record["operations"])
     ops[1]["metrics"].pop("byte_measurement_scope")
     ops.append({**_operation("south", "source"), "status": "not_started"})
@@ -181,6 +183,108 @@ def _check_bundle(folder, generation, expected):
     return data["rows"]
 
 
+def _billing(run):
+    asset = dict(asset_workspace_id="north", asset_type="TABLE", table_id="orders")
+    version = dict(contract_id="billing-contract", contract_version=3)
+    rule = dict(
+        guardrail_rule_id="required_id", guardrail_version=2, rule_type="required", guardrail_type="data_quality"
+    )
+    payload = json.dumps(
+        {
+            "table": {**asset, "columns": [{"column_id": "id", "column_name": "invoice_id"}]},
+            "enrichment": {
+                "columns": [
+                    {"column_id": "id", "enrichment_type": "classification", "value": "Confidential"},
+                    {"column_id": "id", "enrichment_type": "description", "value": "private@example.invalid"},
+                ]
+            },
+            "guardrails": [
+                {**rule, "column_id": "id", "rule_parameters": {"redacted": "withheld"}},
+                dict(rule, guardrail_rule_id="missing", rule_type="unique"),
+            ],
+        }
+    )
+    contract = {**asset, **version, "status": "frozen", "contract_payload_json": payload}
+    source, target = json.loads(run["operations"])
+    target.update(
+        version,
+        payload_sha256=hashlib.sha256(payload.encode()).hexdigest(),
+        write_mode="scd1",
+        status="failed",
+        publication_status="published",
+        stages=[{"stage": "profiling", "status": "failed"}],
+    )
+    target["destination"].update(schema="curated", table_name="billing")
+    target["metrics"].update(
+        input_rows=1500,
+        input_columns=5,
+        rows_committed=25,
+        rows_updated=3,
+        rows_inserted=22,
+        measurement_source="delta_history",
+    )
+    run.update(operations=json.dumps([source, target]), status="failed", execution_mode="governed")
+    event = dict(
+        activity="standard",
+        context_key="opaque",
+        trigger="write",
+        workspace_id="north",
+        table_id="orders",
+        pipeline_run_id=run["run_id"],
+        physical=dict(
+            asset_workspace_id="north", item_id="store", kind="Lakehouse", table_name="billing", schema="curated"
+        ),
+        status="passed",
+        results_persisted=True,
+        profile_snapshot_id="snap",
+        profile_scope="bounded_selection",
+        data_sample={"sample_id": "withheld", "capture_status": "saved"},
+    )
+    run["profiling"] = json.dumps([event])
+    audit = dict(run_id=run["run_id"], _workspace_id="north", _committed_at=run["started_at"])
+    profile = dict(
+        asset,
+        **audit,
+        pipeline_role="target",
+        profile_snapshot_id="snap",
+        column_id="id",
+        column_name="invoice_id",
+        data_type="string",
+        row_count=1500,
+        null_count=22,
+        null_percent=1.47,
+        distinct_count=1444,
+        profile_scope="bounded_selection",
+        profiling_max_rows=2000,
+        min_value="withheld",
+    )
+    result = dict(
+        asset,
+        **version,
+        **rule,
+        **audit,
+        execution_workspace_id=None,
+        execution_type="governed",
+        guardrail_result_id="new",
+        status="failed",
+        action="Block",
+        can_continue=False,
+        result_payload_json=json.dumps(
+            {
+                "operation_key": "target",
+                "failed_count": 22,
+                "threshold_operator": "<=",
+                "threshold_value": 0,
+                "observed_metric": "failed_count",
+                "observed_value": 22,
+                "applicable_count": 1500,
+                "description": "withheld",
+            }
+        ),
+    )
+    return contract, result, profile
+
+
 @pytest.mark.spark
 def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkeypatch):
     """Join several results per Run once and inspect every file with real local Hadoop I/O."""
@@ -196,23 +300,61 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
         dict(_run("other-audit"), _workspace_id="secret-other"),
         _run("no-workspace", None),
     ]
-    records[0]["_notebook_name"] = "=Orders</script><script>alert(1)</script>"
+    records[0]["_notebook_name"] = "=Orders"
+    contract, result, profile = _billing(records[0])
+    records.extend([_run("ambiguous"), _run("conflict"), _run("bad-profile")])
+    _billing(records[-3])
+    _billing(records[-2])
+    _billing(records[-1])
     results = [
-        dict(execution_workspace_id="north", asset_workspace_id="north", run_id="local", can_continue=flag)
-        for flag in [True, False]
+        result,
+        dict(result, guardrail_result_id="a", can_continue=True, status="passed", execution_workspace_id="north"),
+        dict(
+            result,
+            _committed_at=result["_committed_at"] - timedelta(seconds=1),
+            guardrail_result_id="z",
+            can_continue=True,
+        ),
+        dict(result, run_id="foreign-rule", asset_workspace_id="secret-other"),
+        dict(result, run_id="ambiguous", result_payload_json="{}"),
+        dict(result, run_id="conflict", _workspace_id="secret-other"),
+        dict(result, run_id="excluded", result_payload_json="invalid"),
+        dict(result, guardrail_version=9),
+        dict(result, contract_version=1),
+        dict(
+            result,
+            asset_workspace_id=None,
+            execution_workspace_id="north",
+            table_id="",
+            contract_id="",
+            contract_version=0,
+            guardrail_type="source_drift",
+            guardrail_rule_id="pipeline_source_drift_v2:pipeline_observation",
+            rule_type="pipeline_observation",
+            can_continue=True,
+            status="warning",
+            action="Warn",
+            result_payload_json="{}",
+        ),
     ]
-    results.extend(
-        [
-            dict(results[0], execution_workspace_id="secret-other"),
-            dict(results[0], run_id="foreign-rule", asset_workspace_id=None),
-        ]
-    )
+    profiles = [
+        profile,
+        profile,
+        dict(profile, run_id="bad-profile", _workspace_id="secret-other"),
+        dict(profile, profile_snapshot_id="future", column_name="withheld"),
+        dict(profile, _committed_at=profile["_committed_at"] + timedelta(days=2), column_name="withheld"),
+    ]
     reads = []
 
     def read(table, *, store, schema, context):
-        assert store == "Metadata" and schema == "engineering_test"
+        assert store == "Metadata" and schema in {"engineering_test", "governance_test"}
         reads.append(table)
-        values = records if table == dashboard._RUN else results
+        values = {
+            dashboard._RUN: records,
+            dashboard._RESULTS: results,
+            dashboard._CONTRACT: [contract],
+            dashboard._PROFILE: profiles,
+        }[table]
         fields = [field for field in schemas[table] if field.name in values[0]]
         for field in fields:
             if field.name == "workspace_id":
@@ -238,8 +380,8 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
             "_spark_session": spark_session,
         },
     )
-    assert not result["errors"], result
-    assert reads == [dashboard._RUN, dashboard._RESULTS]
+    assert set(result) == {"generation_id", "outputs"}
+    assert reads == [dashboard._RUN, dashboard._CONTRACT, dashboard._RESULTS, dashboard._PROFILE]
     generation = result["generation_id"]
     root = tmp_path / generation
     for folder, expected in {
@@ -257,8 +399,17 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
             (row,) = rows
             assert (row["guardrail_results"], row["blocking_results"]) == (2, 1)
             assert (row["read_bytes"], row["write_bytes"], row["duration_seconds"]) == (20, 0, 61)
+            assert row["source_drift"]["status"] == "warning"
+            source, target = row["operations"]
+            assert not source["rules"] and not source["profile"]
+            assert target["rules"][0]["failed_count"] == 22 and target["rules"][0]["can_continue"] is False
+            assert "status" not in target["rules"][1]
+            assert target["classification"][1]["classification"] == "Confidential"
+            assert len(target["profile"]) == 1 and target["profile"][0]["null_count"] == 22
+            assert target["sample_status"] == "saved"
             for name in output["paths"]:
                 text = (root / folder / name).read_text()
+                assert "withheld" not in text and "private@example" not in text
                 assert "secret-other" not in text and "secret-run" not in text and "mixed" not in text
             assert "<script>alert" not in (root / folder / "dashboard.html").read_text()
             assert "'=Orders" in (root / folder / "data.csv").read_text()
@@ -295,3 +446,130 @@ def test_empty_snapshot_collision_and_staging_failure(spark_session, tmp_path, m
         publish()
     assert list(tmp_path.iterdir()) == [tmp_path / "first"]
     _check_bundle(tmp_path / "first/audiences/north", "first", set())
+
+
+@pytest.mark.usefixtures("configuration_runtime")
+def test_governance_cells(monkeypatch):
+    """Exercise the real registered runtime through both notebook cells."""
+    from fabricops_kit.config.shared import NotebookSetupContext
+
+    cells = [
+        "".join(cell["source"])
+        for cell in json.loads(Path("templates/notebooks/01_governance.ipynb").read_text())["cells"]
+        if cell["cell_type"] == "code"
+    ]
+    env = {}
+    exec(next(c for c in cells if "context = setup_notebook(" in c), env)
+    assert isinstance(env["context"], NotebookSetupContext)
+    export = next(c for c in cells if "generate_operations_dashboard(" in c)
+    exec(export, env)
+    assert "result" not in env
+    export = export.replace("approved_workspaces = {}", 'approved_workspaces = {"north":"north"}')
+    monkeypatch.setattr(dashboard, "get_spark_session", lambda **_: object())
+    monkeypatch.setattr(dashboard, "_snapshot", lambda *args: [])
+    monkeypatch.setattr(dashboard, "_publish", lambda *args: {})
+    exec(export, env)
+    assert set(env["result"]) == {"generation_id", "outputs"}
+
+    def deny(*args):
+        raise PermissionError("abfss://sensitive")
+
+    monkeypatch.setattr(dashboard, "_publish", deny)
+    with pytest.raises(RuntimeError, match="publication") as failure:
+        exec(export, env)
+    assert "sensitive" not in str(failure.value)
+
+
+def test_missing_setup_and_invalid_override(monkeypatch):
+    """Keep runtime exceptions out of the notebook."""
+
+    def fail(**kwargs):
+        raise RuntimeError("private path")
+
+    monkeypatch.setattr(dashboard, "resolve_fabric_context", fail)
+    with pytest.raises(RuntimeError, match="setup") as error:
+        generate_operations_dashboard(audiences={"north": "north"})
+    assert "private" not in str(error.value)
+    with pytest.raises(ValueError):
+        generate_operations_dashboard(audiences={"north": "north"}, context=object())
+
+
+def test_timing_and_integrity():
+    """Preserve parent self time, measured gaps, role and exact immutable evidence."""
+    run = _run("run")
+    contract, result, profile = _billing(run)
+    for k in ("started_at", "completed_at", "_committed_at"):
+        run[k] = run[k].timestamp()
+    profile["_committed_at"] = run["started_at"]
+    result["_committed_at"] = run["started_at"]
+    ops = json.loads(run["operations"])
+    phases = []
+    for i, (label, seconds) in enumerate([("Operation", 0), ("Write", 24), ("Guardrails", 10), ("Profiling", 4)]):
+        phases.append(
+            dict(
+                id=i,
+                name=label,
+                status="passed",
+                parent_id=0 if i else None,
+                inclusive_seconds=seconds if i else 40,
+                exclusive_seconds=seconds,
+                start_seconds=0,
+                end_seconds=seconds if i else 40,
+            )
+        )
+    ops[1]["timing"] = dict(
+        version=1,
+        boundary="accepted_operation_to_pre_persistence",
+        duration_seconds=40,
+        coverage="partial",
+        phases=phases,
+    )
+    run.update(operations=json.dumps(ops), completed_at=run["started_at"] + 100)
+    contracts = {("north", "orders", "TABLE", "billing-contract", 3): contract}
+    row = dashboard._project(
+        run,
+        ZoneInfo("UTC"),
+        contracts=contracts,
+        results=[dict(result, execution_workspace_id="north")],
+        profiles=[profile],
+    )
+    assert row["blocking_results"] == 1
+    source, target = row["operations"]
+    assert "parts" not in source["timing"]
+    assert target["timing"]["parts"] == {"Main activity": 24, "Guardrails": 10, "Profiling": 4, "Unallocated": 2}
+    assert target["timing"]["seconds"] / row["duration_seconds"] == 0.4
+    assert row["outcome"] == "Failing" and target["publication_status"] == "published"
+    contract["contract_payload_json"] += " "
+    row = dashboard._project(run, ZoneInfo("UTC"), contracts=contracts, results=[result])
+    assert row["guardrail_results"] == 0 and not row["operations"][1]["classification"]
+
+
+def test_verification_and_cleanup_preserve_failure(monkeypatch):
+    """Reject corrupt staged bytes and preserve the original error when cleanup is denied."""
+    from unittest.mock import Mock
+
+    jvm, fs = Mock(), Mock()
+    jvm.org.apache.commons.io.IOUtils.toByteArray.return_value = b"bad"
+    fs.exists.return_value = False
+    fs.delete.side_effect = PermissionError("denied cleanup")
+    monkeypatch.setattr(
+        dashboard, "lakehouse_file_filesystem", lambda *a, **kw: (fs, None, lambda base, part: base + "/" + part)
+    )
+    with pytest.raises(OSError, match="verification"):
+        dashboard._publish(Mock(_jvm=jvm), "root", {"generation_id": "safe"}, [], {"north": "north"})
+    fs.rename.assert_not_called()
+    fs.delete.assert_called_once()
+
+
+def test_midnight_and_hidden_values():
+    """Preserve reporting dates independently of driver and browser timezone."""
+    run = _run("day")
+    zone = ZoneInfo("Asia/Singapore")
+    for second, expected in [(-1, "2026-01-01"), (0, "2026-01-02")]:
+        start = datetime(2026, 1, 1, 16, tzinfo=UTC).timestamp() + second
+        run.update(started_at=start, completed_at=start + 40, _committed_at=None)
+        row = dashboard._project(run, zone)
+        assert row["day"] == expected and row["committed_at"] is None
+    row["pipeline"] = "=</script><script>alert('unsafe')</script>"
+    files = dashboard._artifacts("__SNAPSHOT__", {"scope": "internal"}, [row])
+    assert "<script>" not in files["dashboard.html"] and "'=</script>" in files["data.csv"]
