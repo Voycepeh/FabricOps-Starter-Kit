@@ -1,43 +1,52 @@
 # FabricOps Metadata Dashboard Architecture
 
-Call `generate_operations_dashboard()` in a Fabric notebook to publish offline Operations and Pipeline views, JSON and CSV for each approved workspace. This Preview replaces the notebook dashboard widget.
+Call `generate_operations_dashboard()` in a Fabric notebook to publish a combined dashboard and one per eligible execution workspace ID. Each folder contains offline Operations and Pipeline views, JSON and CSV. This Preview replaces the notebook dashboard widget.
 
 This Preview illustrates a reporting pattern specific to FabricOps. The Python package owns the Run metrics, workspace checks and HTML layout. It provides no general dashboard framework or runtime access control.
 
 | Part | Responsibility | Result |
 | --- | --- | --- |
-| Assemble metadata | Spark reads the configured Metadata Lakehouse and combines records at Run level. | One internal dataset with execution workspace IDs |
+| Assemble metadata | Spark reads the configured Metadata Lakehouse and combines records at Run level. | One combined dataset with execution workspace IDs |
 | Generate the dashboard | Python renders an embedded snapshot with inline styles and JavaScript. | A locally openable dashboard with matching JSON and CSV |
-| Separate audiences | Python selects eligible Runs **before** rendering each workspace’s files. | An independent set of files per approved mapping |
+| Split by one column | Python groups eligible Runs **before** rendering the files. | One set of files per distinct eligible value |
 
 ## Generate a snapshot
 
-Install a build containing this Preview and configure the Metadata store in `00_env_config`. Run this example in a Fabric notebook with an active Spark session. Replace the example keys with exact execution workspace IDs from your approved mapping. The optional export cell in `01_governance` uses its existing setup context and skips publication until you supply a mapping.
+Install a build containing this Preview and configure the Metadata store in `00_env_config`. Run this example in a Fabric notebook with an active Spark session. In `01_governance`, setup has already run. Set `EXPORT_DASHBOARD = True` in section 9 to enable the optional export.
 
 ```python
 from fabricops_kit import generate_operations_dashboard, setup_notebook
 
 setup_notebook()
-approved_workspaces = {"workspace-a": "finance", "workspace-b": "logistics"}
-result = generate_operations_dashboard(
-    relative_path="dashboards/operations",
-    store="Metadata",
-    audiences=approved_workspaces,
-    days=90,
-)
+result = generate_operations_dashboard()
 print(result["generation_id"])
 ```
 
+### Choose one split column
+
+| Call | Files produced in one generation |
+| --- | --- |
+| `generate_operations_dashboard()` | Combined plus one per eligible `workspace_id`. The dashboard displays workspace names. |
+| `generate_operations_dashboard(split_by="workspace")` | Combined plus one per distinct recorded workspace name. Equal names group together, even across IDs. |
+| `generate_operations_dashboard(split_by="execution_mode")` | Combined plus a group for each eligible mode present, such as governed and ungoverned. |
+| `generate_operations_dashboard(split_by=None)` | Combined only. |
+
+For example, if the workspace names are Faculty A through Faculty E, splitting by `workspace` creates **six dashboards**. Repeated occurrences of Faculty A contribute to the same dashboard. Prefer the default ID for stable routing when names change or repeat.
+
+Choose a single scalar column in the exported Run dataset. Nested `operations` and `source_drift`, lists of columns and expressions are unsupported. Choose a column with few distinct values, since every group writes three files. For a composite or hierarchy, prepare a single grouping column upstream. The current generator uses a fixed Run projection. A custom field such as `faculty` would need to be included in that projection before it can be selected. The generator does not consult a role or membership table.
+
 The default destination is `dashboards/operations` under the private Metadata Lakehouse’s `Files` area. Override `store` with a configured Lakehouse key, `relative_path` with a dedicated directory, and `days` with 1–90 calendar days including today (default 90). The optional `context` takes a runtime dictionary. Normal calls use the mapping registered by setup. Passing the setup result itself is invalid.
 
-Invalid arguments raise `ValueError`. Setup, metadata and publication failures raise `RuntimeError` and stop the notebook. Only a successful call returns a generation ID and `outputs`, keyed by relative folder with `row_count` and file `paths`. Each invocation creates a new generation. The publisher needs Metadata read access and permission to create, read, rename and clean up staged files in the destination.
+Invalid arguments raise `ValueError`. Setup, metadata and publication failures raise `RuntimeError` and stop the notebook. Only a successful call returns a generation ID and `outputs`, keyed by relative folder with `split_value`, `row_count` and file `paths`. The combined output has a null split value. Each invocation creates a new generation. The publisher needs Metadata read access and permission to create, read, rename and clean up staged files in the destination.
 
 ```text
 Files/dashboards/operations/<generation_id>/
-    internal/              dashboard.html  data.json  data.csv
-    audiences/finance/     dashboard.html  data.json  data.csv
-    audiences/logistics/   dashboard.html  data.json  data.csv
+    all/                            dashboard.html  data.json  data.csv
+    by/workspace_id/workspace-a/    dashboard.html  data.json  data.csv
+    by/workspace_id/workspace-b/    dashboard.html  data.json  data.csv
 ```
+
+The default layout above uses example IDs. For other columns, use the returned paths. The generator keeps simple IDs as folder names and adds a deterministic suffix to labels containing spaces or other unsupported characters. Distinct values that would collide on a case-insensitive filesystem stop publication.
 
 The generator reads back each staged file and checks its bytes before renaming the entire staging directory. It refuses an existing generation. Consume only paths returned by a successful call. An interrupted job can leave a private staging directory. Check for active writers before cleaning up abandoned stages or expired generations.
 
@@ -52,7 +61,7 @@ Spark reads only the configured Metadata Lakehouse through FabricOps I/O. The ou
 
 ## Explore the files offline
 
-Open `dashboard.html` locally with JavaScript enabled. It needs no network connection or Fabric session. The overview counts unique workspace and pipeline pairs. Size uses each pipeline’s latest completed success for the period or day, requiring both byte measurements with provenance. A measured zero counts. An older measurement never substitutes for a missing one. Selecting a day shows health for the latest eligible attempt, including incomplete Runs. Audience results describe only the eligible history in the file.
+Open `dashboard.html` locally with JavaScript enabled. It needs no network connection or Fabric session. The overview counts unique workspace and pipeline pairs. Size uses each pipeline’s latest completed success for the period or day, requiring both byte measurements with provenance. A measured zero counts. An older measurement never substitutes for a missing one. Selecting a day shows health for the latest eligible attempt, including incomplete Runs. Split results describe only the eligible history in the file.
 
 Use Quick jump or select a pipeline. Duration shows actual Run elapsed time. Volume separates Read rows, Write inputs, committed changes and measured bytes by operation and mode. Stage time groups exclusive phases within the operation boundary. Supporting work includes recorded parent self time. Operation timing describes recorded activity, not Spark engine utilisation. Operations can overlap or omit time. A failed Run can have a published target. Inspect publication status and stages before deciding how to recover.
 
@@ -62,23 +71,23 @@ The HTML embeds the same JSON as `data.json`. CSV repeats the generation details
 
 The snapshot fits in driver and browser memory only for modest volumes. Select a shorter period for larger estates. Each export reuses one materialized result, but the source tables have no shared transaction. Schedule after Run finalization for a consistent reporting boundary. Each journal, Contract or result JSON field is limited to 2 MiB before collection. Allow driver memory for selected Runs, matching evidence and serialized files, including readback. The browser holds the full scoped snapshot in memory.
 
-## Keep workspace exports separate
+## Review split files before distribution
 
 !!! warning "Keep the entire Lakehouse output root private"
-    Anyone with a file can inspect its full contents, including the embedded JSON. Browser filters only change the view. Folder names grant no permissions. Restrict Lakehouse access separately and review the workspace mapping and destination permissions before distribution.
+    Anyone with a file can inspect its full contents, including the embedded JSON. Splitting groups rows and grants no permissions. A split by a shared value can include multiple workspaces. Authorize each destination separately and never distribute `all/` as a workspace export.
 
-- A missing or empty mapping, duplicate destinations or workspace IDs ignoring case, and unsafe paths stop publication. Use 1–128 ASCII letters, digits, underscores or hyphens per component, beginning with a letter or digit. Only the root may contain slash-separated components. Reserve `Files`, `internal` and `audiences` for the layout.
-- Each audience receives only exact execution workspace matches. Missing or unmapped IDs stay internal. A mapped workspace without eligible Runs still gets an empty set.
-- The generator excludes the whole Run from audiences when audit or physical workspace identifiers conflict, a source reference cannot be matched to a local Read, or a linked result or profile has ambiguous ownership. It checks operation, lineage and profiling references, including operations that never started. A shared-source pipeline can therefore appear only in the internal view.
+- For `relative_path`, use slash-separated components of 1–128 ASCII letters, digits, underscores or hyphens, starting with a letter or digit. Reserve `Files`, `all` and `by` for the layout.
+- The combined output includes every selected Run, even when the group value is missing or the Run spans workspaces. Nulls and empty labels create no group. With no eligible values, only `all/` is published.
+- A Run stays in the combined output alone if audit or physical workspace identifiers conflict, a source cannot be matched to a local Read, or a linked result or profile has ambiguous ownership. Checks cover operations, lineage and profiling references, including operations that never started.
 - Raw journals, rule payloads, samples and connection details stay out of the files. Treat names, IDs and failure codes as sensitive metadata. The publisher must trust the accuracy and content of recorded labels.
 
 ## Validate in Microsoft Fabric
 
 1. In a test workspace, configure a Metadata Lakehouse distinct from the notebook default. Confirm all metadata reads and default writes resolve there.
-2. Include two workspaces with the same pipeline ID, reruns, a missing byte measurement, a mixed-workspace Run and an unmapped workspace. Reconcile the internal totals against the source records for the same dates.
+2. Include two workspaces with the same pipeline ID, reruns, a missing byte measurement, a mixed-workspace Run and a missing workspace ID. Reconcile the combined totals against the source records for the same dates.
 3. Check counts, generation IDs and Run IDs across all three files. Inspect the embedded HTML data for foreign workspace markers. Open a downloaded copy offline and exercise search, day selection and Run history.
 4. Repeat with a denied write or rename in a test root. Verify the call raises, earlier generations remain intact and consumers see no partial generation. Confirm OneLake directory rename behavior and cleanup under the intended identity.
-5. Test access with separate publisher and recipient accounts. Verify recipients cannot browse the private root or other audiences’ files.
+5. Test access with separate publisher and recipient accounts. Verify recipients cannot browse the private root or other groups’ files.
 
 ## Optional SharePoint delivery in Fabric
 
@@ -92,7 +101,7 @@ FabricOps finishes when it publishes the verified files to the configured Lakeho
 
 ### Pass the generation ID to the pipeline
 
-Create a dedicated Fabric notebook in the workspace with `00_env_config` and attach the Environment containing the generator. Use the [snapshot example](#generate-a-snapshot) with approved execution workspace IDs. Replace the final print with this line in a separate last cell.
+Create a dedicated Fabric notebook in the workspace with `00_env_config` and attach the Environment containing the generator. Use the [snapshot example](#generate-a-snapshot) with the default `split_by="workspace_id"`. Replace the final print with this line in a separate last cell.
 
 ```python
 notebookutils.notebook.exit(result["generation_id"])
@@ -102,10 +111,10 @@ Let generation errors fail the notebook. In a new Data Pipeline, add a [Notebook
 
 ### Copy each audience’s three files
 
-Add a sequential **ForEach** activity on the notebook’s **On success** path. In **Items**, use the following dynamic content as an example. Match each `audience` to a folder name from the notebook’s `approved_workspaces` mapping. Replace the destinations with the paths shown by your SharePoint connection. Restrict who can edit these routes and review both mappings together when they change.
+Add a sequential **ForEach** activity on the notebook’s **On success** path. Configure **Items** with only the workspace IDs approved for delivery. Replace these example IDs and destinations with your own. Keep this routing list in Fabric and limit who can edit it. Newly generated groups need explicit approval before distribution.
 
 ```text
-@json('[{"audience":"finance","destination":"Shared Documents/Reports/Finance"},{"audience":"logistics","destination":"Shared Documents/Reports/Logistics"}]')
+@json('[{"workspace_id":"workspace-a","destination":"Shared Documents/Reports/Finance"},{"workspace_id":"workspace-b","destination":"Shared Documents/Reports/Logistics"}]')
 ```
 
 Inside the loop, add three [Copy activities](https://learn.microsoft.com/en-us/fabric/data-factory/connector-sharepoint-online-file-copy-activity). Connect them with **On success** in the order `data.csv` → `data.json` → `dashboard.html`. Use the same explicit filename at both ends of each copy.
@@ -117,13 +126,13 @@ Inside the loop, add three [Copy activities](https://learn.microsoft.com/en-us/f
 | Folder | Use the expression below | `@item().destination` |
 | File name | One of the three names above | Same name |
 
-For the default `relative_path`, set the source folder to the following expression. If you change the generator's root, update the prefix in all three copies. Never use recursive copying or a wildcard over the generation root. That would risk distributing the private `internal` files.
+For the default `relative_path`, set the source folder to the following expression. If you change the generator's root, update the prefix in all three copies. Never use recursive copying or a wildcard over the generation root. That would risk distributing the private `all/` files.
 
 ```text
-@concat('dashboards/operations/', activity('Generate dashboard').output.result.exitValue, '/audiences/', item().audience)
+@concat('dashboards/operations/', activity('Generate dashboard').output.result.exitValue, '/by/workspace_id/', item().workspace_id)
 ```
 
-For example, the Finance HTML moves from `Files/dashboards/operations/<generation_id>/audiences/finance/dashboard.html` to `Shared Documents/Reports/Finance/dashboard.html`. Only the Lakehouse path contains the generation ID.
+For example, the Finance HTML moves from `Files/dashboards/operations/<generation_id>/by/workspace_id/workspace-a/dashboard.html` to `Shared Documents/Reports/Finance/dashboard.html`. Only the Lakehouse path contains the generation ID.
 
 ### Test and schedule
 

@@ -14,7 +14,7 @@ Publish standalone Operations Dashboard snapshots to a configured Lakehouse.
 
 ## Usage notes
 
-Export a central snapshot and separate workspace audiences for offline review.
+Export one combined snapshot and one per workspace ID by default. Use split_by=None for the combined snapshot alone.
 
 
 ## Example usage
@@ -22,7 +22,8 @@ Export a central snapshot and separate workspace audiences for offline review.
 <div class="reference-example-usage" markdown="1">
 
 ```python
-result = generate_operations_dashboard(audiences=approved_workspaces)
+result = generate_operations_dashboard()
+combined_only = generate_operations_dashboard(split_by=None)
 ```
 
 </div>
@@ -39,7 +40,7 @@ def generate_operations_dashboard(
     relative_path: str='dashboards/operations',
     *,
     store: str='Metadata',
-    audiences: dict[str, str],
+    split_by: str | None='workspace_id',
     days: int=90,
     context: dict | None=None,
 ) -> dict:
@@ -58,8 +59,8 @@ Required describes the Python signature. An optional parameter may still be need
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `relative_path` | `str` | No | `'dashboards/operations'` | Dedicated output directory relative to the selected Lakehouse Files area. |
-| `store` | `str` | No | `'Metadata'` | Configured private Lakehouse key for all outputs, including the internal snapshot. Source tables always come from the configured Metadata store. |
-| `audiences` | `dict[str, str]` | Yes | `—` | Nonempty mapping of exact execution workspace IDs to unique folder names. |
+| `store` | `str` | No | `'Metadata'` | Configured private Lakehouse key for all outputs, including the combined snapshot. Source tables always come from the configured Metadata store. |
+| `split_by` | `str \| None` | No | `'workspace_id'` | One scalar Run column from the dashboard dataset. The default adds one bundle per eligible execution workspace ID. Use "workspace" for the recorded name or None for the combined dashboard only. |
 | `days` | `int` | No | `90` | Recent calendar days including today in the audit timezone, from 1 to 90. |
 | `context` | `dict \| None` | No | `None` | Explicit runtime mapping. Defaults to the active mapping registered by setup_notebook(). |
 
@@ -68,12 +69,12 @@ Required describes the Python signature. An optional parameter may still be need
 ## Returns
 
 dict
-    Generation ID and outputs keyed by relative folder with paths and row counts.
+    Generation ID and outputs keyed by relative folder with split values, paths and row counts.
 
 ## Raises / Errors
 
 ValueError
-    Invalid audience, destination, period or runtime argument.
+    Invalid split column, destination, period or runtime argument.
 RuntimeError
     Setup, snapshot assembly, staged verification or publication failed.
 
@@ -82,8 +83,9 @@ RuntimeError
 <div class="reference-docstring-notes" markdown="1">
 
 Preview. Requires an existing Spark session. Each invocation creates a new
-generation. Only single-workspace Runs enter audience snapshots. Keep the
-entire output root private. The snapshot must fit in driver memory.
+generation. All Runs enter the combined dashboard. Only verified single-workspace
+Runs with a nonempty group value enter splits. Other columns can group several
+workspaces together. Keep the root private. The snapshot must fit in driver memory.
 
 </div>
 
@@ -94,9 +96,9 @@ entire output root private. The snapshot must fit in driver memory.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/operations/generate_operations_dashboard.py:358`
+`fabricops_kit/operations/generate_operations_dashboard.py:382`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_operations_dashboard.py#L358-L445">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_operations_dashboard.py#L382-L471">View on GitHub</a>
 </div>
 
 

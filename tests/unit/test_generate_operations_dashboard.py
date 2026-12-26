@@ -61,31 +61,46 @@ def _run(identity, workspace="north", asset="north"):
 
 
 @pytest.mark.parametrize(
-    "mapping,root",
+    "split_by,root",
     [
-        (None, "exports"),
         ({}, "exports"),
-        ({"": "one"}, "exports"),
-        ({"w": ""}, "exports"),
-        ({"a": "one", "b": "ONE"}, "exports"),
-        ({"a": "one", "A": "two"}, "exports"),
-        ({"w": "internal"}, "exports"),
-        ({"w": "../x"}, "exports"),
-        ({"w": "x/y"}, "exports"),
-        ({"w": "x%2fy"}, "exports"),
-        ({"w": "x"}, "/other"),
-        ({"w": "x"}, "Files/../other"),
-        ({"w": "x"}, "x/auDiences/north"),
-        ({"w": "x"}, "abfss://target"),
-        ({"w": "x"}, "exports//path"),
-        ({"w": "x"}, r"exports\path"),
+        (["workspace_id", "pipeline_id"], "exports"),
+        ("", "exports"),
+        (False, "exports"),
+        ("unknown", "exports"),
+        ("operations", "exports"),
+        ("source_drift", "exports"),
+        ("_workspace_name", "exports"),
+        ("workspace_id,pipeline_id", "exports"),
+        ("workspace_id", "/other"),
+        (None, "Files/../other"),
+        (None, "x/ALL/north"),
+        (None, "x/by"),
+        (None, "abfss://target"),
+        (None, "exports//path"),
+        (None, r"exports\path"),
     ],
 )
-def test_reject_before_metadata_access(mapping, root, monkeypatch):
-    """Refuse missing, ambiguous and escaping destinations before setup."""
+def test_reject_before_metadata_access(split_by, root, monkeypatch):
+    """Reject nested, multiple and unknown split columns and invalid roots before setup."""
     monkeypatch.setattr(dashboard, "resolve_fabric_context", lambda **kw: pytest.fail("read before validation"))
     with pytest.raises(ValueError):
-        generate_operations_dashboard(audiences=mapping, relative_path=root)
+        generate_operations_dashboard(split_by=split_by, relative_path=root)
+
+
+def test_group_values_are_safe_and_distinct():
+    """Keep unsafe labels out of paths and do not let case collisions overwrite a split."""
+    labels = ["Faculty A", "Faculty/A", "Faculty-A", "../other", "=SUM(1)", "南", "x" * 200, None, ""]
+    rows = [{"workspace": label, "single_workspace": True} for label in labels]
+    groups = dashboard._groups(rows, "workspace")
+    assert len(groups) == len(labels) - 2
+    for path, group in groups.items():
+        assert re.fullmatch(r"by/workspace/[A-Za-z0-9_-]{1,128}", path)
+        assert len(group) == 1
+    with pytest.raises(ValueError, match="same folder"):
+        dashboard._groups(
+            [{"workspace": label, "single_workspace": True} for label in ("Finance", "finance")], "workspace"
+        )
 
 
 def test_default_store_and_invalid_destinations(monkeypatch):
@@ -105,12 +120,13 @@ def test_default_store_and_invalid_destinations(monkeypatch):
     roots = []
     monkeypatch.setattr(dashboard, "_snapshot", lambda *args: [])
 
-    def publish(spark, root, metadata, rows, audiences):
+    def publish(spark, root, metadata, rows, split_by):
+        assert split_by == "workspace_id"
         roots.append(root)
         return {}
 
     monkeypatch.setattr(dashboard, "_publish", publish)
-    args = {"audiences": {"north": "finance"}, "context": context}
+    args = {"context": context}
     assert set(generate_operations_dashboard(**args)) == {"generation_id", "outputs"}
     assert len(roots) == 1 and roots[0].endswith("/lake/Files/dashboards/operations")
     for key in ("", " ", None, "Unknown", "Warehouse"):
@@ -124,7 +140,7 @@ def test_invalid_days_fail_before_access(days, monkeypatch):
     """Keep the reporting window bounded."""
     monkeypatch.setattr(dashboard, "resolve_fabric_context", lambda **kw: pytest.fail("read before validation"))
     with pytest.raises(ValueError):
-        generate_operations_dashboard(audiences={"north": "finance"}, days=days)
+        generate_operations_dashboard(days=days)
 
 
 def test_rerun_metrics_keep_missing_bytes_and_incomplete_outcomes():
@@ -390,7 +406,6 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
     monkeypatch.setattr(dashboard, "read_lakehouse_table", read)
     monkeypatch.setattr(dashboard, "resolve_configured_file_path", resolve)
     result = generate_operations_dashboard(
-        audiences={"north": "finance", "secret-other": "south", "absent": "empty"},
         store="PrivateReports",
         relative_path="reports/ops",
         context={
@@ -406,18 +421,20 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
     assert reads == [dashboard._RUN, dashboard._CONTRACT, dashboard._RESULTS, dashboard._PROFILE]
     generation = result["generation_id"]
     root = tmp_path / generation
-    for folder, expected in {
-        "internal": {r["run_id"] for r in records},
-        "audiences/finance": {"local"},
-        "audiences/south": {"secret-run"},
-        "audiences/empty": set(),
-    }.items():
+    expected_runs = {
+        "all": {r["run_id"] for r in records},
+        "by/workspace_id/north": {"local"},
+        "by/workspace_id/secret-other": {"secret-run"},
+        "by/workspace_id/missing": {"unmapped"},
+    }
+    assert result["outputs"].keys() == expected_runs.keys()
+    for folder, expected in expected_runs.items():
         rows = _check_bundle(root / folder, generation, expected)
         output = result["outputs"][folder]
         assert output["row_count"] == len(expected)
         assert set(output["paths"]) == {"dashboard.html", "data.json", "data.csv"}
         assert output["paths"]["dashboard.html"].endswith(f"/{generation}/{folder}/dashboard.html")
-        if folder == "audiences/finance":
+        if folder == "by/workspace_id/north":
             (row,) = rows
             assert (row["guardrail_results"], row["blocking_results"]) == (2, 1)
             assert (row["read_bytes"], row["write_bytes"], row["duration_seconds"]) == (20, 0, 61)
@@ -439,6 +456,46 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
 
 
 @pytest.mark.spark
+def test_single_column_splits_and_combined_only(spark_session, tmp_path, monkeypatch):
+    """Five distinct faculties yield five independent bundles plus all, with no lookup table."""
+    rows = []
+    for index, faculty in enumerate(["A", "B", "C", "D", "E", "A", None]):
+        workspace = f"workspace-{index}"
+        record = _run(str(index), workspace, workspace)
+        record["_workspace_name"] = f"Faculty {faculty}" if faculty else None
+        for key in ("started_at", "completed_at", "_committed_at"):
+            record[key] = record[key].timestamp()
+        rows.append(dashboard._project(record, ZoneInfo("UTC")))
+    rows.append(dict(rows[0], run_id="mixed", single_workspace=False))
+    monkeypatch.setattr(dashboard, "_snapshot", lambda *args: rows)
+    monkeypatch.setattr(
+        dashboard, "resolve_configured_file_path", lambda *args, **kwargs: (None, None, tmp_path.as_uri())
+    )
+    context = {"config": {}, "scope_workspace_id": "publisher", "_spark_session": spark_session}
+    for column in ("workspace", None):
+        result = generate_operations_dashboard(split_by=column, context=context)
+        generation = result["generation_id"]
+        root = tmp_path / generation
+        outputs = result["outputs"]
+        _check_bundle(root / "all", generation, {r["run_id"] for r in rows})
+        assert outputs["all"]["split_value"] is None
+        if column is None:
+            assert set(outputs) == {"all"} and not (root / "by").exists()
+            continue
+        assert len(outputs) == 6
+        assert {o["split_value"] for o in outputs.values()} == {None, *(f"Faculty {x}" for x in "ABCDE")}
+        for path, info in outputs.items():
+            if path == "all":
+                continue
+            value = info["split_value"]
+            expected = {r["run_id"] for r in rows if r["workspace"] == value and r["single_workspace"]}
+            _check_bundle(root / path, generation, expected)
+            data = json.loads((root / path / "data.json").read_text())
+            assert data["split_by"] == column and data["split_value"] == value
+            assert info["row_count"] == len(expected)
+
+
+@pytest.mark.spark
 def test_empty_snapshot_collision_and_staging_failure(spark_session, tmp_path, monkeypatch):
     """Never overwrite a prior generation or expose a partly written new one."""
     metadata = {
@@ -450,16 +507,16 @@ def test_empty_snapshot_collision_and_staging_failure(spark_session, tmp_path, m
     }
 
     def publish():
-        return dashboard._publish(spark_session, tmp_path.as_uri(), metadata, [], {"north": "north"})
+        return dashboard._publish(spark_session, tmp_path.as_uri(), metadata, [], "workspace_id")
 
-    publish()
-    _check_bundle(tmp_path / "first/internal", "first", set())
+    assert set(publish()) == {"all"}
+    _check_bundle(tmp_path / "first/all", "first", set())
     with pytest.raises(FileExistsError):
         publish()
     write = dashboard._write_verified
 
     def fail(jvm, fs, path, content):
-        if "audiences" in path.toString():
+        if "data.csv" in path.toString():
             raise OSError("simulated failure")
         write(jvm, fs, path, content)
 
@@ -468,7 +525,7 @@ def test_empty_snapshot_collision_and_staging_failure(spark_session, tmp_path, m
     with pytest.raises(OSError, match="simulated failure"):
         publish()
     assert list(tmp_path.iterdir()) == [tmp_path / "first"]
-    _check_bundle(tmp_path / "first/audiences/north", "first", set())
+    _check_bundle(tmp_path / "first/all", "first", set())
 
 
 @pytest.mark.usefixtures("configuration_runtime")
@@ -487,7 +544,7 @@ def test_governance_cells(monkeypatch):
     export = next(c for c in cells if "generate_operations_dashboard(" in c)
     exec(export, env)
     assert "result" not in env
-    export = export.replace("approved_workspaces = {}", 'approved_workspaces = {"north":"north"}')
+    export = export.replace("EXPORT_DASHBOARD = False", "EXPORT_DASHBOARD = True")
     monkeypatch.setattr(dashboard, "get_spark_session", lambda **_: object())
     windows = []
 
@@ -499,7 +556,7 @@ def test_governance_cells(monkeypatch):
     monkeypatch.setattr(dashboard, "_publish", lambda *args: {})
     exec(export, env)
     assert set(env["result"]) == {"generation_id", "outputs"}
-    generate_operations_dashboard(audiences=env["approved_workspaces"], days=7)
+    generate_operations_dashboard(days=7)
     assert windows == [90, 7]
 
     def deny(*args):
@@ -519,10 +576,10 @@ def test_missing_setup_and_invalid_override(monkeypatch):
 
     monkeypatch.setattr(dashboard, "resolve_fabric_context", fail)
     with pytest.raises(RuntimeError, match="setup") as error:
-        generate_operations_dashboard(audiences={"north": "north"})
+        generate_operations_dashboard()
     assert "private" not in str(error.value)
     with pytest.raises(ValueError):
-        generate_operations_dashboard(audiences={"north": "north"}, context=object())
+        generate_operations_dashboard(context=object())
 
 
 def test_timing_and_integrity():
@@ -587,7 +644,7 @@ def test_verification_and_cleanup_preserve_failure(monkeypatch):
         dashboard, "lakehouse_file_filesystem", lambda *a, **kw: (fs, None, lambda base, part: base + "/" + part)
     )
     with pytest.raises(OSError, match="verification"):
-        dashboard._publish(Mock(_jvm=jvm), "root", {"generation_id": "safe"}, [], {"north": "north"})
+        dashboard._publish(Mock(_jvm=jvm), "root", {"generation_id": "safe"}, [], None)
     fs.rename.assert_not_called()
     fs.delete.assert_called_once()
 
@@ -602,5 +659,5 @@ def test_midnight_and_hidden_values():
         row = dashboard._project(run, zone)
         assert row["day"] == expected and row["committed_at"] is None
     row["pipeline"] = "=</script><script>alert('unsafe')</script>"
-    files = dashboard._artifacts("__SNAPSHOT__", {"scope": "internal"}, [row])
+    files = dashboard._artifacts("__SNAPSHOT__", {"scope": "all"}, [row])
     assert "<script>" not in files["dashboard.html"] and "'=</script>" in files["data.csv"]

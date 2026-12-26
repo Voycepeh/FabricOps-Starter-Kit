@@ -108,11 +108,13 @@ def _fixture():
     ]
 
 
-def _bundle(rows, scope="internal"):
+def _bundle(rows, split_by=None, value=None):
     template = Path("src/fabricops_kit/operations/dashboard.html").read_text()
     meta = dict(
         generation_id="test",
-        scope=scope,
+        scope=f"by/{split_by}/{value}" if split_by else "all",
+        split_by=split_by,
+        split_value=value,
         first_day="2026-12-05",
         last_day="2026-12-11",
         generated_at="2026-12-11T10:00:00Z",
@@ -246,11 +248,16 @@ def test_dashboard_offline():
             search.fill("file:retained")
             search.press("Enter")
             assert page.locator("h1").inner_text() == "yesterday-only.csv"
-            page.set_content(_bundle(rows[:1], "north")["dashboard.html"])
+            page.set_content(_bundle(rows, "execution_mode", "governed")["dashboard.html"])
+            assert page.locator("h1").inner_text() == "Across your workspaces"
+            assert "execution mode = governed" in page.locator("section").inner_text()
+            page.get_by_label("Workspace", exact=True).select_option(label="Reporting")
+            assert page.locator(".stats b").first.inner_text() == "5"
+            page.set_content(_bundle(rows[:1], "workspace_id", "north")["dashboard.html"])
             assert page.locator("h1").inner_text() == "Reporting"
             assert page.get_by_label("Workspace", exact=True).count() == 0
             assert "Latest eligible run in this snapshot" in page.locator("section").inner_text()
-            page.set_content(_bundle([], "north")["dashboard.html"])
+            page.set_content(_bundle([])["dashboard.html"])
             check("empty")
             assert "No eligible runs" in page.locator("section").inner_text()
             page.close()

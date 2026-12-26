@@ -1495,7 +1495,7 @@ PUBLIC_SYMBOL_DOCS = [
  {'kind': 'function', 'module': 'operations.generate_operations_dashboard', 'function_type': 'callable',
   'symbol_name': 'generate_operations_dashboard', 'template_notebook': '01_governance', 'template_segment': 'Operations Dashboard',
   'summary_override': 'Publish standalone Operations Dashboard snapshots to a configured Lakehouse.',
-  'use_when': 'Export a central snapshot and separate workspace audiences for offline review.',
+  'use_when': 'Export one combined snapshot and one per workspace ID by default. Use split_by=None for the combined snapshot alone.',
   'related_guides': [{'title': 'FabricOps Metadata Dashboard Architecture', 'path': '../../metadata-dashboard-architecture.md'}],
   'related_functions': ['setup_notebook', 'finalize_pipeline']},
  {'kind': 'function', 'module': 'widgets.widget_activate_pipeline', 'function_type': 'callable',

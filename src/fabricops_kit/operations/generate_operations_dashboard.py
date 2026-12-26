@@ -6,6 +6,7 @@ import re
 from collections import defaultdict
 from contextlib import suppress
 from datetime import UTC, datetime, time, timedelta
+from hashlib import sha256
 from importlib.resources import files
 from io import StringIO
 from uuid import uuid4
@@ -61,27 +62,22 @@ _FIELDS = (
     "single_workspace",
     "operations",
 )
+_SPLIT_COLUMNS = set(_FIELDS) - {"operations", "source_drift"}
 _COMPONENT = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}")
 
 
-def _validate(audiences, relative_path, store, days):
+def _validate(split_by, relative_path, store, days):
     if not isinstance(store, str) or not _COMPONENT.fullmatch(store):
         raise ValueError("Use a configured Lakehouse store key.")
     if type(days) is not int or not 1 <= days <= 90:
         raise ValueError("Use 1 to 90 calendar days.")
-    if not isinstance(audiences, dict) or not audiences:
-        raise ValueError("Provide a nonempty workspace ID to folder mapping.")
+    if split_by is not None and (not isinstance(split_by, str) or split_by not in _SPLIT_COLUMNS):
+        raise ValueError("Use one scalar dashboard column for split_by or None for the combined dashboard only.")
     if not isinstance(relative_path, str):
         raise ValueError("Use a relative Lakehouse Files path.")
-    parts = relative_path.split("/")
-    for value in [*parts, *audiences, *audiences.values()]:
-        if not isinstance(value, str) or not _COMPONENT.fullmatch(value):
-            raise ValueError("Use simple workspace IDs and path components without separators or dots.")
-    if any(p.lower() in {"internal", "audiences", "files"} for p in [*parts, *audiences, *audiences.values()]):
-        raise ValueError("Choose a dedicated root and audience folders without reserved names.")
-    for values in (audiences, audiences.values()):
-        if len({v.lower() for v in values}) != len(audiences):
-            raise ValueError("Workspace IDs and destination folders must each be unique.")
+    for part in relative_path.split("/"):
+        if not _COMPONENT.fullmatch(part) or part.lower() in {"files", "all", "by"}:
+            raise ValueError("Use a dedicated relative Files directory with simple, non-reserved path components.")
 
 
 def _local_assets(workspace, operations):
@@ -295,7 +291,7 @@ def _artifacts(template, metadata, rows):
     writer = csv.writer(csv_data)
     writer.writerow([*metadata, *_FIELDS])
     for row in rows:
-        writer.writerow([*metadata.values(), *(_cell(row[k]) for k in _FIELDS)])
+        writer.writerow([*map(_cell, metadata.values()), *(_cell(row[k]) for k in _FIELDS)])
     return {
         "data.json": data,
         "data.csv": csv_data.getvalue(),
@@ -318,7 +314,37 @@ def _write_verified(jvm, fs, path, content):
         stream.close()
 
 
-def _publish(spark, root, metadata, rows, audiences):
+def _split_folder(value):
+    """Keep IDs readable and distinguish labels that simplify to the same path."""
+    text = str(value)
+    if _COMPONENT.fullmatch(text):
+        return text
+    label = re.sub(r"[^A-Za-z0-9]+", "-", text).strip("-")[:100] or "value"
+    return f"{label}-{sha256(text.encode()).hexdigest()[:16]}"
+
+
+def _groups(rows, split_by):
+    """Group only verified Runs, preserving their commit order within each output."""
+    if split_by is None:
+        return {}
+    grouped = defaultdict(list)
+    for row in rows:
+        value = row[split_by]
+        if row["single_workspace"] and value is not None and value != "":
+            grouped[value].append(row)
+
+    groups = {}
+    seen = set()
+    for value, selected in grouped.items():
+        folder = _split_folder(value)
+        if folder.lower() in seen:
+            raise ValueError("Distinct split values resolve to the same folder. Choose a unique grouping column.")
+        seen.add(folder.lower())
+        groups[f"by/{split_by}/{folder}"] = selected
+    return groups
+
+
+def _publish(spark, root, metadata, rows, split_by):
     jvm = spark._jvm
     fs, _, path = lakehouse_file_filesystem(None, root, context={"_spark_session": spark})
     generation = metadata["generation_id"]
@@ -329,20 +355,18 @@ def _publish(spark, root, metadata, rows, audiences):
     template = files(__package__).joinpath("dashboard.html").read_text(encoding="utf-8")
     if template.count("__SNAPSHOT__") != 1:
         raise ValueError("Invalid packaged dashboard template.")
-    grouped = defaultdict(list)
-    for row in rows:
-        if row["single_workspace"] and row["workspace_id"] in audiences:
-            grouped[row["workspace_id"]].append(row)
+    bundles = {"all": rows, **_groups(rows, split_by)}
     outputs = {}
     try:
-        for workspace, folder in [(None, "internal"), *audiences.items()]:
-            relative = "audiences/" + folder if workspace else "internal"
-            selected = rows if workspace is None else grouped[workspace]
-            scope = {**metadata, "scope": workspace or "internal"}
+        for relative, selected in bundles.items():
+            column = None if relative == "all" else split_by
+            value = selected[0][column] if column else None
+            scope = {**metadata, "scope": relative, "split_by": column, "split_value": value}
             artifacts = _artifacts(template, scope, selected)
             for name, content in artifacts.items():
                 _write_verified(jvm, fs, path(stage, f"{relative}/{name}"), content)
             outputs[relative] = {
+                "split_value": value,
                 "row_count": len(selected),
                 "paths": {name: f"{target.toString()}/{relative}/{name}" for name in artifacts},
             }
@@ -359,21 +383,23 @@ def generate_operations_dashboard(
     relative_path: str = "dashboards/operations",
     *,
     store: str = "Metadata",
-    audiences: dict[str, str],
+    split_by: str | None = "workspace_id",
     days: int = 90,
     context: dict | None = None,
 ) -> dict:
-    """Publish a standalone Operations Dashboard and data files for each approved workspace.
+    """Publish a combined Operations Dashboard and optional single-column splits.
 
     Parameters
     ----------
     relative_path : str, default="dashboards/operations"
         Dedicated output directory relative to the selected Lakehouse Files area.
     store : str, default="Metadata"
-        Configured private Lakehouse key for all outputs, including the internal
+        Configured private Lakehouse key for all outputs, including the combined
         snapshot. Source tables always come from the configured Metadata store.
-    audiences : dict[str, str]
-        Nonempty mapping of exact execution workspace IDs to unique folder names.
+    split_by : str or None, default="workspace_id"
+        One scalar Run column from the dashboard dataset. The default adds one
+        bundle per eligible execution workspace ID. Use "workspace" for the
+        recorded name or None for the combined dashboard only.
     days : int, default=90
         Recent calendar days including today in the audit timezone, from 1 to 90.
     context : dict | None, optional
@@ -382,31 +408,31 @@ def generate_operations_dashboard(
     Returns
     -------
     dict
-        Generation ID and outputs keyed by relative folder with paths and row counts.
+        Generation ID and outputs keyed by relative folder with split values, paths and row counts.
 
     Raises
     ------
     ValueError
-        Invalid audience, destination, period or runtime argument.
+        Invalid split column, destination, period or runtime argument.
     RuntimeError
         Setup, snapshot assembly, staged verification or publication failed.
 
     Notes
     -----
     Preview. Requires an existing Spark session. Each invocation creates a new
-    generation. Only single-workspace Runs enter audience snapshots. Keep the
-    entire output root private. The snapshot must fit in driver memory.
+    generation. All Runs enter the combined dashboard. Only verified single-workspace
+    Runs with a nonempty group value enter splits. Other columns can group several
+    workspaces together. Keep the root private. The snapshot must fit in driver memory.
 
     Examples
     --------
-    >>> result = generate_operations_dashboard(audiences=approved_workspaces)
+    >>> result = generate_operations_dashboard()
+    >>> combined_only = generate_operations_dashboard(split_by=None)
 
     """
     if context is not None and not isinstance(context, dict):
         raise ValueError("Omit context after setup_notebook() or provide a runtime mapping.")
-    if isinstance(audiences, dict):
-        audiences = dict(audiences)
-    _validate(audiences, relative_path, store, days)
+    _validate(split_by, relative_path, store, days)
     generation = uuid4().hex
     try:
         config, _, runtime = resolve_fabric_context(context=context)
@@ -437,7 +463,7 @@ def generate_operations_dashboard(
             "Dashboard snapshot assembly failed. Check Metadata access, journal sizes and Run identities."
         ) from None
     try:
-        outputs = _publish(spark, root, metadata, rows, audiences)
+        outputs = _publish(spark, root, metadata, rows, split_by)
     except Exception:
         raise RuntimeError(
             "Dashboard verification or publication failed. Check Files permissions, staging and generation collisions."

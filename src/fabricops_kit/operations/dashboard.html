@@ -130,7 +130,7 @@ summary button {margin-left:14px}
 const snapshot = JSON.parse(document.getElementById("snapshot").textContent);
 const app = document.getElementById("app"), popup = document.getElementById("popup");
 const {rows, first_day:firstDay, last_day:lastDay, timezone} = snapshot;
-const limited = snapshot.scope !== "internal";
+const limited = snapshot.split_by != null;
 const days = [];
 for (let t = Date.parse(lastDay); t >= Date.parse(firstDay); t -= 86400000)
   days.push(new Date(t).toISOString().slice(0,10));
@@ -266,7 +266,7 @@ function controls(overview) {
       box.append(el("label","",text,input));
     }
   }
-  if (overview && !limited && workspaces.size>1) {
+  if (overview && workspaces.size>1) {
     box.append(choose("Workspace",[[null,"All workspaces"],...[...workspaces].filter(([k])=>k!=null)],state.workspace,key=>{
       state.workspace=key; render(true);
     }));
@@ -365,10 +365,11 @@ function overview(page) {
   const list=rows.filter(scoped), unique=latestPerPipeline(list);
   const successes=latestPerPipeline(list.filter(passing)), sized=successes.filter(measured);
   const coverage=sized.length+" of "+successes.length+" latest successful runs have both byte measurements. "+unique.length+" unique pipelines in scope.";
-  const single=limited || workspaces.size===1;
+  const single=workspaces.size===1;
   const heading=state.workspace!==null ? workspaces.get(state.workspace)
     : single ? [...workspaces.values()][0] || "Workspace overview" : "Across your workspaces";
-  page.append(row(div("",el("h1","",heading),el("p","",period()+" · "+(limited?"Eligible runs in this snapshot":"All recorded runs in this period"))),controls(true)));
+  const scope=limited ? human(snapshot.split_by)+" = "+snapshot.split_value : "All recorded runs in this period";
+  page.append(row(div("",el("h1","",heading),el("p","",period()+" · "+scope)),controls(true)));
   const stats=div("stats",div("","Unique pipelines",bold(num(unique.length))));
   for (const [k,label] of [["read_bytes","Read"],["write_bytes","Write"]]) {
     const card=div("",label+" · latest success",bold(sized.length ? bytes(sized.reduce((v,r)=>v+r[k],0)) : "—"));
