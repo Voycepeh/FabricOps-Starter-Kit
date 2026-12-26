@@ -156,12 +156,9 @@ def test_nested_ownership_and_measurement_gaps():
     row = dashboard._project(record, ZoneInfo("UTC"))
     assert not row["single_workspace"] and row["write_bytes"] is None
     assert len(row["operations"]) == 2 and row["tables_read"] == 1
-    assert not dashboard._local_assets("north", [], [{"asset_workspace_id": "south"}])
+    assert not dashboard._local_assets("north", [{**ops[0], "lineage": {"nodes": [{"asset_workspace_id": "other"}]}}])
     assert not dashboard._local_assets(
-        "north", [{**ops[0], "lineage": {"nodes": [{"asset_workspace_id": "other"}]}}], []
-    )
-    assert not dashboard._local_assets(
-        "north", [{**ops[1], "source_assets": [{"asset_type": "TABLE", "table_id": "missing"}]}], []
+        "north", [{**ops[1], "source_assets": [{"asset_type": "TABLE", "table_id": "missing"}]}]
     )
 
 
@@ -285,6 +282,26 @@ def _billing(run):
     return contract, result, profile
 
 
+def _legacy_profile_run(physical_workspace):
+    legacy = _run("foreign-profile-binding")
+    _billing(legacy)
+    (event,) = json.loads(legacy["profiling"])
+    event.update(asset_workspace_id="north", asset_type="TABLE")
+    event["physical"].pop("asset_workspace_id")
+    event["physical"]["workspace_id"] = physical_workspace
+    legacy["profiling"] = json.dumps([event])
+    return legacy
+
+
+@pytest.mark.parametrize("physical_workspace, eligible", [("north", True), ("secret-other", False)])
+def test_legacy_profile_binding(physical_workspace, eligible):
+    """Match the nested physical workspace even with a local top-level asset."""
+    record = _legacy_profile_run(physical_workspace)
+    for key in ("started_at", "completed_at", "_committed_at"):
+        record[key] = record[key].timestamp()
+    assert dashboard._project(record, ZoneInfo("UTC"))["single_workspace"] is eligible
+
+
 @pytest.mark.spark
 def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkeypatch):
     """Join several results per Run once and inspect every file with real local Hadoop I/O."""
@@ -306,6 +323,7 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
     _billing(records[-3])
     _billing(records[-2])
     _billing(records[-1])
+    records.append(_legacy_profile_run("secret-other"))
     results = [
         result,
         dict(result, guardrail_result_id="a", can_continue=True, status="passed", execution_workspace_id="north"),
@@ -414,6 +432,7 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
             for name in output["paths"]:
                 text = (root / folder / name).read_text()
                 assert "private-evidence-canary-1961" not in text and "private@example" not in text
+                assert "foreign-profile-binding" not in text
                 assert "secret-other" not in text and "secret-run" not in text and "mixed" not in text
             assert "<script>alert" not in (root / folder / "dashboard.html").read_text()
             assert "'=Orders" in (root / folder / "data.csv").read_text()

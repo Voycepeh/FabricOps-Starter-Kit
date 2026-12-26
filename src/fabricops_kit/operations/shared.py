@@ -324,7 +324,7 @@ def _guardrails(run, ops, rules, results):
     return local, {"guardrail_results": len(latest), "blocking_results": blocking, "source_drift": drift}
 
 
-def dashboard_profile_key(event):
+def _profile_key(event):
     """Use the physical binding for older Table events without a top-level asset workspace."""
     physical = event.get("physical") or {}
     return (
@@ -342,7 +342,7 @@ def _profiles(run, ops, details, events, records, zone):
     snapshots = {}
     local = True
     for event in events:
-        key = dashboard_profile_key(event)
+        key = _profile_key(event)
         if (
             len(index[key]) != 1
             or event.get("pipeline_run_id") not in (None, run["run_id"])

@@ -26,7 +26,6 @@ from fabricops_kit.operations.shared import (
     dashboard_asset_identity,
     dashboard_evidence,
     dashboard_label,
-    dashboard_profile_key,
 )
 
 _RUN = "METADATA_PIPELINE_RUN"
@@ -85,7 +84,7 @@ def _validate(audiences, relative_path, store, days):
             raise ValueError("Workspace IDs and destination folders must each be unique.")
 
 
-def _local_assets(workspace, operations, profiles):
+def _local_assets(workspace, operations):
     # Inspect the full journal, including operations that never started. Source
     # references carry only type and ID and must resolve to an actual local Read.
     if not workspace or any(op.get("asset_workspace_id") != workspace for op in operations):
@@ -106,19 +105,16 @@ def _local_assets(workspace, operations, profiles):
                 node.get("table_id") and not node.get("asset_workspace_id")
             ):
                 return False
-    return all(
-        dashboard_profile_key(p)[0] == workspace
-        and p.get("workspace_id") in (None, workspace)
-        and (p.get("physical") or {}).get("asset_workspace_id", workspace) == workspace
-        for p in profiles
-    )
+    return True
 
 
 def _decode(run):
     journals = decode_metadata_row(
         _RUN, {k: run[k] for k in ("run_schema_version", "operations", "profiling", "failures")}
     )
-    journals["operations"] = migrate_asset_references(journals["operations"])
+    # Decoding validates legacy journals but preserves the original physical field names.
+    for key in ("operations", "profiling"):
+        journals[key] = migrate_asset_references(journals[key])
     return journals
 
 
@@ -130,11 +126,7 @@ def _project(run, zone, *, journals=None, contracts=None, results=(), profiles=(
     verified, evidence = dashboard_evidence(
         run, active, journals["profiling"], contracts or {}, results, profiles, zone
     )
-    local = (
-        verified
-        and run["_workspace_id"] == run["workspace_id"]
-        and _local_assets(run["workspace_id"], operations, journals["profiling"])
-    )
+    local = verified and run["_workspace_id"] == run["workspace_id"] and _local_assets(run["workspace_id"], operations)
     read, written = dashboard_operation_bytes(active)
     start, end = run["started_at"], run["completed_at"]
     started = datetime.fromtimestamp(start, zone)

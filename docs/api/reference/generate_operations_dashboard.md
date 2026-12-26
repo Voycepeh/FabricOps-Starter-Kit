@@ -94,9 +94,9 @@ entire output root private. The snapshot must fit in driver memory.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/operations/generate_operations_dashboard.py:366`
+`fabricops_kit/operations/generate_operations_dashboard.py:358`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_operations_dashboard.py#L366-L453">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_operations_dashboard.py#L358-L445">View on GitHub</a>
 </div>
 
 
