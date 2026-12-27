@@ -685,9 +685,9 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
             delta = jvm.org.apache.spark.sql.delta
             txn = delta.DeltaLog.forTable(spark._jsparkSession, path).startTransaction()
             txn.readWholeTable()
-            # Run admission already records a whole-table read for conflicts.
+            # Append already records a whole-table read for conflicts.
             # The pinned key scan does not need a driver list of every AddFile.
-            files = txn.filterFiles() if run_id is None else None
+            files = txn.filterFiles() if mode != "append" else None
             properties = json.loads(txn.metadata().json())["metaData"].get("configuration", {})
             if properties.get("delta.isolationLevel") != "Serializable":
                 raise ValueError(f"{table}: run setup_metadata_tables() to enable primary key enforcement.")
