@@ -1669,14 +1669,41 @@ def filter_unpublished_rows(dataframe, identity, *, context, target_hashes=None)
         *["`" + name.replace("`", "``") + "`" for name in dataframe.columns])
 
 
+def _row_hash_aggregates(*extra_aggregates):
+    """Use identical decimal sums and aliases for observed and standalone totals."""
+    from pyspark.sql import functions as F
+    return [F.count("*").alias("rows"), *extra_aggregates, *[
+        F.sum(F.conv(F.substring("_row_hash", offset, 16), 16, 10).cast("decimal(38,0)")).alias(f"h{offset}")
+        for offset in (1, 17, 33, 49)
+    ]]
+
+
 @ExecutionTiming.activity("Publication hash totals", action="Write preparation")
 def row_hash_totals(dataframe, *extra_aggregates):
     """Reduce cached hashes to a bounded multiset fingerprint, preserving multiplicity."""
-    from pyspark.sql import functions as F
-    return dataframe.agg(F.count("*").alias("rows"), *extra_aggregates, *[
-        F.sum(F.conv(F.substring("_row_hash", offset, 16), 16, 10).cast("decimal(38,0)")).alias(f"h{offset}")
-        for offset in (1, 17, 33, 49)
-    ]).first().asDict()
+    return dataframe.agg(*_row_hash_aggregates(*extra_aggregates)).first().asDict()
+
+
+def _checkpoint_hash_totals(observation):
+    """Never block on Observation.get if the runtime omitted checkpoint metrics."""
+    from decimal import Decimal
+
+    try:
+        if not observation._jo.getOrEmpty().nonEmpty():
+            return None
+        totals = observation.get
+    except Exception:
+        # JVM metric access varies by runtime. Recompute from the frozen rows.
+        return None
+    if not isinstance(totals, dict):
+        return None
+    rows = totals.get("rows")
+    keys = ("h1", "h17", "h33", "h49")
+    if type(rows) is not int or rows < 0 or set(totals) != {"rows", *keys}:
+        return None
+    if all(isinstance(totals[k], Decimal) if rows else totals[k] is None for k in keys):
+        return totals
+    return None
 
 
 def validate_source_drift_configuration(configuration=None):
@@ -2235,18 +2262,25 @@ class PublicationBatch:
 
         self.audit["_committed_at"] = datetime.now(UTC)
         try:
+            observation = None
             if self._owns_cache:
                 self.dataframe.persist(StorageLevel.MEMORY_AND_DISK)
             else:
                 # These strategies publish every input row unchanged. Freeze once
                 # before totals so retries, the sink and caller see identical rows.
-                self.dataframe = self.materialize_caller_snapshot(add_target_audit_fields(self.dataframe, self.audit))
+                if self.processing["load_strategy"] == "append_all":
+                    from pyspark.sql import Observation
+                    observation = Observation()
+                self.dataframe = self.materialize_caller_snapshot(
+                    add_target_audit_fields(self.dataframe, self.audit), observation=observation)
             names = sorted(name for name in self.dataframe.columns
                            if name not in {*_TARGET_AUDIT_COLUMNS, *_SCD2_LIFECYCLE_COLUMNS, "_row_hash"}
                            and not name.startswith(_DEFAULT_PROFILE_EXCLUDE_PREFIXES))
             if not names:
                 raise ValueError("A publication batch must contain business columns.")
-            totals = row_hash_totals(self.dataframe)
+            totals = _checkpoint_hash_totals(observation) if observation is not None else None
+            if totals is None:
+                totals = row_hash_totals(self.dataframe)
             self.input_rows = totals["rows"]
             boundary = {
                 "workspace_id": self.context["scope_workspace_id"], "target": self.identity["table_id"],
@@ -2366,7 +2400,7 @@ class PublicationBatch:
             )
         record_confirmed_hash_version(self)
 
-    def materialize_caller_snapshot(self, dataframe):
+    def materialize_caller_snapshot(self, dataframe, *, observation=None):
         """Detach the exact writer input and retain it until caller hand-off."""
         if self._pending_caller_snapshot is not None:
             if dataframe is not self._pending_caller_snapshot:
@@ -2374,6 +2408,14 @@ class PublicationBatch:
             return dataframe
         fragment = capture_write_lineage(dataframe, context=self.context,
             table_id=self.identity["table_id"], write_mode=self.processing["load_strategy"])
+        if observation is not None:
+            # Capture lineage before attaching the metrics node. The eager
+            # checkpoint evaluates the same rows that will go to the writer.
+            try:
+                dataframe = dataframe.observe(observation, *_row_hash_aggregates())
+            except Exception:
+                # Registration is lazy. Only fall back before starting any action.
+                pass
         snapshot = materialize_pipeline_write_snapshot(dataframe)
         self._pending_caller_snapshot = snapshot
         bridge_write_snapshot(snapshot, fragment, context=self.context)
