@@ -10,6 +10,7 @@ from typing import Any
 from fabricops_kit.config.audit import build_runtime_audit_fields
 from fabricops_kit.config.shared import is_table_not_found_error, resolve_fabric_context
 from fabricops_kit.pipeline.shared import (
+    ExecutionTiming,
     add_target_audit_fields,
     add_row_hash,
     filter_unpublished_rows,
@@ -657,57 +658,59 @@ def pipeline_write(
             if verbose:
                 label = "metadata-finalization recovery" if batch.finalization_recovery else "already-applied exact batch"
                 print(f"5. Physical publication → {label}; exact batch verified")
-        elif store_kind == "lakehouse":
-            if strategy in {"append_all", "append_new_only", "overwrite"}:
-                write_lakehouse_table(
-                    prepared_df,
-                    str(identity["table_name"]),
-                    store=str(identity["store"]),
-                    schema=identity.get("schema"),
-                    mode="append" if strategy in {"append_all", "append_new_only"} else "overwrite",
-                    partition_by=partition_by, repartition_by=repartition_by,
-                    options=physical_options,
-                    verbose=False,
-                    context=io_context,
-                )
-            elif strategy in {"scd1", "scd2"}:
-                execute_lakehouse_processing(
-                    prepared_df,
-                    table_name=str(identity["table_name"]),
-                    store=str(identity["store"]),
-                    schema=identity.get("schema"),
-                    processing=physical_processing,
-                    scope=scope,
-                    context=io_context,
-                )
-            else:
-                raise ValueError(f"Unsupported governed load strategy {strategy!r}.")
-        elif store_kind == "warehouse":
-            if strategy in {"append_all", "append_new_only", "overwrite"}:
-                write_warehouse_table(
-                    prepared_df,
-                    str(identity["schema"]),
-                    str(identity["table_name"]),
-                    store=str(identity["store"]),
-                    mode="append" if strategy in {"append_all", "append_new_only"} else "overwrite",
-                    repartition_by=repartition_by,
-                    options=physical_options,
-                    context=io_context,
-                )
-            elif strategy in {"scd1", "scd2"}:
-                execute_warehouse_processing(
-                    prepared_df,
-                    schema=str(identity["schema"]),
-                    table_name=str(identity["table_name"]),
-                    store=str(identity["store"]),
-                    processing=physical_processing,
-                    context=io_context,
-                    options=physical_options,
-                )
-            else:
-                raise ValueError(f"Unsupported governed load strategy {strategy!r}.")
         else:
-            raise ValueError(f"Configured store has unsupported kind {store_kind or '<blank>'!r}.")
+            with ExecutionTiming("Physical Write", parent=ExecutionTiming.current(), action="Physical Write"):
+                if store_kind == "lakehouse":
+                    if strategy in {"append_all", "append_new_only", "overwrite"}:
+                        write_lakehouse_table(
+                            prepared_df,
+                            str(identity["table_name"]),
+                            store=str(identity["store"]),
+                            schema=identity.get("schema"),
+                            mode="append" if strategy in {"append_all", "append_new_only"} else "overwrite",
+                            partition_by=partition_by, repartition_by=repartition_by,
+                            options=physical_options,
+                            verbose=False,
+                            context=io_context,
+                        )
+                    elif strategy in {"scd1", "scd2"}:
+                        execute_lakehouse_processing(
+                            prepared_df,
+                            table_name=str(identity["table_name"]),
+                            store=str(identity["store"]),
+                            schema=identity.get("schema"),
+                            processing=physical_processing,
+                            scope=scope,
+                            context=io_context,
+                        )
+                    else:
+                        raise ValueError(f"Unsupported governed load strategy {strategy!r}.")
+                elif store_kind == "warehouse":
+                    if strategy in {"append_all", "append_new_only", "overwrite"}:
+                        write_warehouse_table(
+                            prepared_df,
+                            str(identity["schema"]),
+                            str(identity["table_name"]),
+                            store=str(identity["store"]),
+                            mode="append" if strategy in {"append_all", "append_new_only"} else "overwrite",
+                            repartition_by=repartition_by,
+                            options=physical_options,
+                            context=io_context,
+                        )
+                    elif strategy in {"scd1", "scd2"}:
+                        execute_warehouse_processing(
+                            prepared_df,
+                            schema=str(identity["schema"]),
+                            table_name=str(identity["table_name"]),
+                            store=str(identity["store"]),
+                            processing=physical_processing,
+                            context=io_context,
+                            options=physical_options,
+                        )
+                    else:
+                        raise ValueError(f"Unsupported governed load strategy {strategy!r}.")
+                else:
+                    raise ValueError(f"Configured store has unsupported kind {store_kind or '<blank>'!r}.")
 
         attempted_receipt = success_context["publication"]
         batch.confirm()

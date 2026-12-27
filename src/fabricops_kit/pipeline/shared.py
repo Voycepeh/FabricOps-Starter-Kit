@@ -1567,7 +1567,7 @@ def record_confirmed_hash_version(batch):
         return
 
 
-@ExecutionTiming.activity("Historical hash validation")
+@ExecutionTiming.activity("Historical hash validation", action="Write preparation")
 def validate_target_row_hash(identity, *, context, cache_hashes=False):
     """Fail explicitly on legacy targets; overwrite is the complete replacement boundary."""
     from fabricops_kit.io import read_warehouse_table
@@ -1642,7 +1642,7 @@ def filter_unpublished_rows(dataframe, identity, *, context, target_hashes=None)
         *["`" + name.replace("`", "``") + "`" for name in dataframe.columns])
 
 
-@ExecutionTiming.activity("Publication hash totals")
+@ExecutionTiming.activity("Publication hash totals", action="Write preparation")
 def row_hash_totals(dataframe, *extra_aggregates):
     """Reduce cached hashes to a bounded multiset fingerprint, preserving multiplicity."""
     from pyspark.sql import functions as F
@@ -2127,7 +2127,7 @@ def accept_pipeline_source_snapshots(plan, *, spark_session=None):
     plan.evidence["source_snapshot_acceptance"] = {"status": "accepted", "source_ids": sorted(candidates)}
 
 
-@ExecutionTiming.activity("Freeze publication input")
+@ExecutionTiming.activity("Freeze publication input", action="Write preparation")
 def materialize_pipeline_write_snapshot(dataframe):
     """Freeze writer input, preferring a configured recoverable Spark checkpoint."""
     spark = getattr(dataframe, "sparkSession", None)
@@ -2441,6 +2441,7 @@ def _accepts_publication_receipt(batch, receipt):
     return latest is not None and latest.replace(tzinfo=None) == instant
 
 
+@ExecutionTiming.activity("Publication receipt lookup", action="Publication verification")
 def _find_applied_publication(identity, batch_id, *, context, spark_session):
     """Find the exact winning Delta receipt, including source-free publications."""
     if identity.get("store_type") != "lakehouse":
@@ -2554,6 +2555,7 @@ def _validate_processing_state_schema(history):
         raise RuntimeError("Incompatible Processing State schema; existing progress is preserved and cannot be inferred safely.")
 
 
+@ExecutionTiming.activity("Processing State collection", action="Processing State")
 def _processing_state_rows(history, *, workspace_id=None, target_table_id=None):
     """Collect only one publication scope, retaining all its source and receipt members."""
     _validate_processing_state_schema(history)
@@ -2627,6 +2629,7 @@ def matches_committed_publication(table_id, workspace_id, receipt, commit_instan
     return _publication_receipt(row) == receipt
 
 
+@ExecutionTiming.activity("Target marker and receipt check", action="Publication verification")
 def _physical_target_has_publication(
     identity: Mapping[str, Any], receipt: Mapping[str, Any], *, context: Mapping[str, Any]
 ) -> bool:
@@ -2701,6 +2704,7 @@ def _validate_observation_records(records):
             raise ValueError("A checkpoint or baseline requires its publication receipt in the same atomic merge.")
 
 
+@ExecutionTiming.activity("Processing State merge", action="Processing State")
 def _merge_source_observation_records(
     records: list[dict[str, Any]], *, context: Mapping[str, Any]
 ) -> None:
@@ -3039,6 +3043,7 @@ def commit_pipeline_write_success(success_context: Mapping[str, Any]) -> list[di
     return records
 
 
+@ExecutionTiming.activity("Stage Source Observations", action="Processing State")
 def stage_pipeline_write_observations(success_context: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Durably stage target-specific observations before physical publication."""
     target_table_id = str(success_context.get("target_table_id") or "").strip()
