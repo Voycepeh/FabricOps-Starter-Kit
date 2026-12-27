@@ -52,7 +52,28 @@ class ExecutionTiming:
     def __enter__(self):
         """Bind nested measurements to this Python execution context."""
         self.token = _EXECUTION_TIMING.set(self)
+        if self.action:
+            self.root.progress(self.action)
         return self
+
+    def progress(self, label, *, finished=False):
+        """Replace a single notebook message at stage boundaries without polling."""
+        if not getattr(self, "_show_progress", False):
+            return
+        try:
+            from html import escape
+            from IPython import display as ip
+            elapsed = ExecutionTiming.format((self.ended if finished else time.perf_counter()) - self.started)
+            detail = f"{self.name} · {self._dataset} · {label} · {elapsed} elapsed"
+            message = ip.HTML(f"<div role='status'>{escape(detail)}</div>")
+            handle = getattr(self, "_progress_handle", None)
+            if handle is None:
+                self._progress_handle = ip.display(message, display_id=True)
+                self._show_progress = self._progress_handle is not None
+            else:
+                handle.update(message)
+        except Exception:
+            self._show_progress = False
 
     def __exit__(self, exc_type, exc, traceback):
         """Close failures as well as successful or explicitly skipped phases."""
@@ -239,6 +260,8 @@ class ExecutionTiming:
                     phase.action = (phase.name if action is True else action)
                     if name == "Stage" and phase.name != "Profile":
                         phase.action = phase.name
+                    if phase.action:
+                        phase.root.progress(phase.action)
                     context = kwargs.get("context") or {}
                     plan = context.get("execution_plan") or (args[0] if args and isinstance(
                         getattr(args[0], "__dict__", {}).get("evidence"), dict) else getattr(parent.root, "plan", None))
@@ -308,6 +331,9 @@ class ExecutionTiming:
                 phase.plan = getattr(session, "plan", None)
                 phase.verbose = kwargs.get("verbose", False)
                 if name in {"READ", "WRITE"} and ExecutionTiming.notebook_display():
+                    phase._dataset = kwargs.get("relative_path") or kwargs.get("table_name") or "Dataset"
+                    phase._show_progress = True
+                    phase.progress("Starting")
                     # One rich result replaces routine console progress. Warnings,
                     # exceptions and the statistical-profile table remain visible.
                     kwargs = {**kwargs, "verbose": False}
@@ -345,6 +371,7 @@ class ExecutionTiming:
                     if name == "Setup" and hasattr(result, "plan"):
                         session = result
                     try:
+                        phase.progress(phase.status.title(), finished=True)
                         snapshot = phase.snapshot()
                         if session is not None and hasattr(session, "plan"):
                             session.plan.evidence.setdefault("_execution_reports", []).append(snapshot)

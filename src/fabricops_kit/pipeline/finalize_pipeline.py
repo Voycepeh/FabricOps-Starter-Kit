@@ -111,6 +111,71 @@ def _display_operation_summary(rows):
         ExecutionTiming.emit(" · ".join(map(str, row)))
 
 
+def _run_costs(timing):
+    """Attribute each interval once, including notebook gaps and overlapping operations."""
+    if timing.get("clock") != "monotonic":
+        return {}
+    start = timing["start"]
+    end = start + timing.get("end_to_end_duration_seconds", timing["duration_seconds"])
+    events = {}
+    for index, report in enumerate(timing["activities"]):
+        for span in report.get("phases", ()):
+            if span.get("start") is None:
+                continue
+            left, right = max(start, span["start"]), min(end, span["end"])
+            if left >= right:
+                continue
+            key = (index, span["id"])
+            events.setdefault(left, []).append((key, span))
+            events.setdefault(right, []).append((key, None))
+    active, totals = {}, {}
+    previous = start
+    for instant in sorted({*events, end}):
+        if instant > previous:
+            parents = {(i, span["parent_id"]) for (i, _), span in active.items()}
+            leaves = [span for key, span in active.items() if key not in parents]
+            if not leaves:
+                label = "Time outside tracked FabricOps operations"
+            elif len(leaves) > 1:
+                label = "Concurrent work"
+            else:
+                span = leaves[0]
+                label = span["action"] or span["name"]
+                if label in {"Read", "READ", "Write", "WRITE"}:
+                    label = label.title() + " orchestration"
+            totals[label] = totals.get(label, 0.0) + (instant - previous)
+        for key, span in events.get(instant, ()):
+            if span is None:
+                active.pop(key, None)
+            else:
+                active[key] = span
+        previous = instant
+    return dict(sorted(totals.items(), key=lambda item: -item[1]))
+
+
+def _display_run_costs(timing):
+    """Surface the largest measured cost while keeping low-level details optional."""
+    costs = _run_costs(timing)
+    total = sum(costs.values())
+    if not total:
+        return
+    lines = [f"{name} · {_format_duration(value)} · {value / total:.1%}" for name, value in costs.items()]
+    heading = "Largest share of pipeline time · " + lines[0]
+    if ExecutionTiming.notebook_display():
+        try:
+            from html import escape
+            from IPython import display as ip
+            ip.display(ip.HTML("<details><summary>" + escape(heading) + "</summary>"
+                "<p>Plan creation through finalization. Concurrent work is counted once.</p><ol>"
+                + "".join("<li>" + escape(line) + "</li>" for line in lines) + "</ol></details>"))
+            return
+        except Exception:
+            pass
+    ExecutionTiming.emit(heading)
+    for line in lines[1:]:
+        ExecutionTiming.emit(line)
+
+
 def _print_pipeline_summary(pipeline, result):
     """Reconcile wall time and display a compact table from existing in-memory facts."""
     operations = result.get("operations") or []
@@ -137,6 +202,7 @@ def _print_pipeline_summary(pipeline, result):
         for label, seconds in timing["breakdown"].items():
             ExecutionTiming.emit(f"{label}: {_format_duration(seconds)}")
     _display_operation_summary(_operation_summary_rows(result, pipeline=pipeline))
+    _display_run_costs(timing)
 
 
 
