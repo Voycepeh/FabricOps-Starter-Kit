@@ -129,7 +129,8 @@ def test_stale_writer_cannot_replace_a_newer_run_or_operation_array(runs_delta):
     assert r.rows() == before
 
 
-def test_lost_acknowledgement_recovers_complete_snapshot_and_final_is_immutable(runs_delta, monkeypatch):
+@pytest.mark.parametrize("replacement", [True, False])
+def test_lost_acknowledgement_recovers_complete_snapshot_and_final_is_immutable(runs_delta, monkeypatch, replacement):
     """Physical commit followed by transport failure is confirmed without replay."""
     r = runs_delta
     plan = r.make(mode='governed')
@@ -140,16 +141,23 @@ def test_lost_acknowledgement_recovers_complete_snapshot_and_final_is_immutable(
         'completed_at': datetime.now(UTC).isoformat(), 'table_id': 'table0', 'workspace_id': 'DEV',
         'physical': plan.runtime_context['_pipeline_bindings']['table0'], 'row_count': None}]
     from delta.tables import DeltaMergeBuilder
-    execute = DeltaMergeBuilder.execute
-    def lost_ack(builder):
-        execute(builder)
+    if not replacement:
+        plan._run_files.clear()  # Exercise the normal MERGE path too.
+    owner, name = (shared, "replace_confirmed_run_file") if replacement else (DeltaMergeBuilder, "execute")
+    execute = getattr(owner, name)
+    lost = []
+    def lost_ack(*args, **kwargs):
+        execute(*args, **kwargs)
+        lost.append(True)
         raise OSError('acknowledgement lost after physical Delta commit')
-    monkeypatch.setattr(DeltaMergeBuilder, 'execute', lost_ack)
+    monkeypatch.setattr(owner, name, lost_ack)
     result = shared.finalize_pipeline_run(plan, spark_session=r.spark)
+    assert lost == [True]
+    assert not plan._run_files
     assert result['status'] == 'succeeded'
     assert r.rows()[0]['profiling'][0]['row_count'] is None
     assert shared.finalize_pipeline_run(plan, spark_session=r.spark) == result
-    monkeypatch.setattr(DeltaMergeBuilder, 'execute', execute)
+    monkeypatch.setattr(owner, name, execute)
     with pytest.raises(RuntimeError, match='persistence failed'):
         shared.persist_pipeline_run(plan, spark_session=r.spark)
     assert shared.validate_pipeline_run(r.rows()[0])['status'] == 'succeeded'
@@ -609,3 +617,79 @@ def test_first_run_combines_admission_checks_on_one_pinned_snapshot(runs_delta):
         shared.write_metadata_frame({**physical, "run_id": "different"}, path, table,
                                     options=options, spark_session=r.spark)
     assert len(r.rows()) == 3
+
+
+def test_confirmed_run_file_preserves_other_runs_and_checks_each_update(runs_delta):
+    """A constrained Delta Run table can replace only the just-confirmed singleton."""
+    from delta.tables import DeltaTable
+    r = runs_delta
+    path = r.paths["METADATA_PIPELINE_RUN"]
+    r.spark.sql(f"ALTER TABLE delta.`{path}` ADD CONSTRAINT fabricops_primary_key_required "
+                "CHECK (run_id IS NOT NULL AND length(trim(CAST(run_id AS STRING))) > 0)")
+    other = r.make(mode="ungoverned")
+    shared.persist_pipeline_run(other, spark_session=r.spark)
+    retained = r.rows()[0]
+    plan = r.make(mode="governed")
+    shared.persist_pipeline_run(plan, spark_session=r.spark)
+    assert not replace(plan)._run_files
+    version = DeltaTable.forPath(r.spark, path).history(1).first()["version"]
+    for step in range(2):
+        plan.evidence.setdefault("warnings", []).append({"step": step})
+        with shared.ExecutionTiming("READ") as root:
+            shared.persist_pipeline_run(plan, spark_session=r.spark)
+        phases = root.snapshot()["phases"]
+        assert sum(p["name"] == "Run read-back" for p in phases) == 1
+        assert not any(p["name"] in {"Run Delta merge", "Run merge validation"} for p in phases)
+        counts = next(p["counts"] for p in phases if p["name"] == "Run Delta replacement")
+        assert counts["acknowledged_commits"] == 1
+    assert DeltaTable.forPath(r.spark, path).history(1).first()["version"] == version + 2
+    rows = r.rows()
+    assert len(rows) == 2
+    assert retained in rows
+    assert json.loads(next(row["warnings_json"] for row in rows if row["run_id"] == plan.plan_id)) == [{"step": 0}, {"step": 1}]
+
+
+def test_intervening_duplicate_invalidates_run_file_and_rechecks_keys(runs_delta):
+    """An invalid key anywhere in a newer snapshot blocks a different Run's update."""
+    r = runs_delta
+    plan = r.make(mode="ungoverned")
+    other = r.make(mode="ungoverned")
+    shared.persist_pipeline_run(plan, spark_session=r.spark)
+    assert plan._run_files
+    row = shared.pipeline_run_row(other, status="incomplete", durable=True)
+    r.append("METADATA_PIPELINE_RUN", [row, row])
+    plan.evidence.setdefault("warnings", []).append({"code": "must-not-commit"})
+    with pytest.raises(RuntimeError, match="persistence failed") as error:
+        shared.persist_pipeline_run(plan, spark_session=r.spark)
+    assert "primary key" in str(error.value.__cause__)
+    assert not plan._run_files
+    assert next(row["warnings_json"] for row in r.rows() if row["run_id"] == plan.plan_id) == "[]"
+
+
+def test_conflict_after_run_version_check_cannot_overwrite_winner(runs_delta, monkeypatch):
+    """Force a genuine Delta conflict after the fast path has checked the prior version."""
+    from delta.tables import DeltaTable
+    from pyspark.sql import functions as F
+    from fabricops_kit.io import shared as io
+
+    r = runs_delta
+    plan = r.make(mode="ungoverned")
+    shared.persist_pipeline_run(plan, spark_session=r.spark)
+    target = DeltaTable.forPath(r.spark, r.paths["METADATA_PIPELINE_RUN"])
+    commit = io._commit_metadata_files
+    attempts = []
+
+    def race(*args, **kwargs):
+        attempts.append(True)
+        if len(attempts) == 1:
+            target.update(condition=F.col("run_id") == plan.plan_id, set={"_committed_by": F.lit("winner")})
+        return commit(*args, **kwargs)
+
+    monkeypatch.setattr(io, "_commit_metadata_files", race)
+    plan.evidence.setdefault("warnings", []).append({"code": "loser"})
+    with pytest.raises(RuntimeError, match="persistence failed"):
+        shared.persist_pipeline_run(plan, spark_session=r.spark)
+    assert attempts == [True]
+    stored, = r.rows()
+    assert stored["_committed_by"] == "winner"
+    assert stored["warnings_json"] == "[]"

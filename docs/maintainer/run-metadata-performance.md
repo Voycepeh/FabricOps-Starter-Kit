@@ -18,7 +18,8 @@ For a successful call to `persist_pipeline_run`:
 | Path | Mutation | Explicit Spark actions surrounding the mutation |
 | --- | --- | --- |
 | Initial publication | One idempotent append invocation | One grouped stored-key and collision check if the pinned snapshot has files, then one confirmation read-back |
-| Changed snapshot | One conditional merge, plus confirmed-aborted retries | One grouped stored-key check and one confirmation collect. Isolation comes from fresh Delta log metadata. |
+| Changed Run with a confirmed single-row file at the current version | One atomic file replacement | Validate the incoming key locally and confirm the full stored row once. The unchanged snapshot retains the previous key validation. |
+| Other changed Runs | One conditional merge, plus confirmed-aborted retries | One grouped stored-key check and one confirmation collect. Isolation comes from fresh Delta log metadata. |
 | Unchanged snapshot | No mutation or merge validation | One authoritative confirmation collect |
 | Dry Run | None | None from Run persistence |
 | Exception recovery | No business replay | Additional Run read-back; unknown outcomes close the plan |
@@ -32,18 +33,40 @@ keys. A confirmed conflict starts a fresh transaction and repeats those checks.
 A replay still requires exact row confirmation. Other DataFrame appends keep
 their distributed input validation and collision join.
 
+After a successful append, the plan can retain the Delta file action for the
+single row it just wrote. The commit must immediately follow the validated
+version, and the complete physical row must match the read-back, including
+audit fields and encoded JSON. The plan retains no file action after a lost
+acknowledgement. A copied plan starts without one.
+
+For a changed, incomplete Run, a fresh Serializable transaction checks the
+configured path, Delta table ID, version, expected physical row and Run ID.
+If all match, the previous key validation still covers every file. The
+transaction registers a whole-table read for conflict detection and atomically
+removes only its own single-row file and adds the new row. The Delta history
+shows a WRITE in Overwrite mode. All other Runs stay in their existing files.
+The normal full-row confirmation still runs before returning.
+
+Look for `Run Delta replacement` in `execution_timing.phases`. An
+`acknowledged_commits` count of one identifies this path. A `snapshot_misses`
+count of one means that the transaction could not reuse the previous proof.
+An intervening commit, including compaction, forces normal validation and
+conditional MERGE. Tables with retained extra columns, partitioning, writer
+protocol above 3 or missing single-row statistics use the normal path. The
+required-key CHECK constraint installed by setup is supported. An uncertain
+commit goes directly to confirmation. Only confirmed aborted conflicts retry.
+
 Delta append records key checks, transaction attempts, file writes and acknowledged commits. Its transaction reads may perform additional
 Spark work internally. Spark jobs and
 Delta transaction-internal scans are distinct from explicit Python Spark actions.
 Do not interpret invocation counters as Spark job counts or attempted transactions
 as confirmed commits. A failed validation can stop before confirmation. The exact incoming Python
-row used to construct the merge DataFrame now receives local primary-key
-validation, removing two Spark actions per changed Run snapshot without removing
-stored-table key validation.
+row used to construct the merge DataFrame receives local primary-key validation.
+Fallback MERGE validates the stored keys again.
 
 `execution_timing.phases` retains monotonic inclusive and exclusive seconds,
 parent IDs, actual statuses, one call per span, and counters. Run serialization,
-publication, validation, Delta append/merge and read-back have separate
+publication, validation, Delta append, replacement, merge and read-back have separate
 spans. Merge retries count actual attempts; merge-validation counters increment
 before each actual explicit action. `confirmed_changed_publications` increments
 only after successful confirmation. Retry backoff remains in publication's

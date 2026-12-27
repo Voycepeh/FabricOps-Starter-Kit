@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fabricops_kit.config.metadata_schemas import migrate_asset_references, has_retained_asset_workspaces, operation_physical_binding, RETIRED_METADATA_COLUMNS
 
-from fabricops_kit.io.shared import retry_delta_metadata, validate_metadata_merge, write_metadata_frame
+from fabricops_kit.io.shared import replace_confirmed_run_file, retry_delta_metadata, validate_metadata_merge, write_metadata_frame
 
 import hashlib
 import json
@@ -561,6 +561,8 @@ class PipelineExecutionPlan:
     results: list = dataclass_field(default_factory=list, repr=False, compare=False)
     simulations: list = dataclass_field(default_factory=list, repr=False, compare=False)
     lineage: dict = dataclass_field(default_factory=dict, repr=False, compare=False)
+    # JVM file handles stay outside the journal and never transfer to copied plans.
+    _run_files: dict = dataclass_field(default_factory=dict, init=False, repr=False, compare=False)
 
     def __post_init__(self):
         """Reject unsupported execution authority at construction."""
@@ -7548,7 +7550,20 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
     unchanged = expected is not None and _pipeline_run_publication_content(expected) == _pipeline_run_publication_content(physical)
     _store, _table, _schema, path = resolve_configured_lakehouse_table(
         "Metadata", table, metadata_table_physical_schema(plan.runtime_context["config"], table), context=plan.runtime_context)
+    previous = plan._run_files.get(path)
+    plan._run_files.clear()
+    candidate = None
+    replaced = False
+    if previous is not None and expected is not None and not unchanged:
+        with ExecutionTiming("Run Delta replacement", parent=ExecutionTiming.current()) as timing:
+            def count_replacement(name):
+                timing.counts[name] = timing.counts.get(name, 0) + 1
+            replaced, candidate = retry_delta_metadata(lambda: replace_confirmed_run_file(
+                spark, path, previous, expected, physical, schema, count_replacement))
+            timing.counts["snapshot_misses"] = int(not replaced)
+            timing.counts["retries"] = max(0, timing.counts.get("delta_attempts", 0) - 1)
     if unchanged:
+        candidate = previous
         timing = ExecutionTiming.current()
         if timing is not None:
             timing.counts["unchanged_writes_avoided"] = 1
@@ -7561,9 +7576,9 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
                 timing.counts[name] = timing.counts.get(name, 0) + 1
                 if name == "delta_attempts":
                     timing.counts["retries"] = timing.counts[name] - 1
-            write_metadata_frame(physical, path, table, spark_session=spark,
+            candidate = write_metadata_frame(physical, path, table, spark_session=spark,
                 options={"txnAppId": "fabricops-pipeline-run:" + plan.plan_id, "txnVersion": 0}, on_action=count_action)
-    else:
+    elif not replaced:
         # Compare the complete previous row inside the transaction. No physical
         # token column or per-update table metadata mutation is needed.
         with ExecutionTiming("Run merge validation", parent=ExecutionTiming.current()) as timing:
@@ -7607,6 +7622,11 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
                            + ("Differing fields: " + ", ".join(differing) if len(stored) == 1
                               else f"Expected one Run row; observed {len(stored)}."))
     plan.evidence["persisted_run_row"] = stored[0]
+    # Retain provenance only after the exact physical read-back, including raw
+    # JSON, timestamps and audit fields. Unknown acknowledgements never seed it.
+    if (candidate is not None and candidate.physical == stored[0]
+            and stored[0]["completed_at"] is None and stored[0]["status"] == "incomplete"):
+        plan._run_files[path] = candidate
     timing = ExecutionTiming.current()
     if timing is not None:
         timing.counts["confirmed_changed_publications"] = int(not unchanged)
