@@ -27,7 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Preview
 
-- Use `generate_operations_dashboard()` to export a standalone HTML Operations Dashboard to Lakehouse Files. By default it creates a combined dashboard and workspace-specific copies. Successful Runs show a duration comparison against the median of up to five earlier successful Runs with matching operations and modes in the selected timeframe.
+- `generate_operations_dashboard()` replaced `widget_operations_dashboard()` before the 0.5.5 release. It exports a standalone HTML Operations Dashboard to Lakehouse Files. By default it creates a combined dashboard and workspace-specific copies. Successful Runs show a duration comparison against the median of up to five earlier successful Runs with matching operations and modes in the selected timeframe.
 - Sensitivity review flags unresolved classifications for follow-up and identifies where to add context before reassessment.
 
 ### Documentation
