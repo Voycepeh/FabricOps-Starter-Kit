@@ -42,7 +42,7 @@ def test_publication_identity_distinguishes_new_executions(spark_session, monkey
     for run_id in ('first', 'second', 'first'):
         context = dict(config=object(), scope_workspace_id='dev', execution_plan=SimpleNamespace(plan_id=run_id))
         with shared.PublicationBatch(incoming, identity={'table_id': 'target'}, processing={'load_strategy': strategy},
-                                     source_table_ids=[], audit={'_activity_id': 'activity', '_committed_at': datetime.now(UTC)}, context=context) as batch:
+                                     source_table_ids=[], audit={**dict.fromkeys(shared._TARGET_AUDIT_COLUMNS, 'test'), '_activity_id': 'activity', '_committed_at': datetime.now(UTC)}, context=context) as batch:
             assert batch.input_rows == 2
             ids.append(batch.receipt['batch_id'])
     assert ids[0] == ids[2]

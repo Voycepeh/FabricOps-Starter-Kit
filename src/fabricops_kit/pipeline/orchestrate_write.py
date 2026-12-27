@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from typing import Any
 from datetime import UTC, datetime
 from fabricops_kit.pipeline.check_dq import check_dq
@@ -260,15 +261,18 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
         session.close(failed=True)
         raise
     arguments["sources"] = tuple(session.sources)
-    with PipelineOperation(execution_plan, "target", arguments) as operation:
+    with _publication_handoff() as pending, PipelineOperation(execution_plan, "target", arguments) as operation:
         sources = operation.arguments["sources"]
         if dq_diagnostics not in {"none", "sample", "full"}:
             raise ValueError("dq_diagnostics must be 'none', 'sample', or 'full'.")
         if is_file:
-            return _write_file(dataframe, operation=operation, execution_plan=execution_plan, sources=sources,
+            file_result = _write_file(dataframe, operation=operation, execution_plan=execution_plan, sources=sources,
                 store=store, relative_path=relative_path, file_format=file_format, write_mode=write_mode,
                 write_options=write_options, repartition_by=repartition_by,
                 verbose=verbose, spark_session=spark_session)
+            if execution_plan.permits_persistence:
+                pending.append(file_result)
+            return file_result
         summary = ExecutionSummary("WRITE", verbose=verbose)
         presentations = []
         target = ".".join(str(part) for part in (store, schema, table_name) if part)
@@ -357,6 +361,7 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
                           ("Published", "No"), ("Persistence", "Disabled")]
             else:
                 write_result = run("Write", lambda: pipeline_write(prepared, store=store, schema=schema, table_name=table_name, load_strategy=write_mode, load_strategy_parameters=write_parameters, source_table_ids=source_ids, partition_by=partition_by, repartition_by=repartition_by, verbose=False, context={**(context or {}), "_spark_session": spark_session}))
+                pending.append(write_result)
                 published = write_result.get("published", True)
                 publication_status = write_result.get("publication_status", "published")
                 metrics = _write_metrics(write_result)
@@ -420,11 +425,35 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
                 result.update(validation_passed=passed, testing_completed_at=datetime.now(UTC).isoformat(),
                               tested_contracts=tested_contract_identities(context, [target_id, *participant_ids]))
             return result
-        except Exception:
+        except BaseException as exc:
             mapping = sensitive.get("support_mapping")
             if mapping is not None:
-                mapping.unpersist()
+                try:
+                    mapping.unpersist()
+                except Exception as cleanup:
+                    exc.add_note(f"Mapping cleanup also failed ({type(cleanup).__name__}).")
             raise
+
+
+@contextmanager
+def _publication_handoff():
+    """Retain the writer-owned snapshot until PipelineOperation exits successfully."""
+    pending = []
+    try:
+        yield pending
+    except BaseException as exc:
+        for result in pending:
+            if result.get("published"):
+                exc.published = True
+                exc.write_metrics = getattr(exc, "write_metrics", result.get("write_metrics"))
+                exc.table_id = result.get("table_id")
+            snapshot = result.get("dataframe")
+            if snapshot is not None:
+                try:
+                    snapshot.unpersist()
+                except Exception as cleanup:
+                    exc.add_note(f"Write snapshot cleanup also failed ({type(cleanup).__name__}).")
+        raise
 
 
 def _write_file(dataframe, *, operation, execution_plan, sources, store, relative_path, file_format,

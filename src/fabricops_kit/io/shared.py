@@ -1128,31 +1128,21 @@ def lakehouse_file_filesystem(dataframe, path, *, context=None):
 
 
 def measure_selected_file_bytes(dataframe):
-    """Observe stored footprint of at most 1024 selected input files via Hadoop metadata.
+    """Report a single selected file's logical size without serial status requests.
 
-    This is stored source-file footprint, not executor bytes fetched. Call only
-    for a full source selection, never an incremental/query projection. No Spark
-    action, count, recursive target listing or DataFrame size estimate is used.
-    Unsupported readers, inaccessible files and larger selections
-    yield unavailable measurements without changing the execution outcome.
+    Multi-file footprint is unavailable without matching selection metadata.
+    This metric does not describe bytes fetched by executors.
     """
     try:
         files = dataframe._jdf.inputFiles()
-        if not 0 < len(files) <= 1024:
+        if len(files) != 1:
             return {}
         spark = dataframe.sparkSession
-        seen, total = set(), 0
-        for filename in files:
-            if str(filename) in seen:
-                continue
-            seen.add(str(filename))
-            path = spark._jvm.org.apache.hadoop.fs.Path(filename)
-            stat = path.getFileSystem(spark._jsc.hadoopConfiguration()).getFileStatus(path)
-            if not stat.isFile() or stat.getLen() < 0:
-                return {}
-            total += int(stat.getLen())
-            if total >= 2**63:
-                return {}
+        path = spark._jvm.org.apache.hadoop.fs.Path(files[0])
+        stat = path.getFileSystem(spark._jsc.hadoopConfiguration()).getFileStatus(path)
+        total = int(stat.getLen())
+        if not stat.isFile() or not 0 <= total < 2**63:
+            return {}
         return {"read_bytes": total, "byte_measurement_source": "hadoop_selected_input_files_v1",
                 "byte_measurement_scope": "selected_source_files_stored_bytes"}
     except Exception:
