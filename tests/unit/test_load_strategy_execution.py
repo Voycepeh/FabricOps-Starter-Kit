@@ -380,6 +380,10 @@ def test_scd2_business_change_replay_creates_exactly_one_new_version(monkeypatch
         "context": {},
     }
 
+    for invalid in ("2026-08-21", None):
+        with pytest.raises(ValueError, match="later than the current"):
+            shared.execute_lakehouse_processing(incoming.withColumn("effective_at", F.lit(invalid).cast("string")), **kwargs)
+    assert not source_rows
     shared.execute_lakehouse_processing(incoming, **kwargs)
     shared.execute_lakehouse_processing(incoming, **kwargs)
 
