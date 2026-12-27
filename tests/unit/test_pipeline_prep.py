@@ -586,6 +586,7 @@ def test_target_processing_catalogue_row_contains_strategy_and_parameters(monkey
     rows = []
     attempts = []
     targets = []
+    partitions = []
     monkeypatch.setattr("fabricops_kit.io.shared.sleep", lambda _: None)
 
     class FabricConflict(Exception):
@@ -602,6 +603,10 @@ def test_target_processing_catalogue_row_contains_strategy_and_parameters(monkey
         error = FabricConflict()
 
     class Source:
+        def coalesce(self, count):
+            partitions.append(count)
+            return self
+
         def alias(self, _name):
             return self
 
@@ -697,6 +702,7 @@ def test_target_processing_catalogue_row_contains_strategy_and_parameters(monkey
     assert len(attempts) == (2 if conflict else 1)
     assert len(targets) == len(attempts)
     assert len(rows) == 1
+    assert partitions == [1]
 
 
 @pytest.mark.parametrize(
