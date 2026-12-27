@@ -240,9 +240,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/orchestrate_write.py:44`
+`fabricops_kit/pipeline/orchestrate_write.py:45`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L44-L422">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L45-L430">View on GitHub</a>
 </div>
 
 
@@ -258,7 +258,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 372 |
+| Live-critical dependencies | 375 |
 
 ### Release history
 
@@ -453,6 +453,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.check_dq.check_dq</code></li>
 <li><code>fabricops_kit.pipeline.check_schema.check_schema</code></li>
 <li><code>fabricops_kit.pipeline.check_sensitive_data.check_sensitive_data</code></li>
+<li><code>fabricops_kit.pipeline.orchestrate_write._publication_handoff</code></li>
 <li><code>fabricops_kit.pipeline.orchestrate_write._write_file</code></li>
 <li><code>fabricops_kit.pipeline.orchestrate_write._write_metrics</code></li>
 <li><code>fabricops_kit.pipeline.pipeline_write._check_delta_layout</code></li>
@@ -545,6 +546,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._string_value</code></li>
 <li><code>fabricops_kit.pipeline.shared._summarize_dq_guardrail</code></li>
 <li><code>fabricops_kit.pipeline.shared._table_assessment_reference</code></li>
+<li><code>fabricops_kit.pipeline.shared._target_hash_version</code></li>
 <li><code>fabricops_kit.pipeline.shared._validate_dq_rules</code></li>
 <li><code>fabricops_kit.pipeline.shared._validate_observation_records</code></li>
 <li><code>fabricops_kit.pipeline.shared._validate_processing_state_schema</code></li>
@@ -623,6 +625,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.resolve_scd1_business_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_scd2_tracked_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_target_audit_fields</code></li>
+<li><code>fabricops_kit.pipeline.shared.retain_checked_source</code></li>
 <li><code>fabricops_kit.pipeline.shared.row_hash_expression</code></li>
 <li><code>fabricops_kit.pipeline.shared.run_orchestration_stage</code></li>
 <li><code>fabricops_kit.pipeline.shared.schedule_file_profiling</code></li>
