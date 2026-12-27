@@ -56,7 +56,7 @@ def benchmark(spark, size):
                 evidence.unpersist()
         observed = measure(seconds, 'complete_source_hash_snapshot_cached_read', lambda: snapshot(base))
         assert observed['rows'] == size
-        with patch.object(shared, 'read_lakehouse_table', return_value=[]), \
+        with patch.object(shared, 'read_processing_state', return_value=[]), \
              patch.object(shared, 'metadata_table_physical_schema', return_value=None), \
              patch.object(shared, '_merge_source_observation_records'), \
              patch.object(shared, '_find_applied_publication', return_value=None):
