@@ -149,7 +149,7 @@ def test_grain_first_candidate_uses_literal_dotted_and_backtick_names(spark_sess
     assert result[0]['columns'] == ['a.b', 'c`d']
 
 
-def test_minimal_estimation_is_detached_and_full_remains_exact(spark_session):
+def test_essential_estimation_is_detached_and_full_remains_exact(spark_session):
     """One source pass supports subsequent preview, reuse and exact null statistics."""
     calls = spark_session.sparkContext.accumulator(0)
 
@@ -159,7 +159,7 @@ def test_minimal_estimation_is_detached_and_full_remains_exact(spark_session):
 
     frame = spark_session.createDataFrame(spark_session.sparkContext.parallelize(range(101), 2).map(item),
         "id int, label string, absent int, nested map<string,int>")
-    profile = shared.build_profile_dataframe(frame)
+    profile = shared.build_profile_dataframe(frame, profiling_mode="essential")
     rows = {r.COLUMN_NAME: r for r in profile.collect()}
     assert calls.value == 101
     assert rows["id"].DISTINCT_COUNT is None and rows["id"].DISTINCT_PERCENT is None
@@ -167,7 +167,7 @@ def test_minimal_estimation_is_detached_and_full_remains_exact(spark_session):
     assert rows["label"].DISTINCT_COUNT == 1 and rows["absent"].DISTINCT_COUNT == 0
     assert rows["absent"].NULL_PERCENT == 100 and rows["nested"].DISTINCT_METHOD == "unsupported_type"
     assert profile.count() == 4 and calls.value == 101
-    full = {r.COLUMN_NAME: r for r in shared.build_profile_dataframe(frame, profiling_mode="full").collect()}
+    full = {r.COLUMN_NAME: r for r in shared.build_profile_dataframe(frame).collect()}
     assert full["id"].DISTINCT_COUNT == 101 and full["id"].DISTINCT_PERCENT == 100
     assert full["id"].MEAN == rows["id"].MEAN == 50
     assert calls.value == 202
