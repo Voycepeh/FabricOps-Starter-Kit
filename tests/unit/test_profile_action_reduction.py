@@ -196,3 +196,26 @@ def test_full_wide_groups_freeze_one_input(spark_session):
     profile = shared.build_profile_dataframe(frame, profiling_mode="full")
     assert {row.COLUMN_NAME: row.DISTINCT_COUNT for row in profile.collect()} == {f"c{n}": n for n in range(1, 7)}
     assert seen.value == 12 and not frame.is_cached
+
+
+@pytest.mark.parametrize("statuses", [[], [False], [True, True], [True, False], [True], [None]])
+def test_single_profile_requires_current_unique_parent(spark_session, monkeypatch, statuses):
+    """Verify active, absent, inactive, legacy null and conflicting parents."""
+    from fabricops_kit.config import metadata_schemas as schemas
+
+    key = ("dev", "t", "TABLE")
+    refs = spark_session.createDataFrame([key], ["asset_workspace_id", "table_id", "asset_type"])
+    parents = spark_session.createDataFrame([("other", "t", "TABLE", True), *[(*key, v) for v in statuses]],
+        "asset_workspace_id string, table_id string, asset_type string, is_active boolean")
+    read = Mock(return_value=parents)
+    from importlib import import_module
+    monkeypatch.setattr(import_module("fabricops_kit.io.read_lakehouse_table"), "read_lakehouse_table", read)
+    monkeypatch.setattr(schemas, "metadata_table_physical_schema", lambda *a: "engineering")
+    options = {"table_name": "test", "context": {"config": {}}}
+    schemas._require_catalogue_assets(refs.limit(0), **options)
+    read.assert_not_called()
+    if statuses in ([True], [None]):
+        schemas._require_catalogue_assets(refs, single_asset=key, **options)
+    else:
+        with pytest.raises(ValueError, match="exactly one active"):
+            schemas._require_catalogue_assets(refs, single_asset=key, **options)

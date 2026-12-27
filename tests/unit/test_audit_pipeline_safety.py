@@ -53,9 +53,8 @@ def test_excel_temporary_workbook_is_removed_after_parsing(monkeypatch, tmp_path
     binary = SimpleNamespace()
     binary.option = lambda *a: binary
     binary.load = lambda *a: binary
-    binary.count = lambda: 1
     binary.select = lambda *a: binary
-    binary.collect = lambda: [(b"workbook-contents",)]
+    binary.first = lambda: (b"workbook-contents",)
     spark = SimpleNamespace(read=SimpleNamespace(format=lambda *a: binary), createDataFrame=lambda value: value)
 
     def parse(path, **kwargs):
@@ -193,3 +192,27 @@ def test_source_free_target_reaches_physical_publication(monkeypatch):
     assert result["strategy"] == "append_all"
     assert len(writes) == 1
     assert commits[0]["source_table_ids"] == []
+
+
+@pytest.mark.parametrize("files", [[], [b"one"], [b"one", b"two"]])
+def test_excel_uses_one_bounded_retrieval(monkeypatch, files):
+    """Keep first-match semantics and sheet options without collecting other files."""
+    calls = []
+    binary = SimpleNamespace()
+    binary.option = lambda *args: binary
+    binary.load = lambda path: binary
+    binary.select = lambda name: binary
+    binary.first = lambda: calls.append("first") or ((files[0],) if files else None)
+    spark = SimpleNamespace(read=SimpleNamespace(format=lambda name: binary), createDataFrame=lambda value: value)
+
+    def parse(path, **options):
+        assert options == {"sheet_name": "Orders", "header": 2}
+        return Path(path).read_bytes()
+
+    monkeypatch.setattr(io, "_load_pandas", lambda: SimpleNamespace(read_excel=parse))
+    if files:
+        assert io.read_excel_file(spark, "input.xlsx", sheet_name="Orders", read_excel_kwargs={"header": 2}) == b"one"
+    else:
+        with pytest.raises(FileNotFoundError):
+            io.read_excel_file(spark, "input.xlsx", sheet_name="Orders", read_excel_kwargs={"header": 2})
+    assert calls == ["first"]
