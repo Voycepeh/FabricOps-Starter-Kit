@@ -225,7 +225,9 @@ def test_dashboard_offline():
             click("Back to pipeline")
             assert page.locator("#attempt-0").get_attribute("aria-pressed") == "true"
             assert abs(page.evaluate("scrollY") - scroll) < 3
+            assert "earlier successful runs" not in page.locator("body").inner_text()
             page.locator("#attempt-89").click()
+            assert "3 s shorter · Median 2 min 32 s across 5 earlier successful runs" in page.locator("body").inner_text()
             for chart in ["Volume", "Stage time", "Duration"]:
                 click(chart)
                 check(chart.split()[0])
@@ -238,9 +240,11 @@ def test_dashboard_offline():
                     assert "Stage timing not recorded" in page.locator(".stages").inner_text()
                     page.locator(".stages tbody tr").nth(89).locator("button").last.click()
             page.locator(".point").first.press("Enter")
+            assert "No earlier matching successful run" in page.locator("body").inner_text()
             assert page.locator("#attempt-99").get_attribute("aria-pressed") == "true"
             click("curated.billing")
             click("Back to pipeline")
+            assert "No earlier matching successful run" in page.locator("body").inner_text()
             assert page.locator("#attempt-99").get_attribute("aria-pressed") == "true"
             page.locator(".primary").click()
             assert page.locator("#attempt-0").get_attribute("aria-pressed") == "true"

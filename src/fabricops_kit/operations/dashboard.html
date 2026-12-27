@@ -168,6 +168,24 @@ function bytes(n) {
   const i = n < 1 ? 0 : Math.min(5,Math.floor(Math.log10(n)/3));
   return num(n/1000**i)+" "+["B","KB","MB","GB","TB","PB"][i];
 }
+function compareDuration(run,history) {
+  // Keep comparisons within this workspace, pipeline, timeframe and workload.
+  const measured=r=>passing(r) && r.boundary_completed && Number.isFinite(r.duration_seconds) && r.duration_seconds>=0;
+  if (!measured(run)) return null;
+  const signature=r=>JSON.stringify(r.operations.map(operationKey).sort());
+  const key=signature(run), start=Date.parse(run.started_at);
+  const prior=history.filter(r=>measured(r) && r.execution_mode===run.execution_mode &&
+    identity(r)===identity(run) && Date.parse(r.started_at)<start && signature(r)===key)
+    .sort((a,b)=>Date.parse(b.started_at)-Date.parse(a.started_at)).slice(0,5)
+    .map(r=>r.duration_seconds).sort((a,b)=>a-b);
+  if (!prior.length) return "No earlier matching successful run in this timeframe.";
+  const mid=Math.floor(prior.length/2);
+  const median=(prior[mid]+prior[Math.floor((prior.length-1)/2)])/2;
+  const delta=run.duration_seconds-median;
+  const change=delta===0?"Same duration":duration(Math.abs(delta))+(delta>0?" longer":" shorter");
+  return change+" · Median "+duration(median)+" across "+prior.length+" earlier successful "+
+    (prior.length===1?"run":"runs")+" with matching operations and modes in this timeframe.";
+}
 function duration(s) {
   if (s == null) return "—";
   if (s > 0 && s < 1) return "Under 1 second";
@@ -613,6 +631,8 @@ function pipeline(page) {
   const modes=[...new Set(r.operations.map(mode))].join(" · ");
   page.append(div("start facts",div("",result(passing(r),status(r))," "+status(r)),r.execution_mode,modes,
     fact("Elapsed",duration(r.duration_seconds)),fact("Bytes in",bytes(r.read_bytes)),fact("Bytes out",bytes(r.write_bytes))));
+  const comparison=compareDuration(r,history);
+  if (comparison) page.append(small(comparison));
   if (r.source_drift) page.append(small("Source Drift · "+human(r.source_drift.status)+" · "+actionText(r.source_drift)));
   if (!passing(r)) {
     const notice=div("notice",bold(status(r)+" · "+(r.failure_code||"Run investigation")));
