@@ -990,13 +990,13 @@ def test_spark_discovery_respects_candidate_limit(spark_session, single_column_k
     assert candidates[0]["columns"] == (["a"] if single_column_keys else ["a", "b"])
 
 
-@pytest.mark.parametrize("max_columns,expected_queries", [(1, 1), (2, 4), (3, 5)])
+@pytest.mark.parametrize("max_columns,expected_queries", [(1, 1), (2, 1), (3, 2)])
 def test_warehouse_discovery_respects_maximum_key_width(monkeypatch, max_columns, expected_queries):
     """Do not issue SQL for combinations wider than the caller's limit."""
     module = importlib.import_module("fabricops_kit.pipeline.shared")
     summary = {"ROW_COUNT": 8, **{f"C{i}_{metric}": value for i in range(3)
                for metric, value in [("NON_NULL_COUNT", 8), ("DISTINCT_COUNT", 2)]}}
-    responses = [summary, *[{"DISTINCT_COUNT": 4}] * 3, {"DISTINCT_COUNT": 8}]
+    responses = [summary, {"DISTINCT_COUNT": 8}]
     query = Mock(side_effect=[Mock(collect=Mock(return_value=[row])) for row in responses])
     monkeypatch.setattr(module, "read_warehouse_query", query)
     candidates = module._warehouse_profile_key_candidates(
@@ -1055,7 +1055,7 @@ def test_warehouse_discovery_can_search_beyond_previous_width_limit(monkeypatch,
     module = importlib.import_module("fabricops_kit.pipeline.shared")
     summary = {"ROW_COUNT": 16, **{f"C{i}_{metric}": value for i in range(4)
                for metric, value in [("NON_NULL_COUNT", 16), ("DISTINCT_COUNT", 2)]}}
-    responses = [summary, *[{"DISTINCT_COUNT": 4}] * 6, *[{"DISTINCT_COUNT": 8}] * 4, {"DISTINCT_COUNT": 16}]
+    responses = [summary, {"DISTINCT_COUNT": 16}]
     query = Mock(side_effect=[Mock(collect=Mock(return_value=[row])) for row in responses])
     monkeypatch.setattr(module, "read_warehouse_query", query)
     candidates = module._warehouse_profile_key_candidates(
@@ -1064,7 +1064,7 @@ def test_warehouse_discovery_can_search_beyond_previous_width_limit(monkeypatch,
         max_columns=max_columns,
     )
     assert len(candidates) == expected_count
-    assert query.call_count == 11 + expected_count
+    assert query.call_count == 1 + expected_count
     if candidates:
         assert candidates[0]["columns"] == ["a", "b", "c", "d"]
 
