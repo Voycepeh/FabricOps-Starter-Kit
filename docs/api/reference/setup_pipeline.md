@@ -44,12 +44,9 @@ preview = setup_pipeline(pipeline_mode="Dry Run")
 def setup_pipeline(
     *,
     pipeline_mode: str='Ungoverned',
-    profiling_enabled: bool=True,
+    profiling_mode: str | None='minimal',
     profiling_interval_days: int=1,
     profiling_max_rows: int | None=None,
-    grain_discovery_enabled: bool=False,
-    frequency_enabled: bool=False,
-    data_sample_enabled: bool=False,
     sensitivity_assessment_enabled: bool=False,
     source_drift_enabled: bool=False,
     source_drift_interval_days: int=1,
@@ -70,13 +67,10 @@ Required describes the Python signature. An optional parameter may still be need
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `pipeline_mode` | `str` | No | `'Ungoverned'` | Preview, publish without governance, or enforce activated governance. |
-| `profiling_enabled` | `bool` | No | `True` | Enable Standard profiling independently of Grain discovery and Frequency. |
+| `profiling_mode` | `str \| None` | No | `'minimal'` | Minimal estimates distinct ranges. Full computes exact scalar distinct counts. None skips statistics. Guardrails and Catalogue observation are independent. Request Frequency, Grain discovery or samples via profile_table. |
 | `profiling_interval_days` | `int` | No | `1` | Positive integer interval since the latest confirmed physical-table Standard completion with sufficient scope, shared across pipelines. Full-table requests ignore bounded completions; bounded requests may reuse full completions or completions with an equal or larger requested bound. |
 | `profiling_max_rows` | `int \| None` | No | `None` | None profiles the complete physical table (the prepared DataFrame for Dry Run Writes). A positive integer bounds each enabled activity using an arbitrary row selection; statistics describe only that selection. This does not guarantee a physical read of only that many rows. Saved results carry their scope. Guardrails and Source Observation always use their own required input, independently of this limit. |
-| `grain_discovery_enabled` | `bool` | No | `False` | Discover candidate Grain keys once per physical table and sufficient scope. Does not control mandatory Grain Guardrails. |
-| `frequency_enabled` | `bool` | No | `False` | Profile value frequencies once per physical table and sufficient scope. |
-| `data_sample_enabled` | `bool` | No | `False` | Publish up to eight complete sample rows with due Standard profiles. Opt in only after validating Metadata access and workload overhead. Unsupported snapshots record an omission without blocking execution. |
-| `sensitivity_assessment_enabled` | `bool` | No | `False` | True automatically assesses Standard profiles using embedded AI. Reuses the confirmed saved snapshot when profiling is not due, without a new source scan. Saved profiles are labelled as historical; unavailable profiles leave the assessment incomplete. Requires profiling_enabled=True. Recommendations and AI usage remain in-session and never approve or update a Data Contract. Sample-value sharing requires organisation permission independently of data_sample_enabled. AI failure does not fail Read/Write. |
+| `sensitivity_assessment_enabled` | `bool` | No | `False` | True automatically assesses Standard profiles using embedded AI. Reuses the confirmed saved snapshot when profiling is not due, without a new source scan. Saved profiles are labelled as historical; unavailable profiles leave the assessment incomplete. Requires an active profiling_mode. Recommendations and AI usage remain in-session and never approve or update a Data Contract. Sample-value sharing requires organisation permission independently of sample capture. AI failure does not fail Read/Write. |
 | `source_drift_enabled` | `bool` | No | `False` | Observe complete physical sources automatically during Read, independently of profiling limits and incremental checkpoints. Read every source before any Write; the first Write closes the participating Read set. |
 | `source_drift_interval_days` | `int` | No | `1` | Positive interval since the latest confirmed successful acceptance for the physical source, shared across pipelines. Failed or incomplete runs and nonpublishing Writes do not advance observation history. |
 | `source_drift_block` | `bool` | No | `True` | Block publication on confirmed removals, modifications, schema changes or unavailable observations. Additions alone are reported and never block publication, including normal incremental source growth. False permits warnings; new baselines still require successful finalization and verified required publications. The first exact snapshot does not invent historical changes. |
@@ -152,7 +146,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/setup_pipeline.py:126`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/setup_pipeline.py#L126-L258">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/setup_pipeline.py#L126-L247">View on GitHub</a>
 </div>
 
 

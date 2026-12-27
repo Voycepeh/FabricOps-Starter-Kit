@@ -4,8 +4,6 @@ Stores one bounded Engineering-owned dataset sample for a successful Standard pr
 
 ## Writer functions
 
-* [`orchestrate_read`](../../api/reference/orchestrate_read.md)
-* [`orchestrate_write`](../../api/reference/orchestrate_write.md)
 * [`profile_table`](../../api/reference/profile_table.md)
 
 ## Used in Workflow Template

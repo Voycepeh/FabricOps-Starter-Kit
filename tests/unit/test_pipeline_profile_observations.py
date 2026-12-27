@@ -44,7 +44,7 @@ def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(r
     monkeypatch.setattr(shared, 'execute_table_profile', calculate)
     published = []
     monkeypatch.setattr(shared, '_merge_pipeline_run_row', lambda plan, row, **kw: published.append(row))
-    session = setup_pipeline(pipeline_mode="Dry Run", grain_discovery_enabled=True, frequency_enabled=True, profiling_max_rows=max_rows, sensitivity_assessment_enabled=assessment_state != "disabled")
+    session = setup_pipeline(pipeline_mode="Dry Run", profiling_max_rows=max_rows, sensitivity_assessment_enabled=assessment_state != "disabled")
     read = orchestrate_read(store='Bronze', schema='demo', table_name='source')
     write = orchestrate_write(source, store='Silver', schema='demo', table_name='target', write_mode='overwrite')
     assert not write['published'] and write['dataframe'] is prepared
@@ -96,7 +96,7 @@ def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(r
 @pytest.mark.parametrize('failed', [False, True])
 def test_failed_or_incomplete_close_discards_pending_observations(runtime, monkeypatch, failed):
     """An interrupted run cannot retain or publish pending value-bearing aggregates."""
-    session = setup_pipeline(pipeline_mode="Dry Run", grain_discovery_enabled=True, frequency_enabled=True)
+    session = setup_pipeline(pipeline_mode="Dry Run")
     session.plan.evidence['profile_observations'] = [object()]
     save = Mock(side_effect=AssertionError('must not publish unsuccessful observations'))
     monkeypatch.setattr(shared, '_persist_profile_observation', save)
@@ -110,7 +110,7 @@ def test_failed_or_incomplete_close_discards_pending_observations(runtime, monke
 
 def test_dry_run_finalization_never_publishes_profile_observations(runtime, monkeypatch):
     """Dry Run profile observations remain session-only."""
-    session = setup_pipeline(pipeline_mode="Dry Run", grain_discovery_enabled=True, frequency_enabled=True)
+    session = setup_pipeline(pipeline_mode="Dry Run")
     orchestrate_read(store='Bronze', schema='demo', table_name='source')
     session.plan.evidence['profile_observations'] = [{'profile_snapshot_id': 'stable-profile-id'}]
     save = Mock(side_effect=PermissionError('metadata unavailable'))
@@ -129,20 +129,20 @@ def test_dry_run_finalization_never_publishes_profile_observations(runtime, monk
 
 @pytest.mark.parametrize('query', [None, 'SELECT id FROM demo.source'])
 def test_test_read_reuses_only_the_unfiltered_source(runtime, monkeypatch, query):
-    """A projected query must still profile the complete physical table."""
-    setup_pipeline(pipeline_mode="Dry Run", grain_discovery_enabled=True, frequency_enabled=True)
+    """A projected query defers complete physical table profiling."""
+    setup_pipeline(pipeline_mode="Dry Run")
     profile = Mock(return_value={'row_count': 2})
     monkeypatch.setattr(runtime.read, 'schedule_table_profiling', profile)
     result = orchestrate_read(store='Bronze', schema='demo', table_name='source', query=query)
     if query is None:
         assert profile.call_args.kwargs['dataframe'] is result['dataframe']
     else:
-        assert 'dataframe' not in profile.call_args.kwargs
+        assert profile.call_args.kwargs['context']['_defer_profile']
 
 
 def test_disabled_bounded_profiling_does_not_disable_or_sample_guardrails(runtime, monkeypatch):
     """Read boundary checks receive the original input even with a profiling bound."""
-    setup_pipeline(pipeline_mode='Dry Run', profiling_enabled=False, profiling_max_rows=1)
+    setup_pipeline(pipeline_mode='Dry Run', profiling_mode=None, profiling_max_rows=1)
     monkeypatch.setattr(runtime.read, 'pipeline_guardrail_types', lambda *a: {'schema', 'grain', 'data_quality'})
     monkeypatch.setattr(runtime.read, 'schedule_table_profiling', shared.schedule_table_profiling)
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {})

@@ -118,8 +118,8 @@ def test_exact_mode_validation(runtime, mode):
 
 def test_setup_arguments_remove_registration_and_rebind(runtime):
     import inspect
-    assert list(inspect.signature(setup_pipeline).parameters) == ["pipeline_mode", "profiling_enabled", "profiling_interval_days", "profiling_max_rows",
-        "grain_discovery_enabled", "frequency_enabled", "data_sample_enabled", "sensitivity_assessment_enabled", "source_drift_enabled", "source_drift_interval_days", "source_drift_block"]
+    assert list(inspect.signature(setup_pipeline).parameters) == ["pipeline_mode", "profiling_mode", "profiling_interval_days", "profiling_max_rows",
+        "sensitivity_assessment_enabled", "source_drift_enabled", "source_drift_interval_days", "source_drift_block"]
     for removed in ("pipeline_id", "new_pipeline", "previous_workspace_id", "previous_notebook_id"):
         with pytest.raises(TypeError):
             setup_pipeline(**{removed: True})

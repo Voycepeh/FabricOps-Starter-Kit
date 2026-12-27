@@ -56,7 +56,7 @@ def test_reset_then_02a_reads_and_finalizes_in_fresh_sessions(files, runs_delta,
             # newSession discards SQL/session state while retaining persisted files.
             r.spark = r.spark.newSession()
             r.spark.conf.set('spark.sql.session.timeZone', 'Asia/Singapore')
-            session = setup_pipeline(pipeline_mode='Ungoverned', profiling_enabled=False)
+            session = setup_pipeline(pipeline_mode='Ungoverned', profiling_mode=None)
             source = orchestrate_read(store='Bronze', relative_path='demo/orders.csv', file_format='csv')
             assert source['dataframe'].count() == 120
             persisted = [shared.validate_pipeline_run(row) for row in

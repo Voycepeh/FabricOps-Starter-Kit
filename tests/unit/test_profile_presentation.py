@@ -16,7 +16,7 @@ from tests.unit.test_pipeline_session import runtime  # noqa: F401
 @pytest.fixture
 def compact_profile(spark_session):
     return spark_session.createDataFrame(
-        [('amount', 'double', 1234, 1200, 34, 2.755, 100, 8.104, 12.3456, 1.2345, '1', 2., 3., 4., '9')],
+        [('amount', 'double', 1234, 1200, 34, 2.755, 100, 8.104, 12.3456, 1.2345, '1', '9', 'full', 'exact', '')],
         shared.PROFILE_DATAFRAME_COLUMNS,
     )
 
@@ -103,7 +103,7 @@ def test_public_orchestration_summary_includes_current_profile_rendering(runtime
     monkeypatch.setattr(shared, 'build_profile_dataframe', calculate)
     persisted = Mock(return_value={'profile': compact_profile.cache(), 'frequency_profile': None, 'row_count': 1234})
     monkeypatch.setattr(shared, '_persist_profile_observation', persisted)
-    runtime.publication.return_value = {'published': True, 'table_id': 'orders', 'status': 'passed'}
+    runtime.publication.return_value = {'dataframe': runtime.frame, 'published': True, 'table_id': 'orders', 'status': 'passed'}
     capsys.readouterr()
     if operation == 'read':
         result = orchestrate_read(store='Bronze', schema='demo', table_name='orders')
@@ -125,7 +125,7 @@ def test_public_orchestration_summary_includes_current_profile_rendering(runtime
 @pytest.mark.parametrize('mode', ['Dry Run', 'Ungoverned'])
 @pytest.mark.parametrize('disabled', [False, True])
 def test_skipped_profiles_have_no_calculation_or_presentation(runtime, monkeypatch, capsys, mode, disabled):
-    session = setup_pipeline(pipeline_mode=mode, profiling_enabled=not disabled)
+    session = setup_pipeline(pipeline_mode=mode, profiling_mode=None if disabled else "minimal")
     monkeypatch.setattr(runtime.read, 'schedule_table_profiling', shared.schedule_table_profiling)
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {'standard': {'last_success': datetime.now(UTC).isoformat()}})
     calculate = Mock(side_effect=AssertionError('no physical calculation permitted'))
@@ -188,7 +188,7 @@ def test_display_failure_preserves_committed_write_and_profiling_failures(runtim
     persist = Mock(side_effect=RuntimeError('profiling unavailable') if profiling_fails else None,
                    return_value={'profile': compact_profile, 'frequency_profile': None, 'row_count': 1234})
     monkeypatch.setattr(shared, '_persist_profile_observation', persist)
-    runtime.publication.return_value = {'published': True, 'table_id': 'orders', 'status': 'passed'}
+    runtime.publication.return_value = {'dataframe': runtime.frame, 'published': True, 'table_id': 'orders', 'status': 'passed'}
     if profiling_fails:
         with pytest.raises(RuntimeError, match='profiling unavailable') as error:
             orchestrate_write(runtime.frame, store='Bronze', schema='demo', table_name='orders', write_mode='overwrite')
@@ -317,7 +317,7 @@ def test_skipped_table_profile_reuses_snapshot_in_all_execution_modes(runtime, m
     if operation == 'read':
         result = orchestrate_read(store='Bronze', schema='demo', table_name='orders')
     else:
-        runtime.publication.return_value = {'published': True, 'table_id': 'orders', 'status': 'passed'}
+        runtime.publication.return_value = {'dataframe': runtime.frame, 'published': True, 'table_id': 'orders', 'status': 'passed'}
         result = orchestrate_write(runtime.frame, store='Bronze', schema='demo', table_name='orders', write_mode='overwrite')
     assert result['profile_result']['activities']['standard']['status'] == 'skipped'
     show_previous.assert_called_once()
@@ -358,34 +358,21 @@ def test_retained_assessment_uses_exact_metadata_asset_and_snapshot(spark_sessio
 
 
 @pytest.mark.parametrize('operation', ['read', 'write'])
-def test_incremental_assessment_defaults_to_full_table_profiles(runtime, monkeypatch, operation):
-    from fabricops_kit.data_contract import shared as engine
-
-    session = setup_pipeline(pipeline_mode='Ungoverned', sensitivity_assessment_enabled=True)
-    full_profile = {'profile': [{'COLUMN_NAME': 'id', 'DATA_TYPE': 'string', 'ROW_COUNT': 200}],
-        'profile_scope': 'full_table', 'activities': {'standard': {'status': 'passed', 'profile_snapshot_id': 'full'}},
-        'assessment_reference': {'asset_workspace_id': 'dev', 'table_id': 'orders', 'asset_type': 'TABLE'}}
-    profiler = Mock(return_value=full_profile)
-    assessor = Mock(return_value={'assessment_status': 'completed', 'ai_status': 'completed',
-                                 'classification': 'Restricted', 'columns': []})
-    monkeypatch.setattr(engine, 'assess_sensitivity_profile', assessor)
+def test_incremental_assessment_defers_separate_physical_table_profiles(runtime, monkeypatch, operation):
+    setup_pipeline(pipeline_mode='Ungoverned', sensitivity_assessment_enabled=True)
     owner = runtime.read if operation == 'read' else runtime.write
-    monkeypatch.setattr(owner, 'schedule_table_profiling', profiler)
+    monkeypatch.setattr(owner, 'schedule_table_profiling', shared.schedule_table_profiling)
+    profiler = Mock(side_effect=AssertionError("unexpected physical scan"))
+    monkeypatch.setattr(shared, 'execute_table_profile', profiler)
     if operation == 'read':
         result = orchestrate_read(store='Bronze', schema='demo', table_name='orders', read_mode='incremental',
             read_parameters={'watermark_column': 'modified_dt'},
             target_store='Silver', target_schema='demo', target_table_name='orders_clean')
     else:
-        runtime.publication.return_value = {'published': True, 'table_id': 'orders', 'status': 'passed'}
+        runtime.publication.return_value = {'dataframe': runtime.frame, 'published': True, 'table_id': 'orders', 'status': 'passed'}
         result = orchestrate_write(runtime.frame, store='Silver', schema='demo', table_name='orders', write_mode='append_all')
-    profiler.assert_called_once()
-    assert profiler.call_args.args[:2] == ('orders', operation)
-    assert 'dataframe' not in profiler.call_args.kwargs
-    assert session.plan.evidence['profiling_configuration']['profiling_max_rows'] is None
-    assessor.assert_called_once()
-    assert assessor.call_args.args[0] is full_profile
-    assert assessor.call_args.args[0]['profile'][0]['ROW_COUNT'] == 200
-    assert result['profile_result']['sensitivity_assessment']['assessment_status'] == 'completed'
+    profiler.assert_not_called()
+    assert result['profile_result']['reason'] == 'deferred_to_profile_table'
 
 
 @pytest.mark.parametrize('change', ['none', 'snapshot', 'workspace', 'scope', 'timezone'])

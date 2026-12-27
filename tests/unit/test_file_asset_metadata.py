@@ -278,7 +278,7 @@ def test_file_profile_skips_and_failures_use_shared_event_fields(monkeypatch, di
     plan = SimpleNamespace(plan_id="run", workspace_id="execution", permits_persistence=True,
         runtime_context={"_pipeline_bindings": {source_id: {
             "asset_workspace_id": "physical", "item_id": "item", "relative_path": "a.csv"}}},
-        evidence={"profiling_configuration": {"profiling_enabled": not disabled}})
+        evidence={"profiling_configuration": {"profiling_mode": None if disabled else "minimal"}})
     build = Mock(side_effect=RuntimeError("calculation failed"))
     monkeypatch.setattr(shared, "build_profile_dataframe", build)
     arguments = dict(source_id=source_id, context={"execution_plan": plan}, presentations=[])

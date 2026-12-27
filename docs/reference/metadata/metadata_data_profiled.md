@@ -33,13 +33,13 @@ via `asset_workspace_id` + `table_id` + `asset_type`
 `METADATA_DATA_PROFILED_FREQUENCY` **(1 → N)**
 via `profile_id`
 
-**Implementation details:** New snapshots require one active physical Catalogue asset. Table and file snapshots share table_id and column_id, with asset_type distinguishing TABLE and FILE. File snapshots also retain run_id and pipeline_role. profile_scope and profiling_max_rows describe the supplied or bounded selection, not necessarily all physical file contents. Table profile IDs and column IDs retain their released meaning. See column-level profile metrics for a dataset snapshot. table_name and column_name record the names observed when written and do not follow later Catalogue renames.
+**Implementation details:** profiling_mode identifies Minimal or Full. distinct_method describes exact, estimated or unavailable cardinality. distinct_range is an informational estimate. Only proven values populate distinct_count and distinct_percent. Legacy percentile fields are retained for history. New snapshots require one active physical Catalogue asset. Table and file snapshots share table_id and column_id, with asset_type distinguishing TABLE and FILE. File snapshots also retain run_id and pipeline_role. profile_scope and profiling_max_rows describe the supplied or bounded selection, not necessarily all physical file contents. Table profile IDs and column IDs retain their released meaning. See column-level profile metrics for a dataset snapshot. table_name and column_name record the names observed when written and do not follow later Catalogue renames.
 
 ## Column summary
 
 <div class="metadata-column-kpis" aria-label="Column counts by responsibility">
-<div class="metadata-column-kpi metadata-column-kpi--total"><span class="metadata-column-kpi__label">Total columns</span><strong class="metadata-column-kpi__value">34</strong></div>
-<div class="metadata-column-kpi metadata-column-kpi--engineering"><span class="metadata-column-kpi__label">Engineering columns</span><strong class="metadata-column-kpi__value">26</strong></div>
+<div class="metadata-column-kpi metadata-column-kpi--total"><span class="metadata-column-kpi__label">Total columns</span><strong class="metadata-column-kpi__value">37</strong></div>
+<div class="metadata-column-kpi metadata-column-kpi--engineering"><span class="metadata-column-kpi__label">Engineering columns</span><strong class="metadata-column-kpi__value">29</strong></div>
 <div class="metadata-column-kpi metadata-column-kpi--governance"><span class="metadata-column-kpi__label">Governance columns</span><strong class="metadata-column-kpi__value">0</strong></div>
 <div class="metadata-column-kpi metadata-column-kpi--audit"><span class="metadata-column-kpi__label">Standard audit columns</span><strong class="metadata-column-kpi__value">8</strong></div>
 </div>
@@ -65,6 +65,9 @@ Blue rows are Engineering columns; purple rows are Governance columns. Neutral r
 <tr class="metadata-column--engineering"><td><code>non_null_count</code></td><td><code>long</code></td><td>Observed non-null value count for the column.</td></tr>
 <tr class="metadata-column--engineering"><td><code>null_count</code></td><td><code>long</code></td><td>Observed null value count for the column.</td></tr>
 <tr class="metadata-column--engineering"><td><code>null_percent</code></td><td><code>double</code></td><td>Observed null percentage for the column.</td></tr>
+<tr class="metadata-column--engineering"><td><code>profiling_mode</code></td><td><code>string</code></td><td>Metadata Data Profiled field <code>profiling_mode</code>.</td></tr>
+<tr class="metadata-column--engineering"><td><code>distinct_method</code></td><td><code>string</code></td><td>Metadata Data Profiled field <code>distinct_method</code>.</td></tr>
+<tr class="metadata-column--engineering"><td><code>distinct_range</code></td><td><code>string</code></td><td>Metadata Data Profiled field <code>distinct_range</code>.</td></tr>
 <tr class="metadata-column--engineering"><td><code>distinct_count</code></td><td><code>long</code></td><td>Observed distinct value count for the column.</td></tr>
 <tr class="metadata-column--engineering"><td><code>distinct_percent</code></td><td><code>double</code></td><td>Observed distinct percentage for the column.</td></tr>
 <tr class="metadata-column--engineering"><td><code>mean_value</code></td><td><code>double</code></td><td>Observed mean value for numeric columns when available.</td></tr>

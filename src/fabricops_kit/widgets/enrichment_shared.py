@@ -24,7 +24,7 @@ from fabricops_kit.data_contract.shared import (
 
 CATALOGUE_TABLE = "METADATA_DATA_CATALOGUE"
 _PROFILE_CONTEXT_FIELDS = (
-    "profile_scope", "profiling_max_rows",
+    "profile_scope", "profiling_max_rows", "profiling_mode", "distinct_range", "distinct_method",
     "row_count", "non_null_count", "null_count", "null_percent",
     "distinct_count", "distinct_percent", "mean_value", "stddev_value",
         "min_value", "percentile_25_value", "median_value",
@@ -107,7 +107,7 @@ def suggest_enrichment(
 def build_ai_dq_context(state: dict[str, Any]) -> dict[str, Any]:
     """Build governed metadata/profile context without raw rows or internal identifiers."""
     fields = (
-        "profile_scope", "profiling_max_rows",
+        "profile_scope", "profiling_max_rows", "profiling_mode", "distinct_range", "distinct_method",
         "row_count", "non_null_count", "null_count", "null_percent",
         "distinct_count", "distinct_percent", "mean_value", "stddev_value",
         "min_value", "percentile_25_value", "median_value",

@@ -38,6 +38,7 @@ statistical_profile = result["profile"]
 def profile_table(
     *,
     dataframe=None,
+    profiling_mode: str | None='minimal',
     store: str | None=None,
     schema: str | None=None,
     table_name: str | None=None,
@@ -71,6 +72,7 @@ Required describes the Python signature. An optional parameter may still be need
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `dataframe` | `pyspark.sql.DataFrame` | No | `None` | Supply a Spark DataFrame, a physical table identity, or a file selection. A DataFrame supplied with a table identity replaces the physical table read. |
+| `profiling_mode` | `str \| None` | No | `'minimal'` | Minimal returns exact counts and extrema with estimated scalar distinct ranges. Bands widen near boundaries and cannot establish uniqueness. Warehouse Minimal reports unavailable cardinality without a verified estimator. Full computes exact scalar distinct counts and percentages over all rows. Nested columns retain counts and null statistics. None skips profiling and cannot accompany optional profiling activities. |
 | `store` | `str \| None` | No | `None` | Configured physical store key. Supply with ``table_name`` and optional ``schema``, or with ``relative_path`` and ``file_format`` for Lakehouse files. |
 | `schema` | `str \| None` | No | `None` | Physical schema when the configured store uses schemas. |
 | `table_name` | `str \| None` | No | `None` | Physical table name. Required with ``store`` when ``table_id`` is omitted. |
@@ -84,8 +86,8 @@ Required describes the Python signature. An optional parameter may still be need
 | `frequency_columns` | `sequence of str` | No | `None` | Columns to frequency profile. ``None`` automatically selects eligible scalar columns; an empty sequence skips frequency profiling. |
 | `data_sample_enabled` | `bool` | No | `False` | Publish a bounded eight-row Metadata sample with a successful Standard profile when snapshot identity is safe. Disabled pending workload verification. Unsupported paths record an omission; no sample-size setting is exposed. Raw sensitive values may be retained in METADATA_DATA_SAMPLE. Configure scoped sample-table access before opting in. Capture failures are isolated. |
 | `frequency_enabled` | `bool` | No | `False` | Whether to calculate frequency distributions for this call. False skips all frequency columns. The caller controls when to enable frequency profiling. |
-| `frequency_top_n` | `int \| None` | No | `5` | Ranked values to retain per frequency column. ``None`` retains all. |
-| `frequency_max_distinct_percent` | `float \| None` | No | `80.0` | Maximum distinct-per-non-null percentage for automatically selected columns. ``None`` disables the cardinality filter. |
+| `frequency_top_n` | `int \| None` | No | `5` | Ranked values to retain after grouping all rows per selected column. ``None`` retains all. |
+| `frequency_max_distinct_percent` | `float \| None` | No | `80.0` | Maximum distinct-per-non-null percentage for automatically selected columns. Minimal uses the estimated upper endpoint when available. Select columns explicitly to bypass this filter. ``None`` disables it. |
 | `context` | `dict` | No | `None` | Explicit pipeline context; Dry Run returns profiles without persistence. |
 | `verbose` | `bool` | No | `True` | Expand the PROFILE execution summary when True. Statistical results display automatically even when False. |
 
@@ -229,7 +231,7 @@ metadata. A DataFrame supplied on its own is profiled without metadata writes.
 
 `fabricops_kit/pipeline/profile_table.py:12`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L12-L252">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/profile_table.py#L12-L262">View on GitHub</a>
 </div>
 
 
@@ -271,7 +273,7 @@ distinct snapshot identity.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 169 |
+| Live-critical dependencies | 168 |
 
 ### Release history
 
@@ -395,7 +397,9 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared._automatic_frequency_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._canonical_profiled_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared._catalogue_columns</code></li>
+<li><code>fabricops_kit.pipeline.shared._compact_profile</code></li>
 <li><code>fabricops_kit.pipeline.shared._delete_profile_snapshot</code></li>
+<li><code>fabricops_kit.pipeline.shared._distinct_band</code></li>
 <li><code>fabricops_kit.pipeline.shared._format_value</code></li>
 <li><code>fabricops_kit.pipeline.shared._frequency_metadata_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared._key_candidate_evidence</code></li>
@@ -403,7 +407,6 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared._persist_grain_candidates</code></li>
 <li><code>fabricops_kit.pipeline.shared._persist_profile_observation</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_column_expr</code></li>
-<li><code>fabricops_kit.pipeline.shared._profile_percent_expr</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_snapshot_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._replace_frequency_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared._replace_snapshot_rows</code></li>
@@ -418,10 +421,8 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared._table_assessment_reference</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_frequency_query</code></li>
-<li><code>fabricops_kit.pipeline.shared._warehouse_percentile_query</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_profile_dataframes</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_profile_key_candidates</code></li>
-<li><code>fabricops_kit.pipeline.shared._warehouse_statistical_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_statistical_query</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_type_name</code></li>
 <li><code>fabricops_kit.pipeline.shared.annotate_profile_sensitivity</code></li>

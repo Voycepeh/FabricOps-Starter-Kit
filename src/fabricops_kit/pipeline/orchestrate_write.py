@@ -94,7 +94,9 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
 
     Dry Run profiles the prepared DataFrame in memory without publishing the target.
     For Data Sensitivity Assessment, profile_result identifies the coverage and subject.
-    Persistent table writes profile the physical target after successful publication,
+    Fresh Overwrite can profile the frozen writer input. Append, SCD and
+    recovery defer physical-table profiling to an explicit profile_table call.
+    Statistics on eligible inputs are
     bounded only by setup_pipeline(profiling_max_rows=...).
     Pipeline-owned settings apply independently of selected Contracts; Dry Run observations
     do not consume persisted schedules. Guardrail checks run regardless
@@ -363,7 +365,10 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
                 metrics.setdefault("input_columns", len(columns) if columns is not None else None)
                 operation.capture_metrics(metrics)
                 try:
-                    profile = (run("Profile", lambda: schedule_table_profiling(write_result["table_id"], "write", verbose=verbose, presentations=presentations, context=context, spark_session=spark_session))
+                    complete = strategy == "overwrite" and publication_status == "published" and write_result.get("dataframe") is not None
+                    profile = (run("Profile", lambda: schedule_table_profiling(write_result["table_id"], "write",
+                               verbose=verbose, presentations=presentations, dataframe=write_result.get("dataframe"),
+                               context=context if complete else {**context, "_defer_profile": True}, spark_session=spark_session))
                                if published else skip_table_profiling(target_id, "write", "No successful publication", context=context, spark_session=spark_session))
                 except RuntimeError as exc:
                     exc.published = published

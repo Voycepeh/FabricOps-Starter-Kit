@@ -182,7 +182,7 @@ the former excludes subsequent publication and cleanup.
 
 ## Sampling visibility
 
-`data_sample_enabled=True` opts into bounded review/assessment sample capture for
+Standalone `profile_table(data_sample_enabled=True, ...)` opts into bounded review/assessment sample capture for
 a newly executed Standard profile. It does not reduce the orchestrator's returned
 Read DataFrame, change Data Quality scope, or force a Standard profile that is not
 due. `profiling_max_rows` is the separate opt-in setting for bounded profiling.

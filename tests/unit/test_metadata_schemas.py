@@ -106,7 +106,7 @@ def test_stage2_catalogue_schema_uses_environment_aware_asset_ids():
 def test_stage2_profile_schema_is_normalized():
     """Profile stores snapshot metrics and asset IDs without a duplicate event timestamp."""
     fields = metadata_table_schema_registry()["METADATA_DATA_PROFILED"].fieldNames()
-    assert fields[:24] == [
+    assert fields[:27] == [
         "asset_type", "run_id", "pipeline_role",
         "profile_id",
         "profile_snapshot_id",
@@ -120,6 +120,7 @@ def test_stage2_profile_schema_is_normalized():
         "non_null_count",
         "null_count",
         "null_percent",
+        "profiling_mode", "distinct_method", "distinct_range",
         "distinct_count",
         "distinct_percent",
         "mean_value",

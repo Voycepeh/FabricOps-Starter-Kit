@@ -891,7 +891,8 @@ def test_pipeline_assessment_opt_ins_and_standalone_transform_examples(relative)
     for call in calls:
         options = {kw.arg: kw.value for kw in call.keywords}
         defaults.bind(**{name: object() for name in options})
-        for name in ("data_sample_enabled", "sensitivity_assessment_enabled"):
+        assert "data_sample_enabled" not in options
+        for name in ("sensitivity_assessment_enabled",):
             value = ast.literal_eval(options[name]) if name in options else defaults.parameters[name].default
             assert value is demo
     assert not any(re.fullmatch(r"(?:read|write)-[0-9]+-assessment(?:-heading)?", cell.id) for cell in notebook.cells)

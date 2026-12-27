@@ -367,7 +367,7 @@ PROFILE_EVENT_FIELDS = [("context_key", "string", False), ("activity", "string",
                         ("status", "string", False), ("results_persisted", "boolean"),
                         ("empty_result", "boolean"), ("profile_snapshot_id", "string"),
                         ("completed_at", "string"), ("reason", "string"), ("table_id", "string"),
-                        ("row_count", "long"), ("asset_workspace_id", "string"), ("profile_scope", "string"), ("profiling_max_rows", "long"), ("trigger", "string"), ("workspace_id", "string"), ("pipeline_run_id", "string"), ("executed_at", "string"),
+                        ("row_count", "long"), ("asset_workspace_id", "string"), ("profile_scope", "string"), ("profiling_max_rows", "long"), ("profiling_mode", "string"), ("trigger", "string"), ("workspace_id", "string"), ("pipeline_run_id", "string"), ("executed_at", "string"),
                         ("physical", {"struct": [(n,t,z) for n,t,z in BINDING_FIELDS if n != "table_id"]}),
                         ("delta_version", "long"),
                         ("data_sample", {"struct": [("sample_id", "string"), ("capture_status", "string"), ("reason", "string")]}),
@@ -599,6 +599,9 @@ def metadata_table_schema_registry(*, logical: bool = False) -> dict[str, Any]:
                 ("non_null_count", "long"),
                 ("null_count", "long"),
                 ("null_percent", "double"),
+                ("profiling_mode", "string"),
+                ("distinct_method", "string"),
+                ("distinct_range", "string"),
                 ("distinct_count", "long"),
                 ("distinct_percent", "double"),
                 ("mean_value", "double"),
@@ -1072,7 +1075,7 @@ def decode_metadata_row(table_name: str, row: dict[str, Any]) -> dict[str, Any]:
             # Scope fields are additive JSON members. Do not inject them into
             # retained Run content and change a previously approved content hash.
             for original, decoded in zip(value, result[name]):
-                for field in ("profile_scope", "profiling_max_rows", "asset_type", "source_id"):
+                for field in ("profiling_mode", "profile_scope", "profiling_max_rows", "asset_type", "source_id"):
                     if field not in original:
                         decoded.pop(field, None)
     return result

@@ -146,3 +146,52 @@ def test_grain_first_candidate_uses_literal_dotted_and_backtick_names(spark_sess
     result = shared._spark_profile_key_candidates(frame, None, max_columns=2, max_candidates=1)
     assert len(result) == 1
     assert result[0]['columns'] == ['a.b', 'c`d']
+
+
+def test_minimal_estimation_is_detached_and_full_remains_exact(spark_session):
+    """One source pass supports subsequent preview, reuse and exact null statistics."""
+    calls = spark_session.sparkContext.accumulator(0)
+
+    def item(i):
+        calls.add(1)
+        return i, "fixed", None, {"id": i}
+
+    frame = spark_session.createDataFrame(spark_session.sparkContext.parallelize(range(101), 2).map(item),
+        "id int, label string, absent int, nested map<string,int>")
+    profile = shared.build_profile_dataframe(frame)
+    rows = {r.COLUMN_NAME: r for r in profile.collect()}
+    assert calls.value == 101
+    assert rows["id"].DISTINCT_COUNT is None and rows["id"].DISTINCT_PERCENT is None
+    assert rows["id"].DISTINCT_RANGE and rows["id"].DISTINCT_METHOD.startswith("spark_hll")
+    assert rows["label"].DISTINCT_COUNT == 1 and rows["absent"].DISTINCT_COUNT == 0
+    assert rows["absent"].NULL_PERCENT == 100 and rows["nested"].DISTINCT_METHOD == "unsupported_type"
+    assert profile.count() == 4 and calls.value == 101
+    full = {r.COLUMN_NAME: r for r in shared.build_profile_dataframe(frame, profiling_mode="full").collect()}
+    assert full["id"].DISTINCT_COUNT == 101 and full["id"].DISTINCT_PERCENT == 100
+    assert full["id"].MEAN == rows["id"].MEAN == 50
+    assert calls.value == 202
+    empty = shared.build_profile_dataframe(frame.limit(0)).first()
+    assert empty.DISTINCT_COUNT == empty.NULL_COUNT == empty.ROW_COUNT == 0
+
+
+def test_estimates_widen_across_boundaries_and_respect_feasible_counts():
+    """Never infer a singleton from a sketch."""
+    assert shared._distinct_band(100, 2345, different=True) == "51–1,000"
+    assert shared._distinct_band(100, 101, different=True) == "51–101"
+    assert shared._distinct_band(1, 100, different=False) == "1–5"
+    assert shared._distinct_band(1, 3, different=True) == "2–3"
+
+
+def test_full_wide_groups_freeze_one_input(spark_session):
+    """Multiple groups share one evaluation and release their own checkpoint."""
+    seen = spark_session.sparkContext.accumulator(0)
+
+    def item(i):
+        seen.add(1)
+        return (i,)
+
+    source = spark_session.createDataFrame(spark_session.sparkContext.parallelize(range(12), 2).map(item), "id int")
+    frame = source.selectExpr(*[f"id % {n} as c{n}" for n in range(1, 7)])
+    profile = shared.build_profile_dataframe(frame, profiling_mode="full")
+    assert {row.COLUMN_NAME: row.DISTINCT_COUNT for row in profile.collect()} == {f"c{n}": n for n in range(1, 7)}
+    assert seen.value == 12 and not frame.is_cached
