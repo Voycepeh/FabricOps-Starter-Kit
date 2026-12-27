@@ -12,7 +12,7 @@ from tests.unit.test_pipeline_session import runtime  # noqa: F401
 @pytest.mark.parametrize("max_rows", [None, 1])
 @pytest.mark.parametrize("assessment_state", ["disabled", "completed", "failed"])
 def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(runtime, spark_session, monkeypatch, max_rows, assessment_state):
-    """Use real aggregates and distributions; only runtime and metadata transport are mocked."""
+    """Use real Minimal aggregates without optional distributions. Only runtime and metadata transport are mocked."""
     rendered = []
     monkeypatch.setattr("IPython.display.display", lambda view: rendered.append(view.data))
     from fabricops_kit.data_contract import shared as assessment
@@ -51,7 +51,7 @@ def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(r
     assert calculate.call_count == 2
     assert calculate.call_args_list[0].kwargs['dataframe'] is source
     assert calculate.call_args_list[1].kwargs['dataframe'] is prepared
-    assert all(call.kwargs['activities'] == {'standard', 'grain', 'frequency'} for call in calculate.call_args_list)
+    assert all(call.kwargs['activities'] == {'standard'} for call in calculate.call_args_list)
     assert not published
     assert sum("aria-label='Column profile'" in view for view in rendered) == 2
     assert sum("fops-assessment-table'" in view for view in rendered) == (2 if assessment_state == "completed" else 0)
@@ -66,15 +66,13 @@ def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(r
         assert {'profile', 'frequency_profile', 'activities', 'row_count'} <= profile.keys()
         assert profile['row_count'] == (count if max_rows is None else None)
         assert profile['profiled_row_count'] == (count if max_rows is None else 1)
-        assert profile['activities']['grain']['frequency_profile'] is None
-        assert profile['activities']['frequency']['grain_candidates'] == []
+        assert profile["profiling_mode"] == "minimal"
+        assert profile["frequency_profile"] is None
+        assert all(profile["activities"][name]["status"] == "skipped" for name in ("grain", "frequency"))
     stats = {row.COLUMN_NAME: row for row in write['profile_result']['profile'].collect()}
     assert stats['id'].MIN_VALUE == '10' and stats['id'].MAX_VALUE == ('20' if max_rows is None else '10')
     assert stats['secret'].MIN_VALUE == 'masked'
-    if max_rows is None:
-        assert {row.VALUE for row in write['profile_result']['frequency_profile'].collect()} == {'masked'}
-    else:
-        assert write['profile_result']['frequency_profile'] is None  # 100% distinct in one selected row.
+    assert stats["secret"].DISTINCT_COUNT == 1
     assert 'profile_observations' not in session.plan.evidence
     save = Mock(return_value={})
     monkeypatch.setattr(shared, '_persist_profile_observation', save)

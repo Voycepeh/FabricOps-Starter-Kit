@@ -78,9 +78,11 @@ def test_standalone_automatically_presents_once_at_verbose_false(spark_session, 
     calculate = Mock(wraps=shared.build_profile_dataframe)
     monkeypatch.setattr(shared, 'build_profile_dataframe', calculate)
     result = profile_table(dataframe=source, verbose=False)
-    assert set(result) == {'profile', 'frequency_profile', 'row_count'}
+    assert set(result) == {'profile', 'frequency_profile', 'row_count', 'profiling_mode'}
     assert result['frequency_profile'] is None
-    calculate.assert_called_once_with(source)
+    calculate.assert_called_once()
+    assert calculate.call_args.args[0] is source
+    assert calculate.call_args.kwargs["profiling_mode"] == result["profiling_mode"] == "minimal"
     output = capsys.readouterr().out
     assert output.count('Statistical profile ' + chr(183)) == 1
     assert 'Supplied DataFrame' in output
@@ -161,7 +163,7 @@ def test_persisted_profile_uses_existing_canonical_metric_names(compact_profile)
         renamed = renamed.withColumnRenamed(raw, persisted)
     preview = presentation.capture_profile_presentation(renamed, scope={'profile_scope': 'full_table'})
     assert preview['rows'][0][0:3] == ('amount', 'double', '1,234')
-    assert preview['rows'][0][8] == '12.35'
+    assert preview['rows'][0][preview['headers'].index('Mean')] == '12.35'
 
 
 def test_bounded_standalone_labels_only_selected_rows(spark_session, capsys):
