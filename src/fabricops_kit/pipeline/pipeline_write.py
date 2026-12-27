@@ -520,8 +520,8 @@ def pipeline_write(
             source_table_ids=publication_source_ids, context=context,
         ),
     }
-    prepared_df = add_target_audit_fields(add_row_hash(df), audit)
     if not persistence_permitted(context):
+        prepared_df = add_target_audit_fields(add_row_hash(df), audit)
         if strategy == "append_all" and bootstrap_sources and _target_has_rows(
             identity=identity, context=context, spark_session=spark_session,
         ):
@@ -555,6 +555,8 @@ def pipeline_write(
         if strategy == "append_new_only":
             batch.target_hashes = validate_target_row_hash(identity, context=context, cache_hashes=True)
         audit = batch.audit
+        prepared_df = (batch.dataframe if strategy in {"append_all", "overwrite"}
+                       else add_target_audit_fields(batch.dataframe, audit))
         write_metrics["input_rows"] = batch.input_rows
         if batch.input_rows == 0 and incremental_scopes and not batch.already_applied:
             record_pipeline_publication(target_table_id, "empty_incremental_scope", context=context)
@@ -562,7 +564,7 @@ def pipeline_write(
                 write_bytes=0, byte_measurement_source="execution_no_physical_write_v1", byte_measurement_scope="no_physical_write")
             if verbose:
                 print("FabricOps Write → empty incremental scope; no publication or checkpoint commit")
-            prepared_df = batch.materialize_caller_snapshot(add_target_audit_fields(batch.dataframe, audit))
+            prepared_df = batch.materialize_caller_snapshot(prepared_df)
             return {"table_id": target_table_id, "strategy": strategy, "published": False,
                     "publication_status": "empty_incremental_scope", "write_metrics": write_metrics,
                     "dataframe": batch.transfer_caller_snapshot()}
@@ -576,7 +578,6 @@ def pipeline_write(
             if strategy in {"append_all", "append_new_only"}:
                 physical_options["txnAppId"] = f"fabricops-publication:{batch.receipt['batch_id']}"
                 physical_options["txnVersion"] = 0
-        prepared_df = add_target_audit_fields(batch.dataframe, audit)
         if (
             strategy == "append_all"
             and bootstrap_sources
@@ -593,16 +594,13 @@ def pipeline_write(
             prepared_df = prepared_df.limit(0)
         if strategy == "append_new_only" and not batch.already_applied:
             prepared_df = filter_unpublished_rows(prepared_df, identity, context=context, target_hashes=batch.target_hashes)
-            # Materialize once; both the receipt and the physical write use this snapshot.
-            from pyspark import StorageLevel
-            prepared_df.persist(StorageLevel.MEMORY_AND_DISK)
-            batch.filtered_dataframe = prepared_df
+            # Count the final detached input, including for a zero-row receipt.
+            prepared_df = batch.materialize_caller_snapshot(prepared_df)
             output_rows = prepared_df.count()
             if output_rows == 0:
                 record_pipeline_publication(target_table_id, "no_unseen_hashes", context=context)
                 write_metrics.update(rows_committed=0, rows_inserted=0, measurement_source="no_unseen_hashes",
                     write_bytes=0, byte_measurement_source="execution_no_physical_write_v1", byte_measurement_scope="no_physical_write")
-                prepared_df = batch.materialize_caller_snapshot(prepared_df)
                 return {"table_id": target_table_id, "strategy": strategy, "published": False,
                         "publication_status": "no_unseen_hashes", "write_metrics": write_metrics,
                         "dataframe": batch.transfer_caller_snapshot()}
