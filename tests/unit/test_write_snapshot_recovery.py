@@ -3,6 +3,8 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
+
 from fabricops_kit.pipeline.shared import materialize_pipeline_write_snapshot
 
 
@@ -139,3 +141,61 @@ def test_just_verified_receipt_still_checks_current_head(monkeypatch):
             assert batch.already_applied is expected
     marker.assert_not_called()
     assert current.call_count == 2
+
+
+@pytest.mark.parametrize("strategy", ["append_all", "overwrite"])
+def test_checkpoint_collects_exact_receipt_without_second_scan(spark_session, monkeypatch, tmp_path, strategy):
+    from fabricops_kit.pipeline import shared
+
+    sc = spark_session.sparkContext
+    previous = sc.getCheckpointDir()
+    monkeypatch.setattr(shared, "read_processing_state", lambda **kwargs: [])
+    monkeypatch.setattr(shared, "_find_applied_publication", lambda *args, **kwargs: None)
+    aggregate = shared.row_hash_totals
+    try:
+        for reliable in (False, True):
+            if reliable:
+                sc.setCheckpointDir(str(tmp_path / "checkpoints"))
+            else:
+                getattr(sc._jsc.sc(), "checkpointDir_$eq")(sc._jvm.scala.Option.empty())
+            for size in (0, 13):
+                frame = spark_session.range(size, numPartitions=3).selectExpr("id % 3 AS value", "cast(null as string) as label")
+                audit = dict.fromkeys(shared._TARGET_AUDIT_COLUMNS, "attempt")
+                def publication():
+                    return shared.PublicationBatch(frame, identity={"table_id": "target"},
+                        processing={"load_strategy": strategy}, source_table_ids=[],
+                        audit=audit, context={"scope_workspace_id": "dev"})
+                scan = Mock(wraps=aggregate)
+                monkeypatch.setattr(shared, "row_hash_totals", scan)
+                with publication() as batch:
+                    scan.assert_not_called()
+                    assert batch.input_rows == size
+                    expected = batch.receipt["batch_id"]
+                    assert batch.materialize_caller_snapshot(batch.dataframe) is batch.dataframe
+                with monkeypatch.context() as patch:
+                    patch.setattr(shared, "_checkpoint_hash_totals", lambda df, name: None)
+                    with publication() as batch:
+                        scan.assert_called_once_with(batch.dataframe)
+                        assert batch.receipt["batch_id"] == expected
+    finally:
+        if previous:
+            sc.setCheckpointDir(previous)
+        else:
+            getattr(sc._jsc.sc(), "checkpointDir_$eq")(sc._jvm.scala.Option.empty())
+
+
+def test_checkpoint_metrics_must_be_complete_before_use():
+    from decimal import Decimal
+    from fabricops_kit.pipeline.shared import _checkpoint_hash_totals
+
+    frame = Mock()
+    metrics = frame._jdf.queryExecution().observedMetrics().apply.return_value
+    values = {"rows": 1, **dict.fromkeys(("h1", "h17", "h33", "h49"), Decimal(1))}
+    metrics.getAs.side_effect = values.__getitem__
+    assert _checkpoint_hash_totals(frame, "test") == values
+    values["h1"] = None
+    assert _checkpoint_hash_totals(frame, "test") is None
+    del values["h1"]
+    assert _checkpoint_hash_totals(frame, "test") is None
+    frame._jdf.queryExecution.side_effect = RuntimeError("unavailable")
+    assert _checkpoint_hash_totals(frame, "test") is None
