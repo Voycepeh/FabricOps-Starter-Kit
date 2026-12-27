@@ -240,9 +240,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/orchestrate_write.py:45`
+`fabricops_kit/pipeline/orchestrate_write.py:44`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L45-L430">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L44-L422">View on GitHub</a>
 </div>
 
 
@@ -258,7 +258,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 371 |
+| Live-critical dependencies | 372 |
 
 ### Release history
 
@@ -281,6 +281,7 @@ No related guides documented.
 <ul class="reference-compact-list">
 <li><code>fabricops_kit.access_scanner.shared.fabric_access_token</code></li>
 <li><code>fabricops_kit.access_scanner.shared.request_fabric_json</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared._contract_from_rows</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared._strict_package_json</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.activation_operations</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.agreement_definition</code></li>
@@ -294,7 +295,6 @@ No related guides documented.
 <li><code>fabricops_kit.activated_pipeline.shared.promoted_notebook</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.read_approvals</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.read_registry</code></li>
-<li><code>fabricops_kit.activated_pipeline.shared.resolve_activation_contract</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.resolve_promoted_operations</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.snapshot_file</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.validate_activation_contract_payload</code></li>
@@ -453,7 +453,6 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.check_dq.check_dq</code></li>
 <li><code>fabricops_kit.pipeline.check_schema.check_schema</code></li>
 <li><code>fabricops_kit.pipeline.check_sensitive_data.check_sensitive_data</code></li>
-<li><code>fabricops_kit.pipeline.orchestrate_write._publication_handoff</code></li>
 <li><code>fabricops_kit.pipeline.orchestrate_write._write_file</code></li>
 <li><code>fabricops_kit.pipeline.orchestrate_write._write_metrics</code></li>
 <li><code>fabricops_kit.pipeline.pipeline_write._check_delta_layout</code></li>
@@ -547,6 +546,8 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._summarize_dq_guardrail</code></li>
 <li><code>fabricops_kit.pipeline.shared._table_assessment_reference</code></li>
 <li><code>fabricops_kit.pipeline.shared._validate_dq_rules</code></li>
+<li><code>fabricops_kit.pipeline.shared._validate_observation_records</code></li>
+<li><code>fabricops_kit.pipeline.shared._validate_processing_state_schema</code></li>
 <li><code>fabricops_kit.pipeline.shared._validate_token_mapping</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_frequency_query</code></li>
