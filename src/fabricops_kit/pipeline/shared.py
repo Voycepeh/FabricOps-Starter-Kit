@@ -1777,12 +1777,20 @@ def source_snapshot_projection(dataframe, keys=()):
     return evidence, {"version": 1, "schema": schema, "keys": keys, "identity_reason": reason}
 
 
-def _source_evidence_totals(evidence):
+def _source_evidence_totals(evidence, *, validate=False):
     """Fingerprint the compact hash multiset and count source rows without driver collection."""
     from pyspark.sql import functions as F
     hashes = evidence.withColumn("_row_hash", F.sha2(F.to_json(F.struct(
         "partition_value", "content_fingerprint", "row_count")), 256))
-    totals = row_hash_totals(hashes, F.sum("row_count").alias("source_rows"))
+    checks = [F.sum("row_count").alias("source_rows")]
+    if validate:
+        invalid = (F.col("row_count").isNull() | (F.col("row_count") <= 0)
+            | F.col("partition_value").isNull() | ~F.col("partition_value").rlike("^[0-9a-f]{64}$")
+            | F.col("content_fingerprint").isNull() | ~F.col("content_fingerprint").rlike("^[0-9a-f]{64}$"))
+        checks.append(F.max(F.when(invalid, 1).otherwise(0)).alias("invalid"))
+    totals = row_hash_totals(hashes, *checks)
+    if totals.pop("invalid", None):
+        raise RuntimeError("Source snapshot hash evidence is corrupt or incomplete.")
     rows = totals.pop("source_rows") or 0
     return {"groups": totals["rows"], "rows": rows,
             "fingerprint": hashlib.sha256(json.dumps(totals, sort_keys=True, default=str).encode()).hexdigest()}
@@ -1809,20 +1817,28 @@ def compare_source_snapshot_evidence(current, previous, *, keyed):
     else:
         delta = F.coalesce(F.col("c.row_count"), F.lit(0)) - F.coalesce(F.col("p.row_count"), F.lit(0))
         categories = {"added": (delta > 0, delta), "removed": (delta < 0, -delta)}
-    counts = changes.agg(*[
-        F.coalesce(F.sum(F.when(condition, amount)), F.lit(0)).alias(category + "_count")
-        for category, (condition, amount) in categories.items()
-    ]).first().asDict()
-    counts.setdefault("modified_count", None)
-    samples = {category: [] for category in categories}
-    for category, (condition, amount) in categories.items():
-        if not counts[category + "_count"]:
-            continue
-        affected = changes.where(condition).select(
-            F.coalesce(F.col("p." + join_key), F.col("c." + join_key)).alias("identity_hash"),
-            F.col("p.content_fingerprint").alias("previous_hash"),
-            F.col("c.content_fingerprint").alias("current_hash"), amount.cast("long").alias("affected_rows"))
-        samples[category] = [row.asDict() for row in affected.orderBy("identity_hash").limit(10).collect()]
+    # Only persist the compact comparison, never underlying business rows.
+    owned = not changes.is_cached
+    if owned:
+        changes.persist()
+    try:
+        counts = changes.agg(*[
+            F.coalesce(F.sum(F.when(condition, amount)), F.lit(0)).alias(category + "_count")
+            for category, (condition, amount) in categories.items()
+        ]).first().asDict()
+        counts.setdefault("modified_count", None)
+        samples = {category: [] for category in categories}
+        for category, (condition, amount) in categories.items():
+            if not counts[category + "_count"]:
+                continue
+            affected = changes.where(condition).select(
+                F.coalesce(F.col("p." + join_key), F.col("c." + join_key)).alias("identity_hash"),
+                F.col("p.content_fingerprint").alias("previous_hash"),
+                F.col("c.content_fingerprint").alias("current_hash"), amount.cast("long").alias("affected_rows"))
+            samples[category] = [row.asDict() for row in affected.orderBy("identity_hash").limit(10).collect()]
+    finally:
+        if owned:
+            changes.unpersist()
     counts["ambiguous_count"] = 0 if keyed else counts["removed_count"]
     return {**counts, "samples": samples, "samples_limit": 10,
             "ambiguous_count_overlaps_removed": not keyed}
@@ -1856,10 +1872,7 @@ def _validated_source_snapshot(state, observation_id, *, context_key):
         raise RuntimeError("Source snapshot physical context or version changed.")
     evidence = state.where((F.col("record_type") == "source_row_evidence")
         & (F.col("observation_id") == observation_id)).select("partition_value", "content_fingerprint", "row_count")
-    invalid = evidence.where(F.col("row_count").isNull() | (F.col("row_count") <= 0)
-        | F.col("partition_value").isNull() | ~F.col("partition_value").rlike("^[0-9a-f]{64}$")
-        | F.col("content_fingerprint").isNull() | ~F.col("content_fingerprint").rlike("^[0-9a-f]{64}$"))
-    if invalid.limit(1).count() or _source_evidence_totals(evidence) != metadata.get("totals"):
+    if _source_evidence_totals(evidence, validate=True) != metadata.get("totals"):
         raise RuntimeError("Source snapshot hash evidence is corrupt or incomplete.")
     if evidence.groupBy("partition_value", "content_fingerprint").count().where("count > 1").limit(1).count():
         raise RuntimeError("Duplicate source hash evidence.")
