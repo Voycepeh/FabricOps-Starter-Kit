@@ -247,3 +247,23 @@ def test_lineage_captured_before_writer_checkpoint(publication_input_runtime, mo
     finally:
         if mode != 'dry_run':
             result['dataframe'].unpersist(blocking=True)
+
+
+@pytest.mark.parametrize("first_strategy", ["overwrite", "append_all"])
+def test_switch_to_append_new_only_uses_stored_row_hashes(publication_input_runtime, monkeypatch, first_strategy):
+    state, _, incoming, run = publication_input_runtime
+    state.strategy, state.store_type = first_strategy, "lakehouse"
+    first = run(incoming.where("id = 1"))["dataframe"]
+    try:
+        # Use the actual first writer input, without recomputing historical hashes.
+        state.target = first
+        monkeypatch.setattr(shared, "read_lakehouse_table", lambda *args, **kwargs: first)
+        monkeypatch.setattr(writer, "validate_target_row_hash", shared.validate_target_row_hash)
+        state.strategy = "append_new_only"
+        second = run(incoming.unionByName(incoming))["dataframe"]
+        try:
+            assert [row.id for row in second.collect()] == [2]
+        finally:
+            second.unpersist(True)
+    finally:
+        first.unpersist(True)
