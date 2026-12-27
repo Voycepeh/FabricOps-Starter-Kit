@@ -234,3 +234,34 @@ def test_cross_workspace_data_access_requires_an_effective_agreement():
     """An omitted Agreement cannot authorize physical data access in another workspace."""
     with pytest.raises(ValueError, match="effective Agreement"):
         service.check_contract_agreement({"asset_workspace_id": "REMOTE"}, execution_workspace_id="PROD", context={})
+
+
+@pytest.mark.parametrize("defect", ["changed", "missing", "duplicate", "draft"])
+def test_governed_operation_reads_contracts_once_and_rechecks_next_time(runtime, monkeypatch, defect):
+    """Each admission reads fresh authority and checks every pinned Contract."""
+    row = integrity_row(runtime)
+    monkeypatch.setattr(service, "FABRIC_GOVERNED_VALIDATED", True)
+    monkeypatch.setattr(service, "read_registry", lambda **kw: [deepcopy(row)])
+    monkeypatch.setattr(service, "resolve_promoted_operations", lambda ops, **kw: ops)
+    contracts = {name: {"table_id": name, "asset_type": "TABLE", "contract_id": name,
+        "contract_version": 1, "status": "frozen", "contract_payload_json": "{}"} for name in ("source", "target")}
+    plan = pipeline.PipelineExecutionPlan("governed", "PROD", row["governed_notebook_id"], "run",
+        "{}", "{}", json.dumps(contracts), runtime.context, pipeline_id=PIPELINE_ID, pipeline_version=1,
+        promotion_id=row["promotion_id"], governed_notebook_id=row["governed_notebook_id"])
+    plan.evidence.update(promotion=deepcopy(row), contract_activations=[])
+    stored = list(contracts.values())
+    read = Mock(return_value=stored)
+    monkeypatch.setattr(service, "metadata_records", read)
+    service.verify_governed_plan(plan)
+    read.assert_called_once_with("METADATA_DATA_CONTRACT", context=runtime.context, spark_session=None)
+    if defect == "changed":
+        stored[-1]["contract_payload_json"] = '{"changed":true}'
+    elif defect == "missing":
+        stored.pop()
+    elif defect == "duplicate":
+        stored.append(stored[-1])
+    else:
+        stored[-1]["status"] = "draft"
+    with pytest.raises(ValueError, match="Contract changed|missing or duplicated"):
+        service.verify_governed_plan(plan)
+    assert read.call_count == 2

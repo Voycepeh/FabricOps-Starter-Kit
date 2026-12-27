@@ -1583,11 +1583,11 @@ def filter_unpublished_rows(dataframe, identity, *, context, target_hashes=None)
         *["`" + name.replace("`", "``") + "`" for name in dataframe.columns])
 
 
-def row_hash_totals(dataframe):
+def row_hash_totals(dataframe, *extra_aggregates):
     """Reduce cached hashes to a bounded multiset fingerprint, preserving multiplicity."""
     from pyspark.sql import functions as F
-    return dataframe.select(F.col("_row_hash").alias("hash")).agg(F.count("*").alias("rows"), *[
-        F.sum(F.conv(F.substring("hash", offset, 16), 16, 10).cast("decimal(38,0)")).alias(f"h{offset}")
+    return dataframe.agg(F.count("*").alias("rows"), *extra_aggregates, *[
+        F.sum(F.conv(F.substring("_row_hash", offset, 16), 16, 10).cast("decimal(38,0)")).alias(f"h{offset}")
         for offset in (1, 17, 33, 49)
     ]).first().asDict()
 
@@ -1669,9 +1669,10 @@ def source_snapshot_projection(dataframe, keys=()):
     keys = list(keys)
     reason = "No authored row key; content multiset comparison."
     if keys and len(keys) == len(set(keys)) and set(keys) <= set(columns):
-        key_frame = content.select(*[F.col("`" + name.replace("`", "``") + "`").alias(name) for name in keys])
-        nulls = reduce(lambda left, right: left | right, [F.col("`" + name.replace("`", "``") + "`").isNull() for name in keys])
-        if key_frame.where(nulls).limit(1).count() or key_frame.groupBy(*[F.col("`" + name.replace("`", "``") + "`") for name in key_frame.columns]).count().where("count > 1").limit(1).count():
+        key_columns = [F.col("`" + name.replace("`", "``") + "`") for name in keys]
+        grouped = content.groupBy(*[column.alias(f"k{i}") for i, column in enumerate(key_columns)]).count()
+        nulls = reduce(lambda left, right: left | right, (F.col(f"k{i}").isNull() for i in range(len(keys))))
+        if grouped.where(nulls | (F.col("count") > 1)).limit(1).count():
             keys = []
             reason = "Authored keys contain null or duplicate values; content multiset comparison."
     else:
@@ -1680,8 +1681,7 @@ def source_snapshot_projection(dataframe, keys=()):
         keys = []
     content_hash = row_hash_expression(content)
     if keys:
-        key_frame = content.select(*[F.col("`" + name.replace("`", "``") + "`") for name in keys])
-        identity_hash = row_hash_expression(key_frame)
+        identity_hash = row_hash_expression(content.select(*key_columns))
         reason = "Historical rows compared by validated unique authored keys."
     else:
         identity_hash = content_hash
@@ -1695,8 +1695,8 @@ def _source_evidence_totals(evidence):
     from pyspark.sql import functions as F
     hashes = evidence.withColumn("_row_hash", F.sha2(F.to_json(F.struct(
         "partition_value", "content_fingerprint", "row_count")), 256))
-    totals = row_hash_totals(hashes)
-    rows = evidence.agg(F.sum("row_count").alias("rows")).first()["rows"] or 0
+    totals = row_hash_totals(hashes, F.sum("row_count").alias("source_rows"))
+    rows = totals.pop("source_rows") or 0
     return {"groups": totals["rows"], "rows": rows,
             "fingerprint": hashlib.sha256(json.dumps(totals, sort_keys=True, default=str).encode()).hexdigest()}
 
@@ -1722,21 +1722,27 @@ def compare_source_snapshot_evidence(current, previous, *, keyed):
     else:
         delta = F.coalesce(F.col("c.row_count"), F.lit(0)) - F.coalesce(F.col("p.row_count"), F.lit(0))
         categories = {"added": (delta > 0, delta), "removed": (delta < 0, -delta)}
-    counts, samples = {"modified_count": 0 if keyed else None}, {}
+    counts = changes.agg(*[
+        F.coalesce(F.sum(F.when(condition, amount)), F.lit(0)).alias(category + "_count")
+        for category, (condition, amount) in categories.items()
+    ]).first().asDict()
+    counts.setdefault("modified_count", None)
+    samples = {category: [] for category in categories}
     for category, (condition, amount) in categories.items():
+        if not counts[category + "_count"]:
+            continue
         affected = changes.where(condition).select(
             F.coalesce(F.col("p." + join_key), F.col("c." + join_key)).alias("identity_hash"),
             F.col("p.content_fingerprint").alias("previous_hash"),
             F.col("c.content_fingerprint").alias("current_hash"), amount.cast("long").alias("affected_rows"))
-        counts[category + "_count"] = affected.agg(F.sum("affected_rows").alias("n")).first()["n"] or 0
         samples[category] = [row.asDict() for row in affected.orderBy("identity_hash").limit(10).collect()]
-    counts["ambiguous_count"] = counts.get("ambiguous_count", 0) if keyed else counts["removed_count"]
+    counts["ambiguous_count"] = 0 if keyed else counts["removed_count"]
     return {**counts, "samples": samples, "samples_limit": 10,
             "ambiguous_count_overlaps_removed": not keyed}
 
 
 def _persist_source_snapshot(evidence, header, *, context):
-    """Append immutable distributed row evidence, then its completeness manifest."""
+    """Commit immutable distributed evidence and its manifest in one Delta append."""
     from pyspark.sql import functions as F
     schema = processing_state_schema()
     row_fields = {**header, "record_type": "source_row_evidence", "snapshot_payload_json": None}
@@ -1745,9 +1751,9 @@ def _persist_source_snapshot(evidence, header, *, context):
         (identity if field.name == "record_id" else F.col(field.name) if field.name in evidence.columns else
          F.lit(row_fields.get(field.name))).cast(field.dataType).alias(field.name) for field in schema])
     path = processing_state_path(context)
-    retry_delta_metadata(lambda: write_delta_path(frame, path, mode="append"))
     manifest = get_spark_session(context=context).createDataFrame([header], schema)
-    retry_delta_metadata(lambda: write_delta_path(manifest, path, mode="append"))
+    snapshot = frame.unionByName(manifest)
+    retry_delta_metadata(lambda: write_delta_path(snapshot, path, mode="append"))
 
 
 def _validated_source_snapshot(state, observation_id, *, context_key):
@@ -2473,13 +2479,18 @@ def read_processing_state(*, context):
         ) from None
 
 
-def _processing_state_rows(history, *, workspace_id=None, target_table_id=None):
-    """Collect only one publication scope, retaining all its source and receipt members."""
+def _validate_processing_state_schema(history):
+    """Check column compatibility without submitting an empty Spark query."""
     required = set(processing_state_schema().fieldNames()) - {"snapshot_payload_json"}
     if hasattr(history, "columns") and (
         required - set(history.columns) or {"observation_status", "publication_payload_json"} & set(history.columns)
     ):
         raise RuntimeError("Incompatible Processing State schema; existing progress is preserved and cannot be inferred safely.")
+
+
+def _processing_state_rows(history, *, workspace_id=None, target_table_id=None):
+    """Collect only one publication scope, retaining all its source and receipt members."""
+    _validate_processing_state_schema(history)
     snapshot_types = {"source_snapshot", "source_row_evidence", "source_drift_baseline", "source_snapshot_acceptance"}
     if hasattr(history, "where"):
         from pyspark.sql import functions as F
@@ -2616,6 +2627,14 @@ def _physical_target_has_publication(
         raise
 
 
+def _validate_observation_records(records):
+    """Require valid state rows and a unique receipt for each publication member."""
+    _processing_state_rows(records)
+    for row in records:
+        if row["record_type"] != "source_observation" and not _publication_receipt(row, records):
+            raise ValueError("A checkpoint or baseline requires its publication receipt in the same atomic merge.")
+
+
 def _merge_source_observation_records(
     records: list[dict[str, Any]], *, context: Mapping[str, Any]
 ) -> None:
@@ -2632,11 +2651,8 @@ def _merge_source_observation_records(
     frame = spark.createDataFrame(records, schema=processing_state_schema())
     path = processing_state_path(context)
     target = DeltaTable.forPath(spark, path)
-    _processing_state_rows(target.toDF().limit(0))
-    _processing_state_rows(records)
-    for row in records:
-        if row["record_type"] != "source_observation" and not _publication_receipt(row, records):
-            raise ValueError("A checkpoint or baseline requires its publication receipt in the same atomic merge.")
+    _validate_processing_state_schema(target.toDF())
+    _validate_observation_records(records)
     (
         retry_delta_metadata(lambda: target.alias("target")
         .merge(frame.alias("source"), "target.record_id = source.record_id")
@@ -2960,7 +2976,13 @@ def stage_pipeline_write_observations(success_context: Mapping[str, Any]) -> lis
     audit = build_pipeline_audit_fields(config=config, active_workspace_id=active_workspace_id, runtime_context=context)
     audit["_activity_id"] = activity_id
     records = _pipeline_write_state_records(success_context, audit=audit, active_workspace_id=active_workspace_id, status="staged")
-    _merge_source_observation_records(records, context=context)
+    # An exact retry already loaded these members from Processing State.
+    # Rewriting staged rows cannot advance them. Acceptance still follows
+    # physical confirmation and commits the original membership together.
+    if success_context.get("publication_snapshot"):
+        _validate_observation_records(records)
+    else:
+        _merge_source_observation_records(records, context=context)
     return records
 
 
@@ -6432,15 +6454,23 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
     profile = None
     try:
         profile = build_profile_dataframe(selected).cache()
-        row = profile.select("ROW_COUNT").first()
-        row_count = int(row["ROW_COUNT"]) if row is not None else 0
+        # Persistent snapshots and assessments already detach one aggregate
+        # per column. Reuse those same rows for metrics and presentation.
+        detach = plan.permits_persistence or ("standard" in due and settings["sensitivity_assessment_enabled"])
+        if detach:
+            rows = profile.collect()
+            row_count = int(rows[0]["ROW_COUNT"]) if rows else 0
+        else:
+            row = profile.select("ROW_COUNT").first()
+            row_count = int(row["ROW_COUNT"]) if row is not None else 0
         candidates = (_spark_profile_key_candidates(selected, profile, max_columns=3, max_candidates=8)
                       if "grain" in due else [])
         frequency_columns = _selected_frequency_columns(selected, profile, None, 80.0) if "frequency" in due else []
         frequency = build_frequency_distribution_dataframe(selected, columns=frequency_columns, top_n=5) if frequency_columns else None
         if "standard" in due:
-            presentation = capture_profile_presentation(profile, scope=scope, dry_run=not plan.permits_persistence)
+            presentation = capture_profile_presentation(rows if detach else profile, scope=scope, dry_run=not plan.permits_persistence)
             if presentation:
+                presentation["spark_session"] = profile.sparkSession
                 presentation["title"] += " · File selection"
                 presentations.append(presentation)
         sample = None
@@ -6451,9 +6481,9 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                        "candidate_count": 0, "sample_count": 0, "rows_json": None, "columns_json": None})
         # Materialize only bounded per-column aggregates, never business rows.
         # File overwrite may replace a lazy source before operation completion.
-        if plan.permits_persistence or ("standard" in due and settings["sensitivity_assessment_enabled"]):
+        if detach:
             spark = dataframe.sparkSession
-            captured = spark.createDataFrame(profile.collect(), profile.schema)
+            captured = spark.createDataFrame(rows, profile.schema)
         if plan.permits_persistence:
             captured_frequency = (spark.createDataFrame(frequency.collect(), frequency.schema)
                                   if frequency is not None else None)
@@ -6462,7 +6492,7 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                 "grain_candidates": candidates, "scope": scope, "executed_at": executed_at, "data_sample": sample,
             }
         result = {"status": "completed", "table_id": source_id,
-                "profile": captured if plan.permits_persistence or ("standard" in due and settings["sensitivity_assessment_enabled"]) else profile, "row_count": row_count,
+                "profile": captured if detach else profile, "row_count": row_count,
                 "results_persisted": False, **scope, "grain_candidates": candidates,
                 "frequency_profile": captured_frequency if plan.permits_persistence else frequency,
                 "assessment_reference": _file_assessment_reference(plan, source_id, operation),
@@ -7508,6 +7538,10 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
         changes["run_id"] = ("CASE WHEN target.completed_at IS NULL AND "
             "(target.status <> 'failed' OR source.status = 'failed') AND (" + previous + " <=> source._expected) " + retired_nulls + " "
             "THEN source.run_id ELSE CAST(raise_error('Stale or terminal Pipeline Run') AS STRING) END")
+        from pyspark.sql import functions as F
+        # Give Delta a target-only predicate for file pruning as well as the
+        # source equality. Keep the complete previous-row fence on the update.
+        match = (F.col("target.run_id") == F.lit(physical["run_id"])) & (F.col("target.run_id") == F.col("source.run_id"))
         timing = ExecutionTiming.current()
         def attempt():
             if timing is not None:
@@ -7515,7 +7549,7 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
                 timing.counts["retries"] = timing.counts["delta_attempts"] - 1
             with ExecutionTiming("Run Delta merge", parent=timing):
                 return DeltaTable.forPath(spark, path).alias("target").merge(
-                    frame.alias("source"), "target.run_id = source.run_id").whenMatchedUpdate(set=changes).execute()
+                    frame.alias("source"), match).whenMatchedUpdate(set=changes).execute()
         retry_delta_metadata(attempt)
     stored = _read_pipeline_run_rows(plan, spark_session=spark_session)
     observed = validate_pipeline_run(stored[0]) if len(stored) == 1 else {}

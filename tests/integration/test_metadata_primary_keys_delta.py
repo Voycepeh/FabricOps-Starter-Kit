@@ -62,11 +62,11 @@ def test_competing_appends_recheck_pinned_keys(keyed_delta, monkeypatch, same_ke
     table = "METADATA_DATA_CONTRACT"
     path, frame = create(table)
     barrier, state = Barrier(2), local()
-    def validate(table, candidate):
+    def validate(table, candidate, **kwargs):
         state.calls = getattr(state, "calls", 0) + 1
         if state.calls == 2:
             barrier.wait(timeout=60)
-        validate_metadata_primary_key(table, candidate)
+        validate_metadata_primary_key(table, candidate, **kwargs)
     monkeypatch.setattr(io, "validate_metadata_primary_key", validate)
     def insert(index):
         try:
@@ -272,3 +272,29 @@ def test_coalesced_read_observations_keep_earliest_time_and_latest_physical_sche
     previous = spark.read.format('delta').load(baseline).selectExpr(
         'unix_micros(first_observed_at) AS first', 'unix_micros(last_observed_at) AS last', 'columns_json').first()
     assert previous == captured
+
+
+def test_append_materializes_source_once_and_validates_pinned_keys(keyed_delta):
+    """The source group check materializes the IDs used by the actual commit."""
+    from pyspark.sql import functions as F
+
+    spark, create = keyed_delta
+    table = "METADATA_PIPELINE_RUN"
+    path, _ = create(table)
+    frame = spark.range(20, numPartitions=4).select(F.expr("uuid()").alias("run_id"), F.lit("test").alias("payload"))
+    actions, ids = [], []
+
+    def record(name):
+        actions.append(name)
+        if name == "delta_attempts":
+            cached = spark.sparkContext._jsc.sc().getRDDStorageInfo()
+            assert any(info.numCachedPartitions() == info.numPartitions() == 4 for info in cached)
+            ids.extend(row.run_id for row in frame.collect())
+
+    write_metadata_frame(frame, path, table, on_action=record)
+    assert "materialize_count" not in actions
+    assert actions.count("invalid_or_duplicate_key_count") == 2
+    assert actions.count("existing_key_count") == 1
+    assert not frame.is_cached
+    assert len(set(ids)) == 20
+    assert set(ids) == {row.run_id for row in spark.read.format("delta").load(path).collect()}
