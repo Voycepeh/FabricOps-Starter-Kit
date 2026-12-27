@@ -72,7 +72,10 @@ dict
     physical source or file selection, which may differ from the Read output.
     ``read_metrics.rows_read`` and the notebook summary describe the exact
     returned scope. For incremental reads this is the target-specific batch,
-    never the complete physical Source Observation count.
+    never the complete physical Source Observation count. The value is
+    None when no required action measured that scope. Lazy evaluation can
+    defer connector errors until a downstream action. No diagnostic count
+    or cache warm-up is performed.
 
 Raises RuntimeError when no pipeline is active or a persistent stage fails, and
 ValueError for an invalid operation or inconsistent approved configuration.

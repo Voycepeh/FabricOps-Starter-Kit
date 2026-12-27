@@ -1,11 +1,11 @@
 release_version: 0.5.5
 release_status: live
-release_date: 2026-12-24
+release_date: 2026-12-27
 source_ref: v0.5.5
 source_ref_note: Frozen release source is the annotated v0.5.5 tag.
 github_owner: Voycepeh
 github_repo: FabricOps-Starter-Kit
-release_motivation: Resume incremental processing after backfills, control Delta partitioning and inspect Pipeline Run evidence.
+release_motivation: Resume incremental processing after backfills, control Delta partitioning and see where Pipeline Runs spend time.
 functions:
   - name: assess_data_sensitivity
     qualified_name: fabricops_kit.pipeline.assess_data_sensitivity.assess_data_sensitivity
@@ -24,8 +24,15 @@ functions:
     documentation_path: docs/api/reference/finalize_pipeline.md
     status: live
     live_since: 0.3.0
+    updated_in: 0.5.5
     introduced_in: 0.3.0
     rationale: Supported lifecycle finalization entry point for governed pipeline execution.
+  - name: generate_operations_dashboard
+    qualified_name: fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard
+    source_path: src/fabricops_kit/operations/generate_operations_dashboard.py
+    documentation_path: docs/api/reference/generate_operations_dashboard.md
+    status: preview
+    introduced_in: 0.5.5
   - name: orchestrate_demo_reset
     qualified_name: fabricops_kit.config.orchestrate_demo_reset.orchestrate_demo_reset
     source_path: src/fabricops_kit/config/orchestrate_demo_reset.py
@@ -57,6 +64,7 @@ functions:
     documentation_path: docs/api/reference/profile_table.md
     status: live
     live_since: 0.2.0
+    updated_in: 0.5.5
     introduced_in: 0.2.0
     rationale: Consolidated PySpark profiling API for ad hoc and governed table workflows.
   - name: read_lakehouse_csv
@@ -179,6 +187,7 @@ functions:
     documentation_path: docs/api/reference/setup_pipeline.md
     status: live
     live_since: 0.3.0
+    updated_in: 0.5.5
     introduced_in: 0.3.0
     rationale: Supported lifecycle setup entry point for governed pipeline execution.
   - name: widget_activate_data_contract
@@ -216,12 +225,6 @@ functions:
     live_since: 0.2.0
     introduced_in: 0.1.0
     rationale: Renamed Governance widget; retains Live lifecycle since 0.2.0.
-  - name: widget_operations_dashboard
-    qualified_name: fabricops_kit.widgets.widget_operations_dashboard.widget_operations_dashboard
-    source_path: src/fabricops_kit/widgets/widget_operations_dashboard.py
-    documentation_path: docs/api/reference/widget_operations_dashboard.md
-    status: preview
-    introduced_in: 0.5.5
   - name: write_lakehouse_file
     qualified_name: fabricops_kit.io.write_lakehouse_file.write_lakehouse_file
     source_path: src/fabricops_kit/io/write_lakehouse_file.py
@@ -310,8 +313,9 @@ metadata_tables:
     documentation_path: docs/reference/metadata/metadata_data_profiled.md
     status: live
     live_since: 0.2.0
-    schema_since: 0.5.1
-    schema_fingerprint: b15abbb34ee14db99fd207b6e10a439c2c1593f8272b48ccd900ffa9131e31cc
+    schema_since: 0.5.5
+    schema_fingerprint: fa84ca36f92ba2303f08d77a2b549612ff8e08c35e646a8bc5644c81f9b2e7c3
+    updated_in: 0.5.5
     introduced_in: 0.2.0
     rationale: Stable v0.2.0 profiling metadata contract.
   - name: METADATA_DATA_PROFILED_FREQUENCY

@@ -6,13 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [0.5.5] - 2026-12-24
+## [0.5.5] - 2026-12-27
 
 ### Added
 
 - After verifying a full backfill into a populated target, set `initial_watermark` alongside `watermark_column` in `orchestrate_read(read_parameters=...)`. Incremental reads start strictly after 23:59:59 on that `YYYY-MM-DD` date. Use second-precision timestamps in the intended business clock. An accepted checkpoint takes precedence.
 - In `orchestrate_write()`, use the optional keyword `partition_by` for physical Delta layout on Lakehouse table writes with `append_all`, `append_new_only` or `overwrite`. Existing layouts must match. For Spark repartitioning, `repartition_by` still accepts a positive count and now accepts column names, optionally preceded by a count such as `(64, "day")`. Pass both options directly to the function.
 - Pipeline Run operations can record phase timing from acceptance until just before persistence, with complete or partial coverage. Measured bytes cover selected source files, published replacement files or new Delta data files where available. Missing measurements, including historical gaps, remain unknown.
+- In Fabric notebooks, Read and Write progress updates at stage changes. Expand the final timing summary to see which activities took the most time. Concurrent work counts once. Time between tracked operations is shown separately.
+
+### Changed
+
+- Ordinary Reads stay lazy until Spark needs the data. A row count can be unavailable, and a connector error can surface during a later action. A short Read time can mean that a later Write performed the scan.
+- Pipeline Runs reuse prepared Write inputs and verified Delta information where safe. Metadata appends skip unnecessary file listings, SCD2 checks effective dates in the existing join, and Source Drift reuses comparison results for sampling.
+- Standard profiling defaults to `profiling_mode="minimal"` in `setup_pipeline()` and `profile_table()`. Minimal estimates distinct ranges when supported. Warehouse profiles can show an unavailable range. Choose `"full"` for exact scalar distinct counts. Query and incremental Reads defer physical-table profiling to an explicit `profile_table()` call.
 
 ### Fixed
 
@@ -20,21 +27,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Preview
 
-- Drill from workspace to pipeline, Run and table in `widget_operations_dashboard()` to inspect guardrails, classifications, profiles and available samples. The widget is outside the Live compatibility guarantee.
+- Use `generate_operations_dashboard()` to export a standalone HTML Operations Dashboard to Lakehouse Files. By default it creates a combined dashboard and workspace-specific copies. Successful Runs show a duration comparison against the median of up to five earlier successful Runs with matching operations and modes in the selected timeframe.
 - Sensitivity review flags unresolved classifications for follow-up and identifies where to add context before reassessment.
 
 ### Documentation
 
 - The Pipeline Builder skill and guides clarify backfills, partitioning and performance measurement. Sensitivity guidance distinguishes contact details from highly sensitive data. These resources evolve separately from the package contract.
 
+### Breaking changes
+
+- `setup_pipeline()` no longer accepts `profiling_enabled`. Replace `False` with `profiling_mode=None`. For `True`, choose `"minimal"` or `"full"` according to the distinct counts you need.
+- Move `grain_discovery_enabled`, `frequency_enabled` and `data_sample_enabled` from `setup_pipeline()` to explicit `profile_table()` calls. Guardrails remain independent of profiling.
+
 ### Upgrade instructions
 
-- Install the 0.5.5 wheel and restart the Fabric session. Standard 0.5.4 `02_pipeline` calls need no edits. The new parameters, timing and metrics are optional fields in existing Run operations JSON. Keep existing metadata tables and Run history.
+- Install the 0.5.5 wheel and restart the Fabric session. Run `setup_metadata_tables(config=CONFIG, workspace_id=WORKSPACE_ID, raise_on_failure=True)` against the configured Metadata Lakehouse before profiling. It adds `profiling_mode`, `distinct_method` and `distinct_range` to `METADATA_DATA_PROFILED`. Keep existing tables and Run history.
+- Update any affected notebook calls before running the pipeline. The additional timing and measurement fields in Run operations JSON are optional.
 - The corrected registry and manifest record `setup_environment_config()` as Live since 0.5.4. Its calling convention is unchanged.
 
 ### Validation limits
 
-- The maintainer reported a successful existing pipeline run in Fabric without specifying strategy coverage. Signed-in checks remain for Warehouse connector clocks and business-day boundaries, Delta layout and receipt recovery, and the Preview dashboard.
+- Validate notebook progress, Warehouse timestamp boundaries, Delta partitioning and recovery in a signed-in Fabric workspace. Compare equivalent runs on the same capacity to measure runtime changes. Incremental recovery can trade a Spark shuffle for fewer records collected by the driver.
 
 ## [0.5.4] - 2026-12-16
 
