@@ -261,3 +261,18 @@ def test_over_budget_timing_keeps_total_without_misclassifying_omitted_children(
         child.ended=1.0
     assert root.persisted_operation(0.0) is None
     assert root.snapshot()['duration_seconds']==1.0
+
+
+def test_receipt_lookup_and_marker_timing_are_exclusive():
+    """Receipt checks retain their own cost even when nested in recovery."""
+    with ExecutionTiming("WRITE") as root:
+        assert shared._find_applied_publication({"store_type": "warehouse"}, "id", context={}, spark_session=None) is None
+        assert not shared._physical_target_has_publication({}, {}, context={})
+        with pytest.raises(RuntimeError, match="Unsupported legacy"):
+            shared._physical_target_has_publication({}, {"strategy": "invalid"}, context={})
+    report = root.snapshot()
+    checks = report["phases"][1:]
+    assert [item["action"] for item in checks] == ["Publication verification"] * 3
+    assert checks[-1]["status"] == "failed"
+    assert sum(item["exclusive_seconds"] for item in report["phases"]) == pytest.approx(report["duration_seconds"])
+    assert ExecutionTiming.current() is None
