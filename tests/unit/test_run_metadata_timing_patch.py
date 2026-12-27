@@ -92,7 +92,7 @@ def test_repeated_snapshot_avoids_only_unchanged_merge(monkeypatch, changed, ret
     spark = SimpleNamespace(createDataFrame=lambda *a, **kw: frame)
     old = {'run_id': 'run', 'status': 'incomplete', 'completed_at': None}
     row = {**old, 'status': 'failed'} if changed else old
-    plan = SimpleNamespace(evidence={'persisted_run_row': old}, runtime_context={'config': {}}, plan_id='run')
+    plan = SimpleNamespace(_run_files={}, evidence={'persisted_run_row': old}, runtime_context={'config': {}}, plan_id='run')
     delta = Mock()
     delta.alias.return_value = delta
     delta.merge.return_value = delta
@@ -483,3 +483,54 @@ def test_quiet_rich_report_preserves_original_write_exception(monkeypatch):
         write(verbose=True)
     assert caught.value is original and caught.value.published
     assert 'WRITE · Failed' in shown[0] and 'Standard profiling: Failed' in shown[0]
+
+
+@pytest.mark.parametrize("reason", ["version_gap", "multiple_files", "partitioned", "advanced_protocol",
+                                    "no_stats", "multiple_rows", "unsupported_api"])
+def test_run_file_requires_proven_singleton(reason):
+    """Missing Delta evidence leaves the confirmed write eligible only for normal MERGE."""
+    from fabricops_kit.io import shared as io
+
+    txn, added = Mock(), Mock()
+    txn.readVersion.return_value = 7
+    txn.metadata().id.return_value = "identity"
+    txn.metadata().partitionColumns().isEmpty.return_value = reason != "partitioned"
+    txn.snapshot().protocol().minWriterVersion.return_value = 7 if reason == "advanced_protocol" else 3
+    if reason == "unsupported_api":
+        txn.snapshot.side_effect = AttributeError("unsupported")
+    added.size.return_value = 2 if reason == "multiple_files" else 1
+    added.apply(0).stats.return_value = {
+        "no_stats": None, "multiple_rows": '{"numRecords":2}',
+    }.get(reason, '{"numRecords":1}')
+    assert io._run_file(txn, "path", 9 if reason == "version_gap" else 8, added, {}) is None
+
+
+@pytest.mark.parametrize("reason", ["moved", "recreated", "new_version", "weaker_isolation", "append_only",
+                                    "different_run", "changed_expected", "completed", "failed"])
+def test_run_replacement_miss_never_stages_or_removes_files(reason):
+    """All provenance and lifecycle fences apply before any file operation."""
+    from fabricops_kit.io import shared as io
+
+    spark = Mock()
+    txn = spark._jvm.org.apache.spark.sql.delta.DeltaLog.forTable.return_value.startTransaction.return_value
+    txn.metadata().id.return_value = "other" if reason == "recreated" else "identity"
+    txn.readVersion.return_value = 12 if reason == "new_version" else 11
+    config = {"delta.isolationLevel": "Serializable"}
+    if reason == "weaker_isolation":
+        config["delta.isolationLevel"] = "WriteSerializable"
+    if reason == "append_only":
+        config["delta.appendOnly"] = "true"
+    import json
+    txn.metadata().json.return_value = json.dumps({"metaData": {"configuration": config}})
+    expected = dict(run_id="run", status="failed" if reason == "failed" else "incomplete",
+                    completed_at=1 if reason == "completed" else None, operations="[]")
+    previous = io._RunFile("path", "identity", 11, Mock(), dict(expected))
+    if reason == "changed_expected":
+        expected["operations"] = "[ ]"
+    committed, candidate = io.replace_confirmed_run_file(
+        spark, "new" if reason == "moved" else "path", previous, expected,
+        dict(expected, run_id="other" if reason == "different_run" else "run"), None, Mock())
+    assert not committed and candidate is None
+    previous.added.remove.assert_not_called()
+    txn.writeFiles.assert_not_called()
+    txn.commit.assert_not_called()
