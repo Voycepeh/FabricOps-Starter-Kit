@@ -574,6 +574,14 @@ def pipeline_write(
         io_context["_fabricops_publication_receipt"] = batch.receipt
         if store_kind == "lakehouse" and strategy == "overwrite":
             physical_options["overwriteSchema"] = "true"
+            # Only standard whole-table replacements can certify all target rows.
+            # Custom options or dynamic partitions may retain historical files.
+            if not options:
+                try:
+                    batch.complete_overwrite = (
+                        prepared_df.sparkSession.conf.get("spark.sql.sources.partitionOverwriteMode").upper() == "STATIC")
+                except Exception:
+                    batch.complete_overwrite = False
         if store_kind == "lakehouse" and strategy in {"append_all", "append_new_only", "overwrite"}:
             physical_options["userMetadata"] = json.dumps(batch.receipt, sort_keys=True)
             if strategy in {"append_all", "append_new_only"}:
@@ -713,7 +721,7 @@ def pipeline_write(
                     raise ValueError(f"Configured store has unsupported kind {store_kind or '<blank>'!r}.")
 
         attempted_receipt = success_context["publication"]
-        batch.confirm()
+        success_context["hash_validation"] = batch.confirm()
         if batch.receipt != attempted_receipt:
             success_context["publication"] = batch.receipt
             if store_kind == "lakehouse":

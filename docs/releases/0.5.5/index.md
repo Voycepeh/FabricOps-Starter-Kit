@@ -74,7 +74,9 @@
 ### Changed
 
 - Ordinary Reads stay lazy until Spark needs the data. A row count can be unavailable, and a connector error can surface during a later action. A short Read time can mean that a later Write performed the scan.
-- Pipeline Runs reuse prepared Write inputs and verified Delta information where safe. Metadata appends skip unnecessary file listings, SCD2 checks effective dates in the existing join, and Source Drift reuses comparison results for sampling.
+- Append All and Overwrite now calculate the row count and hash totals needed for retries while Spark freezes the Write input. If Spark cannot return complete totals, FabricOps reads the frozen input again.
+- Lakehouse Writes can reuse a previous Run’s `_row_hash` format check when the Delta table, version and committed Processing State receipt match. If verification fails, FabricOps checks the historical hashes again. Both Overwrite and Append All keep the same `_row_hash` format, so you can switch to Append New Only without rebuilding hashes. Append New Only still compares incoming rows with the target.
+- Metadata appends skip unnecessary file listings, SCD2 checks effective dates in the existing join, and Source Drift reuses comparison results for sampling.
 - Standard profiling defaults to `profiling_mode="minimal"` in `setup_pipeline()` and `profile_table()`. Minimal estimates distinct ranges when supported. Warehouse profiles can show an unavailable range. Choose `"full"` for exact scalar distinct counts. Query and incremental Reads defer physical-table profiling to an explicit `profile_table()` call.
 
 ### Fixed

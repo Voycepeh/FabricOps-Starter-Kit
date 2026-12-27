@@ -1,6 +1,6 @@
 """Executable canonical row hash contract on local Spark."""
 # ruff: noqa: D103
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -137,13 +137,85 @@ def test_confirmed_delta_append_advances_validation_then_external_change_invalid
     shared.validate_target_row_hash(identity, context=context)
     verified = context["execution_plan"].evidence["_verified_hash_versions"]
     assert list(verified.values()) == [0]
-    receipt = {"batch": "synthetic"}
+    receipt = dict(batch_id="synthetic", activity_id="activity", committed_at="2026-12-01T00:00:00+00:00",
+                   strategy="append_all", input_rows=4, run_id="run")
     frame.write.format("delta").mode("append").option("userMetadata", json.dumps(receipt, sort_keys=True)).save(path)
-    shared.record_confirmed_hash_version(SimpleNamespace(
+    proof = shared.record_confirmed_hash_version(SimpleNamespace(
         context=context, identity=identity, dataframe=frame, receipt=receipt,
         processing={"load_strategy": "append_all"}, already_applied=False))
-    assert list(verified.values()) == [1]
+    assert proof and list(verified.values()) == [1]
     assert shared.validate_target_row_hash(identity, context=context).count() == 8
+    identity["table_id"] = "target"
+    context.update(scope_workspace_id="dev", execution_plan=SimpleNamespace(evidence={}))
+    success = dict(target_table_id="target", publication=receipt, hash_validation=proof)
+    records = shared._pipeline_write_state_records(success, audit=_publication_audit(), active_workspace_id="dev",
+                                                    status="committed")
+    state_path = str(tmp_path / "state")
+    spark_session.createDataFrame(records, shared.processing_state_schema()).write.format("delta").save(state_path)
+    monkeypatch.setattr(shared, "processing_state_path", lambda context: state_path)
+    current = shared._target_hash_version(identity, context)
+    assert shared._has_committed_hash_validation(identity, context, current, spark_session)
     frame.withColumn("_row_hash", F.lit("malformed")).write.format("delta").mode("append").save(path)
     with pytest.raises(ValueError, match="invalid historical"):
         shared.validate_target_row_hash(identity, context=context)
+
+
+@pytest.mark.parametrize("strategy", ["overwrite", "append_all"])
+def test_next_run_reuses_only_a_committed_proof_for_the_exact_write(spark_session, monkeypatch, strategy):
+    import json
+    from types import SimpleNamespace
+    from fabricops_kit.pipeline import shared
+
+    identity = dict(table_id="target", table_name="target", store_type="lakehouse", store="Silver")
+    receipt = dict(batch_id="batch", activity_id="activity", committed_at="2026-12-01T00:00:00+00:00",
+                   strategy=strategy, input_rows=2, run_id="run")
+    version = (("/path", "table"), 0)
+    def context():
+        return dict(scope_workspace_id="dev", execution_plan=SimpleNamespace(evidence={}))
+    target = add_row_hash(spark_session.range(2))
+    monkeypatch.setattr(shared, "read_lakehouse_table", lambda *a, **kw: target)
+    monkeypatch.setattr(shared, "_target_hash_version", lambda *_: version)
+    monkeypatch.setattr(shared, "_managed_write_head", lambda *_: json.dumps(receipt, sort_keys=True))
+    batch = SimpleNamespace(context=context(), identity=identity, dataframe=target, receipt=receipt,
+                            processing={"load_strategy": strategy}, already_applied=False, complete_overwrite=False)
+    if strategy == "overwrite":
+        assert shared.record_confirmed_hash_version(batch) is None
+        batch.complete_overwrite = True
+    proof = shared.record_confirmed_hash_version(batch)
+    assert proof
+    success = dict(target_table_id="target", publication=receipt, hash_validation=proof)
+    audit = _publication_audit()
+    def records(status):
+        return shared._pipeline_write_state_records(success, audit=audit, active_workspace_id="dev", status=status)
+    assert records("staged")[0]["snapshot_payload_json"] is None
+    committed = records("committed")[0]
+    state = spark_session.createDataFrame([committed], shared.processing_state_schema())
+    monkeypatch.setattr(shared, "read_processing_state", lambda **kw: state)
+    actions, count = [], type(target).count
+    def measure(df):
+        actions.append(1)
+        return count(df)
+    monkeypatch.setattr(type(target), "count", measure)
+    hashes = shared.validate_target_row_hash(identity, context=context(), cache_hashes=True)
+    assert not actions
+    unseen = shared.filter_unpublished_rows(add_row_hash(spark_session.range(3)), identity,
+                                            context=context(), target_hashes=hashes)
+    assert [row.id for row in unseen.collect()] == [2]
+    version = (("/path", "table"), 1)
+    shared.validate_target_row_hash(identity, context=context())
+    assert len(actions) == 1
+    version = (("/path", "replacement"), 0)
+    shared.validate_target_row_hash(identity, context=context())
+    assert len(actions) == 2
+    version = (("/path", "table"), 0)
+    state = state.withColumn("status", F.lit("staged"))
+    target = target.withColumn("_row_hash", F.lit("invalid"))
+    with pytest.raises(ValueError, match="invalid historical"):
+        shared.validate_target_row_hash(identity, context=context())
+    assert len(actions) == 3
+
+
+def _publication_audit():
+    return {"_committed_at": datetime.now(UTC), "_committed_by": "tester", "_workspace_id": "dev",
+            "_workspace_name": "dev", "_notebook_id": "id", "_notebook_name": "notebook",
+            "_activity_id": "activity", "_metadata_lakehouse_name": "Metadata"}

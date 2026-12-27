@@ -1565,33 +1565,85 @@ def _target_hash_version(identity, context):
     return None
 
 
+def _managed_write_head(spark, current):
+    """Read only the pinned head's exact write receipt, never a previous commit."""
+    from delta.tables import DeltaTable
+
+    key, version = current
+    head = DeltaTable.forPath(spark, key[0]).history(1).select(
+        "version", "operation", "operationParameters", "userMetadata").first()
+    if head["version"] != version or head["operation"] != "WRITE" or not head["userMetadata"]:
+        return None
+    parameters = head["operationParameters"]
+    mode = parameters.get("mode")
+    if mode == "Append" and json.loads(head["userMetadata"]).get("strategy") != "overwrite":
+        return head["userMetadata"]
+    if (mode == "Overwrite" and "predicate" not in parameters
+            and json.loads(head["userMetadata"]).get("strategy") == "overwrite"):
+        return head["userMetadata"]
+    return None
+
+
+def _hash_validation_payload(current, receipt):
+    """Bind the validation rule, physical Delta snapshot and winning receipt."""
+    return json.dumps({"row_hash_format_v1": _processing_state_id(current, json.dumps(receipt, sort_keys=True))})
+
+
+def _has_committed_hash_validation(identity, context, current, spark):
+    """Reuse validation only when trusted Processing State corroborates this exact head."""
+    from pyspark.sql import functions as F
+
+    try:
+        workspace, target = context["scope_workspace_id"], identity["table_id"]
+        metadata = _managed_write_head(spark, current)
+        if not metadata:
+            return False
+        receipt = json.loads(metadata)
+        if receipt.get("strategy") not in {"append_all", "append_new_only", "overwrite"}:
+            return False
+        publication = _processing_state_id(workspace, target, receipt["batch_id"],
+            receipt["activity_id"], receipt["committed_at"])
+        rows = read_processing_state(context=context).where(
+            (F.col("workspace_id") == workspace) & (F.col("target_table_id") == target)
+            & (F.col("record_id") == publication)
+        ).limit(2).collect()
+        if len(rows) != 1:
+            return False
+        row = rows[0].asDict()
+        return (row.get("record_type") == "publication_receipt" and row.get("status") == "committed"
+                and row.get("publication_id") == publication and row.get("accepted_at") is not None
+                and row.get("snapshot_payload_json") == _hash_validation_payload(current, receipt)
+                and json.dumps(_publication_receipt(row), sort_keys=True) == metadata)
+    except Exception:
+        # Missing provenance never relaxes validation. Publication independently
+        # requires a successful Processing State read before staging.
+        return False
+
+
 def record_confirmed_hash_version(batch):
-    """Advance only a validated predecessor across this Run's exact managed append."""
-    if batch.already_applied or batch.processing["load_strategy"] not in {"append_all", "append_new_only"}:
-        return
+    """Certify full replacement, initial creation or one append to a validated version."""
+    strategy = batch.processing["load_strategy"]
+    if batch.already_applied or strategy not in {"append_all", "append_new_only", "overwrite"}:
+        return None
+    if strategy == "overwrite" and not batch.complete_overwrite:
+        return None
     plan = batch.context.get("execution_plan")
-    verified = getattr(plan, "evidence", {}).get("_verified_hash_versions")
-    if not verified:
-        return
+    verified = getattr(plan, "evidence", {}).get("_verified_hash_versions", {})
     current = _target_hash_version(batch.identity, batch.context)
     if not current:
-        return
+        return None
     key, version = current
-    if verified.get(key) != version - 1:
-        return
+    if strategy != "overwrite" and version != 0 and verified.get(key) != version - 1:
+        return None
     try:
-        from delta.tables import DeltaTable
-
-        head = DeltaTable.forPath(batch.dataframe.sparkSession, key[0]).history(1).select(
-            "version", "operation", "operationParameters", "userMetadata").first()
-        if (head["version"] == version and head["operation"] == "WRITE"
-                and head["operationParameters"].get("mode") == "Append"
-                and head["userMetadata"] == json.dumps(batch.receipt, sort_keys=True)
+        if (_managed_write_head(batch.dataframe.sparkSession, current) == json.dumps(batch.receipt, sort_keys=True)
                 and _target_hash_version(batch.identity, batch.context) == current):
-            verified[key] = version
+            plan.evidence.setdefault("_verified_hash_versions", {})[key] = version
+            return _hash_validation_payload(current, batch.receipt)
     except Exception:
         # This optional proof must never change a confirmed publication outcome.
-        return
+        return None
+    return None
 
 
 @ExecutionTiming.activity("Historical hash validation", action="Write preparation")
@@ -1623,9 +1675,11 @@ def validate_target_row_hash(identity, *, context, cache_hashes=False):
     if not isinstance(target.schema["_row_hash"].dataType, StringType):
         raise ValueError("Existing target _row_hash must use the canonical SHA256 string type; reconcile before publication.")
     hashes = target.select("_row_hash")
-    if current and verified.get(key) == version:
+    if current and (verified.get(key) == version
+                    or _has_committed_hash_validation(identity, context, current, target.sparkSession)):
         if _target_hash_version(identity, context) != current:
             raise RuntimeError("Target changed during hash validation. Retry against a stable table.")
+        verified[key] = version
         # Append New Only still consumes the pinned hashes in its anti-join.
         return hashes
     if cache_hashes:
@@ -1669,14 +1723,40 @@ def filter_unpublished_rows(dataframe, identity, *, context, target_hashes=None)
         *["`" + name.replace("`", "``") + "`" for name in dataframe.columns])
 
 
+def _row_hash_aggregates(*extra_aggregates):
+    """Use identical decimal sums and aliases for observed and standalone totals."""
+    from pyspark.sql import functions as F
+    return [F.count("*").alias("rows"), *extra_aggregates, *[
+        F.sum(F.conv(F.substring("_row_hash", offset, 16), 16, 10).cast("decimal(38,0)")).alias(f"h{offset}")
+        for offset in (1, 17, 33, 49)
+    ]]
+
+
 @ExecutionTiming.activity("Publication hash totals", action="Write preparation")
 def row_hash_totals(dataframe, *extra_aggregates):
     """Reduce cached hashes to a bounded multiset fingerprint, preserving multiplicity."""
-    from pyspark.sql import functions as F
-    return dataframe.agg(F.count("*").alias("rows"), *extra_aggregates, *[
-        F.sum(F.conv(F.substring("_row_hash", offset, 16), 16, 10).cast("decimal(38,0)")).alias(f"h{offset}")
-        for offset in (1, 17, 33, 49)
-    ]).first().asDict()
+    return dataframe.agg(*_row_hash_aggregates(*extra_aggregates)).first().asDict()
+
+
+def _checkpoint_hash_totals(dataframe, name):
+    """Read completed checkpoint metrics without waiting for a listener callback."""
+    from decimal import Decimal
+
+    keys = ("h1", "h17", "h33", "h49")
+    try:
+        # Spark 3.5 lacks a non-blocking Observation.get. A named observation
+        # exposes the executed plan's metrics directly on both Spark 3.5 and 4.
+        metrics = dataframe._jdf.queryExecution().observedMetrics().apply(name)
+        totals = {key: metrics.getAs(key) for key in ("rows", *keys)}
+    except Exception:
+        # Unsupported plan introspection requires the frozen-frame aggregate.
+        return None
+    rows = totals["rows"]
+    if type(rows) is not int or rows < 0:
+        return None
+    if all(isinstance(totals[k], Decimal) if rows else totals[k] is None for k in keys):
+        return totals
+    return None
 
 
 def validate_source_drift_configuration(configuration=None):
@@ -2223,9 +2303,11 @@ class PublicationBatch:
         self.context = context
         self.already_applied = False
         self.finalization_recovery = False
+        self.complete_overwrite = False
         self.receipt = {}
         self.publication_snapshot = []
         self._pending_caller_snapshot = None
+        self._snapshot_totals = None
         self._owns_cache = processing["load_strategy"] not in {"append_all", "overwrite"}
 
     def __enter__(self):
@@ -2246,7 +2328,9 @@ class PublicationBatch:
                            and not name.startswith(_DEFAULT_PROFILE_EXCLUDE_PREFIXES))
             if not names:
                 raise ValueError("A publication batch must contain business columns.")
-            totals = row_hash_totals(self.dataframe)
+            totals = self._snapshot_totals
+            if totals is None:
+                totals = row_hash_totals(self.dataframe)
             self.input_rows = totals["rows"]
             boundary = {
                 "workspace_id": self.context["scope_workspace_id"], "target": self.identity["table_id"],
@@ -2364,7 +2448,7 @@ class PublicationBatch:
                 "Physical publication did not establish the exact batch receipt; "
                 "Source Observation was not committed. Inspect the target before retrying."
             )
-        record_confirmed_hash_version(self)
+        return record_confirmed_hash_version(self)
 
     def materialize_caller_snapshot(self, dataframe):
         """Detach the exact writer input and retain it until caller hand-off."""
@@ -2374,8 +2458,19 @@ class PublicationBatch:
             return dataframe
         fragment = capture_write_lineage(dataframe, context=self.context,
             table_id=self.identity["table_id"], write_mode=self.processing["load_strategy"])
+        observation = None
+        if not self._owns_cache:
+            # Capture lineage before attaching metrics to the exact writer input.
+            observation = f"publication_{uuid4().hex}"
+            try:
+                dataframe = dataframe.observe(observation, *_row_hash_aggregates())
+            except Exception:
+                # Registration is lazy. Never retry an actual checkpoint action.
+                observation = None
         snapshot = materialize_pipeline_write_snapshot(dataframe)
         self._pending_caller_snapshot = snapshot
+        if observation is not None:
+            self._snapshot_totals = _checkpoint_hash_totals(dataframe, observation)
         bridge_write_snapshot(snapshot, fragment, context=self.context)
         return self._pending_caller_snapshot
 
@@ -3059,7 +3154,8 @@ def _pipeline_write_state_records(success_context, *, audit, active_workspace_id
     records = [{**common, "record_id": publication_id, "record_type": "publication_receipt",
                 "run_id": receipt.get("run_id"), "publication_batch_id": receipt["batch_id"],
                 "publication_activity_id": receipt["activity_id"], "publication_at": datetime.fromisoformat(receipt["committed_at"]),
-                "publication_input_rows": receipt["input_rows"], "publication_strategy": receipt["strategy"]}]
+                "publication_input_rows": receipt["input_rows"], "publication_strategy": receipt["strategy"],
+                "snapshot_payload_json": success_context.get("hash_validation") if status == "committed" else None}]
     for source_id in success_context.get("source_table_ids", []):
         captured = success_context["observation_snapshot"][source_id]
         source_name = _CURRENT_TABLE_IDENTITIES.get(source_id, {}).get("table_name") or resolve_catalogue_table_identity(
