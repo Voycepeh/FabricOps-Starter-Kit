@@ -17,7 +17,7 @@ For a successful call to `persist_pipeline_run`:
 
 | Path | Mutation | Explicit Spark actions surrounding the mutation |
 | --- | --- | --- |
-| Initial publication | One idempotent append invocation | One grouped stored-key and collision check if the pinned snapshot has files, then one confirmation read-back |
+| Initial publication | One idempotent append invocation | One grouped stored-key and collision check on the pinned snapshot, then one confirmation read-back |
 | Changed Run with a confirmed single-row file at the current version | One atomic file replacement | Validate the incoming key locally and confirm the full stored row once. The unchanged snapshot retains the previous key validation. |
 | Other changed Runs | One conditional merge, plus confirmed-aborted retries | One grouped stored-key check and one confirmation collect. Isolation comes from fresh Delta log metadata. |
 | Unchanged snapshot | No mutation or merge validation | One authoritative confirmation collect |
@@ -28,8 +28,10 @@ For a new Run, the writer validates a single encoded Python record and binds
 its ID to the Delta transaction identity before constructing the Spark frame.
 The same transaction checks Serializable isolation and unbounded transaction
 retention. Its pinned snapshot supplies both the global key check and the
-collision check in one action. A snapshot with no active files has no stored
-keys. A confirmed conflict starts a fresh transaction and repeats those checks.
+collision check in one action. The transaction registers a whole-table read
+for conflict detection. It no longer requests a separate driver-side list of
+all active files just to test for an empty Run table. A confirmed conflict
+starts a fresh transaction and repeats those checks.
 A replay still requires exact row confirmation. Other DataFrame appends keep
 their distributed input validation and collision join.
 
@@ -55,6 +57,26 @@ conditional MERGE. Tables with retained extra columns, partitioning, writer
 protocol above 3 or missing single-row statistics use the normal path. The
 required-key CHECK constraint installed by setup is supported. An uncertain
 commit goes directly to confirmation. Only confirmed aborted conflicts retry.
+
+### Confirmation and concurrent writers
+
+Both admission and completion read back the full stored Run. When a single-row
+write was acknowledged, a fresh Delta transaction checks its table ID and
+version. If the head still matches, the reader verifies that the committed
+version has exactly one added file matching the writer's action. Delta can
+then read that file directly using the pinned snapshot. The same timestamp,
+audit, JSON and complete row comparisons still apply.
+
+Under `Run read-back`, `committed_file_reads` counts this route and
+`table_lookups` counts ordinary Run ID lookups. An intervening commit, an
+unavailable Delta API or incomplete file evidence requires the ordinary
+lookup. Unchanged snapshots, conditional MERGEs and recovery after an uncertain
+write also use the ordinary lookup. A staged file alone cannot confirm a Run.
+
+History size still matters for the initial key scan. A different writer can
+also advance the shared table between admission and completion, requiring
+another key scan and a conditional MERGE. This cost can appear without a
+transaction retry. Inspect `snapshot_misses` separately from `retries`.
 
 Delta append records key checks, transaction attempts, file writes and acknowledged commits. Its transaction reads may perform additional
 Spark work internally. Spark jobs and

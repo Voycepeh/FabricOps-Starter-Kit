@@ -260,7 +260,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 377 |
+| Live-critical dependencies | 378 |
 
 ### Release history
 
@@ -427,6 +427,7 @@ No related guides documented.
 <li><code>fabricops_kit.io.shared._validate_warehouse_store</code></li>
 <li><code>fabricops_kit.io.shared._warehouse_column_list</code></li>
 <li><code>fabricops_kit.io.shared._warehouse_null_safe_difference</code></li>
+<li><code>fabricops_kit.io.shared.committed_run_frame</code></li>
 <li><code>fabricops_kit.io.shared.execute_warehouse_processing</code></li>
 <li><code>fabricops_kit.io.shared.execute_warehouse_sql</code></li>
 <li><code>fabricops_kit.io.shared.get_spark_session</code></li>

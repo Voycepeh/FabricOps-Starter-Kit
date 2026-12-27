@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from fabricops_kit.config.metadata_schemas import migrate_asset_references, has_retained_asset_workspaces, operation_physical_binding, RETIRED_METADATA_COLUMNS
 
-from fabricops_kit.io.shared import replace_confirmed_run_file, retry_delta_metadata, validate_metadata_merge, write_metadata_frame
+from fabricops_kit.io.shared import (
+    committed_run_frame, replace_confirmed_run_file, retry_delta_metadata, validate_metadata_merge, write_metadata_frame,
+)
 
 import hashlib
 import json
@@ -7517,13 +7519,21 @@ def _collect_pipeline_metadata_rows(frame):
 
 
 @ExecutionTiming.activity("Run read-back")
-def _read_pipeline_run_rows(plan, *, spark_session=None):
-    frame = read_lakehouse_table("METADATA_PIPELINE_RUN", store="Metadata",
-        schema=metadata_table_physical_schema(plan.runtime_context["config"], "METADATA_PIPELINE_RUN"),
-        context={**(plan.runtime_context or {}), "_spark_session": spark_session, "_fabricops_suppress_io_log": True})
+def _read_pipeline_run_rows(plan, *, spark_session=None, candidate=None):
     timing = ExecutionTiming.current()
     if timing is not None:
         timing.counts["spark_collect_actions"] = 1
+    if candidate is not None:
+        frame = committed_run_frame(spark_session, candidate)
+        if frame is not None:
+            if timing is not None:
+                timing.counts["committed_file_reads"] = 1
+            return _collect_pipeline_metadata_rows(frame.limit(2))
+    if timing is not None:
+        timing.counts["table_lookups"] = 1
+    frame = read_lakehouse_table("METADATA_PIPELINE_RUN", store="Metadata",
+        schema=metadata_table_physical_schema(plan.runtime_context["config"], "METADATA_PIPELINE_RUN"),
+        context={**(plan.runtime_context or {}), "_spark_session": spark_session, "_fabricops_suppress_io_log": True})
     return _collect_pipeline_metadata_rows(frame.filter(
         "`run_id` = '" + plan.plan_id.replace("'", "''") + "'").limit(2))
 
@@ -7609,7 +7619,7 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
                 return DeltaTable.forPath(spark, path).alias("target").merge(
                     frame.alias("source"), match).whenMatchedUpdate(set=changes).execute()
         retry_delta_metadata(attempt)
-    stored = _read_pipeline_run_rows(plan, spark_session=spark_session)
+    stored = _read_pipeline_run_rows(plan, spark_session=spark, candidate=None if unchanged else candidate)
     observed = validate_pipeline_run(stored[0]) if len(stored) == 1 else {}
     wanted = validate_pipeline_run(physical)
     observed_content, wanted_content = _pipeline_run_publication_content(observed), _pipeline_run_publication_content(wanted)
