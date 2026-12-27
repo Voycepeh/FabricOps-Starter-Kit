@@ -212,3 +212,21 @@ def test_exact_retry_validates_the_receipt_without_restaging(monkeypatch):
     with pytest.raises(RuntimeError, match="missing or ambiguous"):
         shared.stage_pipeline_write_observations(context)
     assert written == publications == []
+
+
+def test_incremental_recovery_keeps_staged_siblings_and_rejects_corruption(spark_session):
+    """The common Read path avoids collecting unrelated committed packages."""
+    import pytest
+    def item(key, source, publication, kind="incremental_checkpoint", status="committed"):
+        return {**_audit(), "record_id": key, "record_type": kind, "status": status, "source_table_id": source,
+                "target_table_id": "target", "publication_id": publication, "workspace_id": "dev"}
+    records = [item("old", "a", "old"), item("unrelated", "b", "old"),
+               item("receipt", None, "active", "publication_receipt"), item("sibling", "b", "active"),
+               item("pending", "a", "active", status="staged")]
+    def scope():
+        history = spark_session.createDataFrame(records, shared.processing_state_schema())
+        return shared._processing_state_rows(history, workspace_id="dev", target_table_id="target", recovery_source="a")
+    assert {row["record_id"] for row in scope()} == {"old", "receipt", "sibling", "pending"}
+    records.append(item("invalid", "b", "old", status="bad"))
+    with pytest.raises(RuntimeError, match="invalid Processing State"):
+        scope()
