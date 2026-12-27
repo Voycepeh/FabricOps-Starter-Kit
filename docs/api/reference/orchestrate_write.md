@@ -260,7 +260,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 378 |
+| Live-critical dependencies | 383 |
 
 ### Release history
 
@@ -433,6 +433,7 @@ No related guides documented.
 <li><code>fabricops_kit.io.shared.get_spark_session</code></li>
 <li><code>fabricops_kit.io.shared.lakehouse_file_filesystem</code></li>
 <li><code>fabricops_kit.io.shared.measure_selected_file_bytes</code></li>
+<li><code>fabricops_kit.io.shared.read_delta_path</code></li>
 <li><code>fabricops_kit.io.shared.read_warehouse_synapsesql</code></li>
 <li><code>fabricops_kit.io.shared.repartition_dataframe_for_write</code></li>
 <li><code>fabricops_kit.io.shared.replace_confirmed_run_file</code></li>
@@ -506,6 +507,8 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._frequency_metadata_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared._guardrail_schema_check_base</code></li>
 <li><code>fabricops_kit.pipeline.shared._guardrail_workspace_fields</code></li>
+<li><code>fabricops_kit.pipeline.shared._has_committed_hash_validation</code></li>
+<li><code>fabricops_kit.pipeline.shared._hash_validation_payload</code></li>
 <li><code>fabricops_kit.pipeline.shared._is_active_guardrail_rule</code></li>
 <li><code>fabricops_kit.pipeline.shared._key_candidate_evidence</code></li>
 <li><code>fabricops_kit.pipeline.shared._key_candidate_payload</code></li>
@@ -513,6 +516,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._lineage_graph</code></li>
 <li><code>fabricops_kit.pipeline.shared._lineage_tracker</code></li>
 <li><code>fabricops_kit.pipeline.shared._load_active_dq_rules</code></li>
+<li><code>fabricops_kit.pipeline.shared._managed_write_head</code></li>
 <li><code>fabricops_kit.pipeline.shared._mask_column</code></li>
 <li><code>fabricops_kit.pipeline.shared._merge_pipeline_run_row</code></li>
 <li><code>fabricops_kit.pipeline.shared._merge_source_observation_records</code></li>
@@ -619,6 +623,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.profiling_due</code></li>
 <li><code>fabricops_kit.pipeline.shared.publish_profile_sample</code></li>
 <li><code>fabricops_kit.pipeline.shared.read_file_participant</code></li>
+<li><code>fabricops_kit.pipeline.shared.read_processing_state</code></li>
 <li><code>fabricops_kit.pipeline.shared.record_pipeline_publication</code></li>
 <li><code>fabricops_kit.pipeline.shared.record_profiling_outcome</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_catalogue_table_identity</code></li>
