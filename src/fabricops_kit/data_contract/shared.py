@@ -1293,7 +1293,7 @@ def get_asset_runtime_context(
     latest_profile_rows: list[dict[str, Any]] = []
     if latest_profile_row is not None:
         latest_profile = {
-            **{key: latest_profile_row[key] for key in ("profile_scope", "profiling_max_rows") if latest_profile_row.get(key) is not None},
+            **{key: latest_profile_row[key] for key in ("profile_scope", "profiling_max_rows", "profiling_mode") if latest_profile_row.get(key) is not None},
             "profile_snapshot_id": str(latest_profile_row.get("profile_snapshot_id") or ""),
             "asset_workspace_id": str(latest_profile_row.get("asset_workspace_id") or active_workspace_id),
             "execution_workspace_name": str(latest_profile_row.get("_workspace_name") or ""),
@@ -1324,7 +1324,7 @@ def get_asset_runtime_context(
             ]
 
     profile_fields = (
-        "profile_scope", "profiling_max_rows",
+        "profile_scope", "profiling_max_rows", "profiling_mode", "distinct_range", "distinct_method",
         "data_type", "row_count", "null_count", "null_percent",
         "distinct_count", "distinct_percent", "min_value", "max_value",
     )
@@ -1871,6 +1871,8 @@ def assessment_profile_evidence(value, runtime):
     if not rows:
         limitations.append("standard_profile_unavailable")
     canonical = [{str(key).lower(): item for key, item in row.items()} for row in rows]
+    if any(row.get("distinct_range") for row in canonical):
+        limitations.append("estimated_distinct_ranges_cannot_prove_uniqueness")
     identities = {_assessment_key(row) for row in canonical if all(_assessment_key(row))}
     ref_key = _assessment_key(reference)
     if len(identities) > 1 or (all(ref_key) and identities and ref_key not in identities):

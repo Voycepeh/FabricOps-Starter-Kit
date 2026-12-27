@@ -196,11 +196,13 @@ def test_wide_upload_assessment_column_limit(count):
 
 
 def test_complete_file_statistics_are_not_preview_statistics():
-    """Rows after the tenth must affect counts, mean, maximum and quartiles."""
+    """Rows after the tenth must affect counts, mean and maximum."""
     loaded = message(action="dataset", text="value\n" + "1\n" * 10 + "1001\n")
     row = loaded["profile"]["profile"][0]
     assert len(loaded["exampleRows"]) == 10
     assert row["row_count"] == 11 and row["mean_value"] == pytest.approx(1011 / 11)
+    assert row["profiling_mode"] == "full" and row["distinct_method"] == "exact"
+    assert "median_value" not in row
     assert row["max_value"] == "1001" and row["distinct_count"] == 2
     assert loaded["profile"]["profile_scope"] == "full_table"
 

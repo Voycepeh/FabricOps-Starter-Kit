@@ -208,7 +208,7 @@ def test_pinned_table_profile_uses_exact_dataframe_and_snapshot(monkeypatch, spa
     publisher = Mock(return_value={'sample_id': 'sample', 'capture_status': 'captured', 'reason': None})
     monkeypatch.setattr(shared, 'publish_profile_sample', publisher)
     plan = SimpleNamespace(plan_id='run', permits_persistence=True, evidence={
-        'profiling_configuration': {'data_sample_enabled': True}})
+        'profiling_configuration': {}})
     context = {'config': {}, 'scope_workspace_id': 'execution', '_spark_session': spark_session,
                '_profile_role': 'source' if operation == 'read' else 'target',
                '_profile_scope': {'profile_scope': 'full_table', 'profiling_max_rows': None}}
@@ -218,6 +218,10 @@ def test_pinned_table_profile_uses_exact_dataframe_and_snapshot(monkeypatch, spa
         activities={'standard'} if operation != 'standalone' else None,
         data_sample_enabled=operation == 'standalone', include_presentation=False, verbose=False)
     assert read.call_args.kwargs['versionAsOf'] == 7
+    if operation != 'standalone':
+        publisher.assert_not_called()
+        assert 'data_sample' not in result
+        return
     assert publisher.call_args.args[0] is frame
     assert publisher.call_args.kwargs['profile_snapshot_id'] == 'exact-snapshot'
     assert publisher.call_args.kwargs['provenance']['delta_version'] == 7
@@ -231,7 +235,7 @@ def test_pinned_table_profile_uses_exact_dataframe_and_snapshot(monkeypatch, spa
 def test_file_sampling_obeys_publication_snapshot_boundary(monkeypatch, spark_session, operation, mode, expected):
     frame = spark_session.range(3)
     plan = SimpleNamespace(plan_id='run', workspace_id='execution', permits_persistence=True,
-        runtime_context={}, evidence={'profiling_configuration': {'data_sample_enabled': True}})
+        runtime_context={}, evidence={'profiling_configuration': {}})
     context = {'execution_plan': plan, 'config': {}, 'scope_workspace_id': 'execution',
                '_sample_file_write_mode': mode}
     monkeypatch.setattr(shared, 'pipeline_profiling_policy', lambda **k: {
@@ -241,8 +245,8 @@ def test_file_sampling_obeys_publication_snapshot_boundary(monkeypatch, spark_se
     monkeypatch.setattr(shared, 'capture_profile_presentation', lambda *a, **k: None)
     result = shared.schedule_file_profiling(frame, source_id='file:orders', operation=operation,
                                             context=context, presentations=[])
-    sample = plan.evidence['pending_file_profiles'][('file:orders', operation)]['data_sample']
-    assert sample['capture_status'] == expected
+    sample = plan.evidence['pending_file_profiles'][('file:orders', operation)].get('data_sample')
+    assert sample is None
     assert result['results_persisted'] is False
     assert all('rows_json' not in json.dumps(event) for event in plan.evidence['profiling'])
 
@@ -250,7 +254,7 @@ def test_file_sampling_obeys_publication_snapshot_boundary(monkeypatch, spark_se
 def test_skipped_file_profiling_has_no_sample_action(monkeypatch):
     frame = Mock()
     plan = SimpleNamespace(plan_id='run', workspace_id='execution', permits_persistence=True,
-        runtime_context={}, evidence={'profiling_configuration': {'data_sample_enabled': True}})
+        runtime_context={}, evidence={'profiling_configuration': {}})
     monkeypatch.setattr(shared, 'pipeline_profiling_policy', lambda **k: {
         activity: {'enabled': True, 'trigger': 'read_or_write'} for activity in shared.PROFILING_ACTIVITIES})
     monkeypatch.setattr(shared, 'profiling_due', lambda *a: False)
@@ -271,7 +275,7 @@ def test_failed_retry_reference_invalidates_previously_valid_sample(sample_metad
 
 def test_skipped_table_standard_never_captures(monkeypatch):
     context = {'config': {}, 'scope_workspace_id': 'execution', 'execution_plan': SimpleNamespace(
-        plan_id='run', permits_persistence=True, evidence={'profiling_configuration': {'data_sample_enabled': True}})}
+        plan_id='run', permits_persistence=True, evidence={'profiling_configuration': {}})}
     descriptor = {'table_id': 'orders', 'asset_workspace_id': 'asset', 'asset_type': 'TABLE'}
     monkeypatch.setattr(shared, 'profiling_context_key', lambda *a, **k: ('key', descriptor))
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **k: {})

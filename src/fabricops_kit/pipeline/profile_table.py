@@ -12,6 +12,7 @@ from fabricops_kit.pipeline.shared import (
 def profile_table(
     *,
     dataframe=None,
+    profiling_mode: str | None = "minimal",
     store: str | None = None,
     schema: str | None = None,
     table_name: str | None = None,
@@ -50,6 +51,13 @@ def profile_table(
 
     Parameters
     ----------
+    profiling_mode : {"minimal", "full", None}, default="minimal"
+        Minimal returns exact counts and extrema with estimated scalar distinct
+        ranges. Bands widen near boundaries and cannot establish uniqueness.
+        Warehouse Minimal reports unavailable cardinality without a verified
+        estimator. Full computes exact scalar distinct counts and percentages
+        over all rows. Nested columns retain counts and null statistics.
+        None skips profiling and cannot accompany optional profiling activities.
     dataframe : pyspark.sql.DataFrame, optional
         Supply a Spark DataFrame, a physical table identity, or a file selection.
         A DataFrame supplied with a table identity replaces the physical table read.
@@ -98,10 +106,11 @@ def profile_table(
         Whether to calculate frequency distributions for this call. False skips all
         frequency columns. The caller controls when to enable frequency profiling.
     frequency_top_n : int or None, default=5
-        Ranked values to retain per frequency column. ``None`` retains all.
+        Ranked values to retain after grouping all rows per selected column. ``None`` retains all.
     frequency_max_distinct_percent : float or None, default=80.0
         Maximum distinct-per-non-null percentage for automatically selected
-        columns. ``None`` disables the cardinality filter.
+        columns. Minimal uses the estimated upper endpoint when available.
+        Select columns explicitly to bypass this filter. ``None`` disables it.
     context : dict, optional
         Explicit pipeline context; Dry Run returns profiles without persistence.
     verbose : bool, optional
@@ -222,6 +231,7 @@ def profile_table(
     presentations = []
     result = execute_table_profile(
         dataframe=dataframe,
+        profiling_mode=profiling_mode,
         store=store,
         schema=schema,
         table_name=table_name,
@@ -245,7 +255,7 @@ def profile_table(
     summary.finish([
         ("Input", table_id or ".".join(str(value) for value in (store, schema, table_name) if value)
          or relative_path or "Supplied DataFrame"),
-        ("Statistical profile", "Calculated"),
+        ("Statistical profile", f"Calculated ({profiling_mode})" if profiling_mode else "Disabled"),
         ("Frequency profile", "Calculated" if result.get("frequency_profile") is not None else "Skipped"),
     ])
     display_profile_presentations(presentations)

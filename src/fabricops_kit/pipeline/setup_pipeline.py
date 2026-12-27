@@ -124,9 +124,8 @@ def _inspector(row, roles, results=()):
 
 @ExecutionTiming.boundary("Setup")
 def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
-                   profiling_enabled: bool = True, profiling_interval_days: int = 1,
-                   profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False,
-                   frequency_enabled: bool = False, data_sample_enabled: bool = False,
+                   profiling_mode: str | None = "minimal", profiling_interval_days: int = 1,
+                   profiling_max_rows: int | None = None,
                    sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False,
                    source_drift_interval_days: int = 1, source_drift_block: bool = True):
     """Start a pipeline using the current Fabric notebook identity and one execution mode.
@@ -146,8 +145,10 @@ def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
     pipeline_mode : {"Dry Run", "Ungoverned", "Governed"}, default="Ungoverned"
         Preview, publish without governance, or enforce activated governance.
 
-    profiling_enabled : bool, default=True
-        Enable Standard profiling independently of Grain discovery and Frequency.
+    profiling_mode : {"minimal", "full", None}, default="minimal"
+        Minimal estimates distinct ranges. Full computes exact scalar distinct
+        counts. None skips statistics. Guardrails and Catalogue observation are
+        independent. Request Frequency, Grain discovery or samples via profile_table.
     profiling_interval_days : int, default=1
         Positive integer interval since the latest confirmed physical-table
         Standard completion with sufficient scope, shared across pipelines.
@@ -160,25 +161,14 @@ def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
         that selection. This does not guarantee a physical read of only that many
         rows. Saved results carry their scope. Guardrails and Source Observation
         always use their own required input, independently of this limit.
-    grain_discovery_enabled : bool, default=False
-        Discover candidate Grain keys once per physical table and sufficient scope.
-        Does not control mandatory Grain Guardrails.
-    frequency_enabled : bool, default=False
-        Profile value frequencies once per physical table and sufficient scope.
-
-    data_sample_enabled : bool, default=False
-        Publish up to eight complete sample rows with due Standard profiles.
-        Opt in only after validating Metadata access and workload overhead.
-        Unsupported snapshots record an omission without blocking execution.
-
     sensitivity_assessment_enabled : bool, default=False
         True automatically assesses Standard profiles using embedded AI. Reuses the
         confirmed saved snapshot when profiling is not due, without a new source scan.
         Saved profiles are labelled as historical; unavailable profiles leave the
-        assessment incomplete. Requires profiling_enabled=True.
+        assessment incomplete. Requires an active profiling_mode.
         Recommendations and AI usage remain in-session and never approve or update
         a Data Contract. Sample-value sharing requires organisation permission
-        independently of data_sample_enabled. AI failure does not fail Read/Write.
+        independently of sample capture. AI failure does not fail Read/Write.
 
     source_drift_enabled : bool, default=False
         Observe complete physical sources automatically during Read, independently
@@ -238,9 +228,8 @@ def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
     if pipeline_mode not in {"Dry Run", "Ungoverned", "Governed"}:
         raise ValueError("pipeline_mode must be exactly Dry Run, Ungoverned or Governed.")
     profiling = {
-        "profiling_enabled": profiling_enabled, "profiling_interval_days": profiling_interval_days,
-        "profiling_max_rows": profiling_max_rows, "grain_discovery_enabled": grain_discovery_enabled,
-        "frequency_enabled": frequency_enabled, "data_sample_enabled": data_sample_enabled,
+        "profiling_mode": profiling_mode, "profiling_interval_days": profiling_interval_days,
+        "profiling_max_rows": profiling_max_rows,
         "sensitivity_assessment_enabled": sensitivity_assessment_enabled,
     }
     from fabricops_kit.pipeline.shared import validate_pipeline_profiling, validate_source_drift_configuration

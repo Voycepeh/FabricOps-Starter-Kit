@@ -204,7 +204,7 @@ def test_pipeline_uses_real_assessment_engine_and_combined_statistics(monkeypatc
     if asset_type == "FILE":
         profile.update(status="completed", activities=["standard"], profile_snapshot_id="snapshot")
         profile["assessment_reference"].update(table_id="file:orders", asset_type="FILE")
-    plan = SimpleNamespace(evidence={"profiling_configuration": {"sensitivity_assessment_enabled": enabled, "data_sample_enabled": True}})
+    plan = SimpleNamespace(evidence={"profiling_configuration": {"sensitivity_assessment_enabled": enabled}})
     context = {"execution_plan": plan, "scope_workspace_id": "metadata",
         "config": SimpleNamespace(governance_config=GovernanceConfig(sensitivity_assessment={"ai_allow_value_samples": sharing}))}
     def provider(prompt, **kwargs):

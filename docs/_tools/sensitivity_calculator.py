@@ -114,7 +114,7 @@ def _percent(count, total):
 
 def _numeric_metrics(ordered, kind):
     if not ordered or not (kind in {"bigint", "double"} or kind.startswith("decimal(")):
-        return [None] * 5
+        return [None] * 2
     # Decimal calculations must not inherit Python's default 28-digit context.
     with localcontext() as context:
         context.prec = 80
@@ -123,15 +123,7 @@ def _numeric_metrics(ordered, kind):
             scale = min(38, int(kind.rstrip(")").split(",")[1]) + 4)
             mean = mean.quantize(Decimal(1).scaleb(-scale), rounding=ROUND_HALF_UP)
         stddev = statistics.stdev(ordered) if len(ordered) > 1 else None
-        quartiles = []
-        for fraction in (0.25, 0.5, 0.75):
-            index = (len(ordered) - 1) * fraction
-            lower = int(index)
-            # Spark percentile interpolates numeric inputs as doubles.
-            left, right = float(ordered[lower]), float(ordered[min(lower + 1, len(ordered) - 1)])
-            weight = index - lower
-            quartiles.append(left * (1 - weight) + right * weight)
-        metrics = [float(mean), float(stddev) if stddev is not None else None, *quartiles]
+        metrics = [float(mean), float(stddev) if stddev is not None else None]
         if any(value is not None and not math.isfinite(value) for value in metrics):
             raise ValueError("Numeric statistics exceed finite double precision. Use smaller numeric magnitudes.")
         return metrics
@@ -171,12 +163,11 @@ def _dataset_profile(text, *, example_rows=None):
     profile = []
     for name, raw_values in zip(names, values, strict=True):
         kind = _column_type(raw_values)
-        # Convert and sort one column in place, avoiding a second full column copy.
+        # Convert one column in place, avoiding a second full column copy.
         for index, value in enumerate(raw_values):
             raw_values[index] = _typed_value(value, kind)
-        raw_values.sort()
         try:
-            mean, stddev, q25, median, q75 = _numeric_metrics(raw_values, kind)
+            mean, stddev = _numeric_metrics(raw_values, kind)
         except OverflowError as exc:
             raise ValueError("Numeric statistics exceed finite double precision. Use smaller numeric magnitudes.") from exc
         nulls = row_count - len(raw_values)
@@ -188,10 +179,9 @@ def _dataset_profile(text, *, example_rows=None):
             "distinct_count": distinct, "distinct_percent": _percent(distinct, row_count),
             "mean_value": mean,
             "stddev_value": stddev,
-            "min_value": _extreme(raw_values[0], kind) if raw_values and kind != "boolean" else None,
-            "percentile_25_value": q25, "median_value": median,
-            "percentile_75_value": q75,
-            "max_value": _extreme(raw_values[-1], kind) if raw_values and kind != "boolean" else None,
+            "min_value": _extreme(min(raw_values), kind) if raw_values and kind != "boolean" else None,
+            "profiling_mode": "full", "distinct_method": "exact", "distinct_range": None,
+            "max_value": _extreme(max(raw_values), kind) if raw_values and kind != "boolean" else None,
         })
         raw_values.clear()  # Release each completed column before profiling the next.
     eligible = resolve_profiled_columns(SimpleNamespace(dtypes=[(row["column_name"], row["data_type"]) for row in profile]))

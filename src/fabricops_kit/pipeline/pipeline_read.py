@@ -21,29 +21,6 @@ from fabricops_kit.pipeline.shared import (
 )
 
 
-def _measure_returned_rows(dataframe: Any, *, context: dict[str, Any]) -> int | None:
-    """Materialize one returned scope once and retain its cache for downstream work."""
-    count = getattr(dataframe, "count", None)
-    if not callable(count):
-        return None
-    owned_cache = False
-    plan = context.get("execution_plan")
-    try:
-        if plan is not None and not bool(getattr(dataframe, "is_cached", False)) and hasattr(dataframe, "persist"):
-            from pyspark import StorageLevel
-
-            dataframe.persist(StorageLevel.MEMORY_AND_DISK)
-            owned_cache = True
-        rows = int(count())
-    except Exception:
-        if owned_cache and hasattr(dataframe, "unpersist"):
-            dataframe.unpersist()
-        return None
-    if owned_cache:
-        plan.evidence.setdefault("source_observation_caches", []).append(dataframe)
-    return rows
-
-
 def _warehouse_incremental_query(identity: dict[str, Any], scope: dict[str, Any]) -> str:
     """Build framework-owned SQL pushdown for one resolved incremental scope."""
     schema = str(identity["schema"]).replace("]", "]]")
@@ -359,11 +336,8 @@ def pipeline_read(
        required by the notebook.
 
     Exact row measurement reuses a matching Source Observation aggregate when
-    it describes the same Lakehouse bootstrap/full scope. Other returned scopes
-    are materialized once and cached for downstream checks and transformations;
-    the pipeline lifecycle releases that cache. Warehouse query and incremental
-    counts therefore scan only their pushed-down result scope, not the complete
-    physical table. Finalization performs no count.
+    it describes the same Lakehouse bootstrap/full scope. Other scopes stay lazy. An unavailable count
+    is None. Finalization performs no count.
 
     Higher-level governed pipeline code normally uses ``pipeline_read``.
     Foundational readers remain available for direct lower-level or
@@ -619,10 +593,6 @@ def pipeline_read(
     ):
         rows_read = int(scope["observed_row_count"])
         measurement_source = "incremental_observation"
-    else:
-        rows_read = _measure_returned_rows(dataframe, context=context)
-        if rows_read is not None:
-            measurement_source = "returned_dataframe"
 
     if persistence_permitted(context) and getattr(getattr(dataframe, "schema", None), "fields", None) is not None:
         # A projection is not authoritative for the physical table schema.

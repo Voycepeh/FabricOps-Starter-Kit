@@ -197,7 +197,7 @@ def test_orchestrate_write_orders_stages_and_profiles_after_write(capsys):
         patch("fabricops_kit.pipeline.orchestrate_write.check_sensitive_data", effect("sensitive", {"status":"passed", "dataframe":prepared})),
         patch("fabricops_kit.pipeline.orchestrate_write.evaluate_pipeline_source_drift", effect("drift", {"status":"passed"})),
         patch("fabricops_kit.pipeline.orchestrate_write.check_dq", effect("dq", {"status":"passed"})),
-        patch("fabricops_kit.pipeline.orchestrate_write.pipeline_write", side_effect=effect("write", {"table_id":"target-id"})),
+        patch("fabricops_kit.pipeline.orchestrate_write.pipeline_write", side_effect=effect("write", {"table_id":"target-id", "dataframe":prepared})),
         patch("fabricops_kit.pipeline.orchestrate_write.schedule_table_profiling", side_effect=effect("profile", {"profile":object()})),
     ]
     with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5] as write, patches[6] as profile:
@@ -209,7 +209,8 @@ def test_orchestrate_write_orders_stages_and_profiles_after_write(capsys):
     assert write.call_args.kwargs["context"]["_fabricops_suppress_io_log"] is True
     assert profile.call_args.kwargs["context"]["_fabricops_suppress_io_log"] is True
     assert profile.call_args.args[:2] == ("target-id", "write")
-    assert "dataframe" not in profile.call_args.kwargs
+    assert profile.call_args.kwargs["dataframe"] is prepared
+    assert not profile.call_args.kwargs["context"].get("_defer_profile")
     assert {stage["name"] for stage in actual["orchestration_stages"]} == {"physical_target"}
     output = capsys.readouterr().out
     assert "FabricOps WRITE · physical_target" in output

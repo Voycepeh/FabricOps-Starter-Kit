@@ -42,7 +42,7 @@ def test_publication_identity_distinguishes_new_executions(spark_session, monkey
     for run_id in ('first', 'second', 'first'):
         context = dict(config=object(), scope_workspace_id='dev', execution_plan=SimpleNamespace(plan_id=run_id))
         with shared.PublicationBatch(incoming, identity={'table_id': 'target'}, processing={'load_strategy': strategy},
-                                     source_table_ids=[], audit={'_activity_id': 'activity', '_committed_at': datetime.now(UTC)}, context=context) as batch:
+                                     source_table_ids=[], audit={**dict.fromkeys(shared._TARGET_AUDIT_COLUMNS, 'test'), '_activity_id': 'activity', '_committed_at': datetime.now(UTC)}, context=context) as batch:
             assert batch.input_rows == 2
             ids.append(batch.receipt['batch_id'])
     assert ids[0] == ids[2]
@@ -139,8 +139,8 @@ def test_02b_notebook_runs_independent_incremental_and_full_paths(spark_session,
         bound.apply_defaults()
         assert bound.arguments == {
             'pipeline_mode': 'Ungoverned',
-            'profiling_enabled': True, 'profiling_interval_days': 1, 'profiling_max_rows': None,
-            'grain_discovery_enabled': False, 'frequency_enabled': False, 'data_sample_enabled': True, 'sensitivity_assessment_enabled': True,
+            'profiling_mode': 'minimal', 'profiling_interval_days': 1, 'profiling_max_rows': None,
+            'sensitivity_assessment_enabled': True,
             'source_drift_enabled': False, 'source_drift_interval_days': 1, 'source_drift_block': True,
         }
         return object()

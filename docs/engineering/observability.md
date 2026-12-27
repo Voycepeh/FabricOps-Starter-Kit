@@ -4,11 +4,11 @@ Profiling, run evidence, file metadata and bounded dataset samples.
 
 ## How is profiling scheduled without a Data Contract?
 
-[`setup_pipeline()`](../api/reference/setup_pipeline.md) owns Standard profiling, Grain discovery and Frequency for the whole execution, independently of mandatory Guardrails. Standard profiling is enabled by default (`profiling_enabled=True`, `profiling_interval_days=1`); `profiling_max_rows=None` profiles the full available physical scope. A positive row cap produces **bounded, selection-only statistics**, not authoritative full-table totals or uniqueness. Grain discovery and Frequency both default to `False` and can be enabled separately.
+`setup_pipeline(profiling_mode="minimal", profiling_interval_days=1, profiling_max_rows=None)` configures statistics for the session. Set `profiling_mode="full"` for exact scalar distinct counts or `profiling_mode=None` for Catalogue observation without statistics. Guardrails and Source Observation use their required scope independently. Request Frequency, candidate Grain discovery and protected samples explicitly with `profile_table()`.
 
-??? info "Under the Hood — shared profiling eligibility"
+Full Reads and fresh Overwrites can profile the available complete input when due. Query and incremental Reads, append, SCD and recovered Writes defer separate table scans to `profile_table()`. File statistics describe the supplied selection. A positive row limit describes only that bounded selection. It can still require more physical I/O. A bounded completion cannot satisfy an unrestricted request, and Minimal cannot satisfy Full. Changed settings require a new validated promotion.
 
-    A due Standard profile follows the configured interval and prior confirmed physical-table completion history; opt-in Grain discovery and Frequency each run once per physical table when sufficient scope is available. A bounded completion cannot suppress a later full-table request. Profiling schedules do not change mandatory Grain uniqueness, Freshness, Schema or Data Quality checks, and they do not bound complete-source Source Drift evidence. See [`setup_pipeline()`](../api/reference/setup_pipeline.md) for exact controls.
+Minimal uses Spark HyperLogLog++ with relative standard deviation 0.1. Bands cover a 20% margin around the estimate, widened to adjacent display bands and clipped to feasible non-null counts. This heuristic is not a confidence interval. Only exact results populate `distinct_count` and `distinct_percent` (denominator includes null rows). A proven zero or singleton is exact. Warehouse SQL Minimal leaves other cardinalities unavailable until estimator support is verified. Nested columns retain null statistics. Historical quartiles remain readable. Frequency top-N limits output after grouping.
 
 ## What evidence do I get after a run?
 
@@ -145,11 +145,11 @@ contents without changing identity. Bounded profiles never claim full coverage.
 
 ## Bounded dataset samples
 
-`setup_pipeline(data_sample_enabled=True)` opts into sample publication only when Standard profiling is due. `profile_table(data_sample_enabled=True, ...)` uses the same capture and publication path for standalone profiling. The default is **False** until the full workload and Metadata permissions have been verified; there is no sample-size setting.
+Only an explicit `profile_table(data_sample_enabled=True, ...)` requests sample publication. Verify Metadata permissions first.
 
 Engineering collects at most 32 candidate rows in one bounded action and selects up to eight diverse intact rows in local memory. Nulls, names and cross-column relationships are retained. No distributed diversity search, frequency calculation, random sorting or source count is added. The separate `METADATA_DATA_SAMPLE` record references the physical asset, Standard profile snapshot and Run. `METADATA_PIPELINE_RUN` contains only the sample reference and capture status.
 
-Versioned Lakehouse table profiles reuse the exact pinned Delta input, including profiles of committed Write output. Overwrite/new file Writes can reuse the existing materialized Write checkpoint. Append file Writes, unversioned file selections and Warehouse paths omit raw sampling and record why. Standalone file profiling with publication enabled publishes its profile and an explicit sample omission; it does not pretend an unversioned read is a stable snapshot. DataFrame-only profiling has no governed identity and remains transient.
+Only a verified, pinned Lakehouse table supports raw sampling. Warehouse and unversioned selections record an omission. Standalone file profiling with publication enabled publishes its profile and an explicit sample omission; it does not pretend an unversioned read is a stable snapshot. DataFrame-only profiling has no governed identity and remains transient.
 
 Capture and sample-write failures do not fail Read/Write and never replay a business write. Oversize rows, unsupported schemas and samples that cannot fit the payload limit are omitted entirely. Limits are 256 columns, 16 KiB per candidate row/schema and 128 KiB for the retained sample. These are implementation bounds, not tuning controls. A bounded row operation may still read more physical data on some connectors, so those paths require performance verification before support is enabled.
 

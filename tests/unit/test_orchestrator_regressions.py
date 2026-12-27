@@ -145,7 +145,9 @@ def test_profile_failure_exposes_completed_publication_and_original_cause(monkey
     monkeypatch.setattr(write, "evaluate_pipeline_source_drift", lambda *a, **kw: {"status": "disabled", "can_continue": True})
     monkeypatch.setattr(write, "resolve_table_id", lambda **_kwargs: "target")
     monkeypatch.setattr(write, "prepare_pipeline_execution", lambda *_args, **_kwargs: context)
-    publish = Mock(return_value={"table_id": "target", "strategy": "append_all", "write_metrics": {"rows_committed": 4}})
+    snapshot = Mock()
+    publish = Mock(return_value={"table_id": "target", "published": True, "dataframe": snapshot,
+                                 "strategy": "append_all", "write_metrics": {"rows_committed": 4}})
     monkeypatch.setattr(write, "pipeline_write", publish)
     cause = ValueError("profile service unavailable")
     monkeypatch.setattr(write, "schedule_table_profiling", Mock(side_effect=cause))
@@ -158,6 +160,7 @@ def test_profile_failure_exposes_completed_publication_and_original_cause(monkey
     assert raised.value.failed_stage == "Profile"
     assert raised.value.__cause__ is cause
     publish.assert_called_once()
+    snapshot.unpersist.assert_called_once()
     assert "already succeeded" in capsys.readouterr().out
 
 
@@ -218,3 +221,23 @@ def test_orchestrate_read_rejects_removed_target_id_argument():
     """The breaking interface has no legacy ID keyword or compatibility shim."""
     with pytest.raises(TypeError, match="unexpected keyword argument 'target_table_id'"):
         read.orchestrate_read(store="Bronze", schema=None, table_name="orders", target_table_id="target")
+
+def test_run_exit_failure_releases_snapshot_without_masking_error():
+    """Keep confirmed publication when both Run exit and cleanup fail."""
+    from contextlib import contextmanager
+
+    snapshot = Mock()
+    snapshot.unpersist.side_effect = RuntimeError("cleanup failed")
+    primary = RuntimeError("Run exit failed")
+
+    @contextmanager
+    def operation():
+        yield
+        raise primary
+
+    with pytest.raises(RuntimeError) as caught:
+        with write._publication_handoff() as pending, operation():
+            pending.append({"dataframe": snapshot, "published": True, "table_id": "orders"})
+    assert caught.value is primary and primary.published and primary.table_id == "orders"
+    assert "cleanup" in primary.__notes__[0]
+    snapshot.unpersist.assert_called_once()
