@@ -218,7 +218,7 @@ def test_read_summary_reuses_profile_only_for_full_scope(incremental, rows, is_q
     assert result["read_metrics"] == {
         "rows_read": None if is_query and not incremental else rows,
         "columns": 1,
-        "measurement_source": None,
+        "measurement_source": None if is_query or incremental else "profile",
     }
     assert "FabricOps READ Summary" in capsys.readouterr().out
     assert profile.call_count == 1
@@ -310,16 +310,25 @@ def test_delta_merge_metrics_preserve_native_business_counts():
     }
 
 
-def test_returned_read_scope_is_counted_once_and_cached_for_lifecycle_reuse():
-    module = import_module("fabricops_kit.pipeline.pipeline_read")
-    plan = SimpleNamespace(evidence={})
-    frame = Mock(is_cached=False)
-    frame.count.return_value = 125
+def test_checked_source_cache_is_lazy_and_owned(spark_session):
+    from fabricops_kit.pipeline.shared import retain_checked_source
 
-    assert module._measure_returned_rows(frame, context={"execution_plan": plan}) == 125
-    frame.persist.assert_called_once()
-    frame.count.assert_called_once()
-    assert plan.evidence["source_observation_caches"] == [frame]
+    plan = SimpleNamespace(evidence={})
+    frame = spark_session.range(125).selectExpr("id", "rand() as value")
+    context = {"execution_plan": plan}
+    try:
+        retain_checked_source(frame, context=context)
+        retain_checked_source(frame, context=context)
+        assert plan.evidence["source_observation_caches"] == [frame]
+        assert frame.collect() == frame.collect()
+    finally:
+        frame.unpersist()
+    other = spark_session.range(5).cache()
+    try:
+        retain_checked_source(other, context=context)
+        assert plan.evidence["source_observation_caches"] == [frame]
+    finally:
+        other.unpersist()
 
 
 @pytest.mark.parametrize(
@@ -330,7 +339,7 @@ def test_returned_read_scope_is_counted_once_and_cached_for_lifecycle_reuse():
         ("warehouse", "SELECT id FROM demo.orders WHERE active = 1", "read_warehouse_query", 3),
     ],
 )
-def test_full_and_query_reads_count_the_exact_returned_dataframe(
+def test_full_and_query_reads_leave_diagnostic_counts_unavailable(
     monkeypatch, store_kind, query, reader_name, rows
 ):
     module = import_module("fabricops_kit.pipeline.pipeline_read")
@@ -355,11 +364,12 @@ def test_full_and_query_reads_count_the_exact_returned_dataframe(
         context={"config": object(), "scope_workspace_id": "dev"}, verbose=False,
     )
 
-    assert result["read_metrics"]["rows_read"] == rows
-    assert result["read_metrics"]["measurement_source"] == "returned_dataframe"
+    assert result["read_metrics"]["rows_read"] is None
+    assert result["read_metrics"]["measurement_source"] is None
     assert observation.call_args.kwargs["dataframe"] is (frame if query is None else None)
     merge.assert_called_once()
-    frame.count.assert_called_once()
+    frame.count.assert_not_called()
+    frame.persist.assert_not_called()
 
 
 def test_incremental_read_never_reports_physical_source_observation_total(monkeypatch):
@@ -391,7 +401,8 @@ def test_incremental_read_never_reports_physical_source_observation_total(monkey
         verbose=False,
     )
 
-    assert result["read_metrics"]["rows_read"] == 125
+    assert result["read_metrics"]["rows_read"] is None
+    batch.count.assert_not_called()
     assert result["read_metrics"]["rows_read"] != 10_000_000
 
 
@@ -435,7 +446,10 @@ def test_selected_input_bytes_are_bounded_metadata_without_spark_actions():
     fs=SimpleNamespace(getFileStatus=lambda path:stat)
     path=SimpleNamespace(getFileSystem=lambda config:fs)
     frame.sparkSession._jvm.org.apache.hadoop.fs.Path.return_value=path
-    assert measure_selected_file_bytes(frame)['read_bytes']==24
+    assert measure_selected_file_bytes(frame) == {}
+    frame.sparkSession._jvm.org.apache.hadoop.fs.Path.assert_not_called()
+    frame._jdf.inputFiles.return_value = ['one']
+    assert measure_selected_file_bytes(frame)['read_bytes'] == 12
     frame.count.assert_not_called();frame.collect.assert_not_called()
     frame._jdf.inputFiles.return_value=list(range(1025))
     assert measure_selected_file_bytes(frame)=={}
