@@ -6424,6 +6424,19 @@ def _file_assessment_reference(plan, source_id, operation):
             "run_id": plan.plan_id, "operation": operation, "profile_subject": "file_selection"}
 
 
+def retain_checked_source(dataframe, *, context):
+    """Share the required validation action with consumers until session close."""
+    from pyspark import StorageLevel
+
+    plan = context.get("execution_plan")
+    if plan is None or not hasattr(dataframe, "persist") or dataframe.is_cached:
+        return
+    if dataframe.storageLevel != StorageLevel.NONE:
+        return
+    dataframe.persist(StorageLevel.MEMORY_AND_DISK)
+    plan.evidence.setdefault("source_observation_caches", []).append(dataframe)
+
+
 def schedule_file_profiling(dataframe, *, source_id, context, presentations, operation="read"):
     """Calculate typed file snapshots; commit them only after operation success.
 
@@ -6450,6 +6463,8 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                 "assessment_reference": _file_assessment_reference(plan, source_id, operation)}
     limit = settings["profiling_max_rows"]
     scope = {"profile_scope": "bounded_selection" if limit is not None else "supplied_dataframe", "profiling_max_rows": limit}
+    if operation == "read" and limit is None:
+        retain_checked_source(dataframe, context=context)
     selected = dataframe.limit(limit) if limit is not None else dataframe
     profile = None
     try:
@@ -10327,6 +10342,8 @@ def execute_table_profile(
         "profiling_max_rows": None,
     })
     max_rows = scope["profiling_max_rows"]
+    if activities is not None and max_rows is None and context.get("_profile_role") == "source" and profile_input_label == "supplied DataFrame":
+        retain_checked_source(dataframe, context=context)
     if max_rows is not None:
         if warehouse_physical:
             dataframe = read_warehouse_query(
