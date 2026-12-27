@@ -160,9 +160,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/finalize_pipeline.py:144`
+`fabricops_kit/pipeline/finalize_pipeline.py:210`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L144-L308">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L210-L374">View on GitHub</a>
 </div>
 
 
@@ -178,7 +178,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 149 |
+| Live-critical dependencies | 151 |
 
 ### Release history
 
@@ -314,10 +314,12 @@ No related guides documented.
 <li><code>fabricops_kit.io.shared.write_delta_path</code></li>
 <li><code>fabricops_kit.io.shared.write_metadata_frame</code></li>
 <li><code>fabricops_kit.pipeline.finalize_pipeline._display_operation_summary</code></li>
+<li><code>fabricops_kit.pipeline.finalize_pipeline._display_run_costs</code></li>
 <li><code>fabricops_kit.pipeline.finalize_pipeline._elapsed_seconds</code></li>
 <li><code>fabricops_kit.pipeline.finalize_pipeline._format_duration</code></li>
 <li><code>fabricops_kit.pipeline.finalize_pipeline._operation_summary_rows</code></li>
 <li><code>fabricops_kit.pipeline.finalize_pipeline._print_pipeline_summary</code></li>
+<li><code>fabricops_kit.pipeline.finalize_pipeline._run_costs</code></li>
 <li><code>fabricops_kit.pipeline.shared._collect_pipeline_metadata_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared._column_lineage_snapshot</code></li>
 <li><code>fabricops_kit.pipeline.shared._contract_payload</code></li>

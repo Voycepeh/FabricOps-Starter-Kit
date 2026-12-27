@@ -222,3 +222,37 @@ def test_output_failure_leaves_finalized_result_unchanged(monkeypatch):
     monkeypatch.setattr('builtins.print', Mock(side_effect=OSError('closed stream')))
     finalize_module._print_pipeline_summary(pipeline, result)
     assert result == before
+
+
+def test_run_costs_separate_waits_concurrency_and_post_commit_work():
+    """Clip setup, count simultaneous work once and include final publication."""
+    def span(identity, parent, start, end, name):
+        return dict(id=identity, parent_id=parent, start=start, end=end, name=name, action=None)
+    timing = dict(clock="monotonic", start=0, duration_seconds=10, end_to_end_duration_seconds=12,
+                  activities=[{"phases": [span(0, None, -4, 1, "Setup")]},
+                              {"phases": [span(0, None, 3, 10, "WRITE"), span(1, 0, 4, 9, "Physical Write")]},
+                              {"phases": [span(0, None, 7, 8, "READ")]},
+                              {"phases": [span(0, None, 10, 16, "Lineage metadata")]}])
+    assert finalize_module._run_costs(timing) == {
+        "Setup": 1, "Time outside tracked FabricOps operations": 2, "Write orchestration": 2,
+        "Physical Write": 4, "Concurrent work": 1, "Lineage metadata": 2}
+    assert finalize_module._run_costs({"clock": "stored_audit_timestamps"}) == {}
+
+
+def test_live_stage_display_is_replaceable_and_escapes_dataset(monkeypatch):
+    """No polling or output accumulation, even for a failed sink."""
+    ip = pytest.importorskip("IPython.display")
+    timing = finalize_module.ExecutionTiming
+    updates = []
+    handle = SimpleNamespace(update=lambda message: updates.append(message.data))
+    monkeypatch.setattr(timing, "notebook_display", lambda: True)
+    monkeypatch.setattr(ip, "display", lambda message, **kwargs: handle)
+    @timing.boundary("WRITE")
+    def write(**kwargs):
+        with timing("Physical Write", parent=timing.current(), action=True):
+            raise ValueError("original error")
+    with pytest.raises(ValueError, match="original error"):
+        write(table_name="<orders>")
+    assert len(updates) == 2
+    assert "&lt;orders&gt;" in updates[0] and "Physical Write" in updates[0]
+    assert "Failed" in updates[-1]
