@@ -56,10 +56,8 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     FabricOps resolves source and target Table IDs through configured workspace routing.
     dq_diagnostics accepts sample, none or full for explicit debugging.
 
-    Table profiling uses pipeline-owned settings and shared
-    persisted completion history. Full table reads reuse the exact returned DataFrame;
-    query and incremental Reads profile the physical source when due, bounded only
-    by setup_pipeline(profiling_max_rows=...).
+    Full table Reads profile the returned source when due. Query and incremental
+    Reads defer physical-table profiling to an explicit profile_table call.
     A restricted query never replaces full-source observations or profile snapshots.
     Disabled or not-due activities cause no separate profiling scan; configured
     Source Observation, Freshness and Source Drift checks retain their physical scope. Successful
@@ -272,8 +270,9 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
         freshness = run("Freshness", lambda: check_freshness(table_id, dataframe=dataframe, read_mode=read_mode, verbose=False, context={**(context or {}), "_spark_session": spark_session})) if "freshness" in active else dict(skipped)
         schema_result = run("Schema", lambda: check_schema(dataframe, table_id=table_id, verbose=False, context={**(context or {}), "_spark_session": spark_session})) if "schema" in active else dict(skipped)
         dq_result = run("Data Quality", lambda: check_dq(dataframe, table_id=table_id, verbose=False, context={**(context or {}), "_spark_session": spark_session}, diagnostics=dq_diagnostics)) if "data_quality" in active else dict(skipped)
-        profile = run("Profile", lambda: schedule_file_profiling(dataframe, source_id=table_id, context=context, presentations=presentations)) if is_file else run("Profile", lambda: schedule_table_profiling(table_id, "read", verbose=verbose, presentations=presentations, context=context, spark_session=spark_session,
-            **({"dataframe": dataframe} if read_mode == "full" and query is None and not source.get("is_query") else {})))
+        profile = run("Profile", lambda: schedule_file_profiling(dataframe, source_id=table_id, context=context, presentations=presentations)) if is_file else run("Profile", lambda: schedule_table_profiling(table_id, "read", verbose=verbose, presentations=presentations,
+            context=context if read_mode == "full" and query is None and not source.get("is_query") else {**context, "_defer_profile": True},
+            spark_session=spark_session, **({"dataframe": dataframe} if read_mode == "full" and query is None and not source.get("is_query") else {})))
 
         if metrics["rows_read"] is None:
             checked = (dq_result.get("summary") or {}).get("DQ_TOTAL_ROW_COUNT")

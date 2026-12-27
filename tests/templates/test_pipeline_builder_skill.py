@@ -83,8 +83,7 @@ def test_skill_documents_incremental_performance_tradeoffs():
     for phrase in (
         "Warehouse incremental observation currently aggregates",
         "Lakehouse incremental currently reads the complete physical table",
-        "profiling_enabled=False",
-        "data_sample_enabled=False",
+        "profiling_mode=None",
         'dq_diagnostics="none"',
         "repartitioning triggers a shuffle",
         "`orchestrate_write(repartition_by=64)`",

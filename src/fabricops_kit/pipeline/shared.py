@@ -517,7 +517,7 @@ class ExecutionTiming:
         activities = result.get("activities")
         if not isinstance(activities, dict):
             settings = getattr(getattr(parent.root, "plan", None), "evidence", {}).get("profiling_configuration") or {}
-            enabled = {"standard": settings.get("profiling_enabled", True),
+            enabled = {"standard": settings.get("profiling_mode", "minimal") is not None,
                        "grain": settings.get("grain_discovery_enabled", False), "frequency": settings.get("frequency_enabled", False)}
             activities = {key: {"status": "passed" if key in (activities or []) else "skipped",
                                 "reason": "not_due" if enabled[key] else "disabled"} for key in enabled}
@@ -1274,10 +1274,10 @@ PROFILE_DATAFRAME_COLUMNS = [
     "MEAN",
     "STDDEV",
     "MIN_VALUE",
-    "PERCENTILE_25",
-    "MEDIAN",
-    "PERCENTILE_75",
     "MAX_VALUE",
+    "PROFILING_MODE",
+    "DISTINCT_METHOD",
+    "DISTINCT_RANGE",
 ]
 
 
@@ -1288,82 +1288,71 @@ def _profile_column_expr(name: str):
     return F.col(f"`{name.replace('`', '``')}`")
 
 
-def _profile_percent_expr(numerator, denominator):
-    """Return a rounded percentage expression protected against zero rows."""
-    from pyspark.sql import functions as F
-
-    return F.when(denominator == 0, F.lit(0.0)).otherwise(F.round((numerator.cast("double") / denominator.cast("double")) * F.lit(100.0), 3))
+def _distinct_band(estimate, count, *, different):
+    """Widen across bands touched by a 20% margin, without promising coverage."""
+    lower = 2 if different else 1
+    estimate = min(count, max(lower, estimate))
+    low, high = max(lower, estimate * 4 // 5), min(count, (estimate * 6 + 4) // 5)
+    bounds = [1, 5, 10, 50, 100]
+    while bounds[-1] < high:
+        bounds.append(bounds[-1] * 10)
+    start = max(lower, 1 + max((b for b in bounds if b < low), default=0))
+    end = min(count, next(b for b in bounds if b >= high))
+    return f"{start:,}–{end:,}"
 
 
 @ExecutionTiming.activity("Shared profile plan")
-def build_profile_dataframe(df, *, exclude_columns=None):
-    """Return structural and statistical profile rows for a Spark DataFrame."""
+def build_profile_dataframe(df, *, exclude_columns=None, profiling_mode="minimal", metrics=None):
+    """Aggregate one source snapshot and detach the compact results before reshaping."""
     from pyspark.sql import functions as F
-    from pyspark.sql.types import DateType, NumericType, StringType, TimestampNTZType, TimestampType
+    from pyspark.sql.types import ArrayType, DateType, MapType, NumericType, StringType, StructType, TimestampNTZType, TimestampType
 
-    eligible_columns = resolve_profiled_columns(df, exclude_columns=exclude_columns)
-    if not eligible_columns:
+    names = resolve_profiled_columns(df, exclude_columns=exclude_columns)
+    if not names:
         raise ValueError("No eligible non-technical columns found for metadata profiling.")
+    fields = {field.name: field.dataType for field in df.schema.fields}
+    expressions = [F.count("*").alias("ROW_COUNT")]
+    groups = []
+    columns = []
+    for i, name in enumerate(names):
+        if profiling_mode == "full" and i and i % 4 == 0:
+            groups.append(expressions)
+            expressions = []
+        dtype = fields[name]
+        columns.append((name, dtype.simpleString(), None))
+        col = _profile_column_expr(name)
+        expressions.append(F.count(col).alias(f"C{i}_NON_NULL_COUNT"))
+        if isinstance(dtype, (ArrayType, StructType, MapType)):
+            continue
+        if profiling_mode == "full":
+            expressions.append(F.count_distinct(col).alias(f"C{i}_DISTINCT_COUNT"))
+        else:
+            expressions.append(F.approx_count_distinct(col, 0.1).alias(f"C{i}_ESTIMATE"))
+        if isinstance(dtype, NumericType):
+            expressions.extend([F.avg(col).cast("double").alias(f"C{i}_MEAN"),
+                                F.stddev_samp(col).cast("double").alias(f"C{i}_STDDEV")])
+        if isinstance(dtype, (NumericType, DateType, TimestampType, TimestampNTZType, StringType)):
+            expressions.extend([F.min(col).cast("string").alias(f"C{i}_MIN_VALUE"),
+                                F.max(col).cast("string").alias(f"C{i}_MAX_VALUE")])
+            if profiling_mode == "minimal":
+                expressions.append((F.min(col) == F.max(col)).alias(f"C{i}_CONSTANT"))
+    groups.append(expressions)
+    if len(groups) == 1:
+        wide = df.agg(*expressions).collect()
+    else:
+        # Multiple exact distincts trigger Expand. Limit fan-out to four, and
+        # isolate volatile inputs before executing separate group aggregates.
+        frozen = df.localCheckpoint(eager=True)
+        try:
+            values = {}
+            for group in groups:
+                values.update(frozen.agg(*group).collect()[0].asDict())
+            wide = [values]
+        finally:
+            frozen._jdf.logicalPlan().rdd().unpersist(False)
+    return _compact_profile(wide, columns, spark_session=df.sparkSession,
+                            profiling_mode=profiling_mode, metrics=metrics)
 
-    fields = {field.name: field for field in df.schema.fields}
-    agg_exprs = [F.count(F.lit(1)).cast("long").alias("__ROW_COUNT")]
-
-    for column_name in eligible_columns:
-        col = _profile_column_expr(column_name)
-        data_type = fields[column_name].dataType
-        prefix = f"__{column_name}__"
-        agg_exprs.extend([
-            F.count(col).cast("long").alias(f"{prefix}NON_NULL_COUNT"),
-            F.sum(col.isNull().cast("long")).cast("long").alias(f"{prefix}NULL_COUNT"),
-            F.count_distinct(col).cast("long").alias(f"{prefix}DISTINCT_COUNT"),
-        ])
-        if isinstance(data_type, NumericType):
-            agg_exprs.extend([
-                F.avg(col).cast("double").alias(f"{prefix}MEAN"),
-                F.stddev_samp(col).cast("double").alias(f"{prefix}STDDEV"),
-                F.min(col).cast("string").alias(f"{prefix}MIN_VALUE"),
-                F.percentile(col, [0.25, 0.5, 0.75]).alias(f"{prefix}PERCENTILES"),
-                F.max(col).cast("string").alias(f"{prefix}MAX_VALUE"),
-            ])
-        elif isinstance(data_type, DateType | TimestampType | TimestampNTZType | StringType):
-            agg_exprs.extend([
-                F.min(col).cast("string").alias(f"{prefix}MIN_VALUE"),
-                F.max(col).cast("string").alias(f"{prefix}MAX_VALUE"),
-            ])
-
-    agg_df = df.agg(*agg_exprs)
-    row_count = F.col("__ROW_COUNT")
-    rows = []
-    for column_name in eligible_columns:
-        data_type = fields[column_name].dataType
-        prefix = f"__{column_name}__"
-        non_null_count = F.coalesce(F.col(f"{prefix}NON_NULL_COUNT"), F.lit(0)).cast("long")
-        null_count = F.coalesce(F.col(f"{prefix}NULL_COUNT"), F.lit(0)).cast("long")
-        distinct_count = F.coalesce(F.col(f"{prefix}DISTINCT_COUNT"), F.lit(0)).cast("long")
-        percentile = F.col(f"{prefix}PERCENTILES") if isinstance(data_type, NumericType) else None
-        supports_min_max = isinstance(data_type, NumericType | DateType | TimestampType | TimestampNTZType | StringType)
-        rows.append(agg_df.select(
-            F.lit(column_name).alias("COLUMN_NAME"),
-            F.lit(data_type.simpleString()).alias("DATA_TYPE"),
-            row_count.cast("long").alias("ROW_COUNT"),
-            non_null_count.alias("NON_NULL_COUNT"),
-            null_count.alias("NULL_COUNT"),
-            _profile_percent_expr(null_count, row_count).alias("NULL_PERCENT"),
-            distinct_count.alias("DISTINCT_COUNT"),
-            _profile_percent_expr(distinct_count, row_count).alias("DISTINCT_PERCENT"),
-            (F.col(f"{prefix}MEAN") if isinstance(data_type, NumericType) else F.lit(None).cast("double")).alias("MEAN"),
-            (F.col(f"{prefix}STDDEV") if isinstance(data_type, NumericType) else F.lit(None).cast("double")).alias("STDDEV"),
-            (F.col(f"{prefix}MIN_VALUE") if supports_min_max else F.lit(None).cast("string")).alias("MIN_VALUE"),
-            (percentile.getItem(0).cast("double") if percentile is not None else F.lit(None).cast("double")).alias("PERCENTILE_25"),
-            (percentile.getItem(1).cast("double") if percentile is not None else F.lit(None).cast("double")).alias("MEDIAN"),
-            (percentile.getItem(2).cast("double") if percentile is not None else F.lit(None).cast("double")).alias("PERCENTILE_75"),
-            (F.col(f"{prefix}MAX_VALUE") if supports_min_max else F.lit(None).cast("string")).alias("MAX_VALUE"),
-        ))
-
-    out = rows[0]
-    for row in rows[1:]:
-        out = out.unionByName(row)
-    return out.select(*PROFILE_DATAFRAME_COLUMNS)
 
 PROFILED_TABLE = "METADATA_DATA_PROFILED"
 CATALOGUE_TABLE = "METADATA_DATA_CATALOGUE"
@@ -6485,6 +6474,7 @@ def _file_profiling_event(plan, source_id, operation, activity, *, executed_at, 
                  "kind": "lakehouse", "schema": None, "table_name": binding["relative_path"]}
                 if binding else None)
     return {"context_key": source_id, "table_id": source_id, "asset_type": "FILE",
+            "profiling_mode": (plan.evidence.get("profiling_configuration") or {}).get("profiling_mode", "minimal"),
             "asset_workspace_id": binding["asset_workspace_id"] if binding else None,
             "workspace_id": plan.workspace_id, "physical": physical,
             "activity": activity, "trigger": operation, "pipeline_run_id": plan.plan_id,
@@ -6532,59 +6522,32 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                {"reason": "Not due for this operation" if enabled else "disabled"})))
     if not due:
         return {"status": "not_due" if any(policy[name]["enabled"] for name in policy) else "disabled",
+                "profiling_mode": settings["profiling_mode"],
                 "table_id": source_id, "results_persisted": False,
                 "assessment_reference": _file_assessment_reference(plan, source_id, operation)}
     limit = settings["profiling_max_rows"]
-    scope = {"profile_scope": "bounded_selection" if limit is not None else "supplied_dataframe", "profiling_max_rows": limit}
+    scope = {"profiling_mode": settings["profiling_mode"], "profile_scope": "bounded_selection" if limit is not None else "supplied_dataframe", "profiling_max_rows": limit}
     if operation == "read" and limit is None:
         retain_checked_source(dataframe, context=context)
     selected = dataframe.limit(limit) if limit is not None else dataframe
-    profile = None
     try:
-        profile = build_profile_dataframe(selected).cache()
-        # Persistent snapshots and assessments already detach one aggregate
-        # per column. Reuse those same rows for metrics and presentation.
-        detach = plan.permits_persistence or ("standard" in due and settings["sensitivity_assessment_enabled"])
-        if detach:
-            rows = profile.collect()
-            row_count = int(rows[0]["ROW_COUNT"]) if rows else 0
-        else:
-            row = profile.select("ROW_COUNT").first()
-            row_count = int(row["ROW_COUNT"]) if row is not None else 0
-        candidates = (_spark_profile_key_candidates(selected, profile, max_columns=3, max_candidates=8)
-                      if "grain" in due else [])
-        frequency_columns = _selected_frequency_columns(selected, profile, None, 80.0) if "frequency" in due else []
-        frequency = build_frequency_distribution_dataframe(selected, columns=frequency_columns, top_n=5) if frequency_columns else None
-        if "standard" in due:
-            presentation = capture_profile_presentation(rows if detach else profile, scope=scope, dry_run=not plan.permits_persistence)
-            if presentation:
-                presentation["spark_session"] = profile.sparkSession
-                presentation["title"] += " · File selection"
-                presentations.append(presentation)
-        sample = None
-        if "standard" in due and settings["data_sample_enabled"] and plan.permits_persistence:
-            safe_write = operation == "write" and context.get("_sample_file_write_mode") in {"overwrite", "error", "errorifexists"}
-            sample = (capture_data_sample(selected) if safe_write else
-                      {"capture_status": "omitted", "reason": "unversioned_file_selection",
-                       "candidate_count": 0, "sample_count": 0, "rows_json": None, "columns_json": None})
-        # Materialize only bounded per-column aggregates, never business rows.
-        # File overwrite may replace a lazy source before operation completion.
-        if detach:
-            spark = dataframe.sparkSession
-            captured = spark.createDataFrame(rows, profile.schema)
+        metrics = {"preview_rows": []}
+        profile = build_profile_dataframe(selected, profiling_mode=settings["profiling_mode"], metrics=metrics)
+        row_count = metrics["row_count"]
+        presentation = capture_profile_presentation(metrics["preview_rows"], scope=scope, dry_run=not plan.permits_persistence)
+        if presentation:
+            presentation["spark_session"] = profile.sparkSession
+            presentation["title"] += " · File selection"
+            presentations.append(presentation)
         if plan.permits_persistence:
-            captured_frequency = (spark.createDataFrame(frequency.collect(), frequency.schema)
-                                  if frequency is not None else None)
             plan.evidence.setdefault("pending_file_profiles", {})[(source_id, operation)] = {
-                "profile": captured, "frequency": captured_frequency, "activities": sorted(due),
-                "grain_candidates": candidates, "scope": scope, "executed_at": executed_at, "data_sample": sample,
+                "profile": profile, "activities": sorted(due), "grain_candidates": [],
+                "scope": scope, "executed_at": executed_at,
             }
-        result = {"status": "completed", "table_id": source_id,
-                "profile": captured if detach else profile, "row_count": row_count,
-                "results_persisted": False, **scope, "grain_candidates": candidates,
-                "frequency_profile": captured_frequency if plan.permits_persistence else frequency,
-                "assessment_reference": _file_assessment_reference(plan, source_id, operation),
-                "activities": sorted(due)}
+        result = {"status": "completed", "table_id": source_id, "profile": profile, "row_count": row_count,
+                  "results_persisted": False, **scope, "grain_candidates": [], "frequency_profile": None,
+                  "assessment_reference": _file_assessment_reference(plan, source_id, operation),
+                  "activities": sorted(due)}
         if plan.permits_persistence:
             plan.evidence["pending_file_profiles"][(source_id, operation)]["result"] = result
         else:
@@ -6593,7 +6556,7 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                 journal.append(_file_profiling_event(plan, source_id, operation, activity,
                     executed_at=executed_at, status="passed", results_persisted=False,
                     reason="read_only_diagnostic", completed_at=completed_at,
-                    empty_result=activity == "frequency" and frequency is None,
+                    empty_result=False,
                     row_count=row_count, **scope))
         return result
     except BaseException as exc:
@@ -6601,9 +6564,6 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
             journal.append(_file_profiling_event(plan, source_id, operation, activity,
                 executed_at=executed_at, status="failed", results_persisted=False, reason=type(exc).__name__))
         raise
-    finally:
-        if profile is not None:
-            profile.unpersist()
 
 
 @ExecutionTiming.activity("File profile metadata")
@@ -6629,14 +6589,6 @@ def _persist_file_profile(identity, *, operation, context):
         if "standard" in pending["activities"]:
             _replace_snapshot_rows(dataframe=profiled, table_name=PROFILED_TABLE, row_id="profile_id",
                 config=context["config"], active_workspace_id=plan.workspace_id, spark_session=spark)
-        if "frequency" in pending["activities"]:
-            frequency = (_frequency_metadata_dataframe(pending["frequency"], profiled_df=profiled, table_id=identity["table_id"], config=context["config"], active_workspace_id=plan.workspace_id,
-                runtime_context=runtime) if pending["frequency"] is not None else None)
-            if frequency is not None and "standard" not in pending["activities"]:
-                from pyspark.sql import functions as F
-                frequency = frequency.withColumn("profile_id", F.lit(None).cast("string"))
-            _replace_frequency_rows(frequency_df=frequency, profiled_df=profiled, config=context["config"],
-                active_workspace_id=plan.workspace_id, spark_session=spark)
         completed_at = datetime.now(UTC).isoformat()
         if "standard" in pending["activities"]:
             audit = build_pipeline_audit_fields(config=context["config"], active_workspace_id=plan.workspace_id,
@@ -6644,22 +6596,13 @@ def _persist_file_profile(identity, *, operation, context):
             merge_catalogue_assets([{"asset_type": "FILE", "asset_workspace_id": identity["asset_workspace_id"],
                 "table_id": identity["table_id"], "first_profiled_at": audit["_committed_at"],
                 "last_profiled_at": audit["_committed_at"], **audit}], context=context, spark_session=spark)
-        if pending.get("data_sample") is not None:
-            pending["result"]["data_sample"] = publish_profile_sample(
-                None, identity=identity, profile_snapshot_id=snapshot, context={**runtime, "_spark_session": spark},
-                provenance={"profile_subject": "published_write_batch" if operation == "write" else "file_selection"},
-                captured=pending["data_sample"])
         pending["profile_snapshot_id"] = snapshot
         pending["result"].update(results_persisted=True, profile_snapshot_id=snapshot)
         history = plan.evidence.setdefault("file_profiles", {}).setdefault(identity["table_id"], {}).setdefault(operation, {})
         for activity in pending["activities"]:
-            empty = activity == "frequency" and pending["frequency"] is None
             event = _file_profiling_event(plan, identity["table_id"], operation, activity,
                 executed_at=pending["executed_at"], status="passed", results_persisted=True,
-                profile_snapshot_id=snapshot if activity != "grain" and not empty else None,
-                completed_at=completed_at, empty_result=empty,
-                **({"data_sample": pending["result"]["data_sample"]}
-                   if activity == "standard" and pending["result"].get("data_sample") else {}),
+                profile_snapshot_id=snapshot, completed_at=completed_at, empty_result=False,
                 row_count=pending["result"]["row_count"], **pending["scope"])
             plan.evidence.setdefault("profiling", []).append(event)
             history[activity] = {"last_success": completed_at}
@@ -8385,18 +8328,18 @@ PROFILING_ACTIVITIES = ("standard", "grain", "frequency")
 
 def validate_pipeline_profiling(configuration=None):
     """Validate Engineering-owned profiling settings without bool-as-int coercion."""
-    result = {"profiling_enabled": True, "profiling_interval_days": 1,
-              "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False, "data_sample_enabled": False,
+    result = {"profiling_mode": "minimal", "profiling_interval_days": 1, "profiling_max_rows": None,
               "sensitivity_assessment_enabled": False}
     if configuration is not None:
         if not isinstance(configuration, dict) or set(configuration) - set(result):
             raise ValueError("Invalid pipeline profiling configuration.")
         result.update(configuration)
-    for name in ("profiling_enabled", "grain_discovery_enabled", "frequency_enabled", "data_sample_enabled", "sensitivity_assessment_enabled"):
-        if not isinstance(result[name], bool):
-            raise ValueError(f"{name} must be a boolean.")
-    if result["sensitivity_assessment_enabled"] and not result["profiling_enabled"]:
-        raise ValueError("sensitivity_assessment_enabled=True requires profiling_enabled=True.")
+    if result["profiling_mode"] not in ("minimal", "full", None):
+        raise ValueError("profiling_mode must be 'minimal', 'full' or None.")
+    if not isinstance(result["sensitivity_assessment_enabled"], bool):
+        raise ValueError("sensitivity_assessment_enabled must be a boolean.")
+    if result["sensitivity_assessment_enabled"] and result["profiling_mode"] is None:
+        raise ValueError("sensitivity_assessment_enabled=True requires profiling_mode='minimal' or 'full'.")
     for name in ("profiling_interval_days", "profiling_max_rows"):
         value = result[name]
         if name == "profiling_max_rows" and value is None:
@@ -8410,10 +8353,10 @@ def pipeline_profiling_policy(*, context):
     """Read only the active pipeline session's independent activity configuration."""
     configuration = validate_pipeline_profiling(context["execution_plan"].evidence.get("profiling_configuration"))
     return {
-        activity: {"enabled": configuration[flag], "frequency": frequency, "trigger": "read_or_write",
-                   **({"days": configuration["profiling_interval_days"]} if activity == "standard" else {})}
-        for activity, flag, frequency in (("standard", "profiling_enabled", "interval"),
-            ("grain", "grain_discovery_enabled", "first"), ("frequency", "frequency_enabled", "first"))
+        "standard": {"enabled": configuration["profiling_mode"] is not None, "frequency": "interval",
+                     "trigger": "read_or_write", "days": configuration["profiling_interval_days"]},
+        "grain": {"enabled": False, "frequency": "first", "trigger": "read_or_write"},
+        "frequency": {"enabled": False, "frequency": "first", "trigger": "read_or_write"},
     }
 
 
@@ -8470,7 +8413,11 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
         .select("event.*")
         .filter((F.col("context_key") == key) & (F.col("status") == "passed")
                 & F.col("results_persisted") & F.col("completed_at").isNotNull()))
-    requested_limit = validate_pipeline_profiling(context["execution_plan"].evidence.get("profiling_configuration"))["profiling_max_rows"]
+    settings = validate_pipeline_profiling(context["execution_plan"].evidence.get("profiling_configuration"))
+    requested_limit = settings["profiling_max_rows"]
+    # Released Standard completions predate Minimal and contain exact counts.
+    if settings["profiling_mode"] == "full":
+        events = events.filter(F.col("profiling_mode").isNull() | (F.col("profiling_mode") == "full"))
     # Historical scheduler completions predate bounded profiling and covered full
     # physical tables. Supplied DataFrames never establish physical coverage.
     sufficient_scope = F.col("profile_scope").isNull() | (F.col("profile_scope") == "full_table")
@@ -8575,14 +8522,14 @@ _METRICS = (
     ("NON_NULL_COUNT", "non_null_count", "Non-null", "count"),
     ("NULL_COUNT", "null_count", "Nulls", "count"),
     ("NULL_PERCENT", "null_percent", "Null %", "percent"),
+    ("PROFILING_MODE", "profiling_mode", "Mode", "text"),
+    ("DISTINCT_RANGE", "distinct_range", "Estimated distinct", "text"),
+    ("DISTINCT_METHOD", "distinct_method", "Method", "text"),
     ("DISTINCT_COUNT", "distinct_count", "Distinct", "count"),
     ("DISTINCT_PERCENT", "distinct_percent", "Distinct % (all rows)", "percent"),
     ("MEAN", "mean_value", "Mean", "number"),
     ("STDDEV", "stddev_value", "Std. deviation", "number"),
     ("MIN_VALUE", "min_value", "Minimum", "text"),
-    ("PERCENTILE_25", "percentile_25_value", "25th percentile", "number"),
-    ("MEDIAN", "median_value", "Median", "number"),
-    ("PERCENTILE_75", "percentile_75_value", "75th percentile", "number"),
     ("MAX_VALUE", "max_value", "Maximum", "text"),
 )
 
@@ -8837,7 +8784,7 @@ def capture_profile_presentation(profile, *, scope, dry_run=False, table=None):
             selected = []
             for raw, persisted, label, kind in _METRICS:
                 name = raw if raw in columns else persisted
-                expression = F.col(name)
+                expression = F.col(name) if name in columns else F.lit(None)
                 if kind == "text":
                     expression = F.substring(expression.cast("string"), 1, _CELL_CHARACTERS)
                 selected.append(expression.alias(raw))
@@ -9143,12 +9090,16 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
     configuration = validate_pipeline_profiling(context["execution_plan"].evidence.get("profiling_configuration"))
     max_rows = configuration["profiling_max_rows"]
     scope = "bounded_selection" if max_rows is not None else ("supplied_dataframe" if dataframe is not None and operation == "write" and not persistence_permitted(context) else "full_table")
-    profile_scope = {"profile_scope": scope, "profiling_max_rows": max_rows}
+    profile_scope = {"profiling_mode": configuration["profiling_mode"], "profile_scope": scope, "profiling_max_rows": max_rows}
     context = {**context, "_profile_run_id": context["execution_plan"].plan_id,
                "_profile_role": "source" if operation == "read" else "target"}
     scope_message = (f"bounded selection of at most {max_rows} rows; physical reads may exceed the limit."
         if max_rows is not None else "prepared Dry Run DataFrame; no physical target publication or complete-table coverage asserted."
-        if scope == "supplied_dataframe" else "complete physical table when due; may scan all physical source rows, including rows outside the SQL query.")
+        if scope == "supplied_dataframe" else "complete table from the available input when due.")
+    if configuration["profiling_mode"] is None or context.get("_defer_profile"):
+        reason = "disabled" if configuration["profiling_mode"] is None else "deferred_to_profile_table"
+        skipped = skip_table_profiling(table_id, operation, reason, context=context, spark_session=spark_session)
+        return {**skipped, "row_count": None, "profiled_row_count": None, "profiling_mode": configuration["profiling_mode"]}
     scope_reported = False
     outcomes = {}
     standard_profile = None
@@ -9156,7 +9107,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
     if not persistence_permitted(context):
         # Dry Run can inspect due work, but never consumes successful intervals.
         policy = pipeline_profiling_policy(context=context)
-        history = profiling_completion_history(table_id, context=context, spark_session=spark_session)
+        history = profiling_completion_history(table_id, context=context, spark_session=spark_session, activity="standard")
         key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
         due = {activity for activity in PROFILING_ACTIVITIES
                if profiling_due(policy[activity], history.get(activity, {}), operation, datetime.now(UTC))}
@@ -9390,8 +9341,8 @@ def _warehouse_columns(identity: Mapping[str, Any], *, spark_session: Any, conte
     return rows
 
 
-def _warehouse_statistical_query(identity: Mapping[str, Any], columns: Sequence[tuple[str, str, str]]) -> str:
-    """Build one wide aggregate pass for exact Warehouse statistics."""
+def _warehouse_statistical_query(identity: Mapping[str, Any], columns: Sequence[tuple[str, str, str]], *, profiling_mode="minimal") -> str:
+    """Push supported aggregates down without assuming sketch support in Fabric SQL."""
     source = f"{_sql_identifier(str(identity['schema']))}.{_sql_identifier(str(identity['table_name']))}"
     expressions = ["COUNT_BIG(*) AS ROW_COUNT"]
     for index, (name, _canonical_type, sql_type) in enumerate(columns):
@@ -9402,7 +9353,8 @@ def _warehouse_statistical_query(identity: Mapping[str, Any], columns: Sequence[
         expressions.extend(
             [
                 f"COUNT_BIG({column}) AS {prefix}_NON_NULL_COUNT",
-                f"COUNT_BIG(DISTINCT {column}) AS {prefix}_DISTINCT_COUNT",
+                *([f"COUNT_BIG(DISTINCT {column}) AS {prefix}_DISTINCT_COUNT"] if profiling_mode == "full" else
+                  [f"CASE WHEN MIN({column}) = MAX({column}) THEN 1 ELSE 0 END AS {prefix}_CONSTANT"] if min_max else []),
                 (
                     f"AVG(CONVERT(float, {column})) AS {prefix}_MEAN"
                     if numeric else f"CAST(NULL AS float) AS {prefix}_MEAN"
@@ -9424,69 +9376,53 @@ def _warehouse_statistical_query(identity: Mapping[str, Any], columns: Sequence[
     return "SELECT\n  " + ",\n  ".join(expressions) + f"\nFROM {source}"
 
 
-def _warehouse_percentile_query(identity: Mapping[str, Any], *, column_name: str, prefix: str) -> str:
-    """Build one compact exact percentile query for one Warehouse numeric column."""
-    source = f"{_sql_identifier(str(identity['schema']))}.{_sql_identifier(str(identity['table_name']))}"
-    column = _sql_identifier(column_name)
-    return (
-        "SELECT TOP (1)\n"
-        f"  PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY CONVERT(float, {column})) OVER () AS {prefix}_P25,\n"
-        f"  PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY CONVERT(float, {column})) OVER () AS {prefix}_P50,\n"
-        f"  PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY CONVERT(float, {column})) OVER () AS {prefix}_P75\n"
-        f"FROM {source}"
-    )
+def _compact_profile(collected, columns, *, spark_session, profiling_mode, metrics=None):
+    """Collect a single aggregate row from Spark or Warehouse and reshape locally."""
+    from decimal import Decimal, ROUND_HALF_UP
 
-
-def _warehouse_statistical_dataframe(
-    wide_frame: Any, columns, *, spark_session: Any, percentile_values: Mapping[str, Any] | None = None, metrics=None
-):
-    """Reshape compact Warehouse aggregates and percentiles into canonical profile rows."""
-    from pyspark.sql import types as T
-
-    collected = wide_frame.collect()
     if len(collected) != 1:
-        raise RuntimeError("Warehouse statistical profiling must return exactly one compact aggregate row.")
-    raw = collected[0].asDict(recursive=True) if hasattr(collected[0], "asDict") else dict(collected[0])
+        raise RuntimeError("Statistical profiling must return exactly one compact aggregate row.")
+    raw = collected[0].asDict() if hasattr(collected[0], "asDict") else dict(collected[0])
     values = {str(key).upper(): value for key, value in raw.items()}
-    if percentile_values:
-        values.update({str(key).upper(): value for key, value in percentile_values.items()})
-    row_count = int(values.get("ROW_COUNT") or 0)
+    total = int(values["ROW_COUNT"])
     if metrics is not None:
-        metrics["row_count"] = row_count
+        metrics["row_count"] = total
 
-    def percent(numerator: int) -> float:
-        return 0.0 if row_count == 0 else round((numerator / row_count) * 100.0, 3)
+    def percent(count):
+        if not total:
+            return 0.0
+        return float((Decimal(count) * 100 / total).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
 
     rows = []
-    for index, (name, canonical_type, sql_type) in enumerate(columns):
-        prefix = f"C{index}"
-        non_null_count = int(values.get(f"{prefix}_NON_NULL_COUNT") or 0)
-        distinct_count = int(values.get(f"{prefix}_DISTINCT_COUNT") or 0)
-        numeric = sql_type in _WAREHOUSE_NUMERIC_TYPES
-        rows.append(
-            (
-                name, canonical_type, row_count, non_null_count, row_count - non_null_count,
-                percent(row_count - non_null_count), distinct_count, percent(distinct_count),
-                values.get(f"{prefix}_MEAN") if numeric else None,
-                values.get(f"{prefix}_STDDEV") if numeric else None,
-                values.get(f"{prefix}_MIN_VALUE"), values.get(f"{prefix}_P25") if numeric else None,
-                values.get(f"{prefix}_P50") if numeric else None,
-                values.get(f"{prefix}_P75") if numeric else None, values.get(f"{prefix}_MAX_VALUE"),
-            )
-        )
-    schema = T.StructType(
-        [
-            T.StructField("COLUMN_NAME", T.StringType(), False), T.StructField("DATA_TYPE", T.StringType(), False),
-            T.StructField("ROW_COUNT", T.LongType(), False), T.StructField("NON_NULL_COUNT", T.LongType(), False),
-            T.StructField("NULL_COUNT", T.LongType(), False), T.StructField("NULL_PERCENT", T.DoubleType(), False),
-            T.StructField("DISTINCT_COUNT", T.LongType(), False), T.StructField("DISTINCT_PERCENT", T.DoubleType(), False),
-            T.StructField("MEAN", T.DoubleType(), True), T.StructField("STDDEV", T.DoubleType(), True),
-            T.StructField("MIN_VALUE", T.StringType(), True), T.StructField("PERCENTILE_25", T.DoubleType(), True),
-            T.StructField("MEDIAN", T.DoubleType(), True), T.StructField("PERCENTILE_75", T.DoubleType(), True),
-            T.StructField("MAX_VALUE", T.StringType(), True),
-        ]
-    )
-    return spark_session.createDataFrame(rows, schema=schema)
+    for i, (name, dtype, sql_type) in enumerate(columns):
+        prefix = f"C{i}_"
+        count = int(values[prefix + "NON_NULL_COUNT"])
+        constant = values.get(prefix + "CONSTANT")
+        estimate = values.get(prefix + "ESTIMATE")
+        exact = values.get(prefix + "DISTINCT_COUNT") if profiling_mode == "full" else None
+        band = None
+        if count <= 1 or constant:
+            exact = min(1, count)
+        if exact is not None:
+            method = "exact"
+        elif estimate is not None:
+            method = "spark_hll_rsd_0.1"
+            band = _distinct_band(estimate, count, different=constant is False)
+        else:
+            method = "warehouse_estimator_unverified" if sql_type else "unsupported_type"
+        rows.append((name, dtype, total, count, total - count, percent(total - count),
+                     exact, percent(exact) if exact is not None else None,
+                     values.get(prefix + "MEAN"), values.get(prefix + "STDDEV"),
+                     values.get(prefix + "MIN_VALUE"), values.get(prefix + "MAX_VALUE"),
+                     profiling_mode, method, band))
+    if metrics is not None and "preview_rows" in metrics:
+        metrics["preview_rows"].extend(dict(zip(PROFILE_DATAFRAME_COLUMNS, row, strict=True))
+                                       for row in rows[:_PREVIEW_COLUMNS + 1])
+    return spark_session.createDataFrame(rows, schema=(
+        "COLUMN_NAME string, DATA_TYPE string, ROW_COUNT long, NON_NULL_COUNT long, NULL_COUNT long, "
+        "NULL_PERCENT double, DISTINCT_COUNT long, DISTINCT_PERCENT double, MEAN double, STDDEV double, "
+        "MIN_VALUE string, MAX_VALUE string, PROFILING_MODE string, DISTINCT_METHOD string, DISTINCT_RANGE string"
+    ))
 
 
 def _warehouse_frequency_query(
@@ -9511,7 +9447,7 @@ def _warehouse_frequency_query(
 
 
 @ExecutionTiming.activity("Warehouse profile calculations")
-def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency_columns, threshold_percent, top_n, metrics=None):
+def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency_columns, threshold_percent, top_n, metrics=None, profiling_mode="minimal"):
     """Calculate compact canonical profile outputs in Fabric Warehouse."""
     from fabricops_kit.pipeline.shared import FREQUENCY_PROFILE_COLUMNS, PROFILE_DATAFRAME_COLUMNS
 
@@ -9519,34 +9455,17 @@ def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency
     all_columns = _warehouse_columns(identity, spark_session=spark_session, context=io_context)
     profile_columns = [
         column for column in all_columns
-        if column[0] not in _PROFILE_EXCLUDED_NAMES
+        if column[0] not in _PROFILE_EXCLUDED_NAMES and column[0].casefold() not in STANDARD_AUDIT_COLUMNS
         and not any(column[0].startswith(prefix) for prefix in _PROFILE_EXCLUDED_PREFIXES)
     ]
     if not profile_columns:
         raise ValueError("No eligible non-technical columns found for metadata profiling.")
     wide_profile = read_warehouse_query(
-        _warehouse_statistical_query(identity, profile_columns),
+        _warehouse_statistical_query(identity, profile_columns, profiling_mode=profiling_mode),
         store=str(identity["store"]), context={**(io_context or {}), "_spark_session": spark_session},
     )
-    percentile_values = {}
-    for index, (name, _canonical_type, sql_type) in enumerate(profile_columns):
-        if sql_type not in _WAREHOUSE_NUMERIC_TYPES:
-            continue
-        percentile_rows = read_warehouse_query(
-            _warehouse_percentile_query(identity, column_name=name, prefix=f"C{index}"),
-            store=str(identity["store"]), context={**(io_context or {}), "_spark_session": spark_session},
-        ).collect()
-        if percentile_rows:
-            row = percentile_rows[0]
-            values = row.asDict(recursive=True) if hasattr(row, "asDict") else dict(row)
-            percentile_values.update(values)
-    profile = _warehouse_statistical_dataframe(
-        wide_profile,
-        profile_columns,
-        spark_session=spark_session,
-        percentile_values=percentile_values,
-        metrics=metrics,
-    ).select(*PROFILE_DATAFRAME_COLUMNS)
+    profile = _compact_profile(wide_profile.collect(), profile_columns, spark_session=spark_session,
+                               profiling_mode=profiling_mode, metrics=metrics)
     if frequency_columns is None:
         scalar = {name for name, _canonical, sql_type in profile_columns if sql_type not in _WAREHOUSE_NON_SCALAR_TYPES}
         selected = _automatic_frequency_columns(
@@ -9829,6 +9748,10 @@ def _automatic_frequency_columns(
 
     non_null_count = F.col("NON_NULL_COUNT").cast("double")
     distinct_count = F.col("DISTINCT_COUNT").cast("double")
+    if "DISTINCT_RANGE" in profile_df.columns:
+        # Automatic selection is opt-in. Use the upper end for a conservative filter.
+        upper = F.regexp_replace(F.split(F.col("DISTINCT_RANGE"), "–").getItem(1), ",", "").cast("double")
+        distinct_count = F.coalesce(distinct_count, upper)
     raw_cardinality_percent = (distinct_count / non_null_count) * 100
     eligible = profile_df.where(F.col("COLUMN_NAME").isin(list(scalar_columns))).where(
         F.col("NON_NULL_COUNT").cast("long") > 0
@@ -9894,13 +9817,16 @@ def _canonical_profiled_dataframe(
         F.col("NULL_COUNT").cast("long").alias("null_count"),
         F.col("NULL_PERCENT").cast("double").alias("null_percent"),
         F.col("DISTINCT_COUNT").cast("long").alias("distinct_count"),
+        F.col("DISTINCT_METHOD").alias("distinct_method"),
+        F.col("DISTINCT_RANGE").alias("distinct_range"),
+        F.col("PROFILING_MODE").alias("profiling_mode"),
         F.col("DISTINCT_PERCENT").cast("double").alias("distinct_percent"),
         F.col("MEAN").cast("double").alias("mean_value"),
         F.col("STDDEV").cast("double").alias("stddev_value"),
         F.col("MIN_VALUE").cast("string").alias("min_value"),
-        F.col("PERCENTILE_25").cast("double").alias("percentile_25_value"),
-        F.col("MEDIAN").cast("double").alias("median_value"),
-        F.col("PERCENTILE_75").cast("double").alias("percentile_75_value"),
+        F.lit(None).cast("double").alias("percentile_25_value"),
+        F.lit(None).cast("double").alias("median_value"),
+        F.lit(None).cast("double").alias("percentile_75_value"),
         F.col("MAX_VALUE").cast("string").alias("max_value"),
     )
     return base.select(
@@ -9921,6 +9847,7 @@ def _canonical_profiled_dataframe(
         "non_null_count",
         "null_count",
         "null_percent",
+        "profiling_mode", "distinct_method", "distinct_range",
         "distinct_count",
         "distinct_percent",
         "mean_value",
@@ -10292,6 +10219,7 @@ def execute_table_profile(
     presentations=None,
     include_presentation: bool = True,
     data_sample_enabled: bool = False,
+    profiling_mode: str | None = "minimal",
 ):
     """Profile a Spark DataFrame, a physical table, or a Lakehouse file selection."""
     for name, value in (
@@ -10334,6 +10262,13 @@ def execute_table_profile(
     selected_frequency_columns = [] if not frequency_enabled else (None if frequency_columns is None else list(frequency_columns))
     if frequency_top_n is not None and frequency_top_n <= 0:
         raise ValueError("frequency_top_n must be greater than zero when supplied.")
+    if activities is not None:
+        profiling_mode = (context.get("_profile_scope") or {}).get("profiling_mode", profiling_mode)
+    validate_pipeline_profiling({"profiling_mode": profiling_mode})
+    if profiling_mode is None:
+        if frequency_enabled or grain_discovery_enabled or data_sample_enabled:
+            raise ValueError("Explicit profiling activities require an active profiling_mode.")
+        return {"profiling_mode": None, "profile": None, "frequency_profile": None, "row_count": None, "status": "disabled"}
     spark_session = get_spark_session(spark_session, dataframe=dataframe, context=context)
     identity = None
     file_identity = None
@@ -10423,9 +10358,10 @@ def execute_table_profile(
                 f"SELECT TOP ({max_rows}) * FROM {_sql_identifier(identity['schema'])}.{_sql_identifier(identity['table_name'])}",
                 store=identity["store"], context={**context, "_spark_session": spark_session})
             warehouse_physical = False
-        dataframe = dataframe.limit(max_rows).cache()
+        dataframe = dataframe.limit(max_rows)
+        if grain_discovery_enabled or frequency_enabled:
+            dataframe = dataframe.cache()
     context = {**(context or {}), "_profile_scope": scope}
-    transient_profile = None
     try:
         profile_metrics = {"row_count": None}
         profile_key_candidates: list[dict[str, Any]] = []
@@ -10433,7 +10369,7 @@ def execute_table_profile(
             statistical_profile, frequency_profile, warehouse_columns = _warehouse_profile_dataframes(
                 identity, spark_session=spark_session, context=context,
                 frequency_columns=selected_frequency_columns,
-                threshold_percent=frequency_max_distinct_percent, top_n=frequency_top_n, metrics=profile_metrics,
+                threshold_percent=frequency_max_distinct_percent, top_n=frequency_top_n, metrics=profile_metrics, profiling_mode=profiling_mode,
             )
             warehouse_fields = [(name, canonical) for name, canonical, _sql_type in warehouse_columns]
             if identity is not None and grain_discovery_enabled:
@@ -10447,12 +10383,7 @@ def execute_table_profile(
                     max_candidates=grain_discovery_max_candidates,
                 )
         else:
-            statistical_profile = build_profile_dataframe(dataframe)
-            if "standard" in selected_activities and (identity is None or not persistence_permitted(context)):
-                # Share the lazy aggregates across diagnostics and presentation;
-                # release only our cache after the bounded preview is detached.
-                transient_profile = statistical_profile.cache()
-                statistical_profile = transient_profile
+            statistical_profile = build_profile_dataframe(dataframe, profiling_mode=profiling_mode, metrics=profile_metrics)
             selected_columns = _selected_frequency_columns(
                 dataframe, statistical_profile, selected_frequency_columns, frequency_max_distinct_percent
             )
@@ -10517,10 +10448,8 @@ def execute_table_profile(
             result = _persist_profile_observation(observation,
                 context={**context, "config": config, "scope_workspace_id": active_workspace_id},
                 spark_session=spark_session, emit=emit)
-        sample_enabled = data_sample_enabled or validate_pipeline_profiling(
-            getattr(context.get("execution_plan"), "evidence", {}).get("profiling_configuration")
-        )["data_sample_enabled"]
-        if sample_enabled and "standard" in selected_activities and "data_sample" not in result:
+        result["profiling_mode"] = profiling_mode
+        if data_sample_enabled and "standard" in selected_activities and "data_sample" not in result:
             sample_identity = ({**identity, "asset_type": "TABLE", "asset_workspace_id":
                 get_store(config, active_workspace_id, identity["store"]).workspace_id.lower()}
                 if identity is not None else file_identity)
@@ -10588,9 +10517,7 @@ def execute_table_profile(
                 presentations.append(presentation)
         return result
     finally:
-        if transient_profile is not None:
-            transient_profile.unpersist()
-        if max_rows is not None:
+        if max_rows is not None and (grain_discovery_enabled or frequency_enabled):
             dataframe.unpersist()
 
 

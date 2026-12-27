@@ -98,7 +98,7 @@ def test_four_stage_pipeline_executes_all_reads_and_writes(path, mode):
     observation.update(validate_pipeline_profiling())
     assert setup.call_count == expected_sessions
     if path.parent.name == "DemoData":
-        observation.update(data_sample_enabled=True, sensitivity_assessment_enabled=True)
+        observation.update(sensitivity_assessment_enabled=True)
     # Teaching variants opt in; the standard scaffold keeps production-friendly defaults.
     from fabricops_kit.pipeline.setup_pipeline import setup_pipeline as public_setup_pipeline
     setup_signature = inspect.signature(public_setup_pipeline)
