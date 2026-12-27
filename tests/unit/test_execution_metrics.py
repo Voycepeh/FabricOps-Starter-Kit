@@ -465,3 +465,35 @@ def test_tagged_write_receipt_retains_bytes_without_second_commit_read():
         assert attempt.read(object(),'/target')==4
         assert attempt.native_metrics['numOutputBytes']==120
         assert read.call_count==1
+
+
+@pytest.mark.spark
+def test_lazy_read_preserves_parquet_projection(spark_session, tmp_path, monkeypatch):
+    """The source stays unevaluated and the sink can request only one field."""
+    module = import_module("fabricops_kit.pipeline.pipeline_read")
+    path = str(tmp_path / "wide")
+    spark_session.range(10).selectExpr("id", "repeat('x', 1024) as unused").write.parquet(path)
+    frame = spark_session.read.parquet(path)
+    identity = {"table_id": "source", "store_type": "lakehouse", "store": "Bronze",
+                "schema": "demo", "table_name": "orders"}
+    monkeypatch.setattr(module, "get_spark_session", lambda **kwargs: spark_session)
+    monkeypatch.setattr(module, "resolve_physical_table_identity", lambda *args, **kwargs: identity)
+    monkeypatch.setattr(module, "resolve_pipeline_data_contract", lambda *args, **kwargs: None)
+    monkeypatch.setattr(module, "observe_full_source", lambda *args, **kwargs: {"status": "skipped"})
+    monkeypatch.setattr(module, "read_lakehouse_table", lambda *args, **kwargs: frame)
+    monkeypatch.setattr(module, "table_catalogue_observation", Mock(return_value={"asset_type": "TABLE"}))
+    monkeypatch.setattr(module, "record_table_observation", Mock())
+    sc = spark_session.sparkContext
+    group = str(tmp_path)
+    previous = sc.getLocalProperty("spark.jobGroup.id")
+    sc.setLocalProperty("spark.jobGroup.id", group)
+    try:
+        result = module.pipeline_read(store="Bronze", schema="demo", table_name="orders",
+            context={"config": object(), "scope_workspace_id": "dev"}, verbose=False)
+        projected = result["dataframe"].select("id")
+        assert not frame.is_cached
+        assert not sc.statusTracker().getJobIdsForGroup(group)
+        assert "ReadSchema: struct<id:bigint>" in projected._jdf.queryExecution().executedPlan().toString()
+        assert sorted(row.id for row in projected.collect()) == list(range(10))
+    finally:
+        sc.setLocalProperty("spark.jobGroup.id", previous)
