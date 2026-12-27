@@ -76,6 +76,7 @@ def test_profile_materialization_fills_all_partitions_in_one_action(spark_sessio
     monkeypatch.setattr(DataFrame, 'count', measured_count)
     monkeypatch.setattr(DataFrame, 'first', measured_first)
     def publish(**kwargs):
+        assert kwargs['materialized_snapshot'] == ('snapshot', size)
         assert actions == ['count' if known else 'first']
         stored = spark_session.sparkContext._jsc.sc().getRDDStorageInfo()
         owned = [info for info in stored if info.id() not in cached_before]

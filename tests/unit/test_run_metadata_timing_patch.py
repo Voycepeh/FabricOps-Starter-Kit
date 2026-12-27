@@ -580,3 +580,20 @@ def test_run_confirmation_reads_authoritative_table_when_file_proof_expires(monk
         assert shared._read_pipeline_run_rows(plan, candidate=object()) == rows
     collect.assert_called_once_with(frame.filter.return_value.limit.return_value)
     assert root.snapshot()["phases"][1]["counts"] == {"spark_collect_actions": 1, "table_lookups": 1}
+
+
+def test_lineage_append_replay_keeps_whole_table_fence_without_file_listing(monkeypatch, delta_table):
+    """Even replays check isolation and transaction identity without enumerating files."""
+    from fabricops_kit.io import shared as io
+
+    delta_table.isDeltaTable = Mock(return_value=True)
+    frame = Mock(is_cached=True)
+    transaction = frame.sparkSession._jvm.org.apache.spark.sql.delta.DeltaLog.forTable.return_value.startTransaction.return_value
+    transaction.metadata.return_value.json.return_value = '{"metaData":{"configuration":{"delta.isolationLevel":"Serializable"}}}'
+    transaction.txnVersion.return_value = 1
+    monkeypatch.setattr(io, "validate_metadata_primary_key", Mock())
+    io.write_metadata_frame(frame, "configured", "METADATA_DATA_LINEAGE",
+                            options={"txnAppId": "lineage", "txnVersion": 1})
+    transaction.readWholeTable.assert_called_once()
+    transaction.txnVersion.assert_called_once_with("lineage")
+    transaction.filterFiles.assert_not_called()

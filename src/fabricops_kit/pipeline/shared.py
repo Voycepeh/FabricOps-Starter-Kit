@@ -9989,7 +9989,8 @@ def _frequency_metadata_dataframe(
 
 
 def _replace_snapshot_rows(
-    *, dataframe: Any, table_name: str, row_id: str, config: Any, active_workspace_id: str, spark_session: Any
+    *, dataframe: Any, table_name: str, row_id: str, config: Any, active_workspace_id: str, spark_session: Any,
+    materialized_snapshot: tuple[str, int] | None = None,
 ) -> None:
     """Atomically replace one snapshot's rows using their deterministic row identities."""
     try:
@@ -10001,10 +10002,16 @@ def _replace_snapshot_rows(
         context={"config": config, "scope_workspace_id": active_workspace_id},
     )
     validate_metadata_merge(table_name, dataframe, path)
-    snapshot = dataframe.select("profile_snapshot_id").dropDuplicates().first()
-    if snapshot is None:
-        return
-    snapshot_id = str(snapshot["profile_snapshot_id"]).replace("'", "''")
+    if materialized_snapshot is not None:
+        snapshot_id, columns = materialized_snapshot
+        if not columns:
+            return
+    else:
+        snapshot = dataframe.select("profile_snapshot_id").first()
+        if snapshot is None:
+            return
+        snapshot_id = snapshot["profile_snapshot_id"]
+    snapshot_id = str(snapshot_id).replace("'", "''")
     (
         retry_delta_metadata(lambda: DeltaTable.forPath(spark_session, path)
         .alias("target")
@@ -10633,9 +10640,10 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
             # would leave later partitions free to recompute generated IDs.
             measured = profiled_df.agg(F.count(F.lit(1)).alias("_columns"),
                 F.first("row_count", ignorenulls=False).alias("row_count")).first()
-            profile_metrics["row_count"] = measured["row_count"] if measured["_columns"] else 0
+            profile_columns = measured["_columns"]
+            profile_metrics["row_count"] = measured["row_count"] if profile_columns else 0
         else:
-            profiled_df.count()
+            profile_columns = profiled_df.count()
         frequency_metadata_df = None
         if frequency_profile is not None:
             frequency_metadata_df = _frequency_metadata_dataframe(
@@ -10672,6 +10680,7 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
             )
             _replace_snapshot_rows(
                 dataframe=profiled_df, table_name=PROFILED_TABLE, row_id="profile_id",
+                materialized_snapshot=(profile_snapshot_id, profile_columns),
                 config=config, active_workspace_id=active_workspace_id, spark_session=spark_session,
             )
             summary_persisted = True
