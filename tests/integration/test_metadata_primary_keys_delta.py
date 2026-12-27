@@ -62,7 +62,7 @@ def test_competing_appends_recheck_pinned_keys(keyed_delta, monkeypatch, same_ke
     table = "METADATA_DATA_CONTRACT"
     path, frame = create(table)
     barrier, state = Barrier(2), local()
-    def validate(table, candidate):
+    def validate(table, candidate, *, on_action=None):
         state.calls = getattr(state, "calls", 0) + 1
         if state.calls == 2:
             barrier.wait(timeout=60)
@@ -272,3 +272,19 @@ def test_coalesced_read_observations_keep_earliest_time_and_latest_physical_sche
     previous = spark.read.format('delta').load(baseline).selectExpr(
         'unix_micros(first_observed_at) AS first', 'unix_micros(last_observed_at) AS last', 'columns_json').first()
     assert previous == captured
+
+def test_one_frozen_key_check_and_one_destination_check(keyed_delta):
+    """A normal append validates each side exactly once."""
+    spark, create = keyed_delta
+    table = "METADATA_DATA_CONTRACT"
+    path, frame = create(table)
+    actions = []
+    source = frame().cache()
+    try:
+        write_metadata_frame(source, path, table, on_action=actions.append)
+        assert actions.count("freeze_metadata_input") == 1
+        assert actions.count("invalid_or_duplicate_key_count") == 2
+        assert source.is_cached
+        assert spark.read.format("delta").load(path).count() == 1
+    finally:
+        source.unpersist()

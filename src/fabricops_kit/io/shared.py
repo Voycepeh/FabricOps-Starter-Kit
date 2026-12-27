@@ -492,13 +492,13 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
 
     options = dict(options or {})
     spark = df.sparkSession
-    cached = df.is_cached
-    frame = df if cached else df.persist()
+    # A SQL cache can be evicted and recomputed. Truncate lineage so a retry
+    # must reuse the validated values or fail if the local checkpoint is lost.
+    if on_action is not None:
+        on_action("freeze_metadata_input")
+    frame = df.localCheckpoint(eager=True)
+    checkpoint = frame._jdf.logicalPlan().rdd()
     try:
-        # Freeze generated IDs and values once across validation, retries and commit.
-        if on_action is not None:
-            on_action("materialize_count")
-        frame.count()
         validate_metadata_primary_key(table, frame, on_action=on_action)
         if mode in {"errorifexists", "ignore"} or not DeltaTable.isDeltaTable(spark, path):
             # A missing-table check cannot authorize a blind append: another
@@ -533,7 +533,6 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
                     return
             previous = spark.read.format("delta").option("versionAsOf", int(txn.readVersion())).load(path)
             validate_metadata_primary_key(table, previous, on_action=on_action)
-            validate_metadata_primary_key(table, frame, on_action=on_action)
             keys = list(METADATA_PRIMARY_KEYS[table])
             if mode == "append":
                 if on_action is not None:
@@ -583,8 +582,13 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
                 on_action("acknowledged_commits")
         return retry_delta_metadata(attempt)
     finally:
-        if not cached:
-            frame.unpersist()
+        # Only the new checkpoint belongs to this operation. Do not release
+        # an equivalent caller-owned SQL cache or mask a transaction outcome.
+        try:
+            checkpoint.unpersist(False)
+        except Exception as error:
+            import logging
+            logging.getLogger(__name__).warning("Metadata checkpoint cleanup failed (%s)", type(error).__name__)
 
 
 def write_delta_path(df, path: str, *, mode: str, partition_by=None, options: dict[str, Any] | None = None) -> None:

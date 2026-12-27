@@ -6300,10 +6300,19 @@ def resolve_file_write_participant(*, store, relative_path, file_format, context
     return resolve_file_participant(store=store, relative_path=relative_path, file_format=file_format, context=context)
 
 
-def writer_scheduled_refresh(*, audit: dict[str, Any]) -> dict[str, Any]:
+def writer_scheduled_refresh(*, audit: dict[str, Any], context=None) -> dict[str, Any]:
     """Return the writer schedule, recording unavailable discovery without blocking writes."""
     from fabricops_kit.data_contract.scheduled_refresh import discover_scheduled_refresh
 
+    from copy import deepcopy
+
+    plan = (context or {}).get("execution_plan")
+    key = (audit.get("_workspace_id"), audit.get("_notebook_id"))
+    cache = None
+    if plan is not None and all(isinstance(v, str) and v.strip() for v in key):
+        cache = plan.evidence.setdefault("_writer_schedules", {})
+        if key in cache:
+            return deepcopy(cache[key])
     try:
         discovered = discover_scheduled_refresh(
             context={
@@ -6315,10 +6324,10 @@ def writer_scheduled_refresh(*, audit: dict[str, Any]) -> dict[str, Any]:
         )
         status = str(discovered.get("status") or "").strip().lower()
         if status in {"configured", "not_configured"}:
-            return {
-                "status": status,
-                "schedules": list(discovered.get("schedules") or []),
-            }
+            result = {"status": status, "schedules": list(discovered.get("schedules") or [])}
+            if cache is not None:
+                cache[key] = deepcopy(result)
+            return result
     except Exception:
         # Schedule discovery is optional operational metadata, including runtime/auth failures.
         pass
@@ -6358,7 +6367,7 @@ def persist_file_catalogue(identity, *, context, profile_summary=None, columns=N
         asset.update(load_strategy=write_mode, load_strategy_parameters_json={},
             writer_workspace_id=audit["_workspace_id"], writer_notebook_id=audit["_notebook_id"],
             writer_notebook_name=audit["_notebook_name"],
-            scheduled_refresh_json=writer_scheduled_refresh(audit=audit))
+            scheduled_refresh_json=writer_scheduled_refresh(audit=audit, context=context))
     if profile_summary and "grain" in profile_summary.get("activities", []):
         asset["profile_key_candidates_json"] = {"status": "resolved", "max_combination_width": 3,
             **profile_summary["scope"], "candidates": profile_summary["grain_candidates"]}
