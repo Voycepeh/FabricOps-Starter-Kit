@@ -1,7 +1,7 @@
 """File metadata snapshots, shared Guardrails and additive Delta migration."""
 # ruff: noqa: D103, F811
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import Mock
 import importlib
@@ -83,7 +83,7 @@ def test_real_delta_file_catalogue_merges_are_idempotent(catalogue_delta, monkey
              for field in registry[tables[0]] if field.name.startswith('_')}
     for table in tables:
         schema = StructType([*registry[table], StructField('extension', StringType())])
-        r.spark.createDataFrame([], schema).write.format('delta').save(paths[table])
+        r.spark.createDataFrame([], schema).write.format('delta').option('delta.isolationLevel', 'Serializable').save(paths[table])
     monkeypatch.setattr(shared, 'get_spark_session', lambda **kw: r.spark)
     monkeypatch.setattr(shared, 'resolve_fabric_context', lambda context=None: ({}, 'execution', {'config': {}, **(context or {})}))
     monkeypatch.setattr(shared, 'build_pipeline_audit_fields', lambda **kw: dict(audit))
@@ -118,8 +118,8 @@ def test_orchestrated_file_read_commits_run_participation_before_finalization(ca
     paths = {table: r.path + '-orchestrated-' + table for table in
              ('METADATA_DATA_CATALOGUE', 'METADATA_PIPELINE_RUN')}
     for table, path in paths.items():
-        r.spark.createDataFrame([], registry[table]).write.format('delta').save(path)
-    audit = {field.name: datetime(2026, 1, 1) if field.name == '_committed_at' else 'audit-' + field.name
+        r.spark.createDataFrame([], registry[table]).write.format('delta').option('delta.isolationLevel', 'Serializable').save(path)
+    audit = {field.name: datetime(2026, 1, 1, tzinfo=UTC) if field.name == '_committed_at' else 'audit-' + field.name
              for field in registry['METADATA_PIPELINE_RUN'] if field.name.startswith('_')}
     monkeypatch.setattr(shared, 'get_spark_session', lambda *a, **kw: r.spark)
     monkeypatch.setattr(shared, 'build_runtime_audit_fields', lambda **kw: dict(audit))
@@ -156,7 +156,7 @@ def test_real_delta_file_profiles_and_frequencies_commit_idempotently(catalogue_
     paths = {table: catalogue_delta.path + '-profiles-' + table for table in
              ('METADATA_DATA_CATALOGUE', 'METADATA_DATA_PROFILED', 'METADATA_DATA_PROFILED_FREQUENCY')}
     for table, path in paths.items():
-        r.spark.createDataFrame([], registry[table]).write.format('delta').save(path)
+        r.spark.createDataFrame([], registry[table]).write.format('delta').option('delta.isolationLevel', 'Serializable').save(path)
     monkeypatch.setattr(shared, '_replace_snapshot_rows', REPLACE_SNAPSHOT_WRITER)
     monkeypatch.setattr(shared, 'metadata_table_physical_schema', lambda *a: 'engineering')
     monkeypatch.setattr(shared, 'resolve_configured_lakehouse_table', lambda store, table, schema, **kw:
@@ -184,7 +184,7 @@ def test_real_delta_file_profiles_and_frequencies_commit_idempotently(catalogue_
 def test_file_columns_keep_ids_across_schema_changes_and_reappearance(catalogue_delta, monkeypatch):
     from fabricops_kit.config.shared import build_column_id
     r = catalogue_delta
-    r.spark.createDataFrame([], r.schema).write.format('delta').save(r.path)
+    r.spark.createDataFrame([], r.schema).write.format('delta').option('delta.isolationLevel', 'Serializable').save(r.path)
     identity = {**file_source_identity(asset_workspace_id='physical', item_id='item', relative_path='a.csv', file_format='csv'), 'store': 'Bronze'}
     audit = {f.name: datetime(2026, 1, 1) if f.name == '_committed_at' else 'audit-' + f.name
              for f in r.schema if f.name.startswith('_')}
