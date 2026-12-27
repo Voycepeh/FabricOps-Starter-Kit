@@ -62,7 +62,7 @@ def benchmark(spark, size):
              patch.object(shared, '_find_applied_publication', return_value=None):
             def publication():
                 with shared.PublicationBatch(base, identity={'table_id': 'target'}, processing={'load_strategy': 'append_all'},
-                    source_table_ids=[], audit={'_activity_id': 'benchmark'}, context=context) as batch:
+                    source_table_ids=[], audit=dict.fromkeys(shared._TARGET_AUDIT_COLUMNS, 'benchmark'), context=context) as batch:
                     assert batch.input_rows == size
             measure(seconds, 'publication_hash_aggregate_and_mocked_receipt_lookup', publication)
         hashed.persist()
