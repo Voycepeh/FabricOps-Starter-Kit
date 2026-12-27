@@ -1520,11 +1520,13 @@ def row_hash_expression(dataframe, *, values=None):
     return F.sha2(F.concat(F.lit(schema + "\n"), encoded), 256)
 
 
+@ExecutionTiming.activity("Prepare row hashes")
 def add_row_hash(dataframe):
     """Recalculate the mandatory hash of final incoming data without a Spark action."""
     return dataframe.withColumn("_row_hash", row_hash_expression(dataframe))
 
 
+@ExecutionTiming.activity("Historical hash validation")
 def validate_target_row_hash(identity, *, context, cache_hashes=False):
     """Fail explicitly on legacy targets; overwrite is the complete replacement boundary."""
     from fabricops_kit.io import read_warehouse_table
@@ -1583,6 +1585,7 @@ def filter_unpublished_rows(dataframe, identity, *, context, target_hashes=None)
         *["`" + name.replace("`", "``") + "`" for name in dataframe.columns])
 
 
+@ExecutionTiming.activity("Publication hash totals")
 def row_hash_totals(dataframe, *extra_aggregates):
     """Reduce cached hashes to a bounded multiset fingerprint, preserving multiplicity."""
     from pyspark.sql import functions as F
@@ -2067,6 +2070,7 @@ def accept_pipeline_source_snapshots(plan, *, spark_session=None):
     plan.evidence["source_snapshot_acceptance"] = {"status": "accepted", "source_ids": sorted(candidates)}
 
 
+@ExecutionTiming.activity("Freeze publication input")
 def materialize_pipeline_write_snapshot(dataframe):
     """Freeze writer input, preferring a configured recoverable Spark checkpoint."""
     spark = getattr(dataframe, "sparkSession", None)
@@ -2125,16 +2129,21 @@ class PublicationBatch:
         self.receipt = {}
         self.publication_snapshot = []
         self._pending_caller_snapshot = None
-        self._owns_cache = True
+        self._owns_cache = processing["load_strategy"] not in {"append_all", "overwrite"}
 
     def __enter__(self):
         """Materialize and identify the exact input before staging or writing."""
         from pyspark import StorageLevel
         from pyspark.sql import functions as F
 
-        if self._owns_cache:
-            self.dataframe.persist(StorageLevel.MEMORY_AND_DISK)
+        self.audit["_committed_at"] = datetime.now(UTC)
         try:
+            if self._owns_cache:
+                self.dataframe.persist(StorageLevel.MEMORY_AND_DISK)
+            else:
+                # These strategies publish every input row unchanged. Freeze once
+                # before totals so retries, the sink and caller see identical rows.
+                self.dataframe = self.materialize_caller_snapshot(add_target_audit_fields(self.dataframe, self.audit))
             names = sorted(name for name in self.dataframe.columns
                            if name not in {*_TARGET_AUDIT_COLUMNS, *_SCD2_LIFECYCLE_COLUMNS, "_row_hash"}
                            and not name.startswith(_DEFAULT_PROFILE_EXCLUDE_PREFIXES))
@@ -2165,9 +2174,6 @@ class PublicationBatch:
                     self.processing["load_strategy"] == "append_all" and not incremental))
             if self.execution_scoped:
                 batch_id = f"{content_id}:{execution_id}"
-            # Fresh per-batch audit time, independent of a notebook's reused
-            # activity and of caller-provided run-consistent audit timestamps.
-            self.audit["_committed_at"] = datetime.now(UTC)
             self.receipt = {"batch_id": batch_id, "activity_id": self.audit["_activity_id"],
                             "committed_at": self.audit["_committed_at"].isoformat(), "input_rows": self.input_rows,
                             "run_id": source_observation_run_id(self.context),
@@ -2219,9 +2225,9 @@ class PublicationBatch:
             }
             _ACTIVE_PUBLICATION_SOURCES.update(self._active_sources)
             return self
-        except BaseException:
-            if self._owns_cache:
-                self.dataframe.unpersist()
+        except BaseException as exc:
+            self._active_sources = {}
+            self.__exit__(type(exc), exc, exc.__traceback__)
             raise
 
     def _freeze_publication_snapshot(self, history):
@@ -2262,11 +2268,15 @@ class PublicationBatch:
 
     def materialize_caller_snapshot(self, dataframe):
         """Detach the exact writer input and retain it until caller hand-off."""
+        if self._pending_caller_snapshot is not None:
+            if dataframe is not self._pending_caller_snapshot:
+                raise RuntimeError("Cannot substitute a different publication snapshot.")
+            return dataframe
         fragment = capture_write_lineage(dataframe, context=self.context,
             table_id=self.identity["table_id"], write_mode=self.processing["load_strategy"])
         snapshot = materialize_pipeline_write_snapshot(dataframe)
-        bridge_write_snapshot(snapshot, fragment, context=self.context)
         self._pending_caller_snapshot = snapshot
+        bridge_write_snapshot(snapshot, fragment, context=self.context)
         return self._pending_caller_snapshot
 
     def transfer_caller_snapshot(self):
@@ -2282,8 +2292,6 @@ class PublicationBatch:
         frames = []
         if getattr(self, "target_hashes", None) is not None:
             frames.append(self.target_hashes)
-        if hasattr(self, "filtered_dataframe"):
-            frames.append(self.filtered_dataframe)
         if self._pending_caller_snapshot is not None:
             frames.append(self._pending_caller_snapshot)
         for key, captured in self._active_sources.items():

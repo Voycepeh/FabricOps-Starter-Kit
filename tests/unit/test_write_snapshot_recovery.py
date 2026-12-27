@@ -51,8 +51,7 @@ def test_publication_cleanup_continues_without_changing_outcome(capsys):
     bad, good, transferred = Mock(), Mock(), Mock()
     bad.unpersist.side_effect = RuntimeError('executor lost')
     batch.target_hashes = bad
-    batch.filtered_dataframe = good
-    batch._pending_caller_snapshot = None
+    batch._pending_caller_snapshot = good
     batch._active_sources = {}
     batch._owns_cache = False
     batch.dataframe = transferred
