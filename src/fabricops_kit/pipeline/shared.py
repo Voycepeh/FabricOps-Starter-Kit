@@ -2603,7 +2603,7 @@ def _validate_processing_state_schema(history):
 
 
 @ExecutionTiming.activity("Processing State collection", action="Processing State")
-def _processing_state_rows(history, *, workspace_id=None, target_table_id=None):
+def _processing_state_rows(history, *, workspace_id=None, target_table_id=None, recovery_source=None):
     """Collect only one publication scope, retaining all its source and receipt members."""
     _validate_processing_state_schema(history)
     snapshot_types = {"source_snapshot", "source_row_evidence", "source_drift_baseline", "source_snapshot_acceptance"}
@@ -2614,6 +2614,20 @@ def _processing_state_rows(history, *, workspace_id=None, target_table_id=None):
         if target_table_id is not None:
             history = history.where(F.col("target_table_id") == target_table_id)
         history = history.where(F.col("record_type").isNull() | ~F.col("record_type").isin(*snapshot_types))
+        if recovery_source is not None:
+            from pyspark.sql import Window
+            # Incremental reads need only this source's checkpoints and all members
+            # of its staged publications. Keep malformed rows for validation below.
+            kind, status = F.col("record_type"), F.col("status")
+            source = F.col("source_table_id") == recovery_source
+            valid = (F.col("record_id").isNotNull() & (F.col("record_id") != "") & (
+                ((kind == "source_observation") & (status == "observed"))
+                | (kind.isin("incremental_checkpoint", "drift_baseline", "full_source_baseline", "publication_receipt")
+                   & status.isin("staged", "committed"))))
+            staged = F.max(F.when(source & (status == "staged"), 1).otherwise(0)).over(Window.partitionBy("publication_id"))
+            history = (history.withColumn("_needs_recovery", staged)
+                .where((F.col("_needs_recovery") == 1) | (source & (kind == "incremental_checkpoint"))
+                    | ~F.coalesce(valid, F.lit(False))).drop("_needs_recovery"))
     rows = [row for row in observation_rows(history) if row.get("record_type") not in snapshot_types
             and (workspace_id is None or row.get("workspace_id") == workspace_id)
             and (target_table_id is None or row.get("target_table_id") == target_table_id)]
@@ -2791,7 +2805,8 @@ def _recover_completed_source_observations(
     source_table_id: str, target_table_id: str,
 ) -> list[dict[str, Any]]:
     """Accept an entire staged publication in one Delta transaction after verification."""
-    rows = _processing_state_rows(history, workspace_id=active_workspace_id, target_table_id=target_table_id)
+    rows = _processing_state_rows(history, workspace_id=active_workspace_id, target_table_id=target_table_id,
+        recovery_source=source_table_id)
     publication_ids = {row.get("publication_id") for row in rows
                        if row.get("workspace_id") == active_workspace_id and row.get("source_table_id") == source_table_id
                        and row.get("target_table_id") == target_table_id and row.get("status") == "staged"}
@@ -8524,9 +8539,14 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
             continue
         snapshots = (frame(table).filter(F.col("table_id") == table_id)
             .select(F.col("profile_snapshot_id").alias("_retained_snapshot_id"))
-            .dropDuplicates().withColumn("_retained_activity", F.lit(kind)))
+            .withColumn("_retained_activity", F.lit(kind)))
         references = snapshots if references is None else references.unionByName(snapshots)
-    if references is not None:
+    if requested_activities == ("standard",):
+        # Only existence matters. Repeated column rows need no distinct shuffle.
+        completed = events.join(references, events.profile_snapshot_id == references._retained_snapshot_id, "left_semi")
+        matched = F.lit(True)
+    elif references is not None:
+        references = references.dropDuplicates()
         # Keep one Run-event branch, rather than repeating its JSON decode and
         # filters in a marker branch and a branch per snapshot table.
         completed = events.join(references,
