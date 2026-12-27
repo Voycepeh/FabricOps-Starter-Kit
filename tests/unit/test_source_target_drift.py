@@ -116,3 +116,30 @@ def test_unchanged_snapshot_has_one_action_per_step_and_stable_fingerprint(spark
     assert actions.count("first") == 1 and actions.count("collect") <= 1
     assert result["samples"] == {"added": [], "removed": [], "modified": []}
     assert all(result[name + "_count"] == 0 for name in result["samples"])
+
+
+def test_integrity_check_keeps_fingerprint_and_rejects_invalid_groups(spark_session):
+    schema = "partition_value string, content_fingerprint string, row_count long"
+    for rows in ([], [("a" * 64, "b" * 64, 2)]):
+        evidence = spark_session.createDataFrame(rows, schema)
+        assert shared._source_evidence_totals(evidence, validate=True) == shared._source_evidence_totals(evidence)
+    for row in [(None, "b" * 64, 1), ("a" * 64, "broken", 1), ("a" * 64, "b" * 64, 0)]:
+        with pytest.raises(RuntimeError, match="corrupt or incomplete"):
+            shared._source_evidence_totals(spark_session.createDataFrame([row], schema), validate=True)
+
+
+def test_drift_releases_comparison_on_failed_sampling(spark_session, monkeypatch):
+    frame = spark_session.createDataFrame([("k", "v", 1)], "partition_value string, content_fingerprint string, row_count long")
+    cached = []
+    cls = type(frame)
+    persist = cls.persist
+    def capture(df, *args, **kwargs):
+        cached.append(df)
+        return persist(df, *args, **kwargs)
+    def fail(df, *args, **kwargs):
+        raise RuntimeError("sample interrupted")
+    monkeypatch.setattr(cls, "persist", capture)
+    monkeypatch.setattr(cls, "orderBy", fail)
+    with pytest.raises(RuntimeError, match="sample interrupted"):
+        shared.compare_source_snapshot_evidence(frame, frame.limit(0), keyed=True)
+    assert len(cached) == 1 and not cached[0].is_cached
