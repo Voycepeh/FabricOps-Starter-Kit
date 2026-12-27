@@ -196,9 +196,7 @@ A successful Write does not imply successful completion of the notebook.
 
 Dry Run profiles the prepared DataFrame in memory without publishing the target.
 For Data Sensitivity Assessment, profile_result identifies the coverage and subject.
-Fresh Overwrite can profile the frozen writer input. Append, SCD and
-recovery defer physical-table profiling to an explicit profile_table call.
-Statistics on eligible inputs are
+Persistent table writes profile the physical target after successful publication,
 bounded only by setup_pipeline(profiling_max_rows=...).
 Pipeline-owned settings apply independently of selected Contracts; Dry Run observations
 do not consume persisted schedules. Guardrail checks run regardless
@@ -244,7 +242,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/orchestrate_write.py:44`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L44-L427">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L44-L422">View on GitHub</a>
 </div>
 
 
@@ -260,7 +258,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 369 |
+| Live-critical dependencies | 372 |
 
 ### Release history
 
@@ -283,6 +281,7 @@ No related guides documented.
 <ul class="reference-compact-list">
 <li><code>fabricops_kit.access_scanner.shared.fabric_access_token</code></li>
 <li><code>fabricops_kit.access_scanner.shared.request_fabric_json</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared._contract_from_rows</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared._strict_package_json</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.activation_operations</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.agreement_definition</code></li>
@@ -296,7 +295,6 @@ No related guides documented.
 <li><code>fabricops_kit.activated_pipeline.shared.promoted_notebook</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.read_approvals</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.read_registry</code></li>
-<li><code>fabricops_kit.activated_pipeline.shared.resolve_activation_contract</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.resolve_promoted_operations</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.snapshot_file</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.validate_activation_contract_payload</code></li>
@@ -478,13 +476,11 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._catalogue_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._catalogue_value</code></li>
 <li><code>fabricops_kit.pipeline.shared._collect_pipeline_metadata_rows</code></li>
-<li><code>fabricops_kit.pipeline.shared._compact_profile</code></li>
 <li><code>fabricops_kit.pipeline.shared._contract_payload</code></li>
 <li><code>fabricops_kit.pipeline.shared._custom_expression_column</code></li>
 <li><code>fabricops_kit.pipeline.shared._custom_expression_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._custom_expression_tree</code></li>
 <li><code>fabricops_kit.pipeline.shared._delete_profile_snapshot</code></li>
-<li><code>fabricops_kit.pipeline.shared._distinct_band</code></li>
 <li><code>fabricops_kit.pipeline.shared._dq_applicable_expression</code></li>
 <li><code>fabricops_kit.pipeline.shared._dq_checks_from_counts</code></li>
 <li><code>fabricops_kit.pipeline.shared._dq_empty_failed_values</code></li>
@@ -525,6 +521,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._processing_state_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._processing_state_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_column_expr</code></li>
+<li><code>fabricops_kit.pipeline.shared._profile_percent_expr</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_snapshot_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._publication_receipt</code></li>
 <li><code>fabricops_kit.pipeline.shared._publication_value</code></li>
@@ -549,11 +546,15 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._summarize_dq_guardrail</code></li>
 <li><code>fabricops_kit.pipeline.shared._table_assessment_reference</code></li>
 <li><code>fabricops_kit.pipeline.shared._validate_dq_rules</code></li>
+<li><code>fabricops_kit.pipeline.shared._validate_observation_records</code></li>
+<li><code>fabricops_kit.pipeline.shared._validate_processing_state_schema</code></li>
 <li><code>fabricops_kit.pipeline.shared._validate_token_mapping</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_frequency_query</code></li>
+<li><code>fabricops_kit.pipeline.shared._warehouse_percentile_query</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_profile_dataframes</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_profile_key_candidates</code></li>
+<li><code>fabricops_kit.pipeline.shared._warehouse_statistical_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_statistical_query</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_type_name</code></li>
 <li><code>fabricops_kit.pipeline.shared._watermark_timestamp</code></li>
