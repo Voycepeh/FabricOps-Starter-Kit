@@ -550,6 +550,52 @@ def _run_file(txn, path, version, added, record):
         return None
 
 
+def committed_run_frame(spark, candidate: _RunFile):
+    """Read the acknowledged AddFile through Delta only at its exact committed head.
+
+    The transaction validated every key and published a single row. Verify the
+    file against the persisted commit, never against the staged file alone.
+    Missing evidence or unavailable Delta internals require a normal lookup.
+    """
+    from pyspark.sql import DataFrame
+
+    try:
+        jvm = spark._jvm
+        log = jvm.org.apache.spark.sql.delta.DeltaLog.forTable(spark._jsparkSession, candidate.path)
+        txn = log.startTransaction()
+        if txn.readVersion() != candidate.version or txn.metadata().id() != candidate.table_id:
+            return None
+        # Delta exposes either the data-loss flag or the optional catalog table
+        # as the second argument. Only the current commit is needed.
+        second = getattr(log, "getChanges$default$2")()
+        changes = (log.getChanges(candidate.version, True) if isinstance(second, bool)
+                   else log.getChanges(candidate.version, second, True))
+        entry = changes.next()
+        if entry._1() != candidate.version:
+            return None
+        actions = entry._2()
+        adds = [action for i in range(actions.size())
+                if (action := actions.apply(i)).getClass().getSimpleName() == "AddFile"]
+        if len(adds) != 1:
+            return None
+        committed = json.loads(adds[0].json())["add"]
+        written = json.loads(candidate.added.json())["add"]
+        # Delta may decode an omitted tags map as {}. Preserve all nonempty
+        # tags and compare every other persisted action field exactly.
+        for action in (committed, written):
+            if action.get("tags") in (None, {}):
+                action.pop("tags", None)
+        if committed != written:
+            return None
+        files = jvm.scala.collection.JavaConverters.asScalaBufferConverter(adds).asScala().toSeq()
+        frame = log.createDataFrame(txn.snapshot(), files, False, jvm.scala.Option.empty())
+        return DataFrame(frame, spark)
+    except Exception:
+        # Only building this optional read plan may fall back. Collection and
+        # content verification run outside this block and keep normal recovery.
+        return None
+
+
 def replace_confirmed_run_file(spark, path, previous, expected, record, schema, on_action) -> tuple[bool, _RunFile | None]:
     """Return (committed, next candidate). Only a pre-write miss permits MERGE.
 
@@ -639,7 +685,9 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
             delta = jvm.org.apache.spark.sql.delta
             txn = delta.DeltaLog.forTable(spark._jsparkSession, path).startTransaction()
             txn.readWholeTable()
-            files = txn.filterFiles()
+            # Run admission already records a whole-table read for conflicts.
+            # The pinned key scan does not need a driver list of every AddFile.
+            files = txn.filterFiles() if run_id is None else None
             properties = json.loads(txn.metadata().json())["metaData"].get("configuration", {})
             if properties.get("delta.isolationLevel") != "Serializable":
                 raise ValueError(f"{table}: run setup_metadata_tables() to enable primary key enforcement.")
@@ -649,11 +697,7 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
                 if int(txn.txnVersion(str(options["txnAppId"]))) >= int(options["txnVersion"]):
                     return
             previous = spark.read.format("delta").option("versionAsOf", int(txn.readVersion())).load(path)
-            # No active data files in this exact transaction means no stored keys.
-            if run_id is None or files.size():
-                validate_metadata_primary_key(table, previous, on_action=on_action, new_run_id=run_id)
-            elif on_action is not None:
-                on_action("empty_key_sets")
+            validate_metadata_primary_key(table, previous, on_action=on_action, new_run_id=run_id)
             keys = list(METADATA_PRIMARY_KEYS[table])
             if mode == "append" and run_id is None:
                 if on_action is not None:

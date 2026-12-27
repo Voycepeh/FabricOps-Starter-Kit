@@ -534,3 +534,49 @@ def test_run_replacement_miss_never_stages_or_removes_files(reason):
     previous.added.remove.assert_not_called()
     txn.writeFiles.assert_not_called()
     txn.commit.assert_not_called()
+
+
+@pytest.mark.parametrize("reason", ["unsupported", "missing_version", "wrong_version", "different_file", "two_adds"])
+def test_run_confirmation_requires_the_unique_persisted_add(reason):
+    """Missing or ambiguous committed-file evidence must trigger the table lookup."""
+    from fabricops_kit.io import shared as io
+
+    spark = Mock()
+    log = spark._jvm.org.apache.spark.sql.delta.DeltaLog.forTable.return_value
+    log.startTransaction().readVersion.return_value = 11
+    log.startTransaction().metadata().id.return_value = "identity"
+    getattr(log, "getChanges$default$2").return_value = False
+    entry = log.getChanges.return_value.next.return_value
+    entry._1.return_value = 12 if reason == "wrong_version" else 11
+    if reason == "unsupported":
+        log.getChanges.side_effect = AttributeError("unavailable")
+    if reason == "missing_version":
+        log.getChanges.return_value.next.side_effect = StopIteration
+    file = Mock()
+    file.getClass().getSimpleName.return_value = "AddFile"
+    file.json.return_value = '{"add":{"path":"one"}}'
+    other = Mock()
+    other.getClass().getSimpleName.return_value = "AddFile"
+    other.json.return_value = '{"add":{"path":"other"}}'
+    actions = [file, other] if reason == "two_adds" else [other]
+    entry._2().size.return_value = len(actions)
+    entry._2().apply.side_effect = actions.__getitem__
+    candidate = io._RunFile("path", "identity", 11, file, {"run_id": "run"})
+    assert io.committed_run_frame(spark, candidate) is None
+    log.createDataFrame.assert_not_called()
+
+
+def test_run_confirmation_reads_authoritative_table_when_file_proof_expires(monkeypatch):
+    """A version miss still collects the current record and reports the fallback."""
+    plan = SimpleNamespace(runtime_context={"config": {}}, plan_id="run")
+    monkeypatch.setattr(shared, "committed_run_frame", lambda *args: None)
+    monkeypatch.setattr(shared, "metadata_table_physical_schema", lambda *args: "engineering")
+    frame = Mock()
+    monkeypatch.setattr(shared, "read_lakehouse_table", lambda *args, **kwargs: frame)
+    rows = [{"run_id": "run", "status": "failed"}]
+    collect = Mock(return_value=rows)
+    monkeypatch.setattr(shared, "_collect_pipeline_metadata_rows", collect)
+    with ExecutionTiming("READ") as root:
+        assert shared._read_pipeline_run_rows(plan, candidate=object()) == rows
+    collect.assert_called_once_with(frame.filter.return_value.limit.return_value)
+    assert root.snapshot()["phases"][1]["counts"] == {"spark_collect_actions": 1, "table_lookups": 1}

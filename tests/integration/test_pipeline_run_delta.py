@@ -465,16 +465,15 @@ def test_canonical_readback_mismatch_still_fails_closed(runs_delta, monkeypatch,
     altered['warnings_json'] = '["different"]'
     altered['operations'][0]['destination']['table_name'] = 'different-table'
     physical = encode_metadata_row('METADATA_PIPELINE_RUN', altered)
-    read = shared.read_lakehouse_table
-    def mismatch(table, **kwargs):
-        frame = read(table, **kwargs)
-        if table == 'METADATA_PIPELINE_RUN':
-            replacement = F.col(field) + F.expr('INTERVAL 1 MICROSECOND') if field == 'started_at' else F.lit(physical[field])
-            frame = frame.withColumn(field, replacement)
-        return frame
-    monkeypatch.setattr(shared, 'read_lakehouse_table', mismatch)
-    with pytest.raises(RuntimeError, match='persistence failed') as caught:
-        shared.persist_pipeline_run(plan, spark_session=r.spark)
+    # Alter the actual Spark input to both the single-file read and recovery lookup.
+    collect = shared._collect_pipeline_metadata_rows
+    def mismatch(frame):
+        replacement = F.col(field) + F.expr('INTERVAL 1 MICROSECOND') if field == 'started_at' else F.lit(physical[field])
+        return collect(frame.withColumn(field, replacement))
+    with monkeypatch.context() as patch:
+        patch.setattr(shared, '_collect_pipeline_metadata_rows', mismatch)
+        with pytest.raises(RuntimeError, match='persistence failed') as caught:
+            shared.persist_pipeline_run(plan, spark_session=r.spark)
     assert field in str(caught.value.__cause__)
     assert plan.evidence['persistence_failed']
     assert 'persisted_run_row' not in plan.evidence
@@ -598,6 +597,7 @@ def test_first_run_combines_admission_checks_on_one_pinned_snapshot(runs_delta):
         shared.persist_pipeline_run(plan, spark_session=r.spark)
     phases = root.snapshot()["phases"]
     assert sum(p["name"] == "Run read-back" for p in phases) == 1
+    assert next(p["counts"] for p in phases if p["name"] == "Run read-back")["committed_file_reads"] == 1
     assert all(p["name"] != "Run Delta properties" for p in phases)
     counts = next(p["counts"] for p in phases if p["name"] == "Run Delta append")
     assert counts["invalid_or_duplicate_key_count"] == 1
@@ -639,6 +639,7 @@ def test_confirmed_run_file_preserves_other_runs_and_checks_each_update(runs_del
             shared.persist_pipeline_run(plan, spark_session=r.spark)
         phases = root.snapshot()["phases"]
         assert sum(p["name"] == "Run read-back" for p in phases) == 1
+        assert next(p["counts"] for p in phases if p["name"] == "Run read-back")["committed_file_reads"] == 1
         assert not any(p["name"] in {"Run Delta merge", "Run merge validation"} for p in phases)
         counts = next(p["counts"] for p in phases if p["name"] == "Run Delta replacement")
         assert counts["acknowledged_commits"] == 1
@@ -693,3 +694,50 @@ def test_conflict_after_run_version_check_cannot_overwrite_winner(runs_delta, mo
     stored, = r.rows()
     assert stored["_committed_by"] == "winner"
     assert stored["warnings_json"] == "[]"
+
+
+def test_run_readback_rejects_stale_or_unpublished_file(runs_delta):
+    """A real staged file is insufficient without the matching current log action."""
+    from delta.tables import DeltaTable
+    from pyspark.sql import functions as F
+
+    r = runs_delta
+    path = r.paths["METADATA_PIPELINE_RUN"]
+    first, second = r.make(mode="ungoverned"), r.make(mode="ungoverned")
+    shared.persist_pipeline_run(first, spark_session=r.spark)
+    shared.persist_pipeline_run(second, spark_session=r.spark)
+    old, current = first._run_files[path], second._run_files[path]
+    assert shared.committed_run_frame(r.spark, replace(current, added=old.added)) is None
+    assert shared.committed_run_frame(r.spark, replace(current, table_id="other")) is None
+    DeltaTable.forPath(r.spark, path).update(
+        condition=F.col("run_id") == second.plan_id, set={"_committed_by": F.lit("newer")})
+    with shared.ExecutionTiming("READ") as root:
+        stored, = shared._read_pipeline_run_rows(second, spark_session=r.spark, candidate=current)
+    assert stored["_committed_by"] == "newer"
+    assert root.snapshot()["phases"][1]["counts"]["table_lookups"] == 1
+
+
+def test_run_admission_detects_competing_insert_without_transaction_marker(runs_delta, monkeypatch):
+    """An external insert between the key scan and commit must invalidate the transaction."""
+    from fabricops_kit.io import shared as io
+
+    r = runs_delta
+    plan = r.make(mode="ungoverned")
+    row = shared.pipeline_run_row(plan, status="incomplete", durable=True)
+    row["warnings_json"] = '["external"]'
+    commit = io._commit_metadata_files
+    calls = []
+
+    def race(*args, **kwargs):
+        if not calls:
+            r.append("METADATA_PIPELINE_RUN", [row])
+        calls.append(True)
+        return commit(*args, **kwargs)
+
+    monkeypatch.setattr(io, "_commit_metadata_files", race)
+    with pytest.raises(RuntimeError, match="persistence failed") as error:
+        shared.persist_pipeline_run(plan, spark_session=r.spark)
+    assert "primary key" in str(error.value.__cause__)
+    assert calls == [True]
+    stored, = r.rows()
+    assert stored["warnings_json"] == '["external"]'

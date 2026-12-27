@@ -220,7 +220,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 363 |
+| Live-critical dependencies | 364 |
 
 ### Release history
 
@@ -382,6 +382,7 @@ No related guides documented.
 <li><code>fabricops_kit.io.shared._validate_lakehouse_store</code></li>
 <li><code>fabricops_kit.io.shared._validate_relative_path</code></li>
 <li><code>fabricops_kit.io.shared._validate_warehouse_store</code></li>
+<li><code>fabricops_kit.io.shared.committed_run_frame</code></li>
 <li><code>fabricops_kit.io.shared.get_spark_session</code></li>
 <li><code>fabricops_kit.io.shared.measure_selected_file_bytes</code></li>
 <li><code>fabricops_kit.io.shared.read_delta_path</code></li>
