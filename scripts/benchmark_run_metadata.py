@@ -37,7 +37,7 @@ def main():
             plan = SimpleNamespace(evidence={}, plan_id='benchmark')
             with patch.object(shared, 'persist_pipeline_run', persist), patch.object(shared, 'profiling_context_key', return_value=('key', {})), patch.object(shared, '_table_assessment_reference', return_value={}):
                 # The baseline's direct lookups use its isolated globals.
-                namespace.update(profiling_context_key=shared.profiling_context_key, _table_assessment_reference=shared._table_assessment_reference)
+                namespace.update(persist_pipeline_run=persist, profiling_context_key=shared.profiling_context_key, _table_assessment_reference=shared._table_assessment_reference)
                 started = time.perf_counter()
                 function('table', 'write', 'disabled', context={'execution_plan': plan})
                 elapsed.append(time.perf_counter() - started)
