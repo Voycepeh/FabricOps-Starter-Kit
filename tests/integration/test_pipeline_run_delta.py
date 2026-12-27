@@ -576,3 +576,36 @@ def test_lineage_capture_gap_confirms_nullable_fields_and_retry(runs_delta, monk
     from delta.tables import DeltaTable
     history = DeltaTable.forPath(r.spark, r.paths['METADATA_DATA_LINEAGE']).history()
     assert history.where("operation = 'WRITE'").count() == 2  # initial empty table plus one append
+
+
+def test_first_run_combines_admission_checks_on_one_pinned_snapshot(runs_delta):
+    """Reject conflicting IDs without an extra Spark lookup, join or detail call."""
+    r = runs_delta
+    table = "METADATA_PIPELINE_RUN"
+    path = r.paths[table]
+    first = r.make(mode="ungoverned")
+    shared.persist_pipeline_run(first, spark_session=r.spark)
+    plan = r.make(mode="ungoverned")
+    with shared.ExecutionTiming("READ") as root:
+        shared.persist_pipeline_run(plan, spark_session=r.spark)
+    phases = root.snapshot()["phases"]
+    assert sum(p["name"] == "Run read-back" for p in phases) == 1
+    assert all(p["name"] != "Run Delta properties" for p in phases)
+    counts = next(p["counts"] for p in phases if p["name"] == "Run Delta append")
+    assert counts["invalid_or_duplicate_key_count"] == 1
+    assert counts.get("existing_key_count", 0) == 0
+    assert counts["acknowledged_commits"] == 1
+
+    # A row inserted without a SetTransaction marker must still block admission.
+    other = r.make(mode="ungoverned")
+    row = shared.pipeline_run_row(other, status="incomplete", durable=True)
+    physical = encode_metadata_row(table, row)
+    schema = metadata_table_schema_registry()[table]
+    r.spark.createDataFrame([physical], schema).write.format("delta").mode("append").save(path)
+    options = {"txnAppId": "fabricops-pipeline-run:" + other.plan_id, "txnVersion": 0}
+    with pytest.raises(ValueError, match="primary key"):
+        shared.write_metadata_frame(physical, path, table, options=options, spark_session=r.spark)
+    with pytest.raises(ValueError, match="transaction identity"):
+        shared.write_metadata_frame({**physical, "run_id": "different"}, path, table,
+                                    options=options, spark_session=r.spark)
+    assert len(r.rows()) == 3

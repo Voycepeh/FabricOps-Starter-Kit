@@ -435,7 +435,7 @@ def retry_delta_metadata(action):
             sleep(random.uniform(0.1, min(8.0, 0.2 * 2 ** attempt)))
 
 
-def validate_metadata_primary_key(table, frame, *, on_action=None):
+def validate_metadata_primary_key(table, frame, *, on_action=None, new_run_id=None):
     """Reject missing, null, blank or duplicate canonical row identities without exposing values."""
     from fabricops_kit.config.metadata_schemas import METADATA_PRIMARY_KEYS
 
@@ -460,30 +460,38 @@ def validate_metadata_primary_key(table, frame, *, on_action=None):
         on_action("invalid_or_duplicate_key_count")
     # Grouping is already required for uniqueness. Validate the grouped keys in
     # that same action instead of scanning the input once more for invalid keys.
-    if frame.groupBy(*keys).count().where(invalid | (F.col("count") > 1)).limit(1).count():
+    rejected = invalid | (F.col("count") > 1)
+    if new_run_id is not None:
+        # The entire pinned key set must be valid AND exclude this new identity.
+        # Compare a literal from the same Python record used to build the write.
+        rejected = rejected | (F.col("run_id") == F.lit(new_run_id))
+    if frame.groupBy(*keys).count().where(rejected).limit(1).count():
         raise ValueError(error)
 
 
 def validate_metadata_merge(table, source, path, *, on_action=None, spark_session=None):
     """Fence native key-preserving Delta MERGEs with validated inputs and Serializable isolation."""
-    from delta.tables import DeltaTable
-
     spark = spark_session if spark_session is not None else source.sparkSession
+    # Read fresh log metadata using the same Delta API as canonical appends.
+    # DESCRIBE DETAIL also computes file statistics that this fence never uses.
     if on_action is not None:
-        on_action("properties_first")
-    properties = DeltaTable.forPath(spark, path).detail().select("properties").first()["properties"]
+        on_action("metadata_reads")
+    log = spark._jvm.org.apache.spark.sql.delta.DeltaLog.forTable(spark._jsparkSession, path)
+    properties = json.loads(log.startTransaction().metadata().json())["metaData"].get("configuration", {})
     if properties.get("delta.isolationLevel") != "Serializable":
         raise ValueError(f"{table}: primary key enforcement requires Serializable isolation; run setup_metadata_tables().")
     validate_metadata_primary_key(table, source, on_action=on_action)
     validate_metadata_primary_key(table, spark.read.format("delta").load(path), on_action=on_action)
 
 
-def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, options=None, on_action=None):
+def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, options=None, on_action=None, spark_session=None):
     """Commit canonical keys and row writes in one Serializable Delta transaction.
 
     Append reads the pinned key set and writes only new files. Upsert is used for
     the small current Steward register. Overwrite validates the full replacement.
     Only confirmed aborted transactions are retried, including a fresh key read.
+    A single encoded Pipeline Run dict is validated locally and bound to its
+    transaction ID. Its collision check shares the pinned stored-key scan.
     Arbitrary writes outside FabricOps must use the same protocol for uniqueness.
     """
     from delta.tables import DeltaTable
@@ -491,16 +499,29 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
     from fabricops_kit.config.metadata_schemas import METADATA_PRIMARY_KEYS
 
     options = dict(options or {})
-    spark = df.sparkSession
-    # A SQL cache can be evicted and recomputed. Truncate lineage so a retry
-    # must reuse the validated values or fail if the local checkpoint is lost.
-    if on_action is not None:
-        on_action("freeze_metadata_input")
-    frame = df.localCheckpoint(eager=True)
-    checkpoint = frame._jdf.logicalPlan().rdd()
+    run_id = None
+    if isinstance(df, dict):
+        from fabricops_kit.config.metadata_schemas import metadata_table_schema_registry
+
+        if table != "METADATA_PIPELINE_RUN" or mode != "append" or spark_session is None:
+            raise ValueError("Only a single Pipeline Run append accepts an encoded record.")
+        record = dict(df)
+        validate_metadata_primary_key(table, [record])
+        run_id = record["run_id"]
+        if not isinstance(run_id, str) or options != {"txnAppId": "fabricops-pipeline-run:" + run_id, "txnVersion": 0}:
+            raise ValueError("Pipeline Run transaction identity must match the new Run.")
+        spark = spark_session
+        frame = spark.createDataFrame([record], metadata_table_schema_registry()[table]).coalesce(1)
+        owns_cache = False
+    else:
+        spark = df.sparkSession
+        owns_cache = not df.is_cached
+        frame = df.persist() if owns_cache else df
     try:
-        validate_metadata_primary_key(table, frame, on_action=on_action)
-        if mode in {"errorifexists", "ignore"} or not DeltaTable.isDeltaTable(spark, path):
+        # The grouped key check consumes every partition of a valid input,
+        # materializing the persisted rows (including generated IDs) once.
+        if run_id is None and (mode in {"errorifexists", "ignore"} or not DeltaTable.isDeltaTable(spark, path)):
+            validate_metadata_primary_key(table, frame, on_action=on_action)
             # A missing-table check cannot authorize a blind append: another
             # writer may create the same table before this write reaches Delta.
             write_delta_path(frame, path, mode="ignore" if mode == "ignore" else "errorifexists",
@@ -516,6 +537,9 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
         if ("txnAppId" in options) != ("txnVersion" in options):
             raise ValueError("Metadata transaction identity requires txnAppId and txnVersion together.")
         def attempt():
+            # Only Spark inputs can change after cache invalidation.
+            if run_id is None:
+                validate_metadata_primary_key(table, frame, on_action=on_action)
             if on_action is not None:
                 on_action("delta_attempts")
             jvm = spark._jvm
@@ -532,9 +556,13 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
                 if int(txn.txnVersion(str(options["txnAppId"]))) >= int(options["txnVersion"]):
                     return
             previous = spark.read.format("delta").option("versionAsOf", int(txn.readVersion())).load(path)
-            validate_metadata_primary_key(table, previous, on_action=on_action)
+            # No active data files in this exact transaction means no stored keys.
+            if run_id is None or files.size():
+                validate_metadata_primary_key(table, previous, on_action=on_action, new_run_id=run_id)
+            elif on_action is not None:
+                on_action("empty_key_sets")
             keys = list(METADATA_PRIMARY_KEYS[table])
-            if mode == "append":
+            if mode == "append" and run_id is None:
                 if on_action is not None:
                     on_action("existing_key_count")
                 if previous.join(frame.select(*keys), keys, "left_semi").limit(1).count():
@@ -582,13 +610,8 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
                 on_action("acknowledged_commits")
         return retry_delta_metadata(attempt)
     finally:
-        # Only the new checkpoint belongs to this operation. Do not release
-        # an equivalent caller-owned SQL cache or mask a transaction outcome.
-        try:
-            checkpoint.unpersist(False)
-        except Exception as error:
-            import logging
-            logging.getLogger(__name__).warning("Metadata checkpoint cleanup failed (%s)", type(error).__name__)
+        if owns_cache:
+            frame.unpersist()
 
 
 def write_delta_path(df, path: str, *, mode: str, partition_by=None, options: dict[str, Any] | None = None) -> None:

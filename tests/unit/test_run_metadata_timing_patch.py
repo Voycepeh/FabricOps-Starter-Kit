@@ -83,7 +83,7 @@ def test_skipped_profiling_batches_one_durable_snapshot(monkeypatch, failed, sel
 
 
 @pytest.mark.parametrize('changed,retry,stale', [(False, False, False), (True, False, False), (True, True, False), (False, False, True)])
-def test_repeated_snapshot_avoids_only_unchanged_merge(monkeypatch, changed, retry, stale, delta_table):
+def test_repeated_snapshot_avoids_only_unchanged_merge(monkeypatch, changed, retry, stale, delta_table, spark_session):
     """A no-op avoids a Delta mutation but still checks the authoritative record."""
     DeltaTable = delta_table
     from pyspark.sql.types import StructType
@@ -135,14 +135,13 @@ def test_inactive_reason_is_preserved(reason, expected):
 
 def test_run_source_keys_validate_locally_and_stored_keys_still_validate(monkeypatch, delta_table):
     """A known Python row avoids two source Spark actions; stored checks remain."""
-    DeltaTable = delta_table
     from fabricops_kit.io import shared as io
     validator = io.validate_metadata_primary_key
     stored = object()
-    delta = Mock()
-    delta.detail.return_value.select.return_value.first.return_value = {'properties': {'delta.isolationLevel': 'Serializable'}}
-    monkeypatch.setattr(DeltaTable, 'forPath', lambda *a: delta)
     spark = Mock()
+    log = spark._jvm.org.apache.spark.sql.delta.DeltaLog.forTable.return_value
+    metadata = log.startTransaction.return_value.metadata.return_value
+    metadata.json.return_value = '{"metaData":{"configuration":{"delta.isolationLevel":"Serializable"}}}'
     spark.read.format.return_value.load.return_value = stored
     checked, actions = [], []
     def validate(table, rows, *, on_action=None):
@@ -155,7 +154,12 @@ def test_run_source_keys_validate_locally_and_stored_keys_still_validate(monkeyp
     source = [{'run_id': 'run'}]
     io.validate_metadata_merge('METADATA_PIPELINE_RUN', source, 'configured', spark_session=spark, on_action=actions.append)
     assert checked == [source, stored]
-    assert actions == ['properties_first', 'invalid_or_duplicate_key_count']
+    assert actions == ['metadata_reads', 'invalid_or_duplicate_key_count']
+    metadata.json.return_value = '{"metaData":{"configuration":{}}}'
+    with pytest.raises(ValueError, match="Serializable"):
+        io.validate_metadata_merge('METADATA_PIPELINE_RUN', source, 'configured', spark_session=spark)
+    assert log.startTransaction.call_count == 2
+    delta_table.forPath.assert_not_called()
 
 
 @pytest.mark.parametrize('operation', ['READ', 'WRITE', 'Finalization'])

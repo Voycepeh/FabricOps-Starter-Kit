@@ -31,7 +31,7 @@ def snapshots(spark_session, monkeypatch, tmp_path):
     monkeypatch.setattr(shared, 'metadata_table_physical_schema', lambda *a: 'engineering')
     monkeypatch.setattr(shared, 'resolve_configured_lakehouse_table', lambda *a, **kw: (None, None, None, path))
     monkeypatch.setattr(shared, 'pipeline_physical_bindings', lambda identities, config, workspace_id: {
-        tid: {'workspace_id': config.get('physical_workspace', 'physical'), 'item_id': config.get('item', 'house'),
+        tid: {'asset_workspace_id': config.get('physical_workspace', 'physical'), 'item_id': config.get('item', 'house'),
             'kind': identity['store_type'], 'schema': identity['schema'], 'table_name': identity['table_name']}
         for tid, identity in identities.items()})
     audit = {field.name: datetime.now(UTC) if field.name == '_committed_at' else 'audit'
@@ -91,8 +91,9 @@ def test_complete_source_first_baseline_shared_schedule_and_exact_changes(snapsh
         assert rt.warehouse.call_args.args == ('demo', 'orders')
 
 
-@pytest.mark.parametrize("failed_append", [0, 1], ids=["evidence", "manifest"])
-def test_snapshot_retries_only_the_aborted_append(snapshots, monkeypatch, failed_append):
+def test_snapshot_retries_evidence_and_manifest_as_one_atomic_append(snapshots, monkeypatch):
+    from delta.tables import DeltaTable
+
     class ConcurrentAppendException(RuntimeError):
         pass
 
@@ -101,7 +102,7 @@ def test_snapshot_retries_only_the_aborted_append(snapshots, monkeypatch, failed
 
     def write(frame, path, *, mode):
         writes.append(frame)
-        if len(writes) - 1 == failed_append:
+        if len(writes) == 1:
             raise ConcurrentAppendException("aborted append")
         write_delta_path(frame, path, mode=mode)
 
@@ -109,8 +110,9 @@ def test_snapshot_retries_only_the_aborted_append(snapshots, monkeypatch, failed
     monkeypatch.setattr("fabricops_kit.io.shared.sleep", lambda delay: None)
     _, context, identity = snapshots.run()
     assert shared.observe_full_source(identity, context=context)["status"] == "baseline_pending"
-    assert len(writes) == 3
-    assert writes[failed_append] is writes[failed_append + 1]
+    assert len(writes) == 2 and writes[0] is writes[1]
+    table = DeltaTable.forPath(snapshots.spark, snapshots.path)
+    assert table.history(1).first().version == 1  # version zero is the empty table
     counts = {row["record_type"]: row["count"] for row in snapshots.state().groupBy("record_type").count().collect()}
     assert counts == {"source_snapshot": 1, "source_row_evidence": 3}
 

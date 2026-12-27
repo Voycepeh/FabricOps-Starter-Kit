@@ -1,4 +1,4 @@
-# Run metadata timing (0.5.3 patch)
+# Run metadata timing
 
 A reported Ungoverned READ took 99.084 seconds: 71.031 seconds in Run metadata and
 7.172 seconds in physical Read. This aggregate does not identify a slow Delta
@@ -17,25 +17,33 @@ For a successful call to `persist_pipeline_run`:
 
 | Path | Mutation | Explicit Spark actions surrounding the mutation |
 | --- | --- | --- |
-| Initial publication | One idempotent append invocation | Identity read-back, Delta properties, append key validation, confirmation read-back |
-| Changed snapshot | One conditional merge, plus confirmed-aborted retries | Two merge-validation actions (properties and a combined stored-table key check), then one confirmation collect |
+| Initial publication | One idempotent append invocation | One grouped stored-key and collision check if the pinned snapshot has files, then one confirmation read-back |
+| Changed snapshot | One conditional merge, plus confirmed-aborted retries | One grouped stored-key check and one confirmation collect. Isolation comes from fresh Delta log metadata. |
 | Unchanged snapshot | No mutation or merge validation | One authoritative confirmation collect |
 | Dry Run | None | None from Run persistence |
 | Exception recovery | No business replay | Additional Run read-back; unknown outcomes close the plan |
 
-Delta append records its materialization, key checks, transaction attempts, file
-writes and acknowledged commits. Its transaction reads may perform additional
+For a new Run, the writer validates a single encoded Python record and binds
+its ID to the Delta transaction identity before constructing the Spark frame.
+The same transaction checks Serializable isolation and unbounded transaction
+retention. Its pinned snapshot supplies both the global key check and the
+collision check in one action. A snapshot with no active files has no stored
+keys. A confirmed conflict starts a fresh transaction and repeats those checks.
+A replay still requires exact row confirmation. Other DataFrame appends keep
+their distributed input validation and collision join.
+
+Delta append records key checks, transaction attempts, file writes and acknowledged commits. Its transaction reads may perform additional
 Spark work internally. Spark jobs and
 Delta transaction-internal scans are distinct from explicit Python Spark actions.
 Do not interpret invocation counters as Spark job counts or attempted transactions
-as confirmed commits. A failed validation can stop before both actions. The exact incoming Python
+as confirmed commits. A failed validation can stop before confirmation. The exact incoming Python
 row used to construct the merge DataFrame now receives local primary-key
 validation, removing two Spark actions per changed Run snapshot without removing
 stored-table key validation.
 
 `execution_timing.phases` retains monotonic inclusive and exclusive seconds,
 parent IDs, actual statuses, one call per span, and counters. Run serialization,
-publication, validation, Delta properties/append/merge and read-back have separate
+publication, validation, Delta append/merge and read-back have separate
 spans. Merge retries count actual attempts; merge-validation counters increment
 before each actual explicit action. `confirmed_changed_publications` increments
 only after successful confirmation. Retry backoff remains in publication's
@@ -103,6 +111,38 @@ source-validation action. Two Run publications and the eligible profiling-histor
 Read path; observational Catalogue updates move to finalization. Further reductions need evidence that
 an action is redundant, or an explicitly reviewed change to the persistence
 protocol; removing confirmation or observation timestamps would change correctness.
+
+## Pipeline performance review
+
+For two Reads and two Writes, a successful Run without fresh profiling still
+needs nine changed Run snapshots after setup. Each operation records admission
+and outcome, and finalization records completion. Each changed snapshot reads
+the isolation setting from the current Delta log through the same JVM API used
+for metadata appends. This avoids nine explicit Spark `detail().first()` calls
+in this example. The log read itself can still involve storage or Spark work.
+The MERGE also includes a literal Run ID to let Delta skip unrelated files
+where statistics permit. The previous-row comparison and exact read-back remain.
+
+For small Processing State batches, a target-only record ID filter lets Delta
+skip unrelated files while preserving the source equality and committed-state
+protection. Single-row Run and Catalogue inputs and small receipt batches use
+one Spark partition. Successful schedule lookups are shared only within the
+same execution plan, workspace and notebook. Failed discovery remains retryable.
+
+| Path | Reduction | Checks retained |
+| --- | --- | --- |
+| Governed verification | One Contracts read per verification for all participants | Each operation rechecks current authority, exact versions, frozen payloads and Agreements. The Fabric validation gate remains in place. |
+| Exact Write recovery | Skip the staging MERGE when the original publication members are already durable | Validate receipt membership, confirm physical publication and accept the original members together. A new Write still stages before publication. |
+| Processing State | Inspect the schema directly instead of collecting an empty DataFrame | Reject incompatible columns before merging. |
+| Source Drift | Commit the evidence and manifest in one append. Compute all change counts together and request samples only for nonempty categories. | Retain the hash format, multiplicities, bounded samples and separate conditional baseline acceptance after success. |
+| File profiling | Reuse detached column statistics for row count and preview | File profile publication still waits for operation success. |
+
+For an unchanged keyed source, comparison drops from six explicit actions to
+one. An input with all three kinds of changes needs four actions. Key validation
+and evidence totals each take one action for valid keys. Null keys may cost
+more because the grouped check also examines duplicates before falling back to
+multiset comparison. Full-scope guardrails and checkpoint confirmation still
+run independently of presentation and profiling limits.
 
 ## Deferred table observations
 
