@@ -258,7 +258,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 374 |
+| Live-critical dependencies | 375 |
 
 ### Release history
 
@@ -546,6 +546,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._string_value</code></li>
 <li><code>fabricops_kit.pipeline.shared._summarize_dq_guardrail</code></li>
 <li><code>fabricops_kit.pipeline.shared._table_assessment_reference</code></li>
+<li><code>fabricops_kit.pipeline.shared._target_hash_version</code></li>
 <li><code>fabricops_kit.pipeline.shared._validate_dq_rules</code></li>
 <li><code>fabricops_kit.pipeline.shared._validate_observation_records</code></li>
 <li><code>fabricops_kit.pipeline.shared._validate_processing_state_schema</code></li>

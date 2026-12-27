@@ -73,3 +73,77 @@ def test_hash_v1_golden_serialization_and_final_treated_values(spark_session):
     actual = add_row_hash(treated).first()._row_hash
     assert actual != expected
     assert actual == add_row_hash(treated.drop('_row_hash')).first()._row_hash
+
+
+def test_hash_validation_reuse_requires_exact_delta_identity_and_version(spark_session, monkeypatch):
+    from types import SimpleNamespace
+    from fabricops_kit.pipeline import shared
+
+    identity = {"table_name": "target", "store_type": "lakehouse", "store": "Silver"}
+    context = {"execution_plan": SimpleNamespace(evidence={})}
+    frame = add_row_hash(spark_session.range(5))
+    version = (("/path", "table"), 7)
+    monkeypatch.setattr(shared, "_target_hash_version", lambda *_: version)
+    calls = []
+
+    def read(*args, **kwargs):
+        calls.append(kwargs.get("versionAsOf"))
+        return frame
+
+    monkeypatch.setattr(shared, "read_lakehouse_table", read)
+    actions, count = [], type(frame).count
+
+    def measure(df):
+        actions.append(1)
+        return count(df)
+
+    monkeypatch.setattr(type(frame), "count", measure)
+    shared.validate_target_row_hash(identity, context=context)
+    shared.validate_target_row_hash(identity, context=context)
+    assert calls == [7, 7] and len(actions) == 1
+    version = (("/path", "table"), 9)
+    shared.validate_target_row_hash(identity, context=context)
+    assert len(actions) == 2
+    version = (("/path", "recreated"), 9)
+    frame = frame.withColumn("_row_hash", F.lit("malformed"))
+    with pytest.raises(ValueError, match="invalid historical"):
+        shared.validate_target_row_hash(identity, context=context)
+    version = None
+    with pytest.raises(ValueError, match="invalid historical"):
+        shared.validate_target_row_hash(identity, context=context)
+    assert len(actions) == 4
+
+
+def test_confirmed_delta_append_advances_validation_then_external_change_invalidates(spark_session, tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from fabricops_kit.pipeline import shared
+
+    pytest.importorskip("delta.tables")
+    if "DeltaSparkSessionExtension" not in spark_session.conf.get("spark.sql.extensions", ""):
+        pytest.skip("requires Delta Spark extensions")
+    path = str(tmp_path / "managed")
+    identity = {"table_name": "target", "store_type": "lakehouse", "store": "Silver"}
+    context = {"execution_plan": SimpleNamespace(evidence={}), "_spark_session": spark_session}
+
+    def resolve(*args, **kwargs):
+        return None, "target", None, path
+
+    monkeypatch.setattr(shared, "resolve_configured_lakehouse_table", resolve)
+    monkeypatch.setitem(shared.read_lakehouse_table.__globals__, "resolve_configured_lakehouse_table", resolve)
+    frame = add_row_hash(spark_session.range(4))
+    frame.write.format("delta").save(path)
+    shared.validate_target_row_hash(identity, context=context)
+    verified = context["execution_plan"].evidence["_verified_hash_versions"]
+    assert list(verified.values()) == [0]
+    receipt = {"batch": "synthetic"}
+    frame.write.format("delta").mode("append").option("userMetadata", json.dumps(receipt, sort_keys=True)).save(path)
+    shared.record_confirmed_hash_version(SimpleNamespace(
+        context=context, identity=identity, dataframe=frame, receipt=receipt,
+        processing={"load_strategy": "append_all"}, already_applied=False))
+    assert list(verified.values()) == [1]
+    assert shared.validate_target_row_hash(identity, context=context).count() == 8
+    frame.withColumn("_row_hash", F.lit("malformed")).write.format("delta").mode("append").save(path)
+    with pytest.raises(ValueError, match="invalid historical"):
+        shared.validate_target_row_hash(identity, context=context)
