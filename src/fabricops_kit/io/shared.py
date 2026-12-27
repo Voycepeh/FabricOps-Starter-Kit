@@ -466,12 +466,13 @@ def validate_metadata_primary_key(table, frame, *, on_action=None):
 
 def validate_metadata_merge(table, source, path, *, on_action=None, spark_session=None):
     """Fence native key-preserving Delta MERGEs with validated inputs and Serializable isolation."""
-    from delta.tables import DeltaTable
-
     spark = spark_session if spark_session is not None else source.sparkSession
+    # Read fresh log metadata using the same Delta API as canonical appends.
+    # DESCRIBE DETAIL also computes file statistics that this fence never uses.
     if on_action is not None:
-        on_action("properties_first")
-    properties = DeltaTable.forPath(spark, path).detail().select("properties").first()["properties"]
+        on_action("metadata_reads")
+    log = spark._jvm.org.apache.spark.sql.delta.DeltaLog.forTable(spark._jsparkSession, path)
+    properties = json.loads(log.startTransaction().metadata().json())["metaData"].get("configuration", {})
     if properties.get("delta.isolationLevel") != "Serializable":
         raise ValueError(f"{table}: primary key enforcement requires Serializable isolation; run setup_metadata_tables().")
     validate_metadata_primary_key(table, source, on_action=on_action)
@@ -495,12 +496,10 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
     cached = df.is_cached
     frame = df if cached else df.persist()
     try:
-        # Freeze generated IDs and values once across validation, retries and commit.
-        if on_action is not None:
-            on_action("materialize_count")
-        frame.count()
-        validate_metadata_primary_key(table, frame, on_action=on_action)
+        # The grouped key check consumes every partition of a valid input,
+        # materializing the persisted rows (including generated IDs) once.
         if mode in {"errorifexists", "ignore"} or not DeltaTable.isDeltaTable(spark, path):
+            validate_metadata_primary_key(table, frame, on_action=on_action)
             # A missing-table check cannot authorize a blind append: another
             # writer may create the same table before this write reaches Delta.
             write_delta_path(frame, path, mode="ignore" if mode == "ignore" else "errorifexists",
@@ -516,6 +515,8 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
         if ("txnAppId" in options) != ("txnVersion" in options):
             raise ValueError("Metadata transaction identity requires txnAppId and txnVersion together.")
         def attempt():
+            # Revalidate once per attempt in case a conflict invalidated the cache.
+            validate_metadata_primary_key(table, frame, on_action=on_action)
             if on_action is not None:
                 on_action("delta_attempts")
             jvm = spark._jvm
@@ -533,7 +534,6 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
                     return
             previous = spark.read.format("delta").option("versionAsOf", int(txn.readVersion())).load(path)
             validate_metadata_primary_key(table, previous, on_action=on_action)
-            validate_metadata_primary_key(table, frame, on_action=on_action)
             keys = list(METADATA_PRIMARY_KEYS[table])
             if mode == "append":
                 if on_action is not None:

@@ -77,3 +77,42 @@ def test_snapshot_filter_keeps_invalid_legacy_rows_for_fail_closed_validation(sp
     assert [row['record_id'] for row in shared._processing_state_rows(valid)] == ['checkpoint']
     with pytest.raises(RuntimeError, match='invalid Processing State'):
         shared._processing_state_rows(spark_session.createDataFrame([legacy, snapshot, corrupt], schema))
+
+
+@pytest.mark.parametrize("rows", [[], [(1, "a"), (2, "b")]])
+def test_unchanged_snapshot_has_one_action_per_step_and_stable_fingerprint(spark_session, monkeypatch, rows):
+    """Reuse the hash aggregate and avoid sample queries for absent changes."""
+    import hashlib
+    import json
+    from pyspark.sql import functions as F
+
+    frame = spark_session.createDataFrame(rows, "count int, value string")
+    cls = type(frame)
+    actions = []
+    count, first, collect = cls.count, cls.first, cls.collect
+    def measured_count(df):
+        actions.append("count")
+        return count(df)
+    def measured_first(df):
+        actions.append("first")
+        return first(df)
+    monkeypatch.setattr(cls, "count", measured_count)
+    monkeypatch.setattr(cls, "first", measured_first)
+    evidence, metadata = shared.source_snapshot_projection(frame, ["count"])
+    assert metadata["keys"] == ["count"] and actions == ["count"]
+    totals = shared._source_evidence_totals(evidence)
+    assert actions == ["count", "first"]
+    hashes = evidence.withColumn("_row_hash", F.sha2(F.to_json(F.struct(
+        "partition_value", "content_fingerprint", "row_count")), 256))
+    original = shared.row_hash_totals(hashes)
+    assert totals == {"rows": len(rows), "groups": len(rows),
+        "fingerprint": hashlib.sha256(json.dumps(original, sort_keys=True, default=str).encode()).hexdigest()}
+    def measured_collect(df):
+        actions.append("collect")
+        return collect(df)
+    monkeypatch.setattr(cls, "collect", measured_collect)
+    actions.clear()
+    result = shared.compare_source_snapshot_evidence(evidence, evidence, keyed=True)
+    assert actions.count("first") == 1 and actions.count("collect") <= 1
+    assert result["samples"] == {"added": [], "removed": [], "modified": []}
+    assert all(result[name + "_count"] == 0 for name in result["samples"])
