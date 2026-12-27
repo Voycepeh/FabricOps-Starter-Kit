@@ -162,3 +162,23 @@ def test_writer_records_unavailable_when_discovery_raises(monkeypatch, error):
     writer = import_module("fabricops_kit.pipeline.pipeline_write")
     monkeypatch.setattr(scheduled_refresh, "discover_scheduled_refresh", fail)
     assert writer.writer_scheduled_refresh(audit={}) == {"status": "unavailable", "schedules": []}
+
+
+def test_writer_reuses_only_successful_same_run_physical_schedule(monkeypatch):
+    """Retain no failure and share neither across notebooks nor executions."""
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from fabricops_kit.pipeline.shared import writer_scheduled_refresh
+
+    audit = {"_workspace_id": "workspace", "_notebook_id": "writer"}
+    context = {"execution_plan": SimpleNamespace(evidence={})}
+    success = {"status": "configured", "schedules": [{"id": "one"}]}
+    discover = Mock(side_effect=[PermissionError(), success, success, success])
+    monkeypatch.setattr(scheduled_refresh, "discover_scheduled_refresh", discover)
+    assert writer_scheduled_refresh(audit=audit, context=context)["status"] == "unavailable"
+    writer_scheduled_refresh(audit=audit, context=context)["schedules"].clear()
+    assert writer_scheduled_refresh(audit=audit, context=context) == success
+    assert discover.call_count == 2
+    writer_scheduled_refresh(audit={**audit, "_notebook_id": "other"}, context=context)
+    writer_scheduled_refresh(audit=audit, context={"execution_plan": SimpleNamespace(evidence={})})
+    assert discover.call_count == 4

@@ -17,15 +17,21 @@ For a successful call to `persist_pipeline_run`:
 
 | Path | Mutation | Explicit Spark actions surrounding the mutation |
 | --- | --- | --- |
-| Initial publication | One idempotent append invocation | Identity read-back, Delta properties, append key validation, confirmation read-back |
+| Initial publication | One idempotent append invocation | One grouped stored-key and collision check if the pinned snapshot has files, then one confirmation read-back |
 | Changed snapshot | One conditional merge, plus confirmed-aborted retries | One grouped stored-key check and one confirmation collect. Isolation comes from fresh Delta log metadata. |
 | Unchanged snapshot | No mutation or merge validation | One authoritative confirmation collect |
 | Dry Run | None | None from Run persistence |
 | Exception recovery | No business replay | Additional Run read-back; unknown outcomes close the plan |
 
-The grouped input key check materializes all partitions of the persisted frame.
-It replaces a separate count and a second check of the same input. Each append
-attempt still validates the keys in the pinned target and checks for collisions.
+For a new Run, the writer validates a single encoded Python record and binds
+its ID to the Delta transaction identity before constructing the Spark frame.
+The same transaction checks Serializable isolation and unbounded transaction
+retention. Its pinned snapshot supplies both the global key check and the
+collision check in one action. A snapshot with no active files has no stored
+keys. A confirmed conflict starts a fresh transaction and repeats those checks.
+A replay still requires exact row confirmation. Other DataFrame appends keep
+their distributed input validation and collision join.
+
 Delta append records key checks, transaction attempts, file writes and acknowledged commits. Its transaction reads may perform additional
 Spark work internally. Spark jobs and
 Delta transaction-internal scans are distinct from explicit Python Spark actions.
@@ -37,7 +43,7 @@ stored-table key validation.
 
 `execution_timing.phases` retains monotonic inclusive and exclusive seconds,
 parent IDs, actual statuses, one call per span, and counters. Run serialization,
-publication, validation, Delta properties/append/merge and read-back have separate
+publication, validation, Delta append/merge and read-back have separate
 spans. Merge retries count actual attempts; merge-validation counters increment
 before each actual explicit action. `confirmed_changed_publications` increments
 only after successful confirmation. Retry backoff remains in publication's
@@ -116,6 +122,12 @@ for metadata appends. This avoids nine explicit Spark `detail().first()` calls
 in this example. The log read itself can still involve storage or Spark work.
 The MERGE also includes a literal Run ID to let Delta skip unrelated files
 where statistics permit. The previous-row comparison and exact read-back remain.
+
+For small Processing State batches, a target-only record ID filter lets Delta
+skip unrelated files while preserving the source equality and committed-state
+protection. Single-row Run and Catalogue inputs and small receipt batches use
+one Spark partition. Successful schedule lookups are shared only within the
+same execution plan, workspace and notebook. Failed discovery remains retryable.
 
 | Path | Reduction | Checks retained |
 | --- | --- | --- |

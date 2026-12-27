@@ -742,7 +742,7 @@ def pipeline_write(
                 published_table = read_warehouse_query(
                     f"SELECT TOP (0) * FROM {schema_name}.{table_name}", store=identity["store"], context=schema_context,
                 )
-            scheduled_refresh = writer_scheduled_refresh(audit=audit)
+            scheduled_refresh = writer_scheduled_refresh(audit=audit, context=context)
             _persist_target_processing(
                 identity=identity,
                 processing=processing,

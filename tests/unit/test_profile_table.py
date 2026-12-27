@@ -645,6 +645,10 @@ def test_profile_catalogue_refresh_preserves_target_processing(monkeypatch):
             return None
 
     class Catalogue:
+        def coalesce(self, partitions):
+            assert partitions == 1
+            return self
+
         def select(self, *_columns):
             return self
 

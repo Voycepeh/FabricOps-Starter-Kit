@@ -2715,9 +2715,17 @@ def _merge_source_observation_records(
     target = DeltaTable.forPath(spark, path)
     _validate_processing_state_schema(target.toDF())
     _validate_observation_records(records)
+    from pyspark.sql import functions as F
+
+    match = F.col("target.record_id") == F.col("source.record_id")
+    # Give Delta a target-only filter for small receipt batches. Avoid growing
+    # the physical plan with a literal list for large observation batches.
+    if len(records) <= 32:
+        match = match & F.col("target.record_id").isin([row["record_id"] for row in records])
+        frame = frame.coalesce(1)
     (
         retry_delta_metadata(lambda: target.alias("target")
-        .merge(frame.alias("source"), "target.record_id = source.record_id")
+        .merge(frame.alias("source"), match)
         .whenMatchedUpdate(condition="target.status <> 'committed'", set={name: f"source.{name}" for name in frame.columns})
         .whenNotMatchedInsertAll().execute())
     )
@@ -6384,10 +6392,19 @@ def resolve_file_write_participant(*, store, relative_path, file_format, context
     return resolve_file_participant(store=store, relative_path=relative_path, file_format=file_format, context=context)
 
 
-def writer_scheduled_refresh(*, audit: dict[str, Any]) -> dict[str, Any]:
+def writer_scheduled_refresh(*, audit: dict[str, Any], context=None) -> dict[str, Any]:
     """Return the writer schedule, recording unavailable discovery without blocking writes."""
     from fabricops_kit.data_contract.scheduled_refresh import discover_scheduled_refresh
 
+    from copy import deepcopy
+
+    plan = (context or {}).get("execution_plan")
+    key = (audit.get("_workspace_id"), audit.get("_notebook_id"))
+    cache = None
+    if plan is not None and all(isinstance(v, str) and v.strip() for v in key):
+        cache = plan.evidence.setdefault("_writer_schedules", {})
+        if key in cache:
+            return deepcopy(cache[key])
     try:
         discovered = discover_scheduled_refresh(
             context={
@@ -6399,10 +6416,10 @@ def writer_scheduled_refresh(*, audit: dict[str, Any]) -> dict[str, Any]:
         )
         status = str(discovered.get("status") or "").strip().lower()
         if status in {"configured", "not_configured"}:
-            return {
-                "status": status,
-                "schedules": list(discovered.get("schedules") or []),
-            }
+            result = {"status": status, "schedules": list(discovered.get("schedules") or [])}
+            if cache is not None:
+                cache[key] = deepcopy(result)
+            return result
     except Exception:
         # Schedule discovery is optional operational metadata, including runtime/auth failures.
         pass
@@ -6442,7 +6459,7 @@ def persist_file_catalogue(identity, *, context, profile_summary=None, columns=N
         asset.update(load_strategy=write_mode, load_strategy_parameters_json={},
             writer_workspace_id=audit["_workspace_id"], writer_notebook_id=audit["_notebook_id"],
             writer_notebook_name=audit["_notebook_name"],
-            scheduled_refresh_json=writer_scheduled_refresh(audit=audit))
+            scheduled_refresh_json=writer_scheduled_refresh(audit=audit, context=context))
     if profile_summary and "grain" in profile_summary.get("activities", []):
         asset["profile_key_candidates_json"] = {"status": "resolved", "max_combination_width": 3,
             **profile_summary["scope"], "candidates": profile_summary["grain_candidates"]}
@@ -7529,8 +7546,6 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
     if expected is not None:
         expected = encode_metadata_row(table, expected)
     unchanged = expected is not None and _pipeline_run_publication_content(expected) == _pipeline_run_publication_content(physical)
-    frame = None if unchanged else spark.createDataFrame([{**physical, "_expected": expected}], StructType([
-        *schema.fields, StructField("_expected", schema, True)]))
     _store, _table, _schema, path = resolve_configured_lakehouse_table(
         "Metadata", table, metadata_table_physical_schema(plan.runtime_context["config"], table), context=plan.runtime_context)
     if unchanged:
@@ -7538,20 +7553,15 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
         if timing is not None:
             timing.counts["unchanged_writes_avoided"] = 1
     elif expected is None:
-        if _read_pipeline_run_rows(plan, spark_session=spark_session):
-            raise RuntimeError("Pipeline Run identity already exists; create a new plan.")
-        with ExecutionTiming("Run Delta properties", parent=ExecutionTiming.current()) as timing:
-            timing.counts["spark_first_actions"] = 1
-            properties = DeltaTable.forPath(spark, path).detail().select("properties").first()["properties"]
-        if "delta.setTransactionRetentionDuration" in properties:
-            raise RuntimeError("Pipeline Run requires unbounded Delta transaction identity retention.")
+        # The pinned append transaction checks the ID and unbounded retention.
+        # Confirm the winner below even when SetTransaction reports a replay.
         with ExecutionTiming("Run Delta append", parent=ExecutionTiming.current()) as timing:
             timing.counts["delta_write_invocations"] = 1
             def count_action(name):
                 timing.counts[name] = timing.counts.get(name, 0) + 1
                 if name == "delta_attempts":
                     timing.counts["retries"] = timing.counts[name] - 1
-            write_metadata_frame(frame.drop("_expected"), path, table,
+            write_metadata_frame(physical, path, table, spark_session=spark,
                 options={"txnAppId": "fabricops-pipeline-run:" + plan.plan_id, "txnVersion": 0}, on_action=count_action)
     else:
         # Compare the complete previous row inside the transaction. No physical
@@ -7560,6 +7570,8 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
             def count_action(name):
                 timing.counts[name] = timing.counts.get(name, 0) + 1
             validate_metadata_merge(table, [physical], path, on_action=count_action, spark_session=spark)
+        frame = spark.createDataFrame([{**physical, "_expected": expected}], StructType([
+            *schema.fields, StructField("_expected", schema, True)])).coalesce(1)
         previous = "struct(" + ",".join("target.`" + name + "`" for name in schema.fieldNames()) + ")"
         changes = {name: "source.`" + name + "`" for name in schema.fieldNames()}
         # Newly published Runs leave retained retired columns NULL. Fence those
@@ -10139,6 +10151,8 @@ def merge_catalogue_assets(rows, *, context, spark_session, observations_only=Fa
     from delta.tables import DeltaTable
 
     source = spark_session.createDataFrame(physical, schema=schema)
+    if len(physical) == 1:
+        source = source.coalesce(1)
     _, _, _, path = resolve_configured_lakehouse_table(
         "Metadata", CATALOGUE_TABLE, metadata_table_physical_schema(config, CATALOGUE_TABLE), context=context,
     )
