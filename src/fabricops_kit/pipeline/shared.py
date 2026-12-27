@@ -1525,14 +1525,67 @@ def add_row_hash(dataframe):
     return dataframe.withColumn("_row_hash", row_hash_expression(dataframe))
 
 
+def _target_hash_version(identity, context):
+    """Read ID and version from one current Delta snapshot, never from separate probes."""
+    if identity.get("store_type") != "lakehouse" or not hasattr(context.get("execution_plan"), "evidence"):
+        return None
+    try:
+        spark = get_spark_session(context=context)
+        _, _, _, path = resolve_configured_lakehouse_table(
+            identity["store"], identity["table_name"], identity.get("schema"), context=context)
+        log = spark._jvm.org.apache.spark.sql.delta.DeltaLog.forTable(spark._jsparkSession, path)
+        transaction = log.startTransaction()
+        table_id, version = transaction.metadata().id(), transaction.readVersion()
+        if isinstance(table_id, str) and table_id and type(version) is int and version >= 0:
+            return (path, table_id), version
+    except Exception:
+        # Unsupported Delta API or insufficient provenance requires normal validation.
+        pass
+    return None
+
+
+def record_confirmed_hash_version(batch):
+    """Advance only a validated predecessor across this Run's exact managed append."""
+    if batch.already_applied or batch.processing["load_strategy"] not in {"append_all", "append_new_only"}:
+        return
+    plan = batch.context.get("execution_plan")
+    verified = getattr(plan, "evidence", {}).get("_verified_hash_versions")
+    if not verified:
+        return
+    current = _target_hash_version(batch.identity, batch.context)
+    if not current:
+        return
+    key, version = current
+    if verified.get(key) != version - 1:
+        return
+    try:
+        from delta.tables import DeltaTable
+
+        head = DeltaTable.forPath(batch.dataframe.sparkSession, key[0]).history(1).select(
+            "version", "operation", "operationParameters", "userMetadata").first()
+        if (head["version"] == version and head["operation"] == "WRITE"
+                and head["operationParameters"].get("mode") == "Append"
+                and head["userMetadata"] == json.dumps(batch.receipt, sort_keys=True)
+                and _target_hash_version(batch.identity, batch.context) == current):
+            verified[key] = version
+    except Exception:
+        # This optional proof must never change a confirmed publication outcome.
+        return
+
+
 def validate_target_row_hash(identity, *, context, cache_hashes=False):
     """Fail explicitly on legacy targets; overwrite is the complete replacement boundary."""
     from fabricops_kit.io import read_warehouse_table
 
+    current = _target_hash_version(identity, context)
+    if current:
+        key, version = current
+        verified = context["execution_plan"].evidence.setdefault("_verified_hash_versions", {})
     try:
         if identity.get("store_type") == "lakehouse":
             target = read_lakehouse_table(identity["table_name"], store=identity["store"],
-                                          schema=identity.get("schema"), context=context)
+                                          schema=identity.get("schema"), context=context,
+                                          **({"versionAsOf": version} if current else {}))
         else:
             target = read_warehouse_table(identity["schema"], identity["table_name"],
                                           store=identity["store"], context=context)
@@ -1548,12 +1601,23 @@ def validate_target_row_hash(identity, *, context, cache_hashes=False):
     if not isinstance(target.schema["_row_hash"].dataType, StringType):
         raise ValueError("Existing target _row_hash must use the canonical SHA256 string type; reconcile before publication.")
     hashes = target.select("_row_hash")
+    if current and verified.get(key) == version:
+        if _target_hash_version(identity, context) != current:
+            raise RuntimeError("Target changed during hash validation. Retry against a stable table.")
+        # Append New Only still consumes the pinned hashes in its anti-join.
+        return hashes
     if cache_hashes:
         from pyspark import StorageLevel
-        hashes.persist(StorageLevel.MEMORY_AND_DISK)
+        cache_hashes = hashes.storageLevel == StorageLevel.NONE
+        if cache_hashes:
+            hashes.persist(StorageLevel.MEMORY_AND_DISK)
     try:
         if hashes.where(F.col("_row_hash").isNull() | ~F.col("_row_hash").rlike("^[0-9a-f]{64}$")).limit(1).count():
             raise ValueError("Existing target has missing or invalid historical _row_hash values; reconcile before publication.")
+        if current:
+            if _target_hash_version(identity, context) != current:
+                raise RuntimeError("Target changed during hash validation. Retry against a stable table.")
+            verified[key] = version
     except BaseException:
         if cache_hashes:
             hashes.unpersist()
@@ -2253,6 +2317,7 @@ class PublicationBatch:
                 "Physical publication did not establish the exact batch receipt; "
                 "Source Observation was not committed. Inspect the target before retrying."
             )
+        record_confirmed_hash_version(self)
 
     def materialize_caller_snapshot(self, dataframe):
         """Detach the exact writer input and retain it until caller hand-off."""
@@ -2274,7 +2339,7 @@ class PublicationBatch:
     def __exit__(self, exc_type, exc, traceback):
         """Release internal caches and any snapshot not transferred to the caller."""
         frames = []
-        if getattr(self, "target_hashes", None) is not None:
+        if getattr(self, "target_hashes", None) is not None and self.target_hashes.is_cached:
             frames.append(self.target_hashes)
         if hasattr(self, "filtered_dataframe"):
             frames.append(self.filtered_dataframe)

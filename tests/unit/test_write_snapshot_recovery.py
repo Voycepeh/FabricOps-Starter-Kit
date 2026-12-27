@@ -90,3 +90,28 @@ def test_local_checkpoint_cleanup_runs_after_sql_cache_failure():
         snapshot.unpersist(True)
     checkpoint.unpersist.assert_called_once_with(True)
     assert caught.value is original and 'Checkpoint cleanup also failed' in original.__notes__[0]
+
+
+def test_hash_validation_advances_only_one_confirmed_managed_commit(monkeypatch):
+    import json
+    import sys
+    from fabricops_kit.pipeline import shared
+
+    key = ("/target", "id")
+    versions = {key: 7}
+    plan = SimpleNamespace(evidence={"_verified_hash_versions": versions})
+    batch = SimpleNamespace(context={"execution_plan": plan}, dataframe=Mock(), identity={},
+        already_applied=False, receipt={"batch_id": "managed"}, processing={"load_strategy": "append_all"})
+    head = {"version": 8, "operation": "WRITE", "operationParameters": {"mode": "Append"}, "userMetadata": "external"}
+    delta = Mock()
+    delta.forPath.return_value.history.return_value.select.return_value.first.return_value = head
+    monkeypatch.setitem(sys.modules, "delta.tables", SimpleNamespace(DeltaTable=delta))
+    monkeypatch.setattr(shared, "_target_hash_version", lambda *_: (key, head["version"]))
+    shared.record_confirmed_hash_version(batch)
+    assert versions[key] == 7
+    head.update(userMetadata=json.dumps(batch.receipt, sort_keys=True))
+    shared.record_confirmed_hash_version(batch)
+    assert versions[key] == 8
+    head.update(version=10)
+    shared.record_confirmed_hash_version(batch)
+    assert versions[key] == 8
