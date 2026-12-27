@@ -223,3 +223,25 @@ def test_frequency_only_file_completion_does_not_claim_statistical_profile(profi
     assert len(passed) == 1 and passed[0]['activity'] == 'frequency'
     assert passed[0]['empty_result'] is True and passed[0]['profile_snapshot_id'] is None
     assert passed[0]['completed_at'] and passed[0]['executed_at']
+
+
+def test_file_standard_profile_uses_one_aggregate_collection(profile_runtime, monkeypatch):
+    """A persisted file profile supplies counts and preview from detached statistics."""
+    r = profile_runtime
+    r.plan.evidence["profiling_configuration"] = {}
+    frame = r.spark.range(7)
+    cls = type(frame)
+    collect = cls.collect
+    calls = []
+    def measure(df):
+        calls.append(df.columns)
+        return collect(df)
+    monkeypatch.setattr(cls, "collect", measure)
+    monkeypatch.setattr(cls, "first", lambda df: pytest.fail("redundant profile lookup"))
+    presentations = []
+    result = shared.schedule_file_profiling(frame, source_id=r.identity["table_id"],
+        context=r.context, presentations=presentations)
+    assert result["row_count"] == 7
+    assert len(calls) == 1 and "ROW_COUNT" in calls[0]
+    assert len(presentations) == 1 and "File selection" in presentations[0]["title"]
+    assert not r.rows
