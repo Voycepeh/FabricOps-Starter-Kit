@@ -2306,7 +2306,9 @@ class PublicationBatch:
                 receipt = _find_applied_publication(
                     self.identity, batch_id, context=self.context, spark_session=self.dataframe.sparkSession,
                 )
-                if receipt and _accepts_publication_receipt(self, receipt):
+                # The lookup has just verified the exact receipt and target marker.
+                # Keyed strategies still need a fresh check of the current head.
+                if receipt and _publication_is_current(self, receipt):
                     self.receipt = receipt
                     self.already_applied = True
             if self.already_applied and self.receipt["batch_id"] != batch_id:
@@ -2461,6 +2463,11 @@ def _accepts_publication_receipt(batch, receipt):
     """Require current target state before suppressing a keyed SCD merge."""
     if not _physical_target_has_publication(batch.identity, receipt, context=batch.context):
         return False
+    return _publication_is_current(batch, receipt)
+
+
+def _publication_is_current(batch, receipt):
+    """Check the current head after physical attestation in this attempt."""
     if batch.processing["load_strategy"] not in {"scd1", "scd2", "append_new_only"}:
         return True
     if batch.identity.get("store_type") == "lakehouse":

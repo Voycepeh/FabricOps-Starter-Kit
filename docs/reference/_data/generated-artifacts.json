@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "individual_function_reference_pages": {
-      "generated_at_sgt": "27 Dec 2026, 7:27 PM SGT",
-      "generated_at_utc": "2026-12-27T11:27:52.123209Z",
+      "generated_at_sgt": "27 Dec 2026, 7:37 PM SGT",
+      "generated_at_utc": "2026-12-27T11:37:59.875694Z",
       "generator": "scripts/generate_individual_function_reference_pages.py",
       "label": "Individual function reference pages",
       "output_path": "docs/api/reference"
@@ -22,14 +22,14 @@
       "output_path": "docs/assets/public-function-call-flows-dashboard.html"
     },
     "public_function_call_flows_json": {
-      "generated_at_sgt": "27 Dec 2026, 7:36 PM SGT",
-      "generated_at_utc": "2026-12-27T11:36:52.187664Z",
+      "generated_at_sgt": "27 Dec 2026, 7:37 PM SGT",
+      "generated_at_utc": "2026-12-27T11:37:55.431790Z",
       "generator": "scripts/generate_public_function_call_flows_json.py",
       "label": "Public function call-flow data",
       "output_path": "docs/reference/_data/public-function-call-flows.json"
     }
   },
-  "last_generated_at_sgt": "27 Dec 2026, 7:36 PM SGT",
-  "last_generated_at_utc": "2026-12-27T11:36:52.187664Z",
+  "last_generated_at_sgt": "27 Dec 2026, 7:37 PM SGT",
+  "last_generated_at_utc": "2026-12-27T11:37:59.875694Z",
   "schema": "fabricops_generated_artifact_timestamps_v1"
 }

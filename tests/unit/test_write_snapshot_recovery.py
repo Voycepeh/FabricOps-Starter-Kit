@@ -114,3 +114,28 @@ def test_hash_validation_advances_only_one_confirmed_managed_commit(monkeypatch)
     head.update(version=10)
     shared.record_confirmed_hash_version(batch)
     assert versions[key] == 8
+
+
+def test_just_verified_receipt_still_checks_current_head(monkeypatch):
+    from fabricops_kit.pipeline import shared
+
+    frame = Mock(columns=["id"], schema={"id": Mock()})
+    frame.schema["id"].dataType.jsonValue.return_value = "long"
+    monkeypatch.setattr(shared, "add_row_hash", lambda df: df)
+    monkeypatch.setattr(shared, "row_hash_totals", lambda df: {"rows": 1})
+    monkeypatch.setattr(shared, "read_processing_state", lambda **kwargs: [])
+    monkeypatch.setattr(shared, "source_observation_run_id", lambda context: "run")
+    receipt = {"activity_id": "original", "committed_at": "2026-12-27T01:02:03+00:00"}
+    def lookup(identity, batch_id, **kwargs):
+        return {**receipt, "batch_id": batch_id}
+    monkeypatch.setattr(shared, "_find_applied_publication", lookup)
+    marker = Mock(return_value=True)
+    current = Mock(side_effect=[True, False])
+    monkeypatch.setattr(shared, "_physical_target_has_publication", marker)
+    monkeypatch.setattr(shared, "_publication_is_current", current)
+    for expected in (True, False):
+        with shared.PublicationBatch(frame, identity={"table_id": "target"}, processing={"load_strategy": "scd1"},
+                source_table_ids=[], audit={"_activity_id": "attempt"}, context={"scope_workspace_id": "dev"}) as batch:
+            assert batch.already_applied is expected
+    marker.assert_not_called()
+    assert current.call_count == 2
