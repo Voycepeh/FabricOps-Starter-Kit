@@ -3,6 +3,8 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
+
 from fabricops_kit.pipeline.shared import materialize_pipeline_write_snapshot
 
 
@@ -141,7 +143,8 @@ def test_just_verified_receipt_still_checks_current_head(monkeypatch):
     assert current.call_count == 2
 
 
-def test_append_checkpoint_collects_exact_receipt_without_second_scan(spark_session, monkeypatch, tmp_path):
+@pytest.mark.parametrize("strategy", ["append_all", "overwrite"])
+def test_checkpoint_collects_exact_receipt_without_second_scan(spark_session, monkeypatch, tmp_path, strategy):
     from fabricops_kit.pipeline import shared
 
     sc = spark_session.sparkContext
@@ -160,7 +163,7 @@ def test_append_checkpoint_collects_exact_receipt_without_second_scan(spark_sess
                 audit = dict.fromkeys(shared._TARGET_AUDIT_COLUMNS, "attempt")
                 def publication():
                     return shared.PublicationBatch(frame, identity={"table_id": "target"},
-                        processing={"load_strategy": "append_all"}, source_table_ids=[],
+                        processing={"load_strategy": strategy}, source_table_ids=[],
                         audit=audit, context={"scope_workspace_id": "dev"})
                 scan = Mock(wraps=aggregate)
                 monkeypatch.setattr(shared, "row_hash_totals", scan)
@@ -170,7 +173,7 @@ def test_append_checkpoint_collects_exact_receipt_without_second_scan(spark_sess
                     expected = batch.receipt["batch_id"]
                     assert batch.materialize_caller_snapshot(batch.dataframe) is batch.dataframe
                 with monkeypatch.context() as patch:
-                    patch.setattr(shared, "_checkpoint_hash_totals", lambda observation: None)
+                    patch.setattr(shared, "_checkpoint_hash_totals", lambda df, name: None)
                     with publication() as batch:
                         scan.assert_called_once_with(batch.dataframe)
                         assert batch.receipt["batch_id"] == expected
@@ -185,15 +188,14 @@ def test_checkpoint_metrics_must_be_complete_before_use():
     from decimal import Decimal
     from fabricops_kit.pipeline.shared import _checkpoint_hash_totals
 
-    observation = Mock()
-    observation._jo.getOrEmpty.return_value.nonEmpty.return_value = False
-    observation.get = {"rows": 1, **dict.fromkeys(("h1", "h17", "h33", "h49"), Decimal(1))}
-    assert _checkpoint_hash_totals(observation) is None
-    observation._jo.getOrEmpty.return_value.nonEmpty.return_value = True
-    assert _checkpoint_hash_totals(observation) == observation.get
-    observation.get["h1"] = None
-    assert _checkpoint_hash_totals(observation) is None
-    del observation.get["h1"]
-    assert _checkpoint_hash_totals(observation) is None
-    observation._jo.getOrEmpty.side_effect = RuntimeError("unavailable")
-    assert _checkpoint_hash_totals(observation) is None
+    frame = Mock()
+    metrics = frame._jdf.queryExecution().observedMetrics().apply.return_value
+    values = {"rows": 1, **dict.fromkeys(("h1", "h17", "h33", "h49"), Decimal(1))}
+    metrics.getAs.side_effect = values.__getitem__
+    assert _checkpoint_hash_totals(frame, "test") == values
+    values["h1"] = None
+    assert _checkpoint_hash_totals(frame, "test") is None
+    del values["h1"]
+    assert _checkpoint_hash_totals(frame, "test") is None
+    frame._jdf.queryExecution.side_effect = RuntimeError("unavailable")
+    assert _checkpoint_hash_totals(frame, "test") is None
