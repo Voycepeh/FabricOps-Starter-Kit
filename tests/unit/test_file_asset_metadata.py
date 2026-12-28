@@ -317,3 +317,27 @@ def test_failed_file_profile_persistence_does_not_mark_catalogue_complete(monkey
     assert pending["result"]["results_persisted"] is False
     assert plan.evidence["profiling"][-1]["status"] == "failed"
     assert not plan.evidence.get("file_profiles")
+
+
+def test_optional_file_activities_publish_once(monkeypatch, spark_session):
+    source_id = "file:orders"
+    frame = spark_session.range(12).selectExpr("id", "id % 2 as category")
+    plan = SimpleNamespace(plan_id="run", workspace_id="execution", permits_persistence=True,
+        runtime_context={}, evidence={"profiling_configuration": {
+            "grain_discovery_enabled": True, "frequency_enabled": True, "data_sample_enabled": True}})
+    context = {"execution_plan": plan, "config": {}, "_sample_file_write_mode": "overwrite"}
+    identity = {"table_id": source_id, "asset_workspace_id": "physical", "relative_path": "a.csv"}
+    for name in ("_canonical_profiled_dataframe", "_require_catalogue_assets", "_replace_snapshot_rows",
+                 "_frequency_metadata_dataframe", "_replace_frequency_rows", "merge_catalogue_assets"):
+        monkeypatch.setattr(shared, name, Mock())
+    monkeypatch.setattr(shared, "build_pipeline_audit_fields", Mock(return_value={"_committed_at": "now"}))
+    monkeypatch.setattr(shared, "publish_profile_sample", Mock(return_value={"sample_id": "sample"}))
+    arguments = dict(source_id=source_id, operation="write", context=context, presentations=[])
+    result = shared.schedule_file_profiling(frame, **arguments)
+    assert result["grain_candidates"]
+    assert result["frequency_profile"].count() == 2
+    shared.publish_profile_sample.assert_not_called()
+    shared._persist_file_profile(identity, operation="write", context=context)
+    shared._replace_frequency_rows.assert_called_once()
+    assert shared.publish_profile_sample.call_args.kwargs["profile_snapshot_id"] == result["profile_snapshot_id"]
+    assert shared.schedule_file_profiling(frame, **arguments)["status"] == "not_due"

@@ -4,7 +4,7 @@ Profiling, run evidence, file metadata and bounded dataset samples.
 
 ## How is profiling scheduled without a Data Contract?
 
-`setup_pipeline(profiling_mode="full", profiling_interval_days=1, profiling_max_rows=None)` configures statistics for the session. Both `setup_pipeline()` and `profile_table()` default to exact scalar distinct counts. Choose `profiling_mode="essential"` for estimated ranges on expensive Spark pipelines or `profiling_mode=None` for Catalogue observation without statistics. Guardrails and Source Observation use their required scope independently. Request Frequency, candidate Grain discovery and protected samples explicitly with `profile_table()`.
+`setup_pipeline(profiling_mode="full", profiling_interval_days=1, profiling_max_rows=None)` configures statistics for the session. Both `setup_pipeline()` and `profile_table()` default to exact scalar distinct counts. Choose `profiling_mode="essential"` for estimated ranges on expensive Spark pipelines or `profiling_mode=None` for Catalogue observation without statistics. Guardrails and Source Observation use their required scope independently. Both functions accept `grain_discovery_enabled`, `frequency_enabled` and `data_sample_enabled`. Each defaults to `False` and requires Essential or Full when enabled. The pipeline schedules Grain and Frequency independently on the first eligible Read or Write for each table and sufficient scope. File history is per run and operation. Samples accompany due Standard profiles. Scoped reads and append writes still defer table profiling.
 
 Full Reads and fresh Overwrites can profile the available complete input when due. Query and incremental Reads, append, SCD and recovered Writes defer separate table scans to `profile_table()`. File statistics describe the supplied selection. A positive row limit describes only that bounded selection. It can still require more physical I/O. A bounded completion cannot satisfy an unrestricted request, and Essential cannot satisfy Full. Changed settings require a new validated promotion.
 
@@ -145,11 +145,11 @@ contents without changing identity. Bounded profiles never claim full coverage.
 
 ## Bounded dataset samples
 
-Only an explicit `profile_table(data_sample_enabled=True, ...)` requests sample publication. Verify Metadata permissions first.
+Set `data_sample_enabled=True` in `setup_pipeline()` or `profile_table()` to request sample publication. Verify Metadata permissions first.
 
 Engineering collects at most 32 candidate rows in one bounded action and selects up to eight diverse intact rows in local memory. Nulls, names and cross-column relationships are retained. No distributed diversity search, frequency calculation, random sorting or source count is added. The separate `METADATA_DATA_SAMPLE` record references the physical asset, Standard profile snapshot and Run. `METADATA_PIPELINE_RUN` contains only the sample reference and capture status.
 
-Only a verified, pinned Lakehouse table supports raw sampling. Warehouse and unversioned selections record an omission. Standalone file profiling with publication enabled publishes its profile and an explicit sample omission; it does not pretend an unversioned read is a stable snapshot. DataFrame-only profiling has no governed identity and remains transient.
+For full Lakehouse profiles, requesting samples can add a version-pinned table read so the statistics and samples share a snapshot. Pipeline file creates and overwrites can sample the checkpointed batch after successful publication. Warehouse and unversioned selections record an omission. Standalone file profiling with publication enabled publishes its profile and an explicit sample omission; it does not pretend an unversioned read is a stable snapshot. DataFrame-only profiling has no governed identity and remains transient.
 
 Capture and sample-write failures do not fail Read/Write and never replay a business write. Oversize rows, unsupported schemas and samples that cannot fit the payload limit are omitted entirely. Limits are 256 columns, 16 KiB per candidate row/schema and 128 KiB for the retained sample. These are implementation bounds, not tuning controls. A bounded row operation may still read more physical data on some connectors, so those paths require performance verification before support is enabled.
 

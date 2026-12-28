@@ -126,6 +126,8 @@ def _inspector(row, roles, results=()):
 def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
                    profiling_mode: str | None = "full", profiling_interval_days: int = 1,
                    profiling_max_rows: int | None = None,
+                   grain_discovery_enabled: bool = False, frequency_enabled: bool = False,
+                   data_sample_enabled: bool = False,
                    sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False,
                    source_drift_interval_days: int = 1, source_drift_block: bool = True):
     """Start a pipeline using the current Fabric notebook identity and one execution mode.
@@ -148,7 +150,7 @@ def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
     profiling_mode : {"essential", "full", None}, default="full"
         Essential estimates distinct ranges. Full computes exact scalar distinct
         counts. None skips statistics. Guardrails and Catalogue observation are
-        independent. Request Frequency, Grain discovery or samples via profile_table.
+        independent. Optional profiling activities require Essential or Full.
     profiling_interval_days : int, default=1
         Positive integer interval since the latest confirmed physical-table
         Standard completion with sufficient scope, shared across pipelines.
@@ -161,6 +163,16 @@ def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
         that selection. This does not guarantee a physical read of only that many
         rows. Saved results carry their scope. Guardrails and Source Observation
         always use their own required input, independently of this limit.
+    grain_discovery_enabled : bool, default=False
+        Discover candidate Grain keys on first eligible profiling for a physical
+        table and sufficient scope. Grain Guardrails remain independent.
+    frequency_enabled : bool, default=False
+        Profile value frequencies on first eligible profiling for a physical
+        table and sufficient scope. File activities use per-run history.
+    data_sample_enabled : bool, default=False
+        Request up to eight intact rows with due Standard profiles. Check access
+        to METADATA_DATA_SAMPLE before opting in. Unsupported snapshots record
+        an omission. Dry Run never publishes samples.
     sensitivity_assessment_enabled : bool, default=False
         True automatically assesses Standard profiles using embedded AI. Reuses the
         confirmed saved snapshot when profiling is not due, without a new source scan.
@@ -230,6 +242,8 @@ def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
     profiling = {
         "profiling_mode": profiling_mode, "profiling_interval_days": profiling_interval_days,
         "profiling_max_rows": profiling_max_rows,
+        "grain_discovery_enabled": grain_discovery_enabled, "frequency_enabled": frequency_enabled,
+        "data_sample_enabled": data_sample_enabled,
         "sensitivity_assessment_enabled": sensitivity_assessment_enabled,
     }
     from fabricops_kit.pipeline.shared import validate_pipeline_profiling, validate_source_drift_configuration

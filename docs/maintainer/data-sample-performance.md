@@ -1,6 +1,6 @@
 # Dataset sample performance verification
 
-The original measurements below predate Essential and Full. Repeat the comparison on the current build before making a capacity estimate. Standalone `profile_table(data_sample_enabled=True, ...)` requests samples. Pipeline sample publication has been removed. Sample publication remains **disabled by default**. Enable it only for a measured workload after checking the separately protected `METADATA_DATA_SAMPLE` permissions.
+The original measurements below predate Essential and Full. Repeat the comparison on the current build before making a capacity estimate. Set `data_sample_enabled=True` in `setup_pipeline()` or `profile_table()` to request samples. Sample publication remains **disabled by default**. Enable it only for a measured workload after checking the separately protected `METADATA_DATA_SAMPLE` permissions.
 
 ## Reproduction and measurement scope
 

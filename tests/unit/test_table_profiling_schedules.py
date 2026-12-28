@@ -84,12 +84,13 @@ def metadata(monkeypatch):
 def test_independent_defaults_and_validation():
     configuration = shared.validate_pipeline_profiling()
     assert configuration == {"profiling_mode": "full", "profiling_interval_days": 1,
-        "profiling_max_rows": None, "sensitivity_assessment_enabled": False}
+        "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False,
+        "data_sample_enabled": False, "sensitivity_assessment_enabled": False}
     for name in ('profiling_interval_days', 'profiling_max_rows'):
         for value in (0, -1, True, 1.2, '1'):
             with pytest.raises(ValueError, match='positive integer'):
                 shared.validate_pipeline_profiling({name: value})
-    for name in ('profiling_enabled', 'grain_discovery_enabled', 'frequency_enabled'):
+    for name in ('profiling_enabled',):
         for value in (0, 1, None, 'true'):
             with pytest.raises(ValueError, match='Invalid pipeline'):
                 shared.validate_pipeline_profiling({name: value})
@@ -106,6 +107,18 @@ def test_all_schedule_combinations(frequency, trigger):
         assert shared.profiling_due(settings, recent, operation, NOW) is (matching and frequency == 'every')
         older = {'last_success': (NOW - timedelta(days=2)).isoformat()}
         assert shared.profiling_due(settings, older, operation, NOW) is (matching and frequency != 'first')
+
+
+def test_opt_in_activities_share_history_and_sample_only_standard(metadata):
+    options = dict(grain_discovery_enabled=True, frequency_enabled=True, data_sample_enabled=True)
+    for operation in ('read', 'write'):
+        context = metadata.make_context(operation)
+        context['execution_plan'].evidence['profiling_configuration'] = options
+        shared.schedule_table_profiling('orders', operation, context=context)
+    calls = metadata.profiler.call_args_list
+    assert len(calls) == 3
+    assert {next(iter(c.kwargs['activities'])): c.kwargs['data_sample_enabled'] for c in calls} == {
+        'standard': True, 'grain': False, 'frequency': False}
 
 
 def test_shared_history_survives_a_new_pipeline_and_process(metadata):
@@ -648,7 +661,7 @@ def test_skipped_profile_supplies_saved_aggregates_only_for_opt_in_assessment(me
 def test_enabled_sampling_does_not_force_not_due_standard_profile(metadata, monkeypatch):
     """Sampling opt-in follows an exact new Standard snapshot rather than a separate scan."""
     metadata.context['execution_plan'].evidence['profiling_configuration'] = {
-        'profiling_mode': 'essential'}
+        'profiling_mode': 'essential', 'data_sample_enabled': True}
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {
         'standard': {'last_success': datetime.now(UTC).isoformat()}})
     capture, publish = Mock(), Mock()
@@ -662,3 +675,24 @@ def test_enabled_sampling_does_not_force_not_due_standard_profile(metadata, monk
     capture.assert_not_called()
     publish.assert_not_called()
     assert all(row['action'] != 'Data sampling' for row in root.snapshot()['phases'])
+
+
+def test_independent_sample_snapshot_does_not_count_supplied_input(metadata):
+    metadata.context['execution_plan'].evidence['profiling_configuration'] = {'data_sample_enabled': True}
+    metadata.profiler.side_effect = None
+    metadata.profiler.return_value = {'row_count': 123, 'delta_version': 7}
+    result = shared.schedule_table_profiling('orders', 'read', context=metadata.context, dataframe=Mock())
+    assert result['profiled_row_count'] == 123
+    assert result['row_count'] is None
+
+
+def test_dry_run_previews_opt_ins_without_sampling_or_consuming_history(metadata):
+    plan = metadata.context["execution_plan"]
+    plan.permits_persistence = False
+    plan.evidence["profiling_configuration"] = dict(
+        profiling_mode="essential", grain_discovery_enabled=True, frequency_enabled=True, data_sample_enabled=True)
+    shared.schedule_table_profiling("orders", "read", context=metadata.context)
+    metadata.profiler.assert_called_once()
+    assert metadata.profiler.call_args.kwargs["activities"] == {"standard", "grain", "frequency"}
+    assert not metadata.profiler.call_args.kwargs.get("data_sample_enabled")
+    assert not metadata.rows["METADATA_PIPELINE_RUN"]
