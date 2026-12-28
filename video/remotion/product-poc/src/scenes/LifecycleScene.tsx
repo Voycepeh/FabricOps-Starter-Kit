@@ -24,7 +24,7 @@ const steps = [
   {number: 3, label: 'Author\nData Contract', color: theme.governance, x: 113, y: 485},
   {number: 4, label: 'Dry Run & Validate\nData Contract within Pipeline', color: theme.engineering, x: 728, y: 485},
   {number: 5, label: 'Activate Data Contract\nand Pipeline', color: theme.governance, x: 113, y: 765},
-  {number: 6, label: 'Run Governed\nPipeline', color: theme.production, x: 728, y: 765},
+  {number: 6, label: 'Run Governed\nPipeline (gated)', color: theme.production, x: 728, y: 765},
   {number: 7, label: STEP_7_LABEL, color: theme.consumer, x: 1343, y: 765},
 ];
 
