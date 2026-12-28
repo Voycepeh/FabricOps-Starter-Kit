@@ -33,6 +33,7 @@ import ast
 from collections import Counter
 from decimal import Decimal, ROUND_HALF_UP
 from itertools import combinations
+import hashlib
 import inspect
 import json
 import math
@@ -44,6 +45,7 @@ import tempfile
 import time
 from uuid import uuid4
 
+from pyspark import StorageLevel
 from pyspark.sql import SparkSession, Window, functions as F
 from fabricops_kit.pipeline import shared
 
@@ -52,6 +54,11 @@ BASE = "47fb9d5bbd5fa9ef3c845c828d28e20c6885d80e"
 
 def _baseline(source):
     """Load only the original Grain kernel, as in benchmark_grain_candidates."""
+    # The notebook entrypoint accepts text. Verify the pinned source before
+    # compiling any decorators, defaults or function body supplied by a caller.
+    digest = hashlib.sha256(source.replace("\r\n", "\n").encode()).hexdigest()
+    if digest != "89c9ab183b93d92926781c6319a43e1f385eea578d45d5109e72aaa03a62abbc":
+        raise ValueError(f"Expected pipeline/shared.py from {BASE}")
     node = next(n for n in ast.parse(source).body if getattr(n, "name", "") == "_spark_profile_key_candidates")
     namespace = vars(shared).copy()
     exec(compile(ast.Module(body=[node], type_ignores=[]), "<baseline>", "exec"), namespace)
@@ -225,7 +232,10 @@ def benchmark(spark, *, rows=1000, width=4, repeats=5, shape="none", cached=Fals
     report["local_enabled"] = eligible
     report["local_requested"] = pandas
     report["installed_grain_pruning"] = hasattr(shared, "_possible_grain_keys")
-    owned = cached and not df.is_cached
+    # is_cached tracks just this Python object. Spark can already have an
+    # equivalent plan cached by another DataFrame in the notebook.
+    report["preexisting_cache"] = df.storageLevel != StorageLevel.NONE
+    owned = cached and not report["preexisting_cache"]
     try:
         if owned:
             started = time.perf_counter()
@@ -317,15 +327,21 @@ def benchmark(spark, *, rows=1000, width=4, repeats=5, shape="none", cached=Fals
                     filtered = shared.filter_unpublished_rows(source, {}, context={}, target_hashes=target)
                     name = "trial_" + uuid4().hex
                     if observe:
-                        filtered = filtered.observe(name, F.count("*").alias("rows"))
+                        try:
+                            filtered = filtered.observe(name, F.count("*").alias("rows"))
+                        except Exception:
+                            details["unsupported"] = True
                     frozen = shared.materialize_pipeline_write_snapshot(filtered)
                     try:
                         count = None
-                        if observe:
+                        if observe and not details.get("unsupported"):
                             try:
                                 count = filtered._jdf.queryExecution().observedMetrics().apply(name).getAs("rows")
                             except Exception:
+                                count = None
+                            if type(count) is not int or count < 0:
                                 details["unsupported"] = True
+                                count = None
                         if count is None:
                             count = frozen.count()
                         if count != unseen:

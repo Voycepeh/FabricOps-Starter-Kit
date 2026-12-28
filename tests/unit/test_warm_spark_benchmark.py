@@ -30,3 +30,24 @@ def test_mismatch_restores_job_properties(spark_session):
     with pytest.raises(AssertionError, match="Output mismatch"):
         warm._measure(spark_session, {"baseline": lambda d: 1, "candidate": lambda d: 2}, 1)
     assert sc.getLocalProperty("spark.jobGroup.id") == previous
+
+
+def test_unverified_baseline_is_never_executed():
+    """Reject a substituted kernel before even evaluating its defaults."""
+    with pytest.raises(ValueError, match="Expected pipeline/shared.py"):
+        warm._baseline("def _spark_profile_key_candidates(value=1/0): pass")
+
+
+def test_existing_equivalent_cache_survives_benchmark(spark_session):
+    """A different Python DataFrame can own a matching Spark cache entry."""
+    from pyspark import StorageLevel
+
+    original = spark_session.range(37).selectExpr(
+        "cast(floor(id / 1) % 2 as bigint) as c0", "cast(floor(id / 2) % 2 as bigint) as c1").cache()
+    try:
+        original.count()
+        report = warm.benchmark(spark_session, rows=37, width=2, cached=True, cases=())
+        assert report["preexisting_cache"]
+        assert original.storageLevel != StorageLevel.NONE
+    finally:
+        original.unpersist(blocking=True)
