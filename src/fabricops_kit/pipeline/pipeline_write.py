@@ -607,7 +607,8 @@ def pipeline_write(
             # The verified retry submits no rows for insertion in this attempt.
             prepared_df = prepared_df.limit(0)
         if strategy == "append_new_only" and not batch.already_applied:
-            prepared_df = filter_unpublished_rows(prepared_df, identity, context=context, target_hashes=batch.target_hashes)
+            prepared_df = filter_unpublished_rows(
+                prepared_df, identity, context=context, target_hashes=batch.target_hashes, anti_first=batch.anti_first)
             # Count the final detached input, including for a zero-row receipt.
             prepared_df = batch.materialize_caller_snapshot(prepared_df)
             output_rows = batch.snapshot_output_rows
