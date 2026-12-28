@@ -69,7 +69,7 @@ def test_orchestrate_read_orders_stages_and_preserves_source(capsys, query):
     output = capsys.readouterr().out
     assert output.startswith("FabricOps READ Summary")
     assert "Source: Bronze.demo.orders" in output
-    assert "Rows read: Not captured" in output
+    assert "Row count: Skipped to avoid an extra scan" in output
     assert output.count("Execution breakdown") == 1
     assert "[1/" not in output
 
@@ -169,7 +169,7 @@ def test_orchestrate_read_reports_selected_physical_reader(capsys):
     assert profile.call_args.kwargs["context"]["_fabricops_suppress_io_log"] is True
     output = capsys.readouterr().out
     assert "Physical reader: read_warehouse_table" in output
-    assert "Rows read: Not captured" in output
+    assert "Row count: Skipped to avoid an extra scan" in output
 
 
 def test_orchestrate_read_attributes_failure_and_stops_later_stages():
