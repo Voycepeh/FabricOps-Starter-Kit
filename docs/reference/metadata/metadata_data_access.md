@@ -8,7 +8,7 @@ Records observed OneLake roles, workspace assignments, item access and supplied 
 
 ## Used in Workflow Template
 
-* [`03_access_scan`](https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks) — Scan configured Lakehouses and publish access observations
+* [`03_access_scan`](https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks) — Discover workspace Lakehouses and inspect access observations
 
 ## Model
 

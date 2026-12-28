@@ -414,7 +414,7 @@ def _metadata_access(catalogue_df, rows, *, target, workspace_id, item_id, persi
     return access, unmatched
 
 
-def scan_onelake_role_members(
+def _scan_one_lakehouse(
     workspace_id: str,
     item_id: str,
     *,
@@ -426,6 +426,7 @@ def scan_onelake_role_members(
     persist: bool = False,
     access_snapshot_id: str | None = None,
     context: dict[str, Any] | None = None,
+    allow_partial: bool = False,
 ) -> dict[str, Any]:
     """Inspect named OneLake role assignments using a Preview portal workaround.
 
@@ -471,6 +472,8 @@ def scan_onelake_role_members(
         immutable observation set; writes use a transaction identity to avoid duplication.
     context : dict[str, Any], optional
         FabricOps configured metadata routing and notebook audit context.
+    allow_partial : bool
+        Retain available sources when role listing fails.
 
     Returns
     -------
@@ -537,9 +540,9 @@ def scan_onelake_role_members(
         workspace_id, item_id = str(UUID(workspace_id)), str(UUID(item_id))
     except (ValueError, TypeError, AttributeError) as exc:
         raise ValueError("workspace_id and item_id must be UUID strings.") from exc
-    if not isinstance(portal_base_url, str) or not re.fullmatch(
+    if portal_base_url is not None and (not isinstance(portal_base_url, str) or not re.fullmatch(
         r"https://wabi-[a-z0-9-]+\.analysis\.windows\.net/?", portal_base_url
-    ):
+    )):
         raise ValueError("portal_base_url must be an HTTPS wabi-*.analysis.windows.net origin only.")
     if not isinstance(persist, bool):
         raise ValueError("persist must be a boolean.")
@@ -549,7 +552,15 @@ def scan_onelake_role_members(
         raise ValueError("Catalogue mapping and persistence require catalogue_df and a configured target key.")
     supplied = _memberships(group_memberships)
     token = fabric_access_token(access_token)
-    roles = _collection(f"{FABRIC_API_ROOT}/workspaces/{workspace_id}/items/{item_id}/dataAccessRoles", token)
+    role_coverage = []
+    try:
+        roles = _collection(f"{FABRIC_API_ROOT}/workspaces/{workspace_id}/items/{item_id}/dataAccessRoles", token)
+        role_coverage.append({"source": "ONELAKE_ROLE", "status": "READ_SUCCEEDED"})
+    except (RuntimeError, ValueError, OSError):
+        if not allow_partial:
+            raise
+        roles = []
+        role_coverage.append({"source": "ONELAKE_ROLE", "status": "UNAVAILABLE"})
     for role in roles:
         members = role.get("members") or {}
         if not isinstance(members, dict):
@@ -558,7 +569,7 @@ def scan_onelake_role_members(
             values = members.get(field) or []
             if not isinstance(values, list) or any(not isinstance(member, dict) for member in values):
                 raise RuntimeError("OneLake role response changed: member collections must contain objects.")
-    coverage = [{"source": "PORTAL_ITEM_ACCESS", "status": "UNDOCUMENTED_UNSTABLE_WORKAROUND"}]
+    coverage = role_coverage + [{"source": "PORTAL_ITEM_ACCESS", "status": "UNDOCUMENTED_UNSTABLE_WORKAROUND"}]
     try:
         assignments = _collection(f"{FABRIC_API_ROOT}/workspaces/{workspace_id}/roleAssignments", token)
         coverage.append({"source": "WORKSPACE", "status": "READ_SUCCEEDED"})
@@ -572,6 +583,8 @@ def scan_onelake_role_members(
             }
         )
     try:
+        if portal_base_url is None:
+            raise RuntimeError("Portal origin not supplied.")
         item_access = _portal_access(f"{portal_base_url.rstrip('/')}/metadata/access/artifacts/{item_id}", token)
         coverage.append({"source": "PORTAL_ITEM_ACCESS", "status": "READ_SUCCEEDED"})
     except (RuntimeError, ValueError, OSError):
@@ -616,3 +629,128 @@ def scan_onelake_role_members(
         "raw_workspace_assignments": assignments,
         "raw_item_access": item_access,
     }
+
+
+def scan_onelake_role_members(
+    workspace_id: str | None = None,
+    item_id: str | None = None,
+    *,
+    portal_base_url: str | None = None,
+    group_memberships: dict[str, list[str]] | None = None,
+    access_token: str | None = None,
+    catalogue_df=None,
+    target: str | None = None,
+    persist: bool = False,
+    access_snapshot_id: str | None = None,
+    context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Inventory access assignments for Lakehouses in the current workspace.
+
+    With no arguments, discover all workspace Lakehouses and display the observed
+    workspace, item and OneLake role assignments and source coverage. The item
+    access source requires the optional observed regional portal origin; without
+    it, coverage records that item permissions were not read. Group membership
+    and effective access are not verified. No permissions are changed.
+
+    Parameters
+    ----------
+    workspace_id : str, optional
+        Workspace UUID; defaults to the current Fabric notebook workspace.
+    item_id : str, optional
+        Inspect one Lakehouse instead of discovering the workspace. Required
+        for optional Catalogue mapping and snapshot persistence.
+    portal_base_url : str, optional
+        Observed HTTPS wabi-*.analysis.windows.net origin for the undocumented
+        item access endpoint. Never supply a browser bearer token.
+    group_memberships : dict, optional
+        Caller-supplied, unverified group to user mappings.
+    access_token : str, optional
+        Fabric API token; defaults to the notebook identity.
+    catalogue_df : pyspark.sql.DataFrame, optional
+        Catalogue rows for single-item mapping.
+    target : str, optional
+        Configured Lakehouse alias for single-item Catalogue mapping.
+    persist : bool, default=False
+        Persist mapped observations to METADATA_DATA_ACCESS.
+    access_snapshot_id : str, optional
+        Snapshot identity for a single-item scan.
+    context : dict, optional
+        Metadata routing context for single-item mapping.
+
+    Returns
+    -------
+    dict
+        Workspace discovery returns lakehouses, assignments and coverage.
+        Each Lakehouse result retains the source observations and coverage.
+        A single-item scan returns its observations and optional mapped frames.
+
+    Examples
+    --------
+    >>> scan_onelake_role_members()  # Run in a Fabric notebook.
+
+    """
+    if workspace_id is None:
+        try:
+            import notebookutils
+            runtime = notebookutils.runtime.context
+            workspace_id = runtime.get("currentWorkspaceId") if hasattr(runtime, "get") else runtime.currentWorkspaceId
+        except (ImportError, AttributeError, KeyError) as exc:
+            raise RuntimeError("Current Fabric workspace is unavailable; supply workspace_id.") from exc
+    try:
+        workspace_id = str(UUID(workspace_id))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ValueError("workspace_id must be a UUID string.") from exc
+    if item_id is not None:
+        return _scan_one_lakehouse(
+            workspace_id, item_id, portal_base_url=portal_base_url, group_memberships=group_memberships,
+            access_token=access_token, catalogue_df=catalogue_df, target=target, persist=persist,
+            access_snapshot_id=access_snapshot_id, context=context,
+        )
+    if catalogue_df is not None or target is not None or persist or access_snapshot_id is not None:
+        raise ValueError("Catalogue mapping and persistence require an explicit item_id and target.")
+    if portal_base_url is not None and (not isinstance(portal_base_url, str) or not re.fullmatch(
+        r"https://wabi-[a-z0-9-]+\.analysis\.windows\.net/?", portal_base_url
+    )):
+        raise ValueError("portal_base_url must be an HTTPS wabi-*.analysis.windows.net origin only.")
+    _memberships(group_memberships)
+    token = fabric_access_token(access_token)
+    items = _collection(f"{FABRIC_API_ROOT}/workspaces/{workspace_id}/lakehouses", token)
+    results, rows, coverage = [], [], [{"source": "LAKEHOUSE_DISCOVERY", "status": "READ_SUCCEEDED"}]
+    try:
+        assignments = _collection(f"{FABRIC_API_ROOT}/workspaces/{workspace_id}/roleAssignments", token)
+        _, workspace_rows, _, _ = _resolve_members(assignments, {}, [], {}, coverage)
+        rows.extend(workspace_rows)
+        coverage.append({"source": "WORKSPACE", "status": "READ_SUCCEEDED"})
+    except (RuntimeError, ValueError, OSError):
+        coverage.append({"source": "WORKSPACE", "status": "UNAVAILABLE"})
+    for item in items:
+        item_id = item.get("id")
+        name = item.get("displayName")
+        try:
+            result = _scan_one_lakehouse(
+                workspace_id, item_id, portal_base_url=portal_base_url,
+                group_memberships=group_memberships, access_token=token, allow_partial=True,
+            )
+        except (RuntimeError, ValueError, OSError) as exc:
+            coverage.append({"lakehouse_id": item_id, "lakehouse_name": name,
+                             "source": "ONELAKE_ROLE", "status": "UNAVAILABLE", "detail": str(exc)})
+            results.append({"lakehouse_id": item_id, "lakehouse_name": name, "result": None})
+            continue
+        results.append({"lakehouse_id": item_id, "lakehouse_name": name, "result": result})
+        for row in result["role_members"] + result["item_access"]:
+            rows.append({"lakehouse_id": item_id, "lakehouse_name": name, **row})
+        for row in result["coverage"]:
+            coverage.append({"lakehouse_id": item_id, "lakehouse_name": name, **row})
+    output = {"workspace_id": workspace_id, "lakehouses": results, "assignments": rows, "coverage": coverage}
+    try:
+        from IPython import get_ipython
+        if get_ipython() is not None:
+            import pandas as pd
+            from IPython.display import display
+            print("Observed access assignments (workspace roles apply across the workspace)")
+            display(pd.DataFrame(rows))
+            print("Source coverage (unavailable does not mean no access)")
+            display(pd.DataFrame(coverage))
+    except ImportError:
+        pass
+    return output

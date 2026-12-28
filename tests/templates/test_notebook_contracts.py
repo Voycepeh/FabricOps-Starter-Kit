@@ -162,8 +162,8 @@ def _notebook_source(notebook_name: str) -> str:
     return "\n".join(cell.source for cell in notebook.cells)
 
 
-def test_access_scan_template_publishes_workspace_access_inventory():
-    """The standard helper scans configured Lakehouses and can persist observations."""
+def test_access_scan_template_displays_workspace_access_inventory():
+    """The helper discovers workspace Lakehouses without publishing a snapshot."""
     notebook = _load_notebook(NOTEBOOK_DIR / "03_access_scan.ipynb")
     source = "\n".join(cell.source for cell in notebook.cells)
     code_source = "\n".join(
@@ -171,14 +171,9 @@ def test_access_scan_template_publishes_workspace_access_inventory():
     )
 
     assert "scan_onelake_role_members" in code_source
-    assert "setup_notebook()" in code_source
-    assert "read_lakehouse_table(" in code_source
-    assert '"METADATA_DATA_CATALOGUE"' in code_source
-    assert "SCAN_TARGETS = None" in code_source
-    assert "PUBLISH_TO_METADATA = True" in code_source
-    assert "persist=PUBLISH_TO_METADATA" in code_source
-    assert "METADATA_DATA_ACCESS" in source
-    assert "UNVERIFIED" in source
+    assert "scan_onelake_role_members()" in code_source
+    assert "setup_notebook()" not in code_source
+    assert "coverage" in source.lower()
 
     for cell_index, cell_source in _code_cells(NOTEBOOK_DIR / "03_access_scan.ipynb"):
         tree = _parse_code_cell(NOTEBOOK_DIR / "03_access_scan.ipynb", cell_index, cell_source)
