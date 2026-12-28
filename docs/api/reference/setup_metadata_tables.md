@@ -9,9 +9,6 @@
 
 Create missing FabricOps metadata tables, add compatible missing columns, and safely remove explicitly retired columns.
 
-<p class="reference-catalogue-item-meta reference-catalogue-item-badges">
-<span class="reference-chip">00_env_config</span>
-</p>
 
 ## Usage notes
 
@@ -217,7 +214,7 @@ to roll back a supported upgrade.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 70 |
+| Live-critical dependencies | 71 |
 
 ### Release history
 
@@ -232,6 +229,10 @@ to roll back a supported upgrade.
 | Live | 0.4.1 |
 | Live | 0.5.0 |
 | Live | 0.5.1 |
+| Live | 0.5.2 |
+| Live | 0.5.3 |
+| Live | 0.5.4 |
+| Live | 0.5.5 |
 
 ### Live-critical dependencies
 
@@ -239,6 +240,7 @@ to roll back a supported upgrade.
 <li><code>fabricops_kit.access_scanner.shared.fabric_access_token</code></li>
 <li><code>fabricops_kit.access_scanner.shared.request_fabric_json</code></li>
 <li><code>fabricops_kit.config.metadata_schemas._canonical_profiling_workspaces</code></li>
+<li><code>fabricops_kit.config.metadata_schemas._decoder_fields</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.audit_schema_fields</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.build_metadata_schema</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.decode_metadata_row</code></li>

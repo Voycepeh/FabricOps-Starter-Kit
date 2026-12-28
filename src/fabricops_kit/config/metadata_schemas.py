@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from functools import lru_cache
 from typing import Any
 
 
@@ -287,21 +288,35 @@ def metadata_table_physical_schema(config: Any, table_name: str) -> str:
         raise ValueError(f"FrameworkConfig.{attribute} must be a non-empty schema name.")
     return schema_name
 
-def _require_catalogue_assets(references, *, context, table_name):
+def _require_catalogue_assets(references, *, context, table_name, single_asset=None):
     """Reject new child rows without exactly one active physical Catalogue parent."""
     from pyspark.sql import functions as F
 
     from fabricops_kit.io.read_lakehouse_table import read_lakehouse_table
 
     fields = ["asset_workspace_id", "table_id", "asset_type"]
-    keys = references.select(*fields).distinct()
-    if keys.isEmpty():
-        return
+    if single_asset is None:
+        keys = references.select(*fields).distinct()
+        if keys.isEmpty():
+            return
     catalogue = "METADATA_DATA_CATALOGUE"
     parents = read_lakehouse_table(
         catalogue, store="Metadata", schema=metadata_table_physical_schema(context["config"], catalogue),
         context={**context, "_spark_session": references.sparkSession, "_fabricops_suppress_io_log": True},
     )
+    if single_asset is not None:
+        # The nonempty canonical profile projects the same three literals on
+        # every row. Check the current parent directly, including duplicates.
+        key = dict(zip(fields, single_asset, strict=True))
+        for name, value in key.items():
+            parents = parents.where(F.col(name) == F.lit(value).cast("string"))
+        matches = parents.select("is_active").limit(2).collect()
+        if len(matches) == 1 and (matches[0]["is_active"] is True or matches[0]["is_active"] is None):
+            return
+        raise ValueError(
+            f"{table_name} requires exactly one active Catalogue asset for {key!r}. "
+            "Register the physical asset or repair the conflicting Catalogue records before retrying."
+        )
     counts = (parents.join(keys, fields, "left_semi").groupBy(*fields)
               .agg(F.count("*").alias("total"),
                    F.count(F.when(F.coalesce(F.col("is_active"), F.lit(True)), 1)).alias("active")))
@@ -366,7 +381,7 @@ PROFILE_EVENT_FIELDS = [("context_key", "string", False), ("activity", "string",
                         ("status", "string", False), ("results_persisted", "boolean"),
                         ("empty_result", "boolean"), ("profile_snapshot_id", "string"),
                         ("completed_at", "string"), ("reason", "string"), ("table_id", "string"),
-                        ("row_count", "long"), ("asset_workspace_id", "string"), ("profile_scope", "string"), ("profiling_max_rows", "long"), ("trigger", "string"), ("workspace_id", "string"), ("pipeline_run_id", "string"), ("executed_at", "string"),
+                        ("row_count", "long"), ("asset_workspace_id", "string"), ("profile_scope", "string"), ("profiling_max_rows", "long"), ("profiling_mode", "string"), ("trigger", "string"), ("workspace_id", "string"), ("pipeline_run_id", "string"), ("executed_at", "string"),
                         ("physical", {"struct": [(n,t,z) for n,t,z in BINDING_FIELDS if n != "table_id"]}),
                         ("delta_version", "long"),
                         ("data_sample", {"struct": [("sample_id", "string"), ("capture_status", "string"), ("reason", "string")]}),
@@ -598,6 +613,9 @@ def metadata_table_schema_registry(*, logical: bool = False) -> dict[str, Any]:
                 ("non_null_count", "long"),
                 ("null_count", "long"),
                 ("null_percent", "double"),
+                ("profiling_mode", "string"),
+                ("distinct_method", "string"),
+                ("distinct_range", "string"),
                 ("distinct_count", "long"),
                 ("distinct_percent", "double"),
                 ("mean_value", "double"),
@@ -719,8 +737,9 @@ def metadata_table_schema_registry(*, logical: bool = False) -> dict[str, Any]:
                  ("observed_columns_json", "string"),
                  ("lineage", {"struct": LINEAGE_GRAPH_FIELDS}),
                  ("file_write_parameters_json", "string"), ("output_path", "string"), ("publication_status", "string"),
-                 ("read_parameters", {"struct": [("watermark_column", "string")]}),
-                 ("write_parameters", {"struct": [(key, kind) for key, kind in CATALOGUE_NESTED_FIELDS["load_strategy_parameters_json"].items()]}),
+                 ("read_parameters", {"struct": [("watermark_column", "string"), ("initial_watermark", "string")]}),
+                 ("write_parameters", {"struct": [*CATALOGUE_NESTED_FIELDS["load_strategy_parameters_json"].items(),
+                                                   ("partition_by", ("array", "string")), ("repartition_columns", ("array", "string"))]}),
                  ("repartition_by", "integer"),
                  ("source_assets", [("table_id", "string", False), ("asset_type", "string", False)], False), ("incremental_target_table_id", "string"),
                  ("rows_read", "long"), ("rows_written", "long"),
@@ -732,8 +751,16 @@ def metadata_table_schema_registry(*, logical: bool = False) -> dict[str, Any]:
                      ("versions_inserted", "long"), ("versions_expired", "long"),
                      ("total_target_rows", "long"), ("measurement_source", "string"),
                      ("file_count", "long"), ("output_bytes", "long"),
+                     ("read_bytes", "long"), ("write_bytes", "long"),
+                     ("byte_measurement_source", "string"), ("byte_measurement_scope", "string"),
                  ]}),
                  ("status", "string", False), ("started_at", "timestamp"), ("completed_at", "timestamp"),
+                 ("timing", {"struct": [("version", "integer", False), ("boundary", "string", False),
+                     ("duration_seconds", "double", False), ("coverage", "string", False),
+                     ("phases", [("id", "integer", False), ("parent_id", "integer"),
+                         ("name", "string", False), ("status", "string", False),
+                         ("start_seconds", "double", False), ("end_seconds", "double", False),
+                         ("inclusive_seconds", "double", False), ("exclusive_seconds", "double", False)], False)]}),
                  ("stages", [("stage", "string", False), ("status", "string", False),
                              ("evaluation_status", "string")], False)], False),
              ("profiling", PROFILE_EVENT_FIELDS, False), ("warnings_json", "string", False),
@@ -956,6 +983,12 @@ def parse_metadata_json(value: str, *, field: str) -> Any:
         raise ValueError(f"{field} contains invalid JSON: {exc}") from exc
 
 
+@lru_cache(maxsize=16)
+def _decoder_fields(table_name: str):
+    """Reuse only the decoder's private schema definitions, never row values or caller-owned schemas."""
+    return tuple(metadata_json_schema(table_name).items())
+
+
 def decode_metadata_row(table_name: str, row: dict[str, Any]) -> dict[str, Any]:
     """Decode physical JSON metadata into validated logical dictionaries/lists.
 
@@ -969,7 +1002,7 @@ def decode_metadata_row(table_name: str, row: dict[str, Any]) -> dict[str, Any]:
     legacy_run = required and (row.get("run_schema_version") != 4 or any(
         has_retained_asset_workspaces(parse_metadata_json(row[name], field=name)
             if isinstance(row.get(name), str) else row.get(name)) for name in ("operations", "profiling")))
-    for name, kind in metadata_json_schema(table_name).items():
+    for name, kind in _decoder_fields(table_name):
         if name not in result:
             continue
         value = result[name]
@@ -1005,15 +1038,28 @@ def decode_metadata_row(table_name: str, row: dict[str, Any]) -> dict[str, Any]:
         if required and not legacy_run and name == "operations":
             for original, decoded in zip(value, result[name]):
                 for field in ("read_parameters", "write_parameters", "repartition_by", "source_type", "source_id", "source_ids",
-                              "file_write_parameters_json", "output_path", "publication_status", "lineage"):
+                              "file_write_parameters_json", "output_path", "publication_status", "lineage", "timing"):
                     if field not in original:
                         decoded.pop(field, None)
                     elif isinstance(original[field], dict):
                         decoded[field] = {key: decoded[field][key] for key in original[field]}
                 if isinstance(original.get("metrics"), dict):
-                    for field in ("file_count", "output_bytes"):
+                    for field in ("file_count", "output_bytes", "read_bytes", "write_bytes", "byte_measurement_source", "byte_measurement_scope"):
                         if field not in original["metrics"]:
                             decoded["metrics"].pop(field, None)
+                timing = decoded.get("timing")
+                if timing is not None:
+                    total = timing["duration_seconds"]
+                    phases = timing["phases"]
+                    if (timing["version"] != 1 or timing["boundary"] != "accepted_operation_to_pre_persistence"
+                            or timing["coverage"] not in {"complete", "partial"} or total < 0 or len(phases) > 256
+                            or len({p["id"] for p in phases}) != len(phases)
+                            or sum(p["exclusive_seconds"] for p in phases) > total+0.000001
+                            or any(not 0 <= p["start_seconds"] <= p["end_seconds"] <= total
+                                or not 0 <= p["exclusive_seconds"] <= p["inclusive_seconds"] <= total
+                                or p["id"] < 0 or p["parent_id"] is not None and (p["parent_id"] >= p["id"] or p["parent_id"] not in {x["id"] for x in phases})
+                                for p in phases)):
+                        raise ValueError("Invalid versioned operation timing summary.")
                 decoded["destination"] = {key: decoded["destination"][key] for key in original["destination"]}
         if required and name == "profiling":
             for original, decoded in zip(value, result[name]):
@@ -1043,7 +1089,7 @@ def decode_metadata_row(table_name: str, row: dict[str, Any]) -> dict[str, Any]:
             # Scope fields are additive JSON members. Do not inject them into
             # retained Run content and change a previously approved content hash.
             for original, decoded in zip(value, result[name]):
-                for field in ("profile_scope", "profiling_max_rows", "asset_type", "source_id"):
+                for field in ("profiling_mode", "profile_scope", "profiling_max_rows", "asset_type", "source_id"):
                     if field not in original:
                         decoded.pop(field, None)
     return result

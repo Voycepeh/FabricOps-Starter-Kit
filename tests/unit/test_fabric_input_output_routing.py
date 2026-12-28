@@ -704,7 +704,7 @@ def test_lakehouse_table_schema_validation_rejects_unsafe_names(schema):
         )
 
 
-@pytest.mark.parametrize("table", ["schema.table", "bad/name", "bad-name", "1TABLE", ""])
+@pytest.mark.parametrize("table", ["schema.table", "bad/name", "bad-name", ""])
 def test_lakehouse_table_validation_rejects_unsafe_names(table):
     """Verify lakehouse table validation rejects unsafe names."""
     with pytest.raises(ValueError):
@@ -714,6 +714,38 @@ def test_lakehouse_table_validation_rejects_unsafe_names(table):
             schema=None,
             context={"config": _io_config(), "scope_workspace_id": "dev"},
         )
+
+
+def test_lakehouse_table_names_starting_with_digits_are_allowed_for_read_and_write():
+    """Verify numeric-leading table names route through both Lakehouse IO paths."""
+    config = _io_config()
+    context = {"config": config, "scope_workspace_id": "dev"}
+    table_name = "2530_module"
+    expected_path = (
+        "abfss://dev-bronze-workspace@onelake.dfs.fabric.microsoft.com/"
+        "dev-bronze-item/Tables/2530_module"
+    )
+    spark = _Spark()
+    frame = _Frame()
+
+    call_with_spark(
+        spark,
+        io.read_lakehouse_table,
+        table_name,
+        store="Bronze",
+        context=context,
+    )
+    io.write_lakehouse_table(
+        frame,
+        table_name,
+        store="Bronze",
+        mode="overwrite",
+        verbose=False,
+        context=context,
+    )
+
+    assert ("load", expected_path) in spark.read.calls
+    assert ("save", expected_path) in frame.write.calls
 
 
 def test_read_lakehouse_table_defaults_to_active_context(monkeypatch):

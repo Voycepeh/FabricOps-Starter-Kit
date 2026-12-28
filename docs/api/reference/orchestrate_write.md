@@ -48,7 +48,8 @@ def orchestrate_write(
     table_name: str | None=None,
     write_mode: str,
     write_parameters: dict[str, Any] | None=None,
-    repartition_by: int | None=None,
+    partition_by: str | list[str] | tuple[str, ...] | None=None,
+    repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None=None,
     existing_mapping=None,
     verbose: bool=False,
     dq_diagnostics: str='sample',
@@ -76,9 +77,10 @@ Required describes the Python signature. An optional parameter may still be need
 | `table_name` | `str \| None` | No | `None` | Physical target table name; omit for file destinations. |
 | `write_mode` | `str` | Yes | `—` | Table strategies: overwrite, append_all, append_new_only, scd1, scd2, captured exactly by Pipeline Activation. File modes: overwrite, append_all. |
 | `write_parameters` | `dict[str, Any] \| None` | No | `None` | Strategy parameters including SCD key_columns and SCD2 effective_column. |
-| `repartition_by` | `int \| None` | No | `None` | Physical write partition count for persistent modes. File exports apply this before staging: small output coalesces to one file; distributed overflow and append_all preserve the requested partition count. |
+| `partition_by` | `str \| list[str] \| tuple[str, ...] \| None` | No | `None` | Physical Delta columns for Lakehouse overwrite, append_all or append_new_only. Names must exist and match the existing layout in order. Files, Warehouse and SCD writes reject this option. DATE columns retain their type. |
+| `repartition_by` | `int \| str \| list[int \| str] \| tuple[int \| str, ...] \| None` | No | `None` | Spark shuffle count or columns for simple table writes. A leading count is optional, for example (64, "event_date"). File exports accept a positive integer count only and apply this before staging: small output coalesces to one file; distributed overflow and append_all preserve the requested partition count. |
 | `existing_mapping` | `object` | No | `None` | Caller-managed Sensitive Data mapping; incompatible with a configured vault. Existing assignments are reused. The returned sensitive_result.support_mapping remains caller-owned; persist it only in persistent workflows, then unpersist() its cache after consumption. A configured restricted mapping store is read-only during Dry Run and reused/updated during persistent writes. Failures release the cache. |
-| `verbose` | `bool` | No | `False` | Print concise stages and outcome when True; the execution widget reports automatically by default. |
+| `verbose` | `bool` | No | `False` | Print concise stages outside rich notebooks when True; rich output avoids duplicate console progress. |
 | `dq_diagnostics` | `str` | No | `'sample'` | Exact metrics with bounded samples, no samples or lazy full violations. |
 | `relative_path` | `str \| None` | No | `None` | Exact destination beneath the configured Lakehouse Files area. |
 | `file_format` | `str \| None` | No | `None` | Required with relative_path. JSON is newline-delimited. |
@@ -118,8 +120,14 @@ dict
     Persistent modes return an eagerly materialized, caller-owned snapshot of
     the exact physical writer input. It remains inspectable after publication;
     call ``result["dataframe"].unpersist()`` when inspection is complete.
-    File results instead return the supplied DataFrame without caching or
-    table preparation, a table_id, asset_type=FILE, resolved_path and filesystem write_metrics.
+    A configured Spark checkpoint directory enables a recoverable snapshot;
+    use shared storage with business-data permissions and appropriate retention.
+    Without that configuration the snapshot is local to Spark executors and
+    cannot recover from lost checkpoint blocks. Re-read a committed target
+    for later inspection rather than repeating its Write.
+    Persistent file results likewise return the frozen writer input; Dry Run
+    returns the supplied DataFrame without table preparation. File results
+    include table_id, asset_type=FILE, resolved_path and filesystem write_metrics.
     File output_layout, overflow_occurred and overflow_reason describe the actual
     publication and are retained in file_write_parameters_json on the operation.
     Dry Run leaves actual layout and overflow unknown (None) and returns a
@@ -188,7 +196,9 @@ A successful Write does not imply successful completion of the notebook.
 
 Dry Run profiles the prepared DataFrame in memory without publishing the target.
 For Data Sensitivity Assessment, profile_result identifies the coverage and subject.
-Persistent table writes profile the physical target after successful publication,
+Fresh Overwrite can profile the frozen writer input. Append, SCD and
+recovery defer physical-table profiling to an explicit profile_table call.
+Statistics on eligible inputs are
 bounded only by setup_pipeline(profiling_max_rows=...).
 Pipeline-owned settings apply independently of selected Contracts; Dry Run observations
 do not consume persisted schedules. Guardrail checks run regardless
@@ -216,7 +226,10 @@ Execution timing is in-memory only. ``execution_timing`` retains precise
 monotonic phase intervals, statuses and exclusive durations. The full call
 clock includes preparation, profiling, AI assessment, rendering and exit
 metadata. ``total_duration_seconds`` uses that clock. The final summary is
-emitted after exit metadata; live stage progress follows ``verbose``.
+emitted after exit metadata. Rich notebooks show one compact report with
+available workload counts; routine console progress is suppressed. Outside
+rich notebooks, live stage progress follows ``verbose``. No extra Spark
+action is performed to measure rows or columns for presentation.
 Profiling children and concurrent work are counted once in the exclusive
 breakdown. Persisted operation timestamps retain their existing boundaries.
 
@@ -229,9 +242,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/orchestrate_write.py:44`
+`fabricops_kit/pipeline/orchestrate_write.py:45`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L44-L395">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L45-L435">View on GitHub</a>
 </div>
 
 
@@ -247,7 +260,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 366 |
+| Live-critical dependencies | 384 |
 
 ### Release history
 
@@ -260,12 +273,17 @@ No related guides documented.
 | Live | 0.4.1 |
 | Live | 0.5.0 |
 | Live | 0.5.1 |
+| Live | 0.5.2 |
+| Live | 0.5.3 |
+| Live | 0.5.4 |
+| Live | 0.5.5 |
 
 ### Live-critical dependencies
 
 <ul class="reference-compact-list">
 <li><code>fabricops_kit.access_scanner.shared.fabric_access_token</code></li>
 <li><code>fabricops_kit.access_scanner.shared.request_fabric_json</code></li>
+<li><code>fabricops_kit.activated_pipeline.shared._contract_from_rows</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared._strict_package_json</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.activation_operations</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.agreement_definition</code></li>
@@ -279,7 +297,6 @@ No related guides documented.
 <li><code>fabricops_kit.activated_pipeline.shared.promoted_notebook</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.read_approvals</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.read_registry</code></li>
-<li><code>fabricops_kit.activated_pipeline.shared.resolve_activation_contract</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.resolve_promoted_operations</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.snapshot_file</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.validate_activation_contract_payload</code></li>
@@ -299,6 +316,7 @@ No related guides documented.
 <li><code>fabricops_kit.config.metadata_schemas._canonical_profiling_workspaces</code></li>
 <li><code>fabricops_kit.config.metadata_schemas._coerce_metadata_field</code></li>
 <li><code>fabricops_kit.config.metadata_schemas._coerce_metadata_value</code></li>
+<li><code>fabricops_kit.config.metadata_schemas._decoder_fields</code></li>
 <li><code>fabricops_kit.config.metadata_schemas._require_catalogue_assets</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.audit_schema_fields</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.build_metadata_schema</code></li>
@@ -394,6 +412,7 @@ No related guides documented.
 <li><code>fabricops_kit.data_contract.shared.validate_grain_contract</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_sensitive_data_parameters</code></li>
 <li><code>fabricops_kit.io.shared._build_warehouse_object_name</code></li>
+<li><code>fabricops_kit.io.shared._commit_metadata_files</code></li>
 <li><code>fabricops_kit.io.shared._drop_warehouse_stage_best_effort</code></li>
 <li><code>fabricops_kit.io.shared._join_lakehouse_area_path</code></li>
 <li><code>fabricops_kit.io.shared._normalize_schema_name</code></li>
@@ -402,17 +421,22 @@ No related guides documented.
 <li><code>fabricops_kit.io.shared._require_fabric_connector</code></li>
 <li><code>fabricops_kit.io.shared._resolve_lakehouse_schema</code></li>
 <li><code>fabricops_kit.io.shared._resolve_lakehouse_table_path</code></li>
+<li><code>fabricops_kit.io.shared._run_file</code></li>
 <li><code>fabricops_kit.io.shared._validate_lakehouse_store</code></li>
 <li><code>fabricops_kit.io.shared._validate_relative_path</code></li>
 <li><code>fabricops_kit.io.shared._validate_warehouse_store</code></li>
 <li><code>fabricops_kit.io.shared._warehouse_column_list</code></li>
 <li><code>fabricops_kit.io.shared._warehouse_null_safe_difference</code></li>
+<li><code>fabricops_kit.io.shared.committed_run_frame</code></li>
 <li><code>fabricops_kit.io.shared.execute_warehouse_processing</code></li>
 <li><code>fabricops_kit.io.shared.execute_warehouse_sql</code></li>
 <li><code>fabricops_kit.io.shared.get_spark_session</code></li>
 <li><code>fabricops_kit.io.shared.lakehouse_file_filesystem</code></li>
+<li><code>fabricops_kit.io.shared.measure_selected_file_bytes</code></li>
+<li><code>fabricops_kit.io.shared.read_delta_path</code></li>
 <li><code>fabricops_kit.io.shared.read_warehouse_synapsesql</code></li>
 <li><code>fabricops_kit.io.shared.repartition_dataframe_for_write</code></li>
+<li><code>fabricops_kit.io.shared.replace_confirmed_run_file</code></li>
 <li><code>fabricops_kit.io.shared.resolve_configured_file_path</code></li>
 <li><code>fabricops_kit.io.shared.resolve_configured_lakehouse_table</code></li>
 <li><code>fabricops_kit.io.shared.resolve_configured_warehouse_table</code></li>
@@ -423,6 +447,7 @@ No related guides documented.
 <li><code>fabricops_kit.io.shared.resolve_warehouse_name</code></li>
 <li><code>fabricops_kit.io.shared.resolve_warehouse_table_location</code></li>
 <li><code>fabricops_kit.io.shared.retry_delta_metadata</code></li>
+<li><code>fabricops_kit.io.shared.split_repartition</code></li>
 <li><code>fabricops_kit.io.shared.validate_dataframe_writer</code></li>
 <li><code>fabricops_kit.io.shared.validate_file_write</code></li>
 <li><code>fabricops_kit.io.shared.validate_metadata_merge</code></li>
@@ -435,8 +460,10 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.check_dq.check_dq</code></li>
 <li><code>fabricops_kit.pipeline.check_schema.check_schema</code></li>
 <li><code>fabricops_kit.pipeline.check_sensitive_data.check_sensitive_data</code></li>
+<li><code>fabricops_kit.pipeline.orchestrate_write._publication_handoff</code></li>
 <li><code>fabricops_kit.pipeline.orchestrate_write._write_file</code></li>
 <li><code>fabricops_kit.pipeline.orchestrate_write._write_metrics</code></li>
+<li><code>fabricops_kit.pipeline.pipeline_write._check_delta_layout</code></li>
 <li><code>fabricops_kit.pipeline.pipeline_write._persist_target_processing</code></li>
 <li><code>fabricops_kit.pipeline.pipeline_write._record_recovered_metrics</code></li>
 <li><code>fabricops_kit.pipeline.pipeline_write._source_table_ids</code></li>
@@ -457,11 +484,13 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._catalogue_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._catalogue_value</code></li>
 <li><code>fabricops_kit.pipeline.shared._collect_pipeline_metadata_rows</code></li>
+<li><code>fabricops_kit.pipeline.shared._compact_profile</code></li>
 <li><code>fabricops_kit.pipeline.shared._contract_payload</code></li>
 <li><code>fabricops_kit.pipeline.shared._custom_expression_column</code></li>
 <li><code>fabricops_kit.pipeline.shared._custom_expression_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._custom_expression_tree</code></li>
 <li><code>fabricops_kit.pipeline.shared._delete_profile_snapshot</code></li>
+<li><code>fabricops_kit.pipeline.shared._distinct_band</code></li>
 <li><code>fabricops_kit.pipeline.shared._dq_applicable_expression</code></li>
 <li><code>fabricops_kit.pipeline.shared._dq_checks_from_counts</code></li>
 <li><code>fabricops_kit.pipeline.shared._dq_empty_failed_values</code></li>
@@ -478,6 +507,8 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._frequency_metadata_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared._guardrail_schema_check_base</code></li>
 <li><code>fabricops_kit.pipeline.shared._guardrail_workspace_fields</code></li>
+<li><code>fabricops_kit.pipeline.shared._has_committed_hash_validation</code></li>
+<li><code>fabricops_kit.pipeline.shared._hash_validation_payload</code></li>
 <li><code>fabricops_kit.pipeline.shared._is_active_guardrail_rule</code></li>
 <li><code>fabricops_kit.pipeline.shared._key_candidate_evidence</code></li>
 <li><code>fabricops_kit.pipeline.shared._key_candidate_payload</code></li>
@@ -485,6 +516,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._lineage_graph</code></li>
 <li><code>fabricops_kit.pipeline.shared._lineage_tracker</code></li>
 <li><code>fabricops_kit.pipeline.shared._load_active_dq_rules</code></li>
+<li><code>fabricops_kit.pipeline.shared._managed_write_head</code></li>
 <li><code>fabricops_kit.pipeline.shared._mask_column</code></li>
 <li><code>fabricops_kit.pipeline.shared._merge_pipeline_run_row</code></li>
 <li><code>fabricops_kit.pipeline.shared._merge_source_observation_records</code></li>
@@ -499,10 +531,10 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._persist_profile_observation</code></li>
 <li><code>fabricops_kit.pipeline.shared._pipeline_run_publication_content</code></li>
 <li><code>fabricops_kit.pipeline.shared._pipeline_write_state_records</code></li>
+<li><code>fabricops_kit.pipeline.shared._possible_grain_keys</code></li>
 <li><code>fabricops_kit.pipeline.shared._processing_state_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._processing_state_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_column_expr</code></li>
-<li><code>fabricops_kit.pipeline.shared._profile_percent_expr</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_snapshot_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._publication_receipt</code></li>
 <li><code>fabricops_kit.pipeline.shared._publication_value</code></li>
@@ -526,14 +558,15 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._string_value</code></li>
 <li><code>fabricops_kit.pipeline.shared._summarize_dq_guardrail</code></li>
 <li><code>fabricops_kit.pipeline.shared._table_assessment_reference</code></li>
+<li><code>fabricops_kit.pipeline.shared._target_hash_version</code></li>
 <li><code>fabricops_kit.pipeline.shared._validate_dq_rules</code></li>
+<li><code>fabricops_kit.pipeline.shared._validate_observation_records</code></li>
+<li><code>fabricops_kit.pipeline.shared._validate_processing_state_schema</code></li>
 <li><code>fabricops_kit.pipeline.shared._validate_token_mapping</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_frequency_query</code></li>
-<li><code>fabricops_kit.pipeline.shared._warehouse_percentile_query</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_profile_dataframes</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_profile_key_candidates</code></li>
-<li><code>fabricops_kit.pipeline.shared._warehouse_statistical_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_statistical_query</code></li>
 <li><code>fabricops_kit.pipeline.shared._warehouse_type_name</code></li>
 <li><code>fabricops_kit.pipeline.shared._watermark_timestamp</code></li>
@@ -569,7 +602,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.incremental_publication_scopes</code></li>
 <li><code>fabricops_kit.pipeline.shared.load_table_guardrail_rules</code></li>
 <li><code>fabricops_kit.pipeline.shared.materialize_pipeline_write_snapshot</code></li>
-<li><code>fabricops_kit.pipeline.shared.merge_catalogue_asset</code></li>
+<li><code>fabricops_kit.pipeline.shared.merge_catalogue_assets</code></li>
 <li><code>fabricops_kit.pipeline.shared.observation_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.participant_id</code></li>
 <li><code>fabricops_kit.pipeline.shared.persist_file_catalogue</code></li>
@@ -591,6 +624,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.profiling_due</code></li>
 <li><code>fabricops_kit.pipeline.shared.publish_profile_sample</code></li>
 <li><code>fabricops_kit.pipeline.shared.read_file_participant</code></li>
+<li><code>fabricops_kit.pipeline.shared.read_processing_state</code></li>
 <li><code>fabricops_kit.pipeline.shared.record_pipeline_publication</code></li>
 <li><code>fabricops_kit.pipeline.shared.record_profiling_outcome</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_catalogue_table_identity</code></li>
@@ -602,6 +636,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.resolve_scd1_business_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_scd2_tracked_columns</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_target_audit_fields</code></li>
+<li><code>fabricops_kit.pipeline.shared.retain_checked_source</code></li>
 <li><code>fabricops_kit.pipeline.shared.row_hash_expression</code></li>
 <li><code>fabricops_kit.pipeline.shared.run_orchestration_stage</code></li>
 <li><code>fabricops_kit.pipeline.shared.schedule_file_profiling</code></li>

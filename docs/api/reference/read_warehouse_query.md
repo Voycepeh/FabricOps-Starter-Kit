@@ -181,6 +181,10 @@ Lakehouse Delta before Spark transformations.
 | Live | 0.4.1 |
 | Live | 0.5.0 |
 | Live | 0.5.1 |
+| Live | 0.5.2 |
+| Live | 0.5.3 |
+| Live | 0.5.4 |
+| Live | 0.5.5 |
 
 ### Live-critical dependencies
 

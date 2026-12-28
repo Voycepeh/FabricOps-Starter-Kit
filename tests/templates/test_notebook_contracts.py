@@ -10,6 +10,7 @@ the authoritative integration test for runtime behaviour.
 from __future__ import annotations
 
 import ast
+import json
 import re
 from collections.abc import Iterable
 from pathlib import Path
@@ -94,25 +95,36 @@ def _fabricops_attribute_references(tree: ast.Module) -> set[str]:
     [(True, "", ["metadata"]), (True, "dev", []), (False, "", [])],
 )
 def test_lakehouse_bootstrap_initializes_processing_state_only_on_direct_runs(
-    initialize: bool, caller_workspace_id: str, expected: list[str],
+    initialize: bool, caller_workspace_id: str, expected: list[str], monkeypatch,
 ) -> None:
-    """Only the direct Lakehouse bootstrap provisions metadata and operational state."""
-    cell = _cell_by_id("00_env_config.ipynb", "f56e6cc7-6ef8-4562-b6e6-99a50996d735")
-    tree = ast.parse(cell.source)
+    """Only a direct run can bootstrap Metadata and operational state."""
+    import importlib
+    import sys
+    from types import SimpleNamespace
+
+    owner = importlib.import_module("fabricops_kit.config.setup_environment_config")
     calls = []
-    namespace = {
-        "CONFIG": object(),
-        "WORKSPACE_ID": "dev",
-        "caller_workspace_id": caller_workspace_id,
-        "INITIALIZE_METADATA": initialize,
-        "setup_metadata_tables": lambda **kwargs: calls.append("metadata"),
-    }
-    assert isinstance(tree.body[0], ast.Assign)
-    assert isinstance(tree.body[0].targets[0], ast.Name)
-    assert tree.body[0].targets[0].id == "INITIALIZE_METADATA"
-    tree.body.pop(0)  # Supply the operator's flag value from the test case.
-    exec(compile(tree, "00_env_config bootstrap", "exec"), namespace)
-    assert calls == expected
+    monkeypatch.setattr(owner, "setup_metadata_tables", lambda **kwargs: calls.append("metadata"))
+    monkeypatch.setitem(sys.modules, "notebookutils", SimpleNamespace(
+        runtime=SimpleNamespace(context={"currentWorkspaceId": "dev", "currentWorkspaceName": "Host"}),
+        notebook=SimpleNamespace(exit=lambda payload: calls.append(json.loads(payload))),
+    ))
+    config = owner.setup_environment_config(
+        governance_workspace_id="gov",
+        governance_metadata_lakehouse_id="metadata",
+        governance_metadata_lakehouse_name="central_metadata",
+        stores={},
+        caller_workspace_id=caller_workspace_id,
+        initialize_metadata=initialize,
+    )
+    if caller_workspace_id:
+        assert len(calls) == 1
+        assert calls[0]["workspace_id"] == "dev"
+        assert calls[0]["config_workspace_name"] == "Host"
+        assert calls[0]["config"]["path_config"]["paths"]["dev"]["Metadata"]["workspace_id"] == "gov"
+    else:
+        assert calls == expected
+        assert config.path_config.paths["dev"]["Metadata"].workspace_id == "gov"
 
 
 @pytest.mark.parametrize("notebook_path", NOTEBOOKS, ids=lambda path: path.name)
@@ -150,8 +162,8 @@ def _notebook_source(notebook_name: str) -> str:
     return "\n".join(cell.source for cell in notebook.cells)
 
 
-def test_access_scan_template_publishes_workspace_access_inventory():
-    """The standard helper scans configured Lakehouses and can persist observations."""
+def test_access_scan_template_displays_workspace_access_inventory():
+    """The helper discovers workspace Lakehouses without publishing a snapshot."""
     notebook = _load_notebook(NOTEBOOK_DIR / "03_access_scan.ipynb")
     source = "\n".join(cell.source for cell in notebook.cells)
     code_source = "\n".join(
@@ -229,6 +241,8 @@ def test_01_governance_supports_the_complete_governance_lifecycle():
     assert 'mode="explore"' not in source
     assert 'store="Metadata"' not in source
     assert 'TABLE_ID = table_selection["table_id"]' not in source
+    assert direct_calls.count("generate_operations_dashboard") == 1
+    assert "widget_operations_dashboard" not in source
     assert direct_calls.count("widget_data_contract") == 1
     assert direct_calls.count("widget_activate_pipeline") == 1
     assert "Data Steward" in source
@@ -810,6 +824,7 @@ def test_finalization_is_one_call_without_manual_observation_profiling(notebook_
     exec(cell.source, namespace)
     assert calls == [pipeline] and namespace["pipeline_result"] is result
     tree = ast.parse(cell.source)
+    assert isinstance(tree.body[-1], ast.Assign)  # No automatic notebook dictionary echo.
     assert [node.func.id for node in ast.walk(tree) if isinstance(node, ast.Call)] == ["finalize_pipeline"]
     source = "\n".join("".join(cell.source) for cell in notebook.cells)
     assert "observation_profiles" not in source
@@ -871,7 +886,8 @@ def test_pipeline_assessment_opt_ins_and_standalone_transform_examples(relative)
     for call in calls:
         options = {kw.arg: kw.value for kw in call.keywords}
         defaults.bind(**{name: object() for name in options})
-        for name in ("data_sample_enabled", "sensitivity_assessment_enabled"):
+        assert "data_sample_enabled" not in options
+        for name in ("sensitivity_assessment_enabled",):
             value = ast.literal_eval(options[name]) if name in options else defaults.parameters[name].default
             assert value is demo
     assert not any(re.fullmatch(r"(?:read|write)-[0-9]+-assessment(?:-heading)?", cell.id) for cell in notebook.cells)

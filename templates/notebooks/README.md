@@ -31,7 +31,7 @@ For the end-to-end workflow, follow the [Guided Demo](https://voycepeh.github.io
 
 Deploy the same `00_env_config.ipynb` template in each workspace that runs FabricOps notebooks, named `00_env_config` in Fabric. Both Governance and Engineering load their current workspace's configuration by default.
 
-Populate `ENGINEERING_WORKSPACES` with one unique workspace ID per workspace and fill the existing `FrameworkConfig` store mappings. Setup derives the caller workspace ID automatically. Keep every Metadata mapping pointed at the same central Metadata Lakehouse. Unknown workspace IDs and duplicate workspace assignments fail setup.
+Populate `STORES` with the business stores for this deployment. Fabric supplies the caller workspace ID. Each store requires its physical `workspace_id` and `item_id`. The Governance workspace exposes the central Metadata store.
 
 For advanced cross-workspace use, deploy a shared `00_env_config` in Central Engineering and pass its workspace ID explicitly:
 
@@ -43,7 +43,7 @@ context = setup_notebook(config_workspace_id=CONFIG_WORKSPACE_ID)
 pipeline = setup_pipeline(pipeline_mode="Ungoverned")
 ```
 
-The shared deployment must register the caller workspace in `ENGINEERING_WORKSPACES`. The execution identity needs permission to run the remote notebook and access its configured stores. No process environment variable or separate configuration file is required. Omitting `config_workspace_id` always uses the caller workspace.
+A shared deployment supplies the same business store list to each caller outside the Governance workspace. The execution identity needs permission to run the remote notebook and access its configured stores. No process environment variable or separate configuration file is required. Omitting `config_workspace_id` always uses the caller workspace.
 
 `setup_notebook()` passes Fabric `currentWorkspaceId` to the config notebook through `notebookutils.notebook.run(..., workspace=...)`. The config notebook resolves that caller ID and returns JSON using `notebookutils.notebook.exit()`. Setup reconstructs the existing `FrameworkConfig`, validates it, applies the audit timezone, and initializes the shared context using the caller's runtime identity.
 
@@ -57,8 +57,15 @@ from fabricops_kit import setup_notebook, setup_pipeline, finalize_pipeline
 context = setup_notebook()
 pipeline = setup_pipeline(pipeline_mode="Ungoverned")
 # Read → Transform → Write
-finalize_pipeline()
+pipeline_result = finalize_pipeline()
 ```
+
+Setup and finalization display their own summaries. Keep returned values assigned
+(such as `context` and `pipeline_result`); avoid printing the whole dictionary or
+leaving it as a bare final expression. Direct `00_env_config` runs keep `CONFIG`
+available without displaying the JSON transport payload. Calls from
+`setup_notebook()` still return that payload to the caller. Existing imported
+notebooks need these cell edits; installing a wheel does not update notebook source.
 
 FabricOps derives the logical Pipeline ID from the current Fabric Notebook ID. The Pipeline Registry preserves that identity when a notebook is promoted and maps each promoted physical Notebook ID to the same logical pipeline. Engineers do not declare or manage Pipeline IDs in notebook source. Neither setup function requires a workspace argument.
 
@@ -98,7 +105,7 @@ Install the wheel from this checkout in the test Fabric Environment and start a 
 
 **Run simply → Govern deliberately → Enforce consistently.**
 
-`00_env_config` uses `ENGINEERING_WORKSPACES` and compiles `WORKSPACE_PATHS`, keyed by stable workspace ID. Store names such as Bronze, Silver and Gold are configurable aliases. Business stores belong to their Engineering workspace; Metadata always points to the same central Governance Lakehouse.
+Edit the deployment settings in `00_env_config`. Fabric supplies the caller workspace ID automatically. Each business store lists its physical `workspace_id` and `item_id`, including local stores. FabricOps validates these settings and points every workspace’s Metadata store to the central Governance Lakehouse.
 
 Governance has only the Metadata target. Its runtime workspace remains its audit identity. In the Data Contract widget, deliberately select a Table and Workspace to create a draft from that workspace's current observation. Contract history is global for the selected table. Workspace appears at the far right and filters bidirectionally with Table. No arbitrary workspace or table is selected.
 
@@ -202,23 +209,15 @@ Engineering configures profiling once in `setup_pipeline()`. All Read and Write 
 ```python
 pipeline = setup_pipeline(
     pipeline_mode="Ungoverned",
-    profiling_enabled=True,
+    profiling_mode="minimal",
     profiling_interval_days=1,
     profiling_max_rows=None,
-    grain_discovery_enabled=False,
-    frequency_enabled=False,
 )
 ```
 
-| Activity | Default | Schedule when enabled |
-| --- | --- | --- |
-| Standard Profiling | Enabled | First eligible Read or successful Write, then after `profiling_interval_days` |
-| Grain Discovery | Disabled | Once per physical table after successful completion |
-| Frequency Profiling | Disabled | Once per physical table after successful completion |
+`setup_pipeline(profiling_mode="minimal", profiling_interval_days=1, profiling_max_rows=None)` configures statistics for the session. Set `profiling_mode="full"` for exact scalar distinct counts or `profiling_mode=None` for Catalogue observation without statistics. Guardrails and Source Observation use their required scope independently. Request Frequency, candidate Grain discovery and protected samples explicitly with `profile_table()`.
 
-The three flags are independent. Disabling Standard does not disable either opt-in activity or any Guardrail. Each pipeline compares its own Standard interval with the latest shared confirmed completion whose scope satisfies its request. Full-table requests ignore bounded completions. A full completion can satisfy a bounded request; a bounded completion can satisfy an equal or smaller requested row limit. This also applies to first-only Grain discovery and Frequency, so a previous sample cannot suppress later complete-table work. The integer settings reject booleans, zero, negative and noninteger inputs. `profiling_max_rows=None` means complete-table profiling.
-
-A positive `profiling_max_rows` applies a Spark `limit` before aggregates, Grain search and distributions; Warehouse uses `SELECT TOP (n)` followed by bounded Spark computation. This arbitrary selection is **not a random or representative sample**, and does not guarantee that only n physical rows are read. The selection is cached for the activity and released afterward. Counts, uniqueness, ranges and distributions describe only selected rows; the full table may differ.
+Full Reads and fresh Overwrites can profile the available complete input when due. Query and incremental Reads, append, SCD and recovered Writes defer separate table scans to `profile_table()`. File statistics describe the supplied selection. A positive row limit describes only that bounded selection. It can still require more physical I/O. A bounded completion cannot satisfy an unrestricted request, and Minimal cannot satisfy Full. Changed settings require a new validated promotion.
 
 `METADATA_DATA_PROFILED` and `METADATA_DATA_PROFILED_FREQUENCY` add nullable `profile_scope` and `profiling_max_rows` columns through normal additive metadata setup. New snapshots use `full_table`, `bounded_selection` or `supplied_dataframe`; historical null scope remains unchanged. Pipeline activity JSON and Catalogue `profile_key_candidates_json` also retain scope. Full snapshots remain stored separately; bounded snapshots never become indistinguishable full-table statistics. Data Contract Authoring labels sampled profiles and Grain candidates. Read/Write full-table totals remain unavailable when only bounded counts exist. Sampled results never drive Guardrails, Source Observation, checkpoints or publication decisions. No new metadata tables are introduced.
 
@@ -228,7 +227,7 @@ FabricOps attempts embedded Fabric AI automatically. If AI Functions are unavail
 
 Standard Read and Write profiling stays deterministic. Optionally set `sensitivity_assessment_enabled=True` in `setup_pipeline()` to assess each newly completed Standard profile using its exact existing aggregates. Standard profiling must remain enabled. Grain and Frequency work, failed profiles, not-due work and retained historical profiles never trigger assessment. Statistics and provisional sensitivity recommendations share one display; AI failure shows its reason alongside the statistics and does not fail the operation. Assessment results and AI usage remain in-session, including Dry Run. No Contract is approved or changed.
 
-The three guided-demo notebooks (`02A`, both independently configured `02B` paths, and `02C`) explicitly enable both sample publication and automatic assessment for teaching. The generic [02 pipeline template](02_pipeline.ipynb) keeps both defaults off and is the primary reference for all `setup_pipeline()` parameters. Sample publication never grants permission to send values to AI; organisation sharing permissions remain separate. Unsupported or missing samples do not prevent metadata-only assessment.
+The three guided-demo notebooks (`02A`, both independently configured `02B` paths, and `02C`) explicitly enable automatic assessment for teaching. The generic [02 pipeline template](02_pipeline.ipynb) keeps automatic assessment off and is the primary reference for all `setup_pipeline()` parameters. Sample publication never grants permission to send values to AI; organisation sharing permissions remain separate. Unsupported or missing samples do not prevent metadata-only assessment.
 
 For intermediate transformations or manual reassessment, use [`profile_table()`](../../docs/api/reference/profile_table.md#signature) and [`assess_data_sensitivity(profile_result)`](../../docs/api/reference/assess_data_sensitivity.md#signature). Manual assessment does not require the pipeline toggle.
 

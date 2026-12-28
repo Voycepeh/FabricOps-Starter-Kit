@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from typing import Any
 from datetime import UTC, datetime
 from fabricops_kit.pipeline.check_dq import check_dq
@@ -41,7 +42,7 @@ def _write_metrics(result):
 
 
 @ExecutionTiming.boundary("WRITE")
-def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping=None, verbose: bool = False, dq_diagnostics: str = "sample", relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]:
+def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping=None, verbose: bool = False, dq_diagnostics: str = "sample", relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]:
     """Evaluate or publish a target using the active pipeline's runtime.
 
     Define the dataframe, destination, write_mode and processing parameters.
@@ -94,7 +95,9 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
 
     Dry Run profiles the prepared DataFrame in memory without publishing the target.
     For Data Sensitivity Assessment, profile_result identifies the coverage and subject.
-    Persistent table writes profile the physical target after successful publication,
+    Fresh Overwrite can profile the frozen writer input. Append, SCD and
+    recovery defer physical-table profiling to an explicit profile_table call.
+    Statistics on eligible inputs are
     bounded only by setup_pipeline(profiling_max_rows=...).
     Pipeline-owned settings apply independently of selected Contracts; Dry Run observations
     do not consume persisted schedules. Guardrail checks run regardless
@@ -122,7 +125,10 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
     monotonic phase intervals, statuses and exclusive durations. The full call
     clock includes preparation, profiling, AI assessment, rendering and exit
     metadata. ``total_duration_seconds`` uses that clock. The final summary is
-    emitted after exit metadata; live stage progress follows ``verbose``.
+    emitted after exit metadata. Rich notebooks show one compact report with
+    available workload counts; routine console progress is suppressed. Outside
+    rich notebooks, live stage progress follows ``verbose``. No extra Spark
+    action is performed to measure rows or columns for presentation.
     Profiling children and concurrent work are counted once in the exclusive
     breakdown. Persisted operation timestamps retain their existing boundaries.
 
@@ -153,12 +159,17 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
         remains caller-owned; persist it only in persistent workflows, then unpersist() its
         cache after consumption. A configured restricted mapping store is read-only
         during Dry Run and reused/updated during persistent writes. Failures release the cache.
-    repartition_by : int, optional
-        Physical write partition count for persistent modes. File exports apply
-        this before staging: small output coalesces to one file; distributed
+    partition_by : str or list[str] or tuple[str, ...], optional
+        Physical Delta columns for Lakehouse overwrite, append_all or append_new_only.
+        Names must exist and match the existing layout in order. Files, Warehouse
+        and SCD writes reject this option. DATE columns retain their type.
+    repartition_by : int or str or list or tuple, optional
+        Spark shuffle count or columns for simple table writes. A leading count
+        is optional, for example (64, "event_date"). File exports accept a positive integer count only
+        and apply this before staging: small output coalesces to one file; distributed
         overflow and append_all preserve the requested partition count.
     verbose : bool
-        Print concise stages and outcome when True; the execution widget reports automatically by default.
+        Print concise stages outside rich notebooks when True; rich output avoids duplicate console progress.
     dq_diagnostics : {"sample", "none", "full"}
         Exact metrics with bounded samples, no samples or lazy full violations.
 
@@ -181,8 +192,14 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
         Persistent modes return an eagerly materialized, caller-owned snapshot of
         the exact physical writer input. It remains inspectable after publication;
         call ``result["dataframe"].unpersist()`` when inspection is complete.
-        File results instead return the supplied DataFrame without caching or
-        table preparation, a table_id, asset_type=FILE, resolved_path and filesystem write_metrics.
+        A configured Spark checkpoint directory enables a recoverable snapshot;
+        use shared storage with business-data permissions and appropriate retention.
+        Without that configuration the snapshot is local to Spark executors and
+        cannot recover from lost checkpoint blocks. Re-read a committed target
+        for later inspection rather than repeating its Write.
+        Persistent file results likewise return the frozen writer input; Dry Run
+        returns the supplied DataFrame without table preparation. File results
+        include table_id, asset_type=FILE, resolved_path and filesystem write_metrics.
         File output_layout, overflow_occurred and overflow_reason describe the actual
         publication and are retained in file_write_parameters_json on the operation.
         Dry Run leaves actual layout and overflow unknown (None) and returns a
@@ -207,7 +224,7 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
         is_file = relative_path is not None or file_format is not None or write_options is not None
         if is_file:
             from fabricops_kit.io.shared import validate_file_write, repartition_dataframe_for_write
-            if table_name is not None or schema is not None or write_parameters is not None or existing_mapping is not None:
+            if partition_by is not None or table_name is not None or schema is not None or write_parameters is not None or existing_mapping is not None:
                 raise ValueError("Select table destination/processing arguments or file arguments, not both.")
             if relative_path is None or file_format is None:
                 raise ValueError("File writes require relative_path and file_format.")
@@ -219,9 +236,22 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
             repartition_dataframe_for_write(dataframe, repartition_by)
         elif not table_name:
             raise ValueError("table_name or a complete file destination is required.")
+        from fabricops_kit.io.shared import split_repartition
+
+        count, columns = split_repartition(repartition_by)
+        recorded = write_parameters
+        if not is_file:
+            if isinstance(write_parameters, dict) and {"partition_by", "repartition_columns"} & write_parameters.keys():
+                raise ValueError("Use top-level partition_by and repartition_by.")
+            if columns or partition_by is not None:
+                recorded = dict(write_parameters or {})
+                if columns:
+                    recorded["repartition_columns"] = columns
+                if partition_by is not None:
+                    recorded["partition_by"] = list(partition_by) if isinstance(partition_by, (tuple, list)) else [partition_by]
         arguments = {
             "dataframe": dataframe, "store": store, "schema": schema, "table_name": table_name,
-            "write_mode": write_mode, "write_parameters": write_parameters, "repartition_by": repartition_by,
+            "write_mode": write_mode, "write_parameters": recorded, "repartition_by": count,
             "existing_mapping": existing_mapping, "relative_path": relative_path, "file_format": file_format,
             "write_options": write_options, "verbose": verbose, "dq_diagnostics": dq_diagnostics,
             "spark_session": spark_session,
@@ -231,15 +261,18 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
         session.close(failed=True)
         raise
     arguments["sources"] = tuple(session.sources)
-    with PipelineOperation(execution_plan, "target", arguments) as operation:
+    with _publication_handoff() as pending, PipelineOperation(execution_plan, "target", arguments) as operation:
         sources = operation.arguments["sources"]
         if dq_diagnostics not in {"none", "sample", "full"}:
             raise ValueError("dq_diagnostics must be 'none', 'sample', or 'full'.")
         if is_file:
-            return _write_file(dataframe, operation=operation, execution_plan=execution_plan, sources=sources,
+            file_result = _write_file(dataframe, operation=operation, execution_plan=execution_plan, sources=sources,
                 store=store, relative_path=relative_path, file_format=file_format, write_mode=write_mode,
                 write_options=write_options, repartition_by=repartition_by,
                 verbose=verbose, spark_session=spark_session)
+            if execution_plan.permits_persistence:
+                pending.append(file_result)
+            return file_result
         summary = ExecutionSummary("WRITE", verbose=verbose)
         presentations = []
         target = ".".join(str(part) for part in (store, schema, table_name) if part)
@@ -303,7 +336,7 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
                         return pipeline_write(
                             prepared, store=store, schema=schema, table_name=table_name,
                             load_strategy=write_mode, load_strategy_parameters=write_parameters,
-                            source_table_ids=source_ids, repartition_by=repartition_by, verbose=False, context={**(context or {}), "_spark_session": spark_session},
+                            source_table_ids=source_ids, partition_by=partition_by, repartition_by=repartition_by, verbose=False, context={**(context or {}), "_spark_session": spark_session},
                         )
                     except ValueError as exc:
                         return {"table_id": target_id, "strategy": write_mode, "published": False,
@@ -327,7 +360,8 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
                 fields = [("Mode", "Dry Run"), ("Target", target), ("Checks passed", passed),
                           ("Published", "No"), ("Persistence", "Disabled")]
             else:
-                write_result = run("Write", lambda: pipeline_write(prepared, store=store, schema=schema, table_name=table_name, load_strategy=write_mode, load_strategy_parameters=write_parameters, source_table_ids=source_ids, repartition_by=repartition_by, verbose=False, context={**(context or {}), "_spark_session": spark_session}))
+                write_result = run("Write", lambda: pipeline_write(prepared, store=store, schema=schema, table_name=table_name, load_strategy=write_mode, load_strategy_parameters=write_parameters, source_table_ids=source_ids, partition_by=partition_by, repartition_by=repartition_by, verbose=False, context={**(context or {}), "_spark_session": spark_session}))
+                pending.append(write_result)
                 published = write_result.get("published", True)
                 publication_status = write_result.get("publication_status", "published")
                 metrics = _write_metrics(write_result)
@@ -336,7 +370,10 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
                 metrics.setdefault("input_columns", len(columns) if columns is not None else None)
                 operation.capture_metrics(metrics)
                 try:
-                    profile = (run("Profile", lambda: schedule_table_profiling(write_result["table_id"], "write", verbose=verbose, presentations=presentations, context=context, spark_session=spark_session))
+                    complete = strategy == "overwrite" and publication_status == "published" and write_result.get("dataframe") is not None
+                    profile = (run("Profile", lambda: schedule_table_profiling(write_result["table_id"], "write",
+                               verbose=verbose, presentations=presentations, dataframe=write_result.get("dataframe"),
+                               context=context if complete else {**context, "_defer_profile": True}, spark_session=spark_session))
                                if published else skip_table_profiling(target_id, "write", "No successful publication", context=context, spark_session=spark_session))
                 except RuntimeError as exc:
                     exc.published = published
@@ -388,11 +425,35 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
                 result.update(validation_passed=passed, testing_completed_at=datetime.now(UTC).isoformat(),
                               tested_contracts=tested_contract_identities(context, [target_id, *participant_ids]))
             return result
-        except Exception:
+        except BaseException as exc:
             mapping = sensitive.get("support_mapping")
             if mapping is not None:
-                mapping.unpersist()
+                try:
+                    mapping.unpersist()
+                except Exception as cleanup:
+                    exc.add_note(f"Mapping cleanup also failed ({type(cleanup).__name__}).")
             raise
+
+
+@contextmanager
+def _publication_handoff():
+    """Retain the writer-owned snapshot until PipelineOperation exits successfully."""
+    pending = []
+    try:
+        yield pending
+    except BaseException as exc:
+        for result in pending:
+            if result.get("published"):
+                exc.published = True
+                exc.write_metrics = getattr(exc, "write_metrics", result.get("write_metrics"))
+                exc.table_id = result.get("table_id")
+            snapshot = result.get("dataframe")
+            if snapshot is not None:
+                try:
+                    snapshot.unpersist()
+                except Exception as cleanup:
+                    exc.add_note(f"Write snapshot cleanup also failed ({type(cleanup).__name__}).")
+        raise
 
 
 def _write_file(dataframe, *, operation, execution_plan, sources, store, relative_path, file_format,
@@ -493,7 +554,10 @@ def _write_file(dataframe, *, operation, execution_plan, sources, store, relativ
             "source_association": "pipeline_participation", "source_guardrail_results": checks,
             "source_drift_decision": drift, "profile_result": profile, "write_metrics": metrics,
             "orchestration_stages": stages, "total_duration_seconds": duration}
-    except BaseException:
+    except BaseException as exc:
         if snapshot is not None:
-            snapshot.unpersist()
+            try:
+                snapshot.unpersist()
+            except Exception as cleanup_error:
+                exc.add_note(f"File Write snapshot cleanup also failed ({type(cleanup_error).__name__}).")
         raise

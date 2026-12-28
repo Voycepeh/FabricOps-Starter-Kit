@@ -189,5 +189,14 @@ No related guides documented.
 | Contract risk | Preview |
 | Live-critical dependencies | 0 |
 
+### Release history
+
+| Status | Version |
+| --- | --- |
+| Preview | 0.5.2 |
+| Preview | 0.5.3 |
+| Preview | 0.5.4 |
+| Preview | 0.5.5 |
+
 
 </details>

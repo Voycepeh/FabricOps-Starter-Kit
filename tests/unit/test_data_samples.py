@@ -131,6 +131,36 @@ def test_newer_profile_cannot_reuse_older_sample(sample_metadata):
     assert sample_metadata.load()['reason'] == 'stale_profile_snapshot'
 
 
+@pytest.mark.parametrize('failure,reason', [
+    (None, None), ('retry','sample_predates_profile_retry'), ('schema','schema_changed'),
+    ('run','run_mismatch'), ('confirmation','sample_not_confirmed_by_run'),
+    ('provenance','snapshot_identity_unavailable'), ('payload','invalid_payload'),
+    ('capture','capture_incomplete'), ('missing','profile_schema_unavailable'),
+])
+def test_historical_sample_keeps_exact_snapshot_validation(sample_metadata, failure, reason):
+    """Newer snapshots do not hide saved history or weaken its integrity checks."""
+    original=list(sample_metadata.profiles)
+    sample_metadata.profiles.extend({**r,'profile_snapshot_id':'newer',
+        'run_id':'newer-run','_committed_at':r['_committed_at']+timedelta(days=1)} for r in original)
+    assert sample_metadata.load()['reason']=='stale_profile_snapshot'
+    kwargs={'require_latest':False,'run_id':'run'}
+    if failure=='retry':
+        for row in original:row['_committed_at']+=timedelta(seconds=2)
+    elif failure=='schema':kwargs['expected_columns']=['renamed']
+    elif failure=='run':kwargs['run_id']='different-run'
+    elif failure=='confirmation':sample_metadata.events[0]['status']='failed'
+    elif failure=='provenance':sample_metadata.sample['snapshot_provenance_json']='{}'
+    elif failure=='payload':sample_metadata.sample['sample_count']=3
+    elif failure=='capture':sample_metadata.sample['capture_status']='failed'
+    elif failure=='missing':sample_metadata.profiles[:]=sample_metadata.profiles[len(original):]
+    result=sample_metadata.load(**kwargs)
+    if reason:
+        assert result['capture_status']=='unavailable' and result['reason']==reason and result['rows']==[]
+    else:
+        assert result['capture_status']=='captured' and result['profile_snapshot_id']=='snapshot'
+        assert result['rows']==[{'id':1,'value':None},{'id':2,'value':'sensitive'}]
+
+
 def test_current_authoring_schema_must_match(sample_metadata):
     assert sample_metadata.load(expected_columns=['renamed'])['reason'] == 'schema_changed'
 
@@ -178,7 +208,7 @@ def test_pinned_table_profile_uses_exact_dataframe_and_snapshot(monkeypatch, spa
     publisher = Mock(return_value={'sample_id': 'sample', 'capture_status': 'captured', 'reason': None})
     monkeypatch.setattr(shared, 'publish_profile_sample', publisher)
     plan = SimpleNamespace(plan_id='run', permits_persistence=True, evidence={
-        'profiling_configuration': {'data_sample_enabled': True}})
+        'profiling_configuration': {}})
     context = {'config': {}, 'scope_workspace_id': 'execution', '_spark_session': spark_session,
                '_profile_role': 'source' if operation == 'read' else 'target',
                '_profile_scope': {'profile_scope': 'full_table', 'profiling_max_rows': None}}
@@ -188,6 +218,10 @@ def test_pinned_table_profile_uses_exact_dataframe_and_snapshot(monkeypatch, spa
         activities={'standard'} if operation != 'standalone' else None,
         data_sample_enabled=operation == 'standalone', include_presentation=False, verbose=False)
     assert read.call_args.kwargs['versionAsOf'] == 7
+    if operation != 'standalone':
+        publisher.assert_not_called()
+        assert 'data_sample' not in result
+        return
     assert publisher.call_args.args[0] is frame
     assert publisher.call_args.kwargs['profile_snapshot_id'] == 'exact-snapshot'
     assert publisher.call_args.kwargs['provenance']['delta_version'] == 7
@@ -201,7 +235,7 @@ def test_pinned_table_profile_uses_exact_dataframe_and_snapshot(monkeypatch, spa
 def test_file_sampling_obeys_publication_snapshot_boundary(monkeypatch, spark_session, operation, mode, expected):
     frame = spark_session.range(3)
     plan = SimpleNamespace(plan_id='run', workspace_id='execution', permits_persistence=True,
-        runtime_context={}, evidence={'profiling_configuration': {'data_sample_enabled': True}})
+        runtime_context={}, evidence={'profiling_configuration': {}})
     context = {'execution_plan': plan, 'config': {}, 'scope_workspace_id': 'execution',
                '_sample_file_write_mode': mode}
     monkeypatch.setattr(shared, 'pipeline_profiling_policy', lambda **k: {
@@ -211,8 +245,8 @@ def test_file_sampling_obeys_publication_snapshot_boundary(monkeypatch, spark_se
     monkeypatch.setattr(shared, 'capture_profile_presentation', lambda *a, **k: None)
     result = shared.schedule_file_profiling(frame, source_id='file:orders', operation=operation,
                                             context=context, presentations=[])
-    sample = plan.evidence['pending_file_profiles'][('file:orders', operation)]['data_sample']
-    assert sample['capture_status'] == expected
+    sample = plan.evidence['pending_file_profiles'][('file:orders', operation)].get('data_sample')
+    assert sample is None
     assert result['results_persisted'] is False
     assert all('rows_json' not in json.dumps(event) for event in plan.evidence['profiling'])
 
@@ -220,7 +254,7 @@ def test_file_sampling_obeys_publication_snapshot_boundary(monkeypatch, spark_se
 def test_skipped_file_profiling_has_no_sample_action(monkeypatch):
     frame = Mock()
     plan = SimpleNamespace(plan_id='run', workspace_id='execution', permits_persistence=True,
-        runtime_context={}, evidence={'profiling_configuration': {'data_sample_enabled': True}})
+        runtime_context={}, evidence={'profiling_configuration': {}})
     monkeypatch.setattr(shared, 'pipeline_profiling_policy', lambda **k: {
         activity: {'enabled': True, 'trigger': 'read_or_write'} for activity in shared.PROFILING_ACTIVITIES})
     monkeypatch.setattr(shared, 'profiling_due', lambda *a: False)
@@ -241,13 +275,14 @@ def test_failed_retry_reference_invalidates_previously_valid_sample(sample_metad
 
 def test_skipped_table_standard_never_captures(monkeypatch):
     context = {'config': {}, 'scope_workspace_id': 'execution', 'execution_plan': SimpleNamespace(
-        plan_id='run', permits_persistence=True, evidence={'profiling_configuration': {'data_sample_enabled': True}})}
+        plan_id='run', permits_persistence=True, evidence={'profiling_configuration': {}})}
     descriptor = {'table_id': 'orders', 'asset_workspace_id': 'asset', 'asset_type': 'TABLE'}
     monkeypatch.setattr(shared, 'profiling_context_key', lambda *a, **k: ('key', descriptor))
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **k: {})
     monkeypatch.setattr(shared, 'profiling_due', lambda *a, **k: False)
     monkeypatch.setattr(shared, '_show_previous_table_profile', lambda *a, **k: {})
     monkeypatch.setattr(shared, 'record_profiling_outcome', Mock())
+    monkeypatch.setattr(shared, 'persist_pipeline_run', Mock())
     profiler = Mock(side_effect=AssertionError('profile must not run'))
     capture = Mock(side_effect=AssertionError('sample must not run'))
     monkeypatch.setattr(shared, 'execute_table_profile', profiler)
@@ -294,3 +329,108 @@ def test_file_governance_reuses_published_checkpoint_sample(sample_metadata, spa
     assert result['capture_status'] == 'captured'
     assert result['rows'][0] == {'id': 1, 'value': None}
     assert all(arguments['store'] == 'Metadata' for _, arguments in sample_metadata.requests)
+
+
+def test_sampling_has_its_own_action_without_exposing_values(monkeypatch, spark_session):
+    """Enabled capture is visible and counted once even for a column named evidence."""
+    import IPython
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    frame = spark_session.createDataFrame([(1, 'private-sample-value'), (2, 'another-value')],
+                                          'id int, evidence string')
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.capture_data_sample(frame)
+    assert result['capture_status'] == 'captured'
+    snapshot = root.snapshot()
+    sampling = snapshot['phases'][1]
+    assert sampling['action'] == 'Data sampling' and sampling['status'] == 'completed'
+    assert sampling['counts']['spark_collect_invocations'] == 1
+    assert sampling['counts']['candidate_rows'] == 2 and sampling['counts']['sample_rows'] == 2
+    shared.ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    assert 'Data sampling</th>' in displayed[0] and '<details' not in displayed[0]
+    assert 'private-sample-value' not in repr(snapshot) + displayed[0]
+    assert 'rows_json' not in repr(snapshot)
+    assert sum(snapshot['exclusive_groups'].values()) == pytest.approx(snapshot['duration_seconds'])
+
+
+def test_omitted_capture_without_work_is_hidden(monkeypatch):
+    """An unsupported empty schema does not pretend to have executed a sampling job."""
+    import IPython
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.capture_data_sample(SimpleNamespace(schema=SimpleNamespace(fields=[])))
+    snapshot = root.snapshot()
+    shared.ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    assert result['capture_status'] == 'omitted'
+    assert snapshot['phases'][1]['status'] == 'skipped'
+    assert 'Data sampling</th>' not in displayed[0]
+
+
+def test_sample_publication_failure_remains_visible_and_best_effort(monkeypatch):
+    """A failed optional sample cannot fail the read or disappear from timing."""
+    import IPython
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    monkeypatch.setattr(shared, 'resolve_fabric_context', Mock(side_effect=PermissionError('private data')))
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.publish_profile_sample(None,
+            identity={'asset_workspace_id': 'asset', 'table_id': 'orders', 'asset_type': 'TABLE'},
+            profile_snapshot_id='snapshot', context={}, provenance={},
+            captured={'capture_status': 'captured', 'reason': None, 'rows_json': 'private data'})
+    snapshot = root.snapshot()
+    shared.ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    assert result['capture_status'] == 'failed' and root.status == 'completed'
+    assert snapshot['phases'][1]['status'] == 'failed'
+    assert 'Sample publication: Failed' in displayed[0] and 'Data sampling</th>' in displayed[0]
+    assert 'private data' not in displayed[0] + repr(snapshot)
+
+
+def test_missing_sample_snapshot_does_not_create_visible_work(monkeypatch):
+    """No published Standard snapshot means no sample publication action ran."""
+    import IPython
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.publish_profile_sample(None, identity=None, profile_snapshot_id=None,
+                                               context={}, provenance={})
+    snapshot = root.snapshot()
+    shared.ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    assert result['capture_status'] == 'omitted' and snapshot['phases'][1]['status'] == 'skipped'
+    assert 'Data sampling</th>' not in displayed[0]
+
+
+def test_capture_and_publication_share_one_sampling_duration(monkeypatch, spark_session):
+    """Nested capture time is included once in the complete sampling action."""
+    import IPython
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(IPython, 'get_ipython', lambda: SimpleNamespace(kernel=True))
+    monkeypatch.setattr(ip, 'display', lambda value: displayed.append(value.data))
+    monkeypatch.setattr(shared, 'resolve_fabric_context', lambda context: ({}, 'scope', context))
+    monkeypatch.setattr(shared, 'build_pipeline_audit_fields', lambda **kw: {})
+    monkeypatch.setattr(shared, 'get_spark_session', Mock(return_value=Mock()))
+    monkeypatch.setattr(shared, '_require_catalogue_assets', Mock())
+    publication = Mock()
+    monkeypatch.setattr(shared, '_replace_snapshot_rows', publication)
+    frame = spark_session.createDataFrame([(1,), (2,)], 'id int')
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.publish_profile_sample(frame,
+            identity={'asset_workspace_id': 'scope', 'table_id': 'orders', 'asset_type': 'TABLE'},
+            profile_snapshot_id='snapshot', context={'_profile_run_id': 'run'}, provenance={})
+    assert result['capture_status'] == 'captured' and publication.call_count == 1
+    snapshot = root.snapshot()
+    shared.ExecutionTiming.render_operation(root, snapshot, verbose=False)
+    assert displayed[0].count('Data sampling</th>') == 1
+    outer = next(row for row in snapshot['phases'] if row['name'] == 'Sample publication')
+    assert snapshot['exclusive_groups']['Data sampling'] == pytest.approx(outer['duration_seconds'])
+    assert outer['counts']['metadata_publication_invocations'] == 1
+    assert sum(snapshot['exclusive_groups'].values()) == pytest.approx(snapshot['duration_seconds'])

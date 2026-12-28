@@ -87,7 +87,7 @@ def test_orchestrated_overwrite_profiles_snapshot_after_publication(files, spark
              for field in metadata_table_schema_registry()['METADATA_DATA_PROFILED'] if field.name.startswith('_')}
     monkeypatch.setattr(shared, 'build_runtime_audit_fields', lambda **kw: dict(audit))
     catalogue_updates = []
-    monkeypatch.setattr(shared, "merge_catalogue_asset", lambda row, **kw: catalogue_updates.append(row))
+    monkeypatch.setattr(shared, "merge_catalogue_assets", lambda rows, **kw: catalogue_updates.extend(rows))
     snapshots = []
     monkeypatch.setattr(shared, '_replace_snapshot_rows', lambda **kw: snapshots.extend(kw['dataframe'].collect()))
 

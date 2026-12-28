@@ -16,7 +16,7 @@ from tests.unit.test_pipeline_session import runtime  # noqa: F401
 @pytest.fixture
 def compact_profile(spark_session):
     return spark_session.createDataFrame(
-        [('amount', 'double', 1234, 1200, 34, 2.755, 100, 8.104, 12.3456, 1.2345, '1', 2., 3., 4., '9')],
+        [('amount', 'double', 1234, 1200, 34, 2.755, 100, 8.104, 12.3456, 1.2345, '1', '9', 'full', 'exact', '')],
         shared.PROFILE_DATAFRAME_COLUMNS,
     )
 
@@ -78,9 +78,11 @@ def test_standalone_automatically_presents_once_at_verbose_false(spark_session, 
     calculate = Mock(wraps=shared.build_profile_dataframe)
     monkeypatch.setattr(shared, 'build_profile_dataframe', calculate)
     result = profile_table(dataframe=source, verbose=False)
-    assert set(result) == {'profile', 'frequency_profile', 'row_count'}
+    assert set(result) == {'profile', 'frequency_profile', 'row_count', 'profiling_mode'}
     assert result['frequency_profile'] is None
-    calculate.assert_called_once_with(source)
+    calculate.assert_called_once()
+    assert calculate.call_args.args[0] is source
+    assert calculate.call_args.kwargs["profiling_mode"] == result["profiling_mode"] == "minimal"
     output = capsys.readouterr().out
     assert output.count('Statistical profile ' + chr(183)) == 1
     assert 'Supplied DataFrame' in output
@@ -103,7 +105,7 @@ def test_public_orchestration_summary_includes_current_profile_rendering(runtime
     monkeypatch.setattr(shared, 'build_profile_dataframe', calculate)
     persisted = Mock(return_value={'profile': compact_profile.cache(), 'frequency_profile': None, 'row_count': 1234})
     monkeypatch.setattr(shared, '_persist_profile_observation', persisted)
-    runtime.publication.return_value = {'published': True, 'table_id': 'orders', 'status': 'passed'}
+    runtime.publication.return_value = {'dataframe': runtime.frame, 'published': True, 'table_id': 'orders', 'status': 'passed'}
     capsys.readouterr()
     if operation == 'read':
         result = orchestrate_read(store='Bronze', schema='demo', table_name='orders')
@@ -125,7 +127,7 @@ def test_public_orchestration_summary_includes_current_profile_rendering(runtime
 @pytest.mark.parametrize('mode', ['Dry Run', 'Ungoverned'])
 @pytest.mark.parametrize('disabled', [False, True])
 def test_skipped_profiles_have_no_calculation_or_presentation(runtime, monkeypatch, capsys, mode, disabled):
-    session = setup_pipeline(pipeline_mode=mode, profiling_enabled=not disabled)
+    session = setup_pipeline(pipeline_mode=mode, profiling_mode=None if disabled else "minimal")
     monkeypatch.setattr(runtime.read, 'schedule_table_profiling', shared.schedule_table_profiling)
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {'standard': {'last_success': datetime.now(UTC).isoformat()}})
     calculate = Mock(side_effect=AssertionError('no physical calculation permitted'))
@@ -161,7 +163,7 @@ def test_persisted_profile_uses_existing_canonical_metric_names(compact_profile)
         renamed = renamed.withColumnRenamed(raw, persisted)
     preview = presentation.capture_profile_presentation(renamed, scope={'profile_scope': 'full_table'})
     assert preview['rows'][0][0:3] == ('amount', 'double', '1,234')
-    assert preview['rows'][0][8] == '12.35'
+    assert preview['rows'][0][preview['headers'].index('Mean')] == '12.35'
 
 
 def test_bounded_standalone_labels_only_selected_rows(spark_session, capsys):
@@ -188,7 +190,7 @@ def test_display_failure_preserves_committed_write_and_profiling_failures(runtim
     persist = Mock(side_effect=RuntimeError('profiling unavailable') if profiling_fails else None,
                    return_value={'profile': compact_profile, 'frequency_profile': None, 'row_count': 1234})
     monkeypatch.setattr(shared, '_persist_profile_observation', persist)
-    runtime.publication.return_value = {'published': True, 'table_id': 'orders', 'status': 'passed'}
+    runtime.publication.return_value = {'dataframe': runtime.frame, 'published': True, 'table_id': 'orders', 'status': 'passed'}
     if profiling_fails:
         with pytest.raises(RuntimeError, match='profiling unavailable') as error:
             orchestrate_write(runtime.frame, store='Bronze', schema='demo', table_name='orders', write_mode='overwrite')
@@ -317,7 +319,7 @@ def test_skipped_table_profile_reuses_snapshot_in_all_execution_modes(runtime, m
     if operation == 'read':
         result = orchestrate_read(store='Bronze', schema='demo', table_name='orders')
     else:
-        runtime.publication.return_value = {'published': True, 'table_id': 'orders', 'status': 'passed'}
+        runtime.publication.return_value = {'dataframe': runtime.frame, 'published': True, 'table_id': 'orders', 'status': 'passed'}
         result = orchestrate_write(runtime.frame, store='Bronze', schema='demo', table_name='orders', write_mode='overwrite')
     assert result['profile_result']['activities']['standard']['status'] == 'skipped'
     show_previous.assert_called_once()
@@ -358,31 +360,112 @@ def test_retained_assessment_uses_exact_metadata_asset_and_snapshot(spark_sessio
 
 
 @pytest.mark.parametrize('operation', ['read', 'write'])
-def test_incremental_assessment_defaults_to_full_table_profiles(runtime, monkeypatch, operation):
-    from fabricops_kit.data_contract import shared as engine
-
-    session = setup_pipeline(pipeline_mode='Ungoverned', sensitivity_assessment_enabled=True)
-    full_profile = {'profile': [{'COLUMN_NAME': 'id', 'DATA_TYPE': 'string', 'ROW_COUNT': 200}],
-        'profile_scope': 'full_table', 'activities': {'standard': {'status': 'passed', 'profile_snapshot_id': 'full'}},
-        'assessment_reference': {'asset_workspace_id': 'dev', 'table_id': 'orders', 'asset_type': 'TABLE'}}
-    profiler = Mock(return_value=full_profile)
-    assessor = Mock(return_value={'assessment_status': 'completed', 'ai_status': 'completed',
-                                 'classification': 'Restricted', 'columns': []})
-    monkeypatch.setattr(engine, 'assess_sensitivity_profile', assessor)
+def test_incremental_assessment_defers_separate_physical_table_profiles(runtime, monkeypatch, operation):
+    setup_pipeline(pipeline_mode='Ungoverned', sensitivity_assessment_enabled=True)
     owner = runtime.read if operation == 'read' else runtime.write
-    monkeypatch.setattr(owner, 'schedule_table_profiling', profiler)
+    monkeypatch.setattr(owner, 'schedule_table_profiling', shared.schedule_table_profiling)
+    profiler = Mock(side_effect=AssertionError("unexpected physical scan"))
+    monkeypatch.setattr(shared, 'execute_table_profile', profiler)
     if operation == 'read':
         result = orchestrate_read(store='Bronze', schema='demo', table_name='orders', read_mode='incremental',
             read_parameters={'watermark_column': 'modified_dt'},
             target_store='Silver', target_schema='demo', target_table_name='orders_clean')
     else:
-        runtime.publication.return_value = {'published': True, 'table_id': 'orders', 'status': 'passed'}
+        runtime.publication.return_value = {'dataframe': runtime.frame, 'published': True, 'table_id': 'orders', 'status': 'passed'}
         result = orchestrate_write(runtime.frame, store='Silver', schema='demo', table_name='orders', write_mode='append_all')
-    profiler.assert_called_once()
-    assert profiler.call_args.args[:2] == ('orders', operation)
-    assert 'dataframe' not in profiler.call_args.kwargs
-    assert session.plan.evidence['profiling_configuration']['profiling_max_rows'] is None
-    assessor.assert_called_once()
-    assert assessor.call_args.args[0] is full_profile
-    assert assessor.call_args.args[0]['profile'][0]['ROW_COUNT'] == 200
-    assert result['profile_result']['sensitivity_assessment']['assessment_status'] == 'completed'
+    profiler.assert_not_called()
+    assert result['profile_result']['reason'] == 'deferred_to_profile_table'
+
+
+@pytest.mark.parametrize('change', ['none', 'snapshot', 'workspace', 'scope', 'timezone'])
+def test_retained_preview_cache_is_bounded_detached_and_scoped(compact_profile, monkeypatch, change):
+    from pyspark.sql import functions as F
+    frame = (compact_profile.withColumn('table_id', F.lit('orders'))
+        .withColumn('profile_snapshot_id', F.lit('saved')).withColumn('asset_type', F.lit('TABLE'))
+        .withColumn('asset_workspace_id', F.lit('data')))
+    read = Mock(return_value=frame)
+    capture = Mock(side_effect=lambda *a, **kw: {'title': 'Profile', 'headers': ['Column'], 'rows': [['amount']], 'spark_session': frame.sparkSession})
+    descriptor = {'asset_workspace_id': 'data', 'asset_type': 'TABLE'}
+    monkeypatch.setattr(shared, 'read_lakehouse_table', read)
+    monkeypatch.setattr(shared, 'capture_profile_presentation', capture)
+    monkeypatch.setattr(shared, 'profiling_context_key', lambda *a, **kw: ('key', descriptor))
+    context = {'config': {}, 'execution_plan': SimpleNamespace(evidence={})}
+    previous = {'last_success': '2026-12-01T00:00:00+00:00', 'profile_snapshot_id': 'saved'}
+    output = []
+    def show(assessment=False):
+        return shared._show_previous_table_profile('orders', previous, context=context,
+            spark_session=frame.sparkSession, presentations=output, reuse_for_assessment=assessment)
+    show()
+    output[0]['rows'][0][0] = 'changed by UI'
+    if change == 'snapshot':
+        previous['profile_snapshot_id'] = 'new'
+    elif change == 'workspace':
+        descriptor['asset_workspace_id'] = 'other'
+    elif change == 'scope':
+        previous.update(profile_scope='bounded_selection', profiling_max_rows=20)
+    elif change == 'timezone':
+        context['config']['audit_timezone'] = 'Asia/Singapore'
+    show()
+    assert read.call_count == capture.call_count == (1 if change == 'none' else 2)
+    assert output[1]['rows'][0][0] == 'amount'
+    cache = context['execution_plan'].evidence['_retained_profile_preview']
+    assert set(cache) == {'key', 'preview'} and 'spark_session' not in cache['preview']
+    # Assessment always receives a newly resolved frame, even on a preview hit.
+    retained = show(assessment=True)
+    assert retained['profile'] is not None
+    assert read.call_count == (2 if change == 'none' else 3)
+    assert capture.call_count == (1 if change == 'none' else 2)
+    from IPython import display as ip
+    displayed = Mock()
+    monkeypatch.setattr(ip, 'display', displayed)
+    shared.display_profile_presentations([cache['preview']])
+    assert 'amount' in displayed.call_args.args[0].data
+
+
+def test_detached_profile_preview_matches_spark_without_actions(compact_profile, monkeypatch):
+    """Format already collected rows without Spark or loss of preview limits."""
+    DataFrame = type(compact_profile)
+    scope = {'profile_scope': 'bounded_selection', 'profiling_max_rows': 50}
+    expected = shared.capture_profile_presentation(compact_profile, scope=scope, dry_run=True, table='Example')
+    rows = compact_profile.collect()
+    monkeypatch.setattr(DataFrame, 'collect', Mock(side_effect=AssertionError('extra Spark collect')))
+    actual = shared.capture_profile_presentation(rows, scope=scope, dry_run=True, table='Example')
+    assert actual == {key: value for key, value in expected.items() if key != 'spark_session'}
+    assert 'spark_session' not in actual
+    wide = [rows[0].asDict() for _ in range(101)]
+    wide[0]['COLUMN_NAME'] = 'x' * 200
+    preview = shared.capture_profile_presentation(wide, scope=scope)
+    assert len(preview['rows']) == 100
+    assert len(preview['rows'][0][0]) == 120
+    assert preview['column_names'][0] == 'x' * 200
+    assert 'First 100 columns' in preview['title']
+    assert shared.capture_profile_presentation([], scope=scope)['rows'] == []
+
+
+def test_profile_handoff_collects_once_and_preserves_complete_assessment(compact_profile, monkeypatch):
+    """The bounded preview reuses full detached rows without truncating assessment data."""
+    from pyspark.sql import functions as F
+    DataFrame = type(compact_profile)
+    wide = (compact_profile.crossJoin(compact_profile.sparkSession.range(110))
+        .withColumn('COLUMN_NAME', F.concat(F.lit('column_'), F.col('id'))).drop('id'))
+    monkeypatch.setattr(shared, 'build_profile_dataframe', Mock(return_value=wide))
+    source = compact_profile.sparkSession.createDataFrame([(1,)], ['id'])
+    collected, collect = [], DataFrame.collect
+    def measured(frame):
+        rows = collect(frame)
+        collected.append(len(rows))
+        return rows
+    monkeypatch.setattr(DataFrame, 'collect', measured)
+    displayed = Mock()
+    from importlib import import_module
+    monkeypatch.setattr(import_module('fabricops_kit.pipeline.profile_table'), 'display_profile_presentations', displayed)
+    with shared.ExecutionTiming('READ') as timing:
+        result = profile_table(dataframe=source, verbose=False)
+    work = next(phase['workload'] for phase in timing.snapshot()['phases'] if phase['workload'])
+    assert work['columns'] == 110 and work['rows'] == 1234
+    assert collected == [110]
+    assert result['profile'].count() == 110
+    preview = displayed.call_args.args[0][0]
+    assert len(preview['rows']) == 100
+    assert 'First 100 columns' in preview['title']
+    assert 'spark_session' not in preview

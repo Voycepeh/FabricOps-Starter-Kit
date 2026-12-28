@@ -1293,7 +1293,7 @@ def get_asset_runtime_context(
     latest_profile_rows: list[dict[str, Any]] = []
     if latest_profile_row is not None:
         latest_profile = {
-            **{key: latest_profile_row[key] for key in ("profile_scope", "profiling_max_rows") if latest_profile_row.get(key) is not None},
+            **{key: latest_profile_row[key] for key in ("profile_scope", "profiling_max_rows", "profiling_mode") if latest_profile_row.get(key) is not None},
             "profile_snapshot_id": str(latest_profile_row.get("profile_snapshot_id") or ""),
             "asset_workspace_id": str(latest_profile_row.get("asset_workspace_id") or active_workspace_id),
             "execution_workspace_name": str(latest_profile_row.get("_workspace_name") or ""),
@@ -1324,7 +1324,7 @@ def get_asset_runtime_context(
             ]
 
     profile_fields = (
-        "profile_scope", "profiling_max_rows",
+        "profile_scope", "profiling_max_rows", "profiling_mode", "distinct_range", "distinct_method",
         "data_type", "row_count", "null_count", "null_percent",
         "distinct_count", "distinct_percent", "min_value", "max_value",
     )
@@ -1871,6 +1871,8 @@ def assessment_profile_evidence(value, runtime):
     if not rows:
         limitations.append("standard_profile_unavailable")
     canonical = [{str(key).lower(): item for key, item in row.items()} for row in rows]
+    if any(row.get("distinct_range") for row in canonical):
+        limitations.append("estimated_distinct_ranges_cannot_prove_uniqueness")
     identities = {_assessment_key(row) for row in canonical if all(_assessment_key(row))}
     ref_key = _assessment_key(reference)
     if len(identities) > 1 or (all(ref_key) and identities and ref_key not in identities):
@@ -3145,12 +3147,14 @@ def assess_sensitivity_profile(
 
 def load_profile_sample(*, config, active_workspace_id, spark_session, table_id,
                         profile_snapshot_id, metadata_workspace_id=None, run_id=None,
-                        expected_columns=None):
-    """Read one exact latest profile's shared sample exclusively from Metadata.
+                        expected_columns=None, require_latest=True):
+    """Read one exact profile's validated shared sample exclusively from Metadata.
 
     Missing permissions, failed/partial capture, changed schema, mismatched Run or
-    an older snapshot produce unavailable evidence. Never fall back to a source
-    or an older sample. Raw rows stay in transient reviewer memory only.
+    an older snapshot produce unavailable evidence for current authoring. Historical
+    inspection may set require_latest=False; all snapshot, retry, schema, Run and
+    provenance checks still apply. Never substitute another sample or read a source.
+    Raw rows stay in transient reviewer memory only.
     """
     from pyspark.sql import functions as F
 
@@ -3163,9 +3167,10 @@ def load_profile_sample(*, config, active_workspace_id, spark_session, table_id,
              "asset_type": "FILE" if str(table_id).startswith("file:") else "TABLE"}
     try:
         profiles = _assessment_frame("METADATA_DATA_PROFILED", runtime).where(_assessment_asset_filter(asset))
-        latest = profiles.agg(F.max(F.struct("_committed_at", "profile_snapshot_id")).alias("latest")).first()
-        if not latest or not latest["latest"] or latest["latest"]["profile_snapshot_id"] != profile_snapshot_id:
-            return {**unavailable, "reason": "stale_profile_snapshot"}
+        if require_latest:
+            latest = profiles.agg(F.max(F.struct("_committed_at", "profile_snapshot_id")).alias("latest")).first()
+            if not latest or not latest["latest"] or latest["latest"]["profile_snapshot_id"] != profile_snapshot_id:
+                return {**unavailable, "reason": "stale_profile_snapshot"}
         siblings = row_dicts(profiles.where(F.col("profile_snapshot_id") == profile_snapshot_id).limit(257))
         expected = {row["column_name"]: row["data_type"] for row in siblings}
         if len(expected) != len(siblings) or not expected or len(expected) > 256:

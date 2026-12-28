@@ -1,7 +1,7 @@
 """File metadata snapshots, shared Guardrails and additive Delta migration."""
 # ruff: noqa: D103, F811
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import Mock
 import importlib
@@ -17,7 +17,7 @@ from tests.unit.test_pipeline_session import runtime  # noqa: F401
 from tests.unit.test_unified_file_read import files  # noqa: F401
 
 
-CATALOGUE_MERGER = shared.merge_catalogue_asset
+CATALOGUE_MERGER = shared.merge_catalogue_assets
 
 
 @pytest.fixture
@@ -33,18 +33,18 @@ def profile_runtime(spark_session, monkeypatch):
     monkeypatch.setattr(shared, "get_spark_session", lambda **kw: spark_session)
     rows = {}
     catalogue = Mock()
-    monkeypatch.setattr(shared, "merge_catalogue_asset", catalogue)
+    monkeypatch.setattr(shared, "merge_catalogue_assets", catalogue)
     context["_pipeline_bindings"] = {identity["table_id"]: identity}
     def capture(*, dataframe, table_name, **kw):
         rows[table_name] = [row.asDict(recursive=True) for row in dataframe.collect()]
     monkeypatch.setattr(shared, "_replace_snapshot_rows", capture)
     monkeypatch.setattr(shared, "_require_catalogue_assets", Mock())
-    plan.evidence["profiling_configuration"] = {"frequency_enabled": True, "grain_discovery_enabled": True}
+    plan.evidence["profiling_configuration"] = {}
     return SimpleNamespace(spark=spark_session, context=context, plan=plan, identity=identity, rows=rows, catalogue=catalogue)
 
 
 @pytest.mark.parametrize("operation", ["read", "write"])
-def test_file_profile_and_frequency_use_common_ids_and_commit_only_after_success(profile_runtime, operation):
+def test_file_profiles_use_common_ids_and_commit_only_after_success(profile_runtime, operation):
     r = profile_runtime
     source = r.identity["table_id"]
     frame = r.spark.createDataFrame([(1, "a"), (2, "a")], "id int, label string")
@@ -52,24 +52,24 @@ def test_file_profile_and_frequency_use_common_ids_and_commit_only_after_success
     assert not r.rows and result["results_persisted"] is False
     summary = shared._persist_file_profile(r.identity, operation=operation, context=r.context)
     profiles = r.rows["METADATA_DATA_PROFILED"]
-    frequency = r.rows["METADATA_DATA_PROFILED_FREQUENCY"]
-    assert len(profiles) == 2 and frequency
+    frequency = r.rows.get("METADATA_DATA_PROFILED_FREQUENCY", [])
+    assert len(profiles) == 2 and not frequency
     assert all(row["table_id"] == source and row["asset_type"] == "FILE" and row["run_id"] == "run"
                and row["pipeline_role"] == ("source" if operation == "read" else "target")
                and row["column_id"] is not None and "source_id" not in row for row in [*profiles, *frequency])
-    assert {row["profile_id"] for row in frequency} <= {row["profile_id"] for row in profiles}
-    assert summary["grain_candidates"] and result["results_persisted"] is True
-    marker = r.catalogue.call_args.args[0]
+    assert all(row["profiling_mode"] == "minimal" for row in profiles)
+    assert not summary["grain_candidates"] and result["results_persisted"] is True
+    marker = r.catalogue.call_args.args[0][0]
     assert marker["first_profiled_at"] == marker["last_profiled_at"]
     assert marker["asset_type"] == "FILE" and marker["table_id"] == source
     events = [event for event in r.plan.evidence["profiling"] if event["status"] == "passed"]
-    assert len(events) == 3
+    assert len(events) == 1 and events[0]["profiling_mode"] == "minimal"
     assert all(event["executed_at"] and event["completed_at"] and "empty_result" in event for event in events)
     assert all(event["physical"]["item_id"] == "lakehouse" and event["asset_workspace_id"] == "physical" for event in events)
     original_ids = {row["profile_id"] for row in profiles}
     shared._persist_file_profile(r.identity, operation=operation, context=r.context)
     assert {row["profile_id"] for row in r.rows["METADATA_DATA_PROFILED"]} == original_ids
-    assert len(r.plan.evidence["profiling"]) == 6  # One running and one completion event per activity.
+    assert len(r.plan.evidence["profiling"]) == 4  # Two skips, one start and one completion.
 
 
 def test_real_delta_file_catalogue_merges_are_idempotent(catalogue_delta, monkeypatch):
@@ -83,7 +83,7 @@ def test_real_delta_file_catalogue_merges_are_idempotent(catalogue_delta, monkey
              for field in registry[tables[0]] if field.name.startswith('_')}
     for table in tables:
         schema = StructType([*registry[table], StructField('extension', StringType())])
-        r.spark.createDataFrame([], schema).write.format('delta').save(paths[table])
+        r.spark.createDataFrame([], schema).write.format('delta').option('delta.isolationLevel', 'Serializable').save(paths[table])
     monkeypatch.setattr(shared, 'get_spark_session', lambda **kw: r.spark)
     monkeypatch.setattr(shared, 'resolve_fabric_context', lambda context=None: ({}, 'execution', {'config': {}, **(context or {})}))
     monkeypatch.setattr(shared, 'build_pipeline_audit_fields', lambda **kw: dict(audit))
@@ -118,8 +118,8 @@ def test_orchestrated_file_read_commits_run_participation_before_finalization(ca
     paths = {table: r.path + '-orchestrated-' + table for table in
              ('METADATA_DATA_CATALOGUE', 'METADATA_PIPELINE_RUN')}
     for table, path in paths.items():
-        r.spark.createDataFrame([], registry[table]).write.format('delta').save(path)
-    audit = {field.name: datetime(2026, 1, 1) if field.name == '_committed_at' else 'audit-' + field.name
+        r.spark.createDataFrame([], registry[table]).write.format('delta').option('delta.isolationLevel', 'Serializable').save(path)
+    audit = {field.name: datetime(2026, 1, 1, tzinfo=UTC) if field.name == '_committed_at' else 'audit-' + field.name
              for field in registry['METADATA_PIPELINE_RUN'] if field.name.startswith('_')}
     monkeypatch.setattr(shared, 'get_spark_session', lambda *a, **kw: r.spark)
     monkeypatch.setattr(shared, 'build_runtime_audit_fields', lambda **kw: dict(audit))
@@ -131,7 +131,7 @@ def test_orchestrated_file_read_commits_run_participation_before_finalization(ca
     monkeypatch.setattr(shared, '_merge_pipeline_run_row', RUN_WRITER)
     monkeypatch.setattr(shared, 'read_lakehouse_table', lambda table, **kw: r.spark.read.format('delta').load(paths[table]))
     files.readers['csv'].return_value = r.spark.createDataFrame([], 'id long, name string')
-    session = setup_pipeline(pipeline_mode='Ungoverned', profiling_enabled=False)
+    session = setup_pipeline(pipeline_mode='Ungoverned', profiling_mode=None)
     result = orchestrate_read(store='Bronze', relative_path='inventory/inventory.csv', file_format='csv')
     runs = r.spark.read.format('delta').load(paths['METADATA_PIPELINE_RUN'])
     participant = shared.pipeline_participation(runs).first().asDict()
@@ -149,14 +149,14 @@ def test_orchestrated_file_read_commits_run_participation_before_finalization(ca
 REPLACE_SNAPSHOT_WRITER = shared._replace_snapshot_rows
 
 
-def test_real_delta_file_profiles_and_frequencies_commit_idempotently(catalogue_delta, profile_runtime, monkeypatch):
+def test_real_delta_file_profiles_commit_idempotently(catalogue_delta, profile_runtime, monkeypatch):
     r = profile_runtime
-    monkeypatch.setattr(shared, "merge_catalogue_asset", CATALOGUE_MERGER)
+    monkeypatch.setattr(shared, "merge_catalogue_assets", CATALOGUE_MERGER)
     registry = metadata_table_schema_registry()
     paths = {table: catalogue_delta.path + '-profiles-' + table for table in
              ('METADATA_DATA_CATALOGUE', 'METADATA_DATA_PROFILED', 'METADATA_DATA_PROFILED_FREQUENCY')}
     for table, path in paths.items():
-        r.spark.createDataFrame([], registry[table]).write.format('delta').save(path)
+        r.spark.createDataFrame([], registry[table]).write.format('delta').option('delta.isolationLevel', 'Serializable').save(path)
     monkeypatch.setattr(shared, '_replace_snapshot_rows', REPLACE_SNAPSHOT_WRITER)
     monkeypatch.setattr(shared, 'metadata_table_physical_schema', lambda *a: 'engineering')
     monkeypatch.setattr(shared, 'resolve_configured_lakehouse_table', lambda store, table, schema, **kw:
@@ -174,17 +174,17 @@ def test_real_delta_file_profiles_and_frequencies_commit_idempotently(catalogue_
         shared._persist_file_profile(r.identity, operation='read', context=r.context)
     profiles = r.spark.read.format('delta').load(paths['METADATA_DATA_PROFILED']).collect()
     frequency = r.spark.read.format('delta').load(paths['METADATA_DATA_PROFILED_FREQUENCY']).collect()
-    assert len(profiles) == 2 and len(frequency) == 1
+    assert len(profiles) == 2 and not frequency
     assert all(row.table_id == r.identity['table_id'] and row.asset_type == 'FILE'
                and row.column_id is not None for row in [*profiles, *frequency])
-    assert {row.profile_id for row in frequency} <= {row.profile_id for row in profiles}
+    assert {row.profiling_mode for row in profiles} == {"minimal"}
     assert result['results_persisted'] is True
 
 
 def test_file_columns_keep_ids_across_schema_changes_and_reappearance(catalogue_delta, monkeypatch):
     from fabricops_kit.config.shared import build_column_id
     r = catalogue_delta
-    r.spark.createDataFrame([], r.schema).write.format('delta').save(r.path)
+    r.spark.createDataFrame([], r.schema).write.format('delta').option('delta.isolationLevel', 'Serializable').save(r.path)
     identity = {**file_source_identity(asset_workspace_id='physical', item_id='item', relative_path='a.csv', file_format='csv'), 'store': 'Bronze'}
     audit = {f.name: datetime(2026, 1, 1) if f.name == '_committed_at' else 'audit-' + f.name
              for f in r.schema if f.name.startswith('_')}
@@ -210,16 +210,33 @@ def test_file_columns_keep_ids_across_schema_changes_and_reappearance(catalogue_
     assert r.read().count() == 1
 
 
-def test_frequency_only_file_completion_does_not_claim_statistical_profile(profile_runtime, monkeypatch):
+def test_disabled_file_profile_has_no_statistical_completion(profile_runtime):
     r = profile_runtime
-    r.plan.evidence['profiling_configuration'] = {'profiling_enabled': False, 'frequency_enabled': True}
-    # Every value is distinct, so no frequency column meets the configured threshold.
-    frame = r.spark.createDataFrame([(1,), (2,)], 'id int')
-    monkeypatch.setattr(shared, '_replace_frequency_rows', Mock())
-    shared.schedule_file_profiling(frame, source_id=r.identity['table_id'], context=r.context, presentations=[])
-    shared._persist_file_profile(r.identity, operation='read', context=r.context)
-    r.catalogue.assert_not_called()
-    passed = [event for event in r.plan.evidence['profiling'] if event['status'] == 'passed']
-    assert len(passed) == 1 and passed[0]['activity'] == 'frequency'
-    assert passed[0]['empty_result'] is True and passed[0]['profile_snapshot_id'] is None
-    assert passed[0]['completed_at'] and passed[0]['executed_at']
+    r.plan.evidence['profiling_configuration'] = {'profiling_mode': None}
+    frame = Mock()
+    result = shared.schedule_file_profiling(frame, source_id=r.identity['table_id'], context=r.context, presentations=[])
+    assert result['status'] == 'disabled'
+    assert not frame.mock_calls and not r.rows
+    assert all(event['status'] == 'skipped' for event in r.plan.evidence['profiling'])
+
+
+def test_file_standard_profile_uses_one_aggregate_collection(profile_runtime, monkeypatch):
+    """A persisted file profile supplies counts and preview from detached statistics."""
+    r = profile_runtime
+    r.plan.evidence["profiling_configuration"] = {}
+    frame = r.spark.range(7)
+    cls = type(frame)
+    collect = cls.collect
+    calls = []
+    def measure(df):
+        calls.append(df.columns)
+        return collect(df)
+    monkeypatch.setattr(cls, "collect", measure)
+    monkeypatch.setattr(cls, "first", lambda df: pytest.fail("redundant profile lookup"))
+    presentations = []
+    result = shared.schedule_file_profiling(frame, source_id=r.identity["table_id"],
+        context=r.context, presentations=presentations)
+    assert result["row_count"] == 7
+    assert len(calls) == 1 and "ROW_COUNT" in calls[0]
+    assert len(presentations) == 1 and "File selection" in presentations[0]["title"]
+    assert not r.rows

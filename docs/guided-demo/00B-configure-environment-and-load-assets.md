@@ -74,7 +74,7 @@ For regression validation after a package change, replace the custom library wit
 
 ## Configure `00_env_config`
 
-In each deployment of `00_env_config`, replace the Fabric ID placeholders with the IDs for the items created in 0A. Configure `ENGINEERING_WORKSPACES` using stable workspace IDs as keys and each workspace’s business stores as values. The central Governance workspace uses `GOVERNANCE_WORKSPACE_ID` with Metadata only. Keep all demo Metadata stores pointed at the same dedicated `demo_metadata` Lakehouse. Set `GOVERNANCE_METADATA_LAKEHOUSE_ID` and `GOVERNANCE_METADATA_LAKEHOUSE_NAME` to that item. Never change unrelated project configuration for this walkthrough.
+In each deployment of `00_env_config`, replace the Fabric ID placeholders with the IDs for the items created in 0A. Add the business stores to `STORES`, with the physical workspace and item IDs for each store. The central Governance workspace uses `GOVERNANCE_WORKSPACE_ID` with Metadata only. Keep all demo Metadata stores pointed at the same dedicated `demo_metadata` Lakehouse. Set `GOVERNANCE_METADATA_LAKEHOUSE_ID` and `GOVERNANCE_METADATA_LAKEHOUSE_NAME` to that item. Never change unrelated project configuration for this walkthrough.
 
 For this walkthrough, **create the schema-enabled Lakehouse named `demo_metadata` yourself in Fabric**, then set these values in the demo `00_env_config`:
 

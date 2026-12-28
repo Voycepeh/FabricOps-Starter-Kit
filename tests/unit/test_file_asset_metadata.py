@@ -278,7 +278,7 @@ def test_file_profile_skips_and_failures_use_shared_event_fields(monkeypatch, di
     plan = SimpleNamespace(plan_id="run", workspace_id="execution", permits_persistence=True,
         runtime_context={"_pipeline_bindings": {source_id: {
             "asset_workspace_id": "physical", "item_id": "item", "relative_path": "a.csv"}}},
-        evidence={"profiling_configuration": {"profiling_enabled": not disabled}})
+        evidence={"profiling_configuration": {"profiling_mode": None if disabled else "minimal"}})
     build = Mock(side_effect=RuntimeError("calculation failed"))
     monkeypatch.setattr(shared, "build_profile_dataframe", build)
     arguments = dict(source_id=source_id, context={"execution_plan": plan}, presentations=[])
@@ -309,7 +309,7 @@ def test_failed_file_profile_persistence_does_not_mark_catalogue_complete(monkey
     monkeypatch.setattr(shared, "_require_catalogue_assets", Mock())
     monkeypatch.setattr(shared, "_replace_snapshot_rows", Mock(side_effect=RuntimeError("write failed")))
     marker = Mock()
-    monkeypatch.setattr(shared, "merge_catalogue_asset", marker)
+    monkeypatch.setattr(shared, "merge_catalogue_assets", marker)
     with pytest.raises(RuntimeError, match="write failed"):
         shared._persist_file_profile({"table_id": source_id, "asset_workspace_id": "physical", "relative_path": "a.csv"},
             operation="read", context={"execution_plan": plan, "config": {}})

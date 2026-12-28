@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from fabricops_kit.config.metadata_schemas import migrate_asset_references, has_retained_asset_workspaces, operation_physical_binding, RETIRED_METADATA_COLUMNS
 
-from fabricops_kit.io.shared import retry_delta_metadata, validate_metadata_merge, write_metadata_frame
+from fabricops_kit.io.shared import (
+    committed_run_frame, replace_confirmed_run_file, retry_delta_metadata, validate_metadata_merge, write_metadata_frame,
+)
 
 import hashlib
 import json
@@ -24,14 +26,15 @@ from functools import wraps
 
 
 _EXECUTION_TIMING = ContextVar("fabricops_execution_timing", default=None)
+_PIPELINE_OPERATION = ContextVar("fabricops_pipeline_operation", default=None)
 
 
 class ExecutionTiming:
-    """Measure in-memory notebook phases without changing persisted Run contracts."""
+    """Measure notebook phases and capture optional versioned operation summaries."""
 
-    def __init__(self, name, *, parent=None):
+    def __init__(self, name, *, parent=None, action=None):
         """Open one monotonic interval and retain a precise audit timestamp."""
-        self.name, self.parent = name, parent
+        self.name, self.parent, self.action = name, parent, name if action is True else action
         self.started = time.perf_counter()
         self.started_at = datetime.now(UTC).isoformat()
         self.ended = self.completed_at = None
@@ -41,13 +44,36 @@ class ExecutionTiming:
         self.detail_fields = []
         self.callbacks = []
         self.operation_key = None
+        self.counts = {}
+        self.workload = {}
         if parent is not None:
             parent.children.append(self)
 
     def __enter__(self):
         """Bind nested measurements to this Python execution context."""
         self.token = _EXECUTION_TIMING.set(self)
+        if self.action:
+            self.root.progress(self.action)
         return self
+
+    def progress(self, label, *, finished=False):
+        """Replace a single notebook message at stage boundaries without polling."""
+        if not getattr(self, "_show_progress", False):
+            return
+        try:
+            from html import escape
+            from IPython import display as ip
+            elapsed = ExecutionTiming.format((self.ended if finished else time.perf_counter()) - self.started)
+            detail = f"{self.name} · {self._dataset} · {label} · {elapsed} elapsed"
+            message = ip.HTML(f"<div role='status'>{escape(detail)}</div>")
+            handle = getattr(self, "_progress_handle", None)
+            if handle is None:
+                self._progress_handle = ip.display(message, display_id=True)
+                self._show_progress = self._progress_handle is not None
+            else:
+                handle.update(message)
+        except Exception:
+            self._show_progress = False
 
     def __exit__(self, exc_type, exc, traceback):
         """Close failures as well as successful or explicitly skipped phases."""
@@ -82,6 +108,16 @@ class ExecutionTiming:
             pass
 
     @staticmethod
+    def notebook_display():
+        """Detect rich notebook output without starting Spark work."""
+        try:
+            from IPython import get_ipython
+            shell = get_ipython()
+            return shell is not None and getattr(shell, "kernel", None) is not None
+        except Exception:
+            return False
+
+    @staticmethod
     def partition(start, end, intervals):
         """Partition interval unions; concurrent labels get an explicit shared bucket."""
         clipped = [(max(start, a), min(end, b), label) for a, b, label in intervals
@@ -96,25 +132,22 @@ class ExecutionTiming:
 
     @staticmethod
     def format(seconds):
-        """Use the same millisecond duration notation for every new timing report."""
+        """Format elapsed time for people; snapshots retain precise seconds."""
         if seconds is None:
             return "Not captured"
-        ticks = max(0, int(round(seconds * 1000)))
-        hours, ticks = divmod(ticks, 3600000)
-        minutes, ticks = divmod(ticks, 60000)
-        seconds, millis = divmod(ticks, 1000)
-        return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{millis:03d}"
+        if seconds < 1:
+            return "Under 1s"
+        ticks = int(seconds + 0.5)
+        hours, ticks = divmod(ticks, 3600)
+        minutes, seconds = divmod(ticks, 60)
+        return " ".join(value for value in (
+            f"{hours}h" if hours else "", f"{minutes}m" if minutes else "",
+            f"{seconds}s" if seconds or not (hours or minutes) else "") if value)
 
     @staticmethod
     def display_durations(values):
-        """Allocate displayed milliseconds so rounded exclusive buckets still reconcile."""
-        import math
-        ticks = [math.floor(max(0.0, value) * 1000) for value in values]
-        remainder = round(sum(values) * 1000) - sum(ticks)
-        order = sorted(range(len(values)), key=lambda i: values[i] * 1000 - ticks[i], reverse=True)
-        for index in order[:max(0, remainder)]:
-            ticks[index] += 1
-        return [ExecutionTiming.format(value / 1000) for value in ticks]
+        """Format precise buckets; rounded labels are not an accounting ledger."""
+        return [ExecutionTiming.format(value) for value in values]
 
     def snapshot(self):
         """Retain inclusive spans and a mutually exclusive accounting of their union."""
@@ -124,10 +157,11 @@ class ExecutionTiming:
         def visit(node, parent_id=None, depth=0):
             index = len(spans)
             spans.append({"id": index, "parent_id": parent_id, "name": node.name, "depth": depth,
-                          "status": node.status, "started_at": node.started_at, "completed_at": node.completed_at,
+                          "status": node.status, "action": node.action, "started_at": node.started_at, "completed_at": node.completed_at,
                           "start": node.started, "end": min(node.ended if node.ended is not None else end, end),
                           "duration_seconds": max(0.0, (node.ended if node.ended is not None else end) - node.started),
-                          "exclusive_seconds": 0.0})
+                          "exclusive_seconds": 0.0, "call_count": 1, "counts": dict(node.counts),
+                          "workload": dict(node.workload)})
             for child in node.children:
                 visit(child, index, depth + 1)
         visit(self)
@@ -145,12 +179,52 @@ class ExecutionTiming:
         if concurrent:
             spans.append({"id": len(spans), "parent_id": 0, "name": "Concurrent phases", "depth": 1,
                           "status": "completed", "started_at": None, "completed_at": None,
-                          "start": None, "end": None, "aggregate": True,
+                          "start": None, "end": None, "aggregate": True, "action": "Concurrent actions",
                           "duration_seconds": concurrent, "exclusive_seconds": concurrent})
         return {"name": self.name, "status": self.status, "start": self.started, "end": end,
                 "started_at": self.started_at, "completed_at": self.completed_at,
                 "duration_seconds": max(0.0, end - self.started), "phases": spans,
-                "operation_key": self.operation_key}
+                "operation_key": self.operation_key,
+                "invocation_counts": {name: sum(span["name"] == name for span in spans if not span.get("aggregate"))
+                                      for name in {span["name"] for span in spans}}}
+
+    def persisted_operation(self, start):
+        """Bound actual monotonic phase intervals to the accepted operation.
+
+        Excludes the final Run persistence and notebook rendering, which cannot
+        be included in the metadata write measuring itself. Inclusive parent
+        spans and exclusive child allocations are retained separately.
+        """
+        snapshot = self.snapshot()
+        if sum(span.get("start") is not None for span in snapshot["phases"]) > 256:
+            # Do not reassign omitted children to a parent's exclusive time.
+            # Keep the measured operation total; omit the optional breakdown.
+            return None
+        end = snapshot["end"]
+        phases = []
+        for span in snapshot["phases"]:
+            if span.get("start") is None:
+                continue
+            a, b = max(start, span["start"]), min(end, span["end"])
+            if b < a:
+                a = b = min(end, max(start, b))
+            phases.append({"id": span["id"], "parent_id": span["parent_id"], "name": span["name"],
+                "status": span["status"], "start_seconds": a-start, "end_seconds": b-start,
+                "inclusive_seconds": b-a, "exclusive_seconds": 0.0})
+        points = sorted({0.0, end-start, *(v for phase in phases for v in (phase["start_seconds"], phase["end_seconds"]))})
+        for a, b in zip(points, points[1:]):
+            active = [p for p in phases if p["start_seconds"] < b and p["end_seconds"] > a]
+            parents = {p["parent_id"] for p in active}
+            leaves = [p for p in active if p["id"] not in parents]
+            if len(leaves) == 1:
+                leaves[0]["exclusive_seconds"] += b-a
+        for phase in phases:
+            # The active exit-metadata span ends at this persisted boundary.
+            if phase["status"] == "running":
+                phase["status"] = "failed" if self.status == "failed" else "boundary_captured"
+            phase["exclusive_seconds"] = min(phase["exclusive_seconds"], phase["inclusive_seconds"])
+        return {"version": 1, "boundary": "accepted_operation_to_pre_persistence", "duration_seconds": end-start,
+                "coverage": "complete", "phases": phases}
 
     @staticmethod
     def status_for(value):
@@ -160,12 +234,18 @@ class ExecutionTiming:
         if value.get("can_continue") is False:
             return "blocked"
         status = str(value.get("status") or "completed").lower()
+        if status in {"skip", "skipped"}:
+            reason = value.get("reason")
+            if reason == "disabled":
+                return "disabled"
+            if reason in {"not_due", "already_completed", "interval_not_elapsed", "Not due for this operation"}:
+                return "not_due"
         return {"passed": "completed", "succeeded": "completed", "success": "completed",
                 "not_applicable": "skipped", "skip": "skipped", "not_due": "not_due"}.get(status, status)
 
     @staticmethod
-    def activity(name):
-        """Instrument an existing helper only inside a tracked execution boundary."""
+    def activity(name, *, action=None):
+        """Track a helper; declare an action label only for a user-facing job boundary."""
         def decorate(function):
             @wraps(function)
             def measured(*args, **kwargs):
@@ -177,8 +257,14 @@ class ExecutionTiming:
                         activities = set(kwargs.get("activities") or [])
                         phase.name = ({"standard": "Standard profiling", "grain": "Grain discovery", "frequency": "Frequency profiling"}[next(iter(activities))]
                                       if len(activities) == 1 else "Shared profiling calculations")
+                    phase.action = (phase.name if action is True else action)
+                    if name == "Stage" and phase.name != "Profile":
+                        phase.action = phase.name
+                    if phase.action:
+                        phase.root.progress(phase.action)
                     context = kwargs.get("context") or {}
-                    plan = context.get("execution_plan") or (args[0] if args and hasattr(args[0], "evidence") else getattr(parent.root, "plan", None))
+                    plan = context.get("execution_plan") or (args[0] if args and isinstance(
+                        getattr(args[0], "__dict__", {}).get("evidence"), dict) else getattr(parent.root, "plan", None))
                     drift_before = getattr(plan, "evidence", {}).get("source_drift_decision")
                     lineage_before = getattr(plan, "evidence", {}).get("lineage_projection")
                     cached = set(map(id, (getattr(plan, "evidence", {}).get("_sensitivity_assessments") or {}).values()))
@@ -188,7 +274,16 @@ class ExecutionTiming:
                     result = function(*args, **kwargs)
                     try:
                         if phase.status == "running":
-                            phase.status = ExecutionTiming.status_for(result[0] if name == "Stage" else result)
+                            phase.status = ExecutionTiming.status_for(result[1] if name == "Stage" else result)
+                        if name == "Data sample capture":
+                            phase.status = {"captured": "completed", "failed": "failed"}.get(result.get("capture_status"),
+                                "omitted" if phase.counts.get("spark_collect_invocations") else "skipped")
+                            phase.counts.update(sample_rows=result.get("sample_count", 0),
+                                                candidate_rows=result.get("candidate_count", 0))
+                            phase.workload = {"rows": result.get("sample_count"), "row_label": "sample rows"}
+                        if name == "Run serialization":
+                            # The returned status describes the Run lifecycle, not serialization.
+                            phase.status = "completed"
                         if name == "Retained profile lookup":
                             phase.status = "reused" if result is not None or phase.status == "reused" else "unavailable"
                         if "metadata" in name.lower() or name == "Source Drift baseline acceptance":
@@ -235,6 +330,14 @@ class ExecutionTiming:
                 phase = ExecutionTiming(name)
                 phase.plan = getattr(session, "plan", None)
                 phase.verbose = kwargs.get("verbose", False)
+                if name in {"READ", "WRITE"} and ExecutionTiming.notebook_display():
+                    phase._dataset = kwargs.get("relative_path") or kwargs.get("table_name") or "Dataset"
+                    phase._show_progress = True
+                    phase.progress("Starting")
+                    # One rich result replaces routine console progress. Warnings,
+                    # exceptions and the statistical-profile table remain visible.
+                    kwargs = {**kwargs, "verbose": False}
+                    phase.verbose = False
                 try:
                     with phase:
                         if name in {"READ", "WRITE"} and phase.verbose:
@@ -242,6 +345,21 @@ class ExecutionTiming:
                             mode = PIPELINE_MODE_NAMES.get(getattr(phase.plan, "execution_mode", None), "")
                             ExecutionTiming.emit(f"FabricOps {name} · {dataset}" + (f" · {mode}" if mode else ""))
                         result = function(*args, **kwargs)
+                        if name in {"READ", "WRITE"} and isinstance(result, dict):
+                            metrics = result.get("read_metrics" if name == "READ" else "write_metrics") or {}
+                            committed = metrics.get("rows_committed")
+                            rows = metrics.get("rows_read") if name == "READ" else committed if committed is not None else metrics.get("input_rows")
+                            workload = {"rows": rows,
+                                "input_rows": metrics.get("input_rows") if name == "WRITE" else None,
+                                "columns": metrics.get("columns" if name == "READ" else "input_columns"),
+                                "row_label": "rows read" if name == "READ" else "rows committed" if committed is not None else "input rows",
+                                "column_label": "columns" if name == "READ" else "input columns"}
+                            for child in phase.children:
+                                if child.action in {name.title(), "Processing"}:
+                                    child.workload = workload
+                                    break
+                        if name == "Finalization" and isinstance(result, dict):
+                            phase.status = ExecutionTiming.status_for(result)
                         if name in {"READ", "WRITE"} and isinstance(result, dict) and isinstance(result.get("profile_result"), dict) and not any(child.name == "Profile" for child in phase.children):
                             point = ExecutionTiming("Profiling", parent=phase)
                             point.ended, point.completed_at = point.started, point.started_at
@@ -253,6 +371,7 @@ class ExecutionTiming:
                     if name == "Setup" and hasattr(result, "plan"):
                         session = result
                     try:
+                        phase.progress(phase.status.title(), finished=True)
                         snapshot = phase.snapshot()
                         if session is not None and hasattr(session, "plan"):
                             session.plan.evidence.setdefault("_execution_reports", []).append(snapshot)
@@ -266,15 +385,16 @@ class ExecutionTiming:
                                 result["execution_timing"] = snapshot
                                 result["total_duration_seconds"] = snapshot["duration_seconds"]
                             ExecutionTiming.render_operation(phase, snapshot, verbose=kwargs.get("verbose", False))
-                        if name == "Finalization" and snapshot["status"] == "failed":
-                            ExecutionTiming.render_operation(phase, snapshot, verbose=False)
                         rendering_started = time.perf_counter()
-                        for callback in phase.callbacks:
-                            callback()
+                        token = _EXECUTION_TIMING.set(phase)
+                        try:
+                            for callback in phase.callbacks:
+                                callback()
+                        finally:
+                            _EXECUTION_TIMING.reset(token)
+                        if name in {"Setup", "Finalization"}:
+                            ExecutionTiming.render_operation(phase, snapshot, verbose=False)
                         snapshot["reporting_duration_seconds"] = max(0.0, time.perf_counter() - rendering_started)
-                        if name == "Finalization" and phase.callbacks:
-                            ExecutionTiming.emit("Pipeline report rendering (excluded from Run duration): "
-                                                 + ExecutionTiming.format(snapshot["reporting_duration_seconds"]))
                     except Exception:
                         pass  # Reporting never invalidates physical IO or changes its exception.
             return measured
@@ -282,26 +402,102 @@ class ExecutionTiming:
 
     @staticmethod
     def render_operation(phase, snapshot, *, verbose):
-        """Print one final outcome with an exclusive timing breakdown."""
+        """Display a high-level stage table; retain diagnostics only in returned data."""
+        from html import escape
+
+        inactive = {"reused", "not_due", "disabled", "skipped", "unavailable", "not_applicable"}
+        def state(value):
+            return "Skipped" if value in inactive else value.replace("_", " ").title()
+
+        groups, grouped_phases, first_seen, workloads = {}, {}, {}, {}
+        by_id = {row["id"]: row for row in snapshot["phases"]}
+        for row in snapshot["phases"]:
+            node, group = row, None
+            while node is not None and group is None:
+                group = node.get("action")
+                node = by_id.get(node["parent_id"])
+            group = group or "Preparation and reporting"
+            groups[group] = groups.get(group, 0.0) + row["exclusive_seconds"]
+            grouped_phases.setdefault(group, []).append(row)
+            if row.get("workload"):
+                work = workloads.setdefault(group, {})
+                for key, value in row["workload"].items():
+                    if value is not None and work.get(key) is None:
+                        work[key] = value
+            if row["start"] is not None and row["parent_id"] is not None:
+                first_seen[group] = min(first_seen.get(group, float("inf")), row["start"])
+        groups = dict(sorted(groups.items(), key=lambda item: first_seen.get(item[0], float("inf"))))
+        snapshot["exclusive_groups"] = groups
+        snapshot["action_workloads"] = workloads
         labels = {label for label, _value in phase.fields}
-        fields = [*phase.fields, *[(label, value) for label, value in phase.detail_fields if label not in labels],
-                  ("Execution status", snapshot["status"].replace("_", " ").title())]
-        ExecutionTiming.emit(f"\nFabricOps {phase.name} Summary")
-        if verbose:
-            for label, value in fields:
-                ExecutionTiming.emit(f"   {label:<16}{' ' if len(label) >= 16 else ''}→ {_summary_value(value)}")
-        else:
-            ExecutionTiming.emit(" · ".join(f"{label}: {_summary_value(value)}" for label, value in fields))
-        ExecutionTiming.emit("Execution breakdown (exclusive time; nested work counted once)")
-        grouped = {}
-        for span in snapshot["phases"]:
-            label = span["name"] if span["parent_id"] is not None else "Other operation work"
-            key = (label, span["status"] if span["parent_id"] is not None else "measured")
-            grouped[key] = grouped.get(key, 0.0) + span["exclusive_seconds"]
-        durations = ExecutionTiming.display_durations(list(grouped.values()))
-        for ((label, status), _seconds), duration in zip(grouped.items(), durations):
-            ExecutionTiming.emit(f"   {label:<34} {status.replace('_', ' ').title():<12} {duration}")
-        ExecutionTiming.emit(f"   {'Total duration':<34} {ExecutionTiming.format(snapshot['duration_seconds'])}")
+        fields = [*phase.fields, *[(label, value) for label, value in phase.detail_fields if label not in labels]]
+        total = snapshot["duration_seconds"]
+        display_name = "Pipeline" if phase.name == "Finalization" else phase.name
+        duration_label = "Finalization elapsed" if phase.name == "Finalization" else "Total duration"
+        title = f"FabricOps {display_name} Summary · {state(snapshot['status']).upper() if phase.name == 'Finalization' else state(snapshot['status'])} · {duration_label}: {ExecutionTiming.format(total)}"
+        summary = " · ".join(f"{key}: {_summary_value(value)}" for key, value in fields
+                             if key.lower() in {"mode", "source", "target", "dataset", "table", "execution mode", "pipeline duration", "run id", "pipeline id"})
+        details_fields = [f"{key}: {_summary_value(value)}" for key, value in fields]
+        notices = [row["name"] + ": " + state(row["status"]) for row in snapshot["phases"]
+                   if row["status"] in {"failed", "blocked", "incomplete", "warning", "warn"}]
+        summary += (" · " + "; ".join(notices)) if notices else ""
+        display_groups = {}
+        for name, seconds in groups.items():
+            if not any(row["status"] not in inactive for row in grouped_phases[name]):
+                continue
+            display_groups[name] = seconds
+        def work_label(name):
+            work = workloads.get(name, {})
+            parts = [f"{work[key]:,} {work.get(key[:-1] + '_label', key)}" for key in ("rows", "columns")
+                     if isinstance(work.get(key), int) and not isinstance(work[key], bool) and work[key] >= 0]
+            if (isinstance(work.get("input_rows"), int) and not isinstance(work["input_rows"], bool)
+                    and work["input_rows"] >= 0 and work["input_rows"] != work.get("rows")):
+                parts.insert(0, f"{work['input_rows']:,} input rows")
+            scope = {"bounded_selection": "bounded selection", "full_table": "full table",
+                     "supplied_dataframe": "input data", "file_selection": "file selection"}.get(work.get("scope"))
+            if scope:
+                parts.append(scope)
+            return " · ".join(parts)
+        group_lines = [f"{name}: " + (work_label(name) + " · " if work_label(name) else "")
+                       + ExecutionTiming.format(seconds) for name, seconds in display_groups.items()]
+        has_work = any(work_label(name) for name in display_groups)
+        try:
+            from IPython import display as ip
+            if ExecutionTiming.notebook_display():
+                cell_style = "padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top"
+                number_style = cell_style + ";text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums"
+                table_style = "width:100%;border-collapse:collapse;font-size:13px;line-height:1.4"
+                group_rows = []
+                for name, seconds in display_groups.items():
+                    duration = ExecutionTiming.format(seconds)
+                    group_rows.append(
+                        f"<tr><th scope='row' style='{cell_style}'>{escape(name)}"
+                        + "</th>" + (f"<td style='{cell_style}'>{escape(work_label(name))}</td>" if has_work else "")
+                        + f"<td style='{number_style}'>{escape(duration)}</td></tr>")
+                ip.display(ip.HTML(
+                    "<section aria-label='Execution timing' style='font-family:Segoe UI,Arial,sans-serif;"
+                    "color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:6px;"
+                    "padding:12px;overflow-wrap:anywhere'>"
+                    + "<strong>" + escape(display_name) + " · " + escape(state(snapshot["status"])) + "</strong>"
+                    + "<div style='font-size:24px;font-weight:600;margin:4px 0'>"
+                    + escape(ExecutionTiming.format(total)) + " <small style='font-size:12px;font-weight:400'>"
+                    + escape(duration_label) + "</small></div>"
+                    + ("<p style='margin:6px 0'>" + escape(summary) + "</p>" if summary else "")
+                    + f"<table aria-label='Exclusive duration by stage' style='{table_style}'>"
+                    + "<thead><tr>" + "".join(f"<th scope='col' style='{number_style if label == 'Duration' else cell_style}'>{label}</th>"
+                                                          for label in (("Stage", "Work done", "Duration") if has_work else ("Stage", "Duration")))
+                    + "</tr></thead><tbody>" + "".join(group_rows) + "</tbody></table>"
+                    + "</section>"))
+                return
+        except Exception:
+            pass
+        ExecutionTiming.emit(title)
+        ExecutionTiming.emit(summary)
+        extra_fields = [line for line in details_fields if line not in summary]
+        if extra_fields:
+            ExecutionTiming.emit(" · ".join(extra_fields))
+        ExecutionTiming.emit("Execution breakdown (exclusive groups)")
+        ExecutionTiming.emit(" · ".join(group_lines))
 
     @staticmethod
     def pipeline_report(plan, result):
@@ -337,6 +533,8 @@ class ExecutionTiming:
         for label in ("Read operations", "Write operations", "Time outside tracked FabricOps operations"):
             breakdown.setdefault(label, 0.0)
         return {"clock": clock, "start": start, "end": end, "duration_seconds": end - start,
+                **({"end_to_end_duration_seconds": max(0.0, evidence["_timing_finalized"] - start)}
+                   if clock == "monotonic" and "_timing_finalized" in evidence else {}),
                 "breakdown": breakdown, "activities": list(reports), "boundary": "Plan creation to Run completed_at; subsequent publication and cleanup excluded"}
 
     @staticmethod
@@ -348,7 +546,7 @@ class ExecutionTiming:
         activities = result.get("activities")
         if not isinstance(activities, dict):
             settings = getattr(getattr(parent.root, "plan", None), "evidence", {}).get("profiling_configuration") or {}
-            enabled = {"standard": settings.get("profiling_enabled", True),
+            enabled = {"standard": settings.get("profiling_mode", "minimal") is not None,
                        "grain": settings.get("grain_discovery_enabled", False), "frequency": settings.get("frequency_enabled", False)}
             activities = {key: {"status": "passed" if key in (activities or []) else "skipped",
                                 "reason": "not_due" if enabled[key] else "disabled"} for key in enabled}
@@ -356,7 +554,7 @@ class ExecutionTiming:
             status = ExecutionTiming.status_for(outcome)
             if status == "skipped":
                 reason = outcome.get("reason", "")
-                status = "disabled" if reason == "disabled" else "not_due"
+                status = "disabled" if reason == "disabled" else "not_due" if reason in {"not_due", "already_completed", "interval_not_elapsed", "Not due for this operation"} else "skipped"
             if status != "completed":
                 point = ExecutionTiming({"standard": "Standard profiling", "grain": "Grain discovery", "frequency": "Frequency profiling"}[name], parent=parent)
                 point.ended = point.started
@@ -392,6 +590,8 @@ class PipelineExecutionPlan:
     results: list = dataclass_field(default_factory=list, repr=False, compare=False)
     simulations: list = dataclass_field(default_factory=list, repr=False, compare=False)
     lineage: dict = dataclass_field(default_factory=dict, repr=False, compare=False)
+    # JVM file handles stay outside the journal and never transfer to copied plans.
+    _run_files: dict = dataclass_field(default_factory=dict, init=False, repr=False, compare=False)
 
     def __post_init__(self):
         """Reject unsupported execution authority at construction."""
@@ -1010,8 +1210,8 @@ FREQUENCY_PROFILE_COLUMNS = [
 ]
 
 
-@ExecutionTiming.activity("Frequency profiling")
-def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | None = None):
+@ExecutionTiming.activity("Frequency profiling", action=True)
+def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | None = None, pinned_rows=None):
     """Return exact value-frequency rows for selected Spark DataFrame columns."""
     from pyspark.sql import functions as F
     from pyspark.sql import types as T
@@ -1052,12 +1252,16 @@ def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | Non
     def column(name: str):
         return F.col(f"`{name.replace('`', '``')}`")
 
-    metric_exprs = [F.count(F.lit(1)).cast("long").alias("PROFILED_ROW_COUNT")]
-    for column_name in selected_columns:
-        metric_exprs.append(
-            F.count(column(column_name)).cast("long").alias(f"__{column_name}__PROFILED_NON_NULL_COUNT")
-        )
-    metrics_df = df.agg(*metric_exprs)
+    known = {row["COLUMN_NAME"]: row for row in pinned_rows or ()}
+    reuse = all(name in known and known[name]["DATA_TYPE"] == fields[name].dataType.simpleString()
+                for name in selected_columns)
+    if not reuse:
+        metric_exprs = [F.count(F.lit(1)).cast("long").alias("PROFILED_ROW_COUNT")]
+        for column_name in selected_columns:
+            metric_exprs.append(
+                F.count(column(column_name)).cast("long").alias(f"__{column_name}__PROFILED_NON_NULL_COUNT")
+            )
+        metrics_df = df.agg(*metric_exprs)
     row_count = F.col("PROFILED_ROW_COUNT")
     branches = []
     rank_window = Window.orderBy(F.col("FREQUENCY_COUNT").desc(), F.col("VALUE").asc_nulls_first())
@@ -1066,8 +1270,15 @@ def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | Non
         grouped = (
             df.groupBy(value.alias("VALUE"))
             .agg(F.count(F.lit(1)).cast("long").alias("FREQUENCY_COUNT"))
-            .crossJoin(metrics_df)
-            .withColumn(
+        )
+        if reuse:
+            row = known[column_name]
+            grouped = grouped.select("*", F.lit(row["ROW_COUNT"]).cast("long").alias("PROFILED_ROW_COUNT"),
+                F.lit(row["NON_NULL_COUNT"]).cast("long").alias(f"__{column_name}__PROFILED_NON_NULL_COUNT"))
+        else:
+            grouped = grouped.crossJoin(metrics_df)
+        grouped = (
+            grouped.withColumn(
                 "FREQUENCY_PERCENT",
                 F.when(row_count == 0, F.lit(0.0)).otherwise(
                     F.round((F.col("FREQUENCY_COUNT").cast("double") / row_count.cast("double")) * 100, 3)
@@ -1086,7 +1297,7 @@ def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | Non
                 F.col("FREQUENCY_PERCENT"),
                 F.col("FREQUENCY_RANK"),
                 F.col("PROFILED_ROW_COUNT"),
-                F.col(f"__{column_name}__PROFILED_NON_NULL_COUNT").alias("PROFILED_NON_NULL_COUNT"),
+                column(f"__{column_name}__PROFILED_NON_NULL_COUNT").alias("PROFILED_NON_NULL_COUNT"),
             ).select(*FREQUENCY_PROFILE_COLUMNS)
         )
 
@@ -1105,10 +1316,10 @@ PROFILE_DATAFRAME_COLUMNS = [
     "MEAN",
     "STDDEV",
     "MIN_VALUE",
-    "PERCENTILE_25",
-    "MEDIAN",
-    "PERCENTILE_75",
     "MAX_VALUE",
+    "PROFILING_MODE",
+    "DISTINCT_METHOD",
+    "DISTINCT_RANGE",
 ]
 
 
@@ -1119,82 +1330,71 @@ def _profile_column_expr(name: str):
     return F.col(f"`{name.replace('`', '``')}`")
 
 
-def _profile_percent_expr(numerator, denominator):
-    """Return a rounded percentage expression protected against zero rows."""
-    from pyspark.sql import functions as F
-
-    return F.when(denominator == 0, F.lit(0.0)).otherwise(F.round((numerator.cast("double") / denominator.cast("double")) * F.lit(100.0), 3))
+def _distinct_band(estimate, count, *, different):
+    """Widen across bands touched by a 20% margin, without promising coverage."""
+    lower = 2 if different else 1
+    estimate = min(count, max(lower, estimate))
+    low, high = max(lower, estimate * 4 // 5), min(count, (estimate * 6 + 4) // 5)
+    bounds = [1, 5, 10, 50, 100]
+    while bounds[-1] < high:
+        bounds.append(bounds[-1] * 10)
+    start = max(lower, 1 + max((b for b in bounds if b < low), default=0))
+    end = min(count, next(b for b in bounds if b >= high))
+    return f"{start:,}–{end:,}"
 
 
 @ExecutionTiming.activity("Shared profile plan")
-def build_profile_dataframe(df, *, exclude_columns=None):
-    """Return structural and statistical profile rows for a Spark DataFrame."""
+def build_profile_dataframe(df, *, exclude_columns=None, profiling_mode="minimal", metrics=None):
+    """Aggregate one source snapshot and detach the compact results before reshaping."""
     from pyspark.sql import functions as F
-    from pyspark.sql.types import DateType, NumericType, StringType, TimestampNTZType, TimestampType
+    from pyspark.sql.types import ArrayType, DateType, MapType, NumericType, StringType, StructType, TimestampNTZType, TimestampType
 
-    eligible_columns = resolve_profiled_columns(df, exclude_columns=exclude_columns)
-    if not eligible_columns:
+    names = resolve_profiled_columns(df, exclude_columns=exclude_columns)
+    if not names:
         raise ValueError("No eligible non-technical columns found for metadata profiling.")
+    fields = {field.name: field.dataType for field in df.schema.fields}
+    expressions = [F.count("*").alias("ROW_COUNT")]
+    groups = []
+    columns = []
+    for i, name in enumerate(names):
+        if profiling_mode == "full" and i and i % 4 == 0:
+            groups.append(expressions)
+            expressions = []
+        dtype = fields[name]
+        columns.append((name, dtype.simpleString(), None))
+        col = _profile_column_expr(name)
+        expressions.append(F.count(col).alias(f"C{i}_NON_NULL_COUNT"))
+        if isinstance(dtype, (ArrayType, StructType, MapType)):
+            continue
+        if profiling_mode == "full":
+            expressions.append(F.count_distinct(col).alias(f"C{i}_DISTINCT_COUNT"))
+        else:
+            expressions.append(F.approx_count_distinct(col, 0.1).alias(f"C{i}_ESTIMATE"))
+        if isinstance(dtype, NumericType):
+            expressions.extend([F.avg(col).cast("double").alias(f"C{i}_MEAN"),
+                                F.stddev_samp(col).cast("double").alias(f"C{i}_STDDEV")])
+        if isinstance(dtype, (NumericType, DateType, TimestampType, TimestampNTZType, StringType)):
+            expressions.extend([F.min(col).cast("string").alias(f"C{i}_MIN_VALUE"),
+                                F.max(col).cast("string").alias(f"C{i}_MAX_VALUE")])
+            if profiling_mode == "minimal":
+                expressions.append((F.min(col) == F.max(col)).alias(f"C{i}_CONSTANT"))
+    groups.append(expressions)
+    if len(groups) == 1:
+        wide = df.agg(*expressions).collect()
+    else:
+        # Multiple exact distincts trigger Expand. Limit fan-out to four, and
+        # isolate volatile inputs before executing separate group aggregates.
+        frozen = df.localCheckpoint(eager=True)
+        try:
+            values = {}
+            for group in groups:
+                values.update(frozen.agg(*group).collect()[0].asDict())
+            wide = [values]
+        finally:
+            frozen._jdf.logicalPlan().rdd().unpersist(False)
+    return _compact_profile(wide, columns, spark_session=df.sparkSession,
+                            profiling_mode=profiling_mode, metrics=metrics)
 
-    fields = {field.name: field for field in df.schema.fields}
-    agg_exprs = [F.count(F.lit(1)).cast("long").alias("__ROW_COUNT")]
-
-    for column_name in eligible_columns:
-        col = _profile_column_expr(column_name)
-        data_type = fields[column_name].dataType
-        prefix = f"__{column_name}__"
-        agg_exprs.extend([
-            F.count(col).cast("long").alias(f"{prefix}NON_NULL_COUNT"),
-            F.sum(col.isNull().cast("long")).cast("long").alias(f"{prefix}NULL_COUNT"),
-            F.count_distinct(col).cast("long").alias(f"{prefix}DISTINCT_COUNT"),
-        ])
-        if isinstance(data_type, NumericType):
-            agg_exprs.extend([
-                F.avg(col).cast("double").alias(f"{prefix}MEAN"),
-                F.stddev_samp(col).cast("double").alias(f"{prefix}STDDEV"),
-                F.min(col).cast("string").alias(f"{prefix}MIN_VALUE"),
-                F.percentile(col, [0.25, 0.5, 0.75]).alias(f"{prefix}PERCENTILES"),
-                F.max(col).cast("string").alias(f"{prefix}MAX_VALUE"),
-            ])
-        elif isinstance(data_type, DateType | TimestampType | TimestampNTZType | StringType):
-            agg_exprs.extend([
-                F.min(col).cast("string").alias(f"{prefix}MIN_VALUE"),
-                F.max(col).cast("string").alias(f"{prefix}MAX_VALUE"),
-            ])
-
-    agg_df = df.agg(*agg_exprs)
-    row_count = F.col("__ROW_COUNT")
-    rows = []
-    for column_name in eligible_columns:
-        data_type = fields[column_name].dataType
-        prefix = f"__{column_name}__"
-        non_null_count = F.coalesce(F.col(f"{prefix}NON_NULL_COUNT"), F.lit(0)).cast("long")
-        null_count = F.coalesce(F.col(f"{prefix}NULL_COUNT"), F.lit(0)).cast("long")
-        distinct_count = F.coalesce(F.col(f"{prefix}DISTINCT_COUNT"), F.lit(0)).cast("long")
-        percentile = F.col(f"{prefix}PERCENTILES") if isinstance(data_type, NumericType) else None
-        supports_min_max = isinstance(data_type, NumericType | DateType | TimestampType | TimestampNTZType | StringType)
-        rows.append(agg_df.select(
-            F.lit(column_name).alias("COLUMN_NAME"),
-            F.lit(data_type.simpleString()).alias("DATA_TYPE"),
-            row_count.cast("long").alias("ROW_COUNT"),
-            non_null_count.alias("NON_NULL_COUNT"),
-            null_count.alias("NULL_COUNT"),
-            _profile_percent_expr(null_count, row_count).alias("NULL_PERCENT"),
-            distinct_count.alias("DISTINCT_COUNT"),
-            _profile_percent_expr(distinct_count, row_count).alias("DISTINCT_PERCENT"),
-            (F.col(f"{prefix}MEAN") if isinstance(data_type, NumericType) else F.lit(None).cast("double")).alias("MEAN"),
-            (F.col(f"{prefix}STDDEV") if isinstance(data_type, NumericType) else F.lit(None).cast("double")).alias("STDDEV"),
-            (F.col(f"{prefix}MIN_VALUE") if supports_min_max else F.lit(None).cast("string")).alias("MIN_VALUE"),
-            (percentile.getItem(0).cast("double") if percentile is not None else F.lit(None).cast("double")).alias("PERCENTILE_25"),
-            (percentile.getItem(1).cast("double") if percentile is not None else F.lit(None).cast("double")).alias("MEDIAN"),
-            (percentile.getItem(2).cast("double") if percentile is not None else F.lit(None).cast("double")).alias("PERCENTILE_75"),
-            (F.col(f"{prefix}MAX_VALUE") if supports_min_max else F.lit(None).cast("string")).alias("MAX_VALUE"),
-        ))
-
-    out = rows[0]
-    for row in rows[1:]:
-        out = out.unionByName(row)
-    return out.select(*PROFILE_DATAFRAME_COLUMNS)
 
 PROFILED_TABLE = "METADATA_DATA_PROFILED"
 CATALOGUE_TABLE = "METADATA_DATA_CATALOGUE"
@@ -1351,19 +1551,126 @@ def row_hash_expression(dataframe, *, values=None):
     return F.sha2(F.concat(F.lit(schema + "\n"), encoded), 256)
 
 
+@ExecutionTiming.activity("Prepare row hashes")
 def add_row_hash(dataframe):
     """Recalculate the mandatory hash of final incoming data without a Spark action."""
     return dataframe.withColumn("_row_hash", row_hash_expression(dataframe))
 
 
+def _target_hash_version(identity, context):
+    """Read ID and version from one current Delta snapshot, never from separate probes."""
+    if identity.get("store_type") != "lakehouse" or not hasattr(context.get("execution_plan"), "evidence"):
+        return None
+    try:
+        spark = get_spark_session(context=context)
+        _, _, _, path = resolve_configured_lakehouse_table(
+            identity["store"], identity["table_name"], identity.get("schema"), context=context)
+        log = spark._jvm.org.apache.spark.sql.delta.DeltaLog.forTable(spark._jsparkSession, path)
+        transaction = log.startTransaction()
+        table_id, version = transaction.metadata().id(), transaction.readVersion()
+        if isinstance(table_id, str) and table_id and type(version) is int and version >= 0:
+            return (path, table_id), version
+    except Exception:
+        # Unsupported Delta API or insufficient provenance requires normal validation.
+        pass
+    return None
+
+
+def _managed_write_head(spark, current):
+    """Read only the pinned head's exact write receipt, never a previous commit."""
+    from delta.tables import DeltaTable
+
+    key, version = current
+    head = DeltaTable.forPath(spark, key[0]).history(1).select(
+        "version", "operation", "operationParameters", "userMetadata").first()
+    if head["version"] != version or head["operation"] != "WRITE" or not head["userMetadata"]:
+        return None
+    parameters = head["operationParameters"]
+    mode = parameters.get("mode")
+    if mode == "Append" and json.loads(head["userMetadata"]).get("strategy") != "overwrite":
+        return head["userMetadata"]
+    if (mode == "Overwrite" and "predicate" not in parameters
+            and json.loads(head["userMetadata"]).get("strategy") == "overwrite"):
+        return head["userMetadata"]
+    return None
+
+
+def _hash_validation_payload(current, receipt):
+    """Bind the validation rule, physical Delta snapshot and winning receipt."""
+    return json.dumps({"row_hash_format_v1": _processing_state_id(current, json.dumps(receipt, sort_keys=True))})
+
+
+def _has_committed_hash_validation(identity, context, current, spark):
+    """Reuse validation only when trusted Processing State corroborates this exact head."""
+    from pyspark.sql import functions as F
+
+    try:
+        workspace, target = context["scope_workspace_id"], identity["table_id"]
+        metadata = _managed_write_head(spark, current)
+        if not metadata:
+            return False
+        receipt = json.loads(metadata)
+        if receipt.get("strategy") not in {"append_all", "append_new_only", "overwrite"}:
+            return False
+        publication = _processing_state_id(workspace, target, receipt["batch_id"],
+            receipt["activity_id"], receipt["committed_at"])
+        rows = read_processing_state(context=context).where(
+            (F.col("workspace_id") == workspace) & (F.col("target_table_id") == target)
+            & (F.col("record_id") == publication)
+        ).limit(2).collect()
+        if len(rows) != 1:
+            return False
+        row = rows[0].asDict()
+        return (row.get("record_type") == "publication_receipt" and row.get("status") == "committed"
+                and row.get("publication_id") == publication and row.get("accepted_at") is not None
+                and row.get("snapshot_payload_json") == _hash_validation_payload(current, receipt)
+                and json.dumps(_publication_receipt(row), sort_keys=True) == metadata)
+    except Exception:
+        # Missing provenance never relaxes validation. Publication independently
+        # requires a successful Processing State read before staging.
+        return False
+
+
+def record_confirmed_hash_version(batch):
+    """Certify full replacement, initial creation or one append to a validated version."""
+    strategy = batch.processing["load_strategy"]
+    if batch.already_applied or strategy not in {"append_all", "append_new_only", "overwrite"}:
+        return None
+    if strategy == "overwrite" and not batch.complete_overwrite:
+        return None
+    plan = batch.context.get("execution_plan")
+    verified = getattr(plan, "evidence", {}).get("_verified_hash_versions", {})
+    current = _target_hash_version(batch.identity, batch.context)
+    if not current:
+        return None
+    key, version = current
+    if strategy != "overwrite" and version != 0 and verified.get(key) != version - 1:
+        return None
+    try:
+        if (_managed_write_head(batch.dataframe.sparkSession, current) == json.dumps(batch.receipt, sort_keys=True)
+                and _target_hash_version(batch.identity, batch.context) == current):
+            plan.evidence.setdefault("_verified_hash_versions", {})[key] = version
+            return _hash_validation_payload(current, batch.receipt)
+    except Exception:
+        # This optional proof must never change a confirmed publication outcome.
+        return None
+    return None
+
+
+@ExecutionTiming.activity("Historical hash validation", action="Write preparation")
 def validate_target_row_hash(identity, *, context, cache_hashes=False):
     """Fail explicitly on legacy targets; overwrite is the complete replacement boundary."""
     from fabricops_kit.io import read_warehouse_table
 
+    current = _target_hash_version(identity, context)
+    if current:
+        key, version = current
+        verified = context["execution_plan"].evidence.setdefault("_verified_hash_versions", {})
     try:
         if identity.get("store_type") == "lakehouse":
             target = read_lakehouse_table(identity["table_name"], store=identity["store"],
-                                          schema=identity.get("schema"), context=context)
+                                          schema=identity.get("schema"), context=context,
+                                          **({"versionAsOf": version} if current else {}))
         else:
             target = read_warehouse_table(identity["schema"], identity["table_name"],
                                           store=identity["store"], context=context)
@@ -1379,12 +1686,25 @@ def validate_target_row_hash(identity, *, context, cache_hashes=False):
     if not isinstance(target.schema["_row_hash"].dataType, StringType):
         raise ValueError("Existing target _row_hash must use the canonical SHA256 string type; reconcile before publication.")
     hashes = target.select("_row_hash")
+    if current and (verified.get(key) == version
+                    or _has_committed_hash_validation(identity, context, current, target.sparkSession)):
+        if _target_hash_version(identity, context) != current:
+            raise RuntimeError("Target changed during hash validation. Retry against a stable table.")
+        verified[key] = version
+        # Append New Only still consumes the pinned hashes in its anti-join.
+        return hashes
     if cache_hashes:
         from pyspark import StorageLevel
-        hashes.persist(StorageLevel.MEMORY_AND_DISK)
+        cache_hashes = hashes.storageLevel == StorageLevel.NONE
+        if cache_hashes:
+            hashes.persist(StorageLevel.MEMORY_AND_DISK)
     try:
         if hashes.where(F.col("_row_hash").isNull() | ~F.col("_row_hash").rlike("^[0-9a-f]{64}$")).limit(1).count():
             raise ValueError("Existing target has missing or invalid historical _row_hash values; reconcile before publication.")
+        if current:
+            if _target_hash_version(identity, context) != current:
+                raise RuntimeError("Target changed during hash validation. Retry against a stable table.")
+            verified[key] = version
     except BaseException:
         if cache_hashes:
             hashes.unpersist()
@@ -1414,13 +1734,49 @@ def filter_unpublished_rows(dataframe, identity, *, context, target_hashes=None)
         *["`" + name.replace("`", "``") + "`" for name in dataframe.columns])
 
 
-def row_hash_totals(dataframe):
-    """Reduce cached hashes to a bounded multiset fingerprint, preserving multiplicity."""
+def _row_hash_aggregates(*extra_aggregates):
+    """Use identical decimal sums and aliases for observed and standalone totals."""
     from pyspark.sql import functions as F
-    return dataframe.select(F.col("_row_hash").alias("hash")).agg(F.count("*").alias("rows"), *[
-        F.sum(F.conv(F.substring("hash", offset, 16), 16, 10).cast("decimal(38,0)")).alias(f"h{offset}")
+    return [F.count("*").alias("rows"), *extra_aggregates, *[
+        F.sum(F.conv(F.substring("_row_hash", offset, 16), 16, 10).cast("decimal(38,0)")).alias(f"h{offset}")
         for offset in (1, 17, 33, 49)
-    ]).first().asDict()
+    ]]
+
+
+@ExecutionTiming.activity("Publication hash totals", action="Write preparation")
+def row_hash_totals(dataframe, *extra_aggregates):
+    """Reduce cached hashes to a bounded multiset fingerprint, preserving multiplicity."""
+    return dataframe.agg(*_row_hash_aggregates(*extra_aggregates)).first().asDict()
+
+
+def _checkpoint_output_rows(dataframe, name):
+    """Read only the completed post-filter observation, including exact zero."""
+    try:
+        rows = dataframe._jdf.queryExecution().observedMetrics().apply(name).getAs("rows")
+    except Exception:
+        return None
+    return rows if type(rows) is int and rows >= 0 else None
+
+
+def _checkpoint_hash_totals(dataframe, name):
+    """Read completed checkpoint metrics without waiting for a listener callback."""
+    from decimal import Decimal
+
+    keys = ("h1", "h17", "h33", "h49")
+    try:
+        # Spark 3.5 lacks a non-blocking Observation.get. A named observation
+        # exposes the executed plan's metrics directly on both Spark 3.5 and 4.
+        metrics = dataframe._jdf.queryExecution().observedMetrics().apply(name)
+        totals = {key: metrics.getAs(key) for key in ("rows", *keys)}
+    except Exception:
+        # Unsupported plan introspection requires the frozen-frame aggregate.
+        return None
+    rows = totals["rows"]
+    if type(rows) is not int or rows < 0:
+        return None
+    if all(isinstance(totals[k], Decimal) if rows else totals[k] is None for k in keys):
+        return totals
+    return None
 
 
 def validate_source_drift_configuration(configuration=None):
@@ -1500,9 +1856,10 @@ def source_snapshot_projection(dataframe, keys=()):
     keys = list(keys)
     reason = "No authored row key; content multiset comparison."
     if keys and len(keys) == len(set(keys)) and set(keys) <= set(columns):
-        key_frame = content.select(*[F.col("`" + name.replace("`", "``") + "`").alias(name) for name in keys])
-        nulls = reduce(lambda left, right: left | right, [F.col("`" + name.replace("`", "``") + "`").isNull() for name in keys])
-        if key_frame.where(nulls).limit(1).count() or key_frame.groupBy(*[F.col("`" + name.replace("`", "``") + "`") for name in key_frame.columns]).count().where("count > 1").limit(1).count():
+        key_columns = [F.col("`" + name.replace("`", "``") + "`") for name in keys]
+        grouped = content.groupBy(*[column.alias(f"k{i}") for i, column in enumerate(key_columns)]).count()
+        nulls = reduce(lambda left, right: left | right, (F.col(f"k{i}").isNull() for i in range(len(keys))))
+        if grouped.where(nulls | (F.col("count") > 1)).limit(1).count():
             keys = []
             reason = "Authored keys contain null or duplicate values; content multiset comparison."
     else:
@@ -1511,8 +1868,7 @@ def source_snapshot_projection(dataframe, keys=()):
         keys = []
     content_hash = row_hash_expression(content)
     if keys:
-        key_frame = content.select(*[F.col("`" + name.replace("`", "``") + "`") for name in keys])
-        identity_hash = row_hash_expression(key_frame)
+        identity_hash = row_hash_expression(content.select(*key_columns))
         reason = "Historical rows compared by validated unique authored keys."
     else:
         identity_hash = content_hash
@@ -1521,13 +1877,21 @@ def source_snapshot_projection(dataframe, keys=()):
     return evidence, {"version": 1, "schema": schema, "keys": keys, "identity_reason": reason}
 
 
-def _source_evidence_totals(evidence):
+def _source_evidence_totals(evidence, *, validate=False):
     """Fingerprint the compact hash multiset and count source rows without driver collection."""
     from pyspark.sql import functions as F
     hashes = evidence.withColumn("_row_hash", F.sha2(F.to_json(F.struct(
         "partition_value", "content_fingerprint", "row_count")), 256))
-    totals = row_hash_totals(hashes)
-    rows = evidence.agg(F.sum("row_count").alias("rows")).first()["rows"] or 0
+    checks = [F.sum("row_count").alias("source_rows")]
+    if validate:
+        invalid = (F.col("row_count").isNull() | (F.col("row_count") <= 0)
+            | F.col("partition_value").isNull() | ~F.col("partition_value").rlike("^[0-9a-f]{64}$")
+            | F.col("content_fingerprint").isNull() | ~F.col("content_fingerprint").rlike("^[0-9a-f]{64}$"))
+        checks.append(F.max(F.when(invalid, 1).otherwise(0)).alias("invalid"))
+    totals = row_hash_totals(hashes, *checks)
+    if totals.pop("invalid", None):
+        raise RuntimeError("Source snapshot hash evidence is corrupt or incomplete.")
+    rows = totals.pop("source_rows") or 0
     return {"groups": totals["rows"], "rows": rows,
             "fingerprint": hashlib.sha256(json.dumps(totals, sort_keys=True, default=str).encode()).hexdigest()}
 
@@ -1553,21 +1917,35 @@ def compare_source_snapshot_evidence(current, previous, *, keyed):
     else:
         delta = F.coalesce(F.col("c.row_count"), F.lit(0)) - F.coalesce(F.col("p.row_count"), F.lit(0))
         categories = {"added": (delta > 0, delta), "removed": (delta < 0, -delta)}
-    counts, samples = {"modified_count": 0 if keyed else None}, {}
-    for category, (condition, amount) in categories.items():
-        affected = changes.where(condition).select(
-            F.coalesce(F.col("p." + join_key), F.col("c." + join_key)).alias("identity_hash"),
-            F.col("p.content_fingerprint").alias("previous_hash"),
-            F.col("c.content_fingerprint").alias("current_hash"), amount.cast("long").alias("affected_rows"))
-        counts[category + "_count"] = affected.agg(F.sum("affected_rows").alias("n")).first()["n"] or 0
-        samples[category] = [row.asDict() for row in affected.orderBy("identity_hash").limit(10).collect()]
-    counts["ambiguous_count"] = counts.get("ambiguous_count", 0) if keyed else counts["removed_count"]
+    # Only persist the compact comparison, never underlying business rows.
+    owned = not changes.is_cached
+    if owned:
+        changes.persist()
+    try:
+        counts = changes.agg(*[
+            F.coalesce(F.sum(F.when(condition, amount)), F.lit(0)).alias(category + "_count")
+            for category, (condition, amount) in categories.items()
+        ]).first().asDict()
+        counts.setdefault("modified_count", None)
+        samples = {category: [] for category in categories}
+        for category, (condition, amount) in categories.items():
+            if not counts[category + "_count"]:
+                continue
+            affected = changes.where(condition).select(
+                F.coalesce(F.col("p." + join_key), F.col("c." + join_key)).alias("identity_hash"),
+                F.col("p.content_fingerprint").alias("previous_hash"),
+                F.col("c.content_fingerprint").alias("current_hash"), amount.cast("long").alias("affected_rows"))
+            samples[category] = [row.asDict() for row in affected.orderBy("identity_hash").limit(10).collect()]
+    finally:
+        if owned:
+            changes.unpersist()
+    counts["ambiguous_count"] = 0 if keyed else counts["removed_count"]
     return {**counts, "samples": samples, "samples_limit": 10,
             "ambiguous_count_overlaps_removed": not keyed}
 
 
 def _persist_source_snapshot(evidence, header, *, context):
-    """Append immutable distributed row evidence, then its completeness manifest."""
+    """Commit immutable distributed evidence and its manifest in one Delta append."""
     from pyspark.sql import functions as F
     schema = processing_state_schema()
     row_fields = {**header, "record_type": "source_row_evidence", "snapshot_payload_json": None}
@@ -1576,9 +1954,9 @@ def _persist_source_snapshot(evidence, header, *, context):
         (identity if field.name == "record_id" else F.col(field.name) if field.name in evidence.columns else
          F.lit(row_fields.get(field.name))).cast(field.dataType).alias(field.name) for field in schema])
     path = processing_state_path(context)
-    retry_delta_metadata(lambda: write_delta_path(frame, path, mode="append"))
     manifest = get_spark_session(context=context).createDataFrame([header], schema)
-    retry_delta_metadata(lambda: write_delta_path(manifest, path, mode="append"))
+    snapshot = frame.unionByName(manifest)
+    retry_delta_metadata(lambda: write_delta_path(snapshot, path, mode="append"))
 
 
 def _validated_source_snapshot(state, observation_id, *, context_key):
@@ -1594,10 +1972,7 @@ def _validated_source_snapshot(state, observation_id, *, context_key):
         raise RuntimeError("Source snapshot physical context or version changed.")
     evidence = state.where((F.col("record_type") == "source_row_evidence")
         & (F.col("observation_id") == observation_id)).select("partition_value", "content_fingerprint", "row_count")
-    invalid = evidence.where(F.col("row_count").isNull() | (F.col("row_count") <= 0)
-        | F.col("partition_value").isNull() | ~F.col("partition_value").rlike("^[0-9a-f]{64}$")
-        | F.col("content_fingerprint").isNull() | ~F.col("content_fingerprint").rlike("^[0-9a-f]{64}$"))
-    if invalid.limit(1).count() or _source_evidence_totals(evidence) != metadata.get("totals"):
+    if _source_evidence_totals(evidence, validate=True) != metadata.get("totals"):
         raise RuntimeError("Source snapshot hash evidence is corrupt or incomplete.")
     if evidence.groupBy("partition_value", "content_fingerprint").count().where("count > 1").limit(1).count():
         raise RuntimeError("Duplicate source hash evidence.")
@@ -1623,7 +1998,7 @@ def source_drift_requires_intervention(result):
         or result.get("removed_count") or result.get("modified_count"))
 
 
-@ExecutionTiming.activity("Source Drift observation")
+@ExecutionTiming.activity("Source Drift observation", action='Source Drift')
 def observe_full_source(identity, *, dataframe=None, context):
     """Automatically observe a complete source, never the profiling or query scope."""
     plan = context.get("execution_plan")
@@ -1746,7 +2121,7 @@ def source_drift_investigation_query(plan, source_id, *, evaluation_id=None):
             + ").select('table_name', 'table_id', 'rule_type', 'status', 'can_continue', 'reason', 'result_payload_json', '_committed_at'))")
 
 
-@ExecutionTiming.activity("Source Drift")
+@ExecutionTiming.activity("Source Drift", action='Source Drift')
 def evaluate_pipeline_source_drift(plan, *, verbose=False, spark_session=None):
     """Close the Read set and consolidate every source before any target publication."""
     policy = validate_source_drift_configuration(plan.evidence.get("source_drift_policy"))
@@ -1812,7 +2187,7 @@ def record_pipeline_publication(target_table_id, status, *, receipt=None, contex
         plan.evidence.setdefault("publication_outcomes", {})[target_table_id] = {"status": status, "receipt": receipt}
 
 
-@ExecutionTiming.activity("Source Drift baseline acceptance")
+@ExecutionTiming.activity("Source Drift baseline acceptance", action='Source Drift')
 def accept_pipeline_source_snapshots(plan, *, spark_session=None):
     """Conditionally accept all complete source candidates after verified finalization."""
     candidates = plan.evidence.get("source_drift_candidates", {})
@@ -1892,15 +2267,34 @@ def accept_pipeline_source_snapshots(plan, *, spark_session=None):
     plan.evidence["source_snapshot_acceptance"] = {"status": "accepted", "source_ids": sorted(candidates)}
 
 
+@ExecutionTiming.activity("Freeze publication input", action="Write preparation")
 def materialize_pipeline_write_snapshot(dataframe):
-    """Detach writer input and release both SQL and checkpoint caches on unpersist."""
+    """Freeze writer input, preferring a configured recoverable Spark checkpoint."""
+    spark = getattr(dataframe, "sparkSession", None)
+    directory = spark.sparkContext.getCheckpointDir() if spark is not None else None
+    if isinstance(directory, str) and directory:
+        # Reliable checkpoints retain a filesystem lineage after cache release
+        # or executor loss. Spark owns their lifecycle; unpersist must not delete
+        # the checkpoint files while a returned DataFrame can still reference them.
+        return dataframe.checkpoint(eager=True)
     snapshot = dataframe.localCheckpoint(eager=True)
     checkpoint_rdd = snapshot._jdf.logicalPlan().rdd()
     dataframe_unpersist = snapshot.unpersist
 
     def release_snapshot(blocking=False):
-        dataframe_unpersist(blocking)
-        checkpoint_rdd.unpersist(blocking)
+        error = None
+        try:
+            dataframe_unpersist(blocking)
+        except Exception as exc:
+            error = exc
+        try:
+            checkpoint_rdd.unpersist(blocking)
+        except Exception as exc:
+            if error is None:
+                raise
+            error.add_note(f"Checkpoint cleanup also failed ({type(exc).__name__}).")
+        if error is not None:
+            raise error
         return snapshot
 
     # DataFrame.unpersist() only addresses SQL cache-manager entries; a local
@@ -1929,25 +2323,35 @@ class PublicationBatch:
         self.context = context
         self.already_applied = False
         self.finalization_recovery = False
+        self.complete_overwrite = False
         self.receipt = {}
         self.publication_snapshot = []
         self._pending_caller_snapshot = None
-        self._owns_cache = True
+        self._snapshot_totals = None
+        self.snapshot_output_rows = None
+        self._owns_cache = processing["load_strategy"] not in {"append_all", "overwrite"}
 
     def __enter__(self):
         """Materialize and identify the exact input before staging or writing."""
         from pyspark import StorageLevel
         from pyspark.sql import functions as F
 
-        if self._owns_cache:
-            self.dataframe.persist(StorageLevel.MEMORY_AND_DISK)
+        self.audit["_committed_at"] = datetime.now(UTC)
         try:
+            if self._owns_cache:
+                self.dataframe.persist(StorageLevel.MEMORY_AND_DISK)
+            else:
+                # These strategies publish every input row unchanged. Freeze once
+                # before totals so retries, the sink and caller see identical rows.
+                self.dataframe = self.materialize_caller_snapshot(add_target_audit_fields(self.dataframe, self.audit))
             names = sorted(name for name in self.dataframe.columns
                            if name not in {*_TARGET_AUDIT_COLUMNS, *_SCD2_LIFECYCLE_COLUMNS, "_row_hash"}
                            and not name.startswith(_DEFAULT_PROFILE_EXCLUDE_PREFIXES))
             if not names:
                 raise ValueError("A publication batch must contain business columns.")
-            totals = row_hash_totals(self.dataframe)
+            totals = self._snapshot_totals
+            if totals is None:
+                totals = row_hash_totals(self.dataframe)
             self.input_rows = totals["rows"]
             boundary = {
                 "workspace_id": self.context["scope_workspace_id"], "target": self.identity["table_id"],
@@ -1972,9 +2376,6 @@ class PublicationBatch:
                     self.processing["load_strategy"] == "append_all" and not incremental))
             if self.execution_scoped:
                 batch_id = f"{content_id}:{execution_id}"
-            # Fresh per-batch audit time, independent of a notebook's reused
-            # activity and of caller-provided run-consistent audit timestamps.
-            self.audit["_committed_at"] = datetime.now(UTC)
             self.receipt = {"batch_id": batch_id, "activity_id": self.audit["_activity_id"],
                             "committed_at": self.audit["_committed_at"].isoformat(), "input_rows": self.input_rows,
                             "run_id": source_observation_run_id(self.context),
@@ -2010,7 +2411,9 @@ class PublicationBatch:
                 receipt = _find_applied_publication(
                     self.identity, batch_id, context=self.context, spark_session=self.dataframe.sparkSession,
                 )
-                if receipt and _accepts_publication_receipt(self, receipt):
+                # The lookup has just verified the exact receipt and target marker.
+                # Keyed strategies still need a fresh check of the current head.
+                if receipt and _publication_is_current(self, receipt):
                     self.receipt = receipt
                     self.already_applied = True
             if self.already_applied and self.receipt["batch_id"] != batch_id:
@@ -2026,9 +2429,9 @@ class PublicationBatch:
             }
             _ACTIVE_PUBLICATION_SOURCES.update(self._active_sources)
             return self
-        except BaseException:
-            if self._owns_cache:
-                self.dataframe.unpersist()
+        except BaseException as exc:
+            self._active_sources = {}
+            self.__exit__(type(exc), exc, exc.__traceback__)
             raise
 
     def _freeze_publication_snapshot(self, history):
@@ -2066,14 +2469,37 @@ class PublicationBatch:
                 "Physical publication did not establish the exact batch receipt; "
                 "Source Observation was not committed. Inspect the target before retrying."
             )
+        return record_confirmed_hash_version(self)
 
     def materialize_caller_snapshot(self, dataframe):
         """Detach the exact writer input and retain it until caller hand-off."""
+        if self._pending_caller_snapshot is not None:
+            if dataframe is not self._pending_caller_snapshot:
+                raise RuntimeError("Cannot substitute a different publication snapshot.")
+            return dataframe
         fragment = capture_write_lineage(dataframe, context=self.context,
             table_id=self.identity["table_id"], write_mode=self.processing["load_strategy"])
+        observation = None
+        count_output = self.processing["load_strategy"] == "append_new_only" and not self.already_applied
+        if count_output or not self._owns_cache:
+            # Capture lineage before attaching metrics to the exact writer input.
+            observation = f"publication_{uuid4().hex}"
+            try:
+                from pyspark.sql import functions as F
+
+                aggregates = [F.count("*").alias("rows")] if count_output else _row_hash_aggregates()
+                dataframe = dataframe.observe(observation, *aggregates)
+            except Exception:
+                # Registration is lazy. Never retry an actual checkpoint action.
+                observation = None
         snapshot = materialize_pipeline_write_snapshot(dataframe)
-        bridge_write_snapshot(snapshot, fragment, context=self.context)
         self._pending_caller_snapshot = snapshot
+        if observation is not None:
+            if count_output:
+                self.snapshot_output_rows = _checkpoint_output_rows(dataframe, observation)
+            else:
+                self._snapshot_totals = _checkpoint_hash_totals(dataframe, observation)
+        bridge_write_snapshot(snapshot, fragment, context=self.context)
         return self._pending_caller_snapshot
 
     def transfer_caller_snapshot(self):
@@ -2084,19 +2510,25 @@ class PublicationBatch:
         self._pending_caller_snapshot = None
         return snapshot
 
-    def __exit__(self, *_exc):
+    def __exit__(self, exc_type, exc, traceback):
         """Release internal caches and any snapshot not transferred to the caller."""
-        if getattr(self, "target_hashes", None) is not None:
-            self.target_hashes.unpersist()
-        if hasattr(self, "filtered_dataframe"):
-            self.filtered_dataframe.unpersist()
+        frames = []
+        if getattr(self, "target_hashes", None) is not None and self.target_hashes.is_cached:
+            frames.append(self.target_hashes)
         if self._pending_caller_snapshot is not None:
-            self._pending_caller_snapshot.unpersist()
+            frames.append(self._pending_caller_snapshot)
         for key, captured in self._active_sources.items():
             if _ACTIVE_PUBLICATION_SOURCES.get(key) == captured:
                 _ACTIVE_PUBLICATION_SOURCES.pop(key, None)
         if self._owns_cache:
-            self.dataframe.unpersist()
+            frames.append(self.dataframe)
+        for frame in frames:
+            try:
+                frame.unpersist()
+            except Exception as cleanup_error:
+                if exc is not None:
+                    exc.add_note(f"Write cache cleanup also failed ({type(cleanup_error).__name__}).")
+                ExecutionTiming.emit(f"Write cache cleanup warning ({type(cleanup_error).__name__}); publication outcome is unchanged.")
 
 
 def _source_observation_signature(rows):
@@ -2138,7 +2570,7 @@ def _verify_publication_progress(batch, history):
             history, source_table_id=source_id, target_table_id=batch.identity["table_id"], workspace_id=batch.context["scope_workspace_id"],
         )
         progress = max((row["max_change_value"] for row in accepted if row.get("max_change_value") is not None), key=_progress_key, default=None)
-        expected = [scope.get("after")]
+        expected = [None if scope.get("seeded") else scope.get("after")]
         if batch.already_applied:
             expected.append(scope.get("through"))
         if not any((progress is None and value is None) or (
@@ -2154,6 +2586,11 @@ def _accepts_publication_receipt(batch, receipt):
     """Require current target state before suppressing a keyed SCD merge."""
     if not _physical_target_has_publication(batch.identity, receipt, context=batch.context):
         return False
+    return _publication_is_current(batch, receipt)
+
+
+def _publication_is_current(batch, receipt):
+    """Check the current head after physical attestation in this attempt."""
     if batch.processing["load_strategy"] not in {"scd1", "scd2", "append_new_only"}:
         return True
     if batch.identity.get("store_type") == "lakehouse":
@@ -2174,6 +2611,7 @@ def _accepts_publication_receipt(batch, receipt):
     return latest is not None and latest.replace(tzinfo=None) == instant
 
 
+@ExecutionTiming.activity("Publication receipt lookup", action="Publication verification")
 def _find_applied_publication(identity, batch_id, *, context, spark_session):
     """Find the exact winning Delta receipt, including source-free publications."""
     if identity.get("store_type") != "lakehouse":
@@ -2278,13 +2716,19 @@ def read_processing_state(*, context):
         ) from None
 
 
-def _processing_state_rows(history, *, workspace_id=None, target_table_id=None):
-    """Collect only one publication scope, retaining all its source and receipt members."""
+def _validate_processing_state_schema(history):
+    """Check column compatibility without submitting an empty Spark query."""
     required = set(processing_state_schema().fieldNames()) - {"snapshot_payload_json"}
     if hasattr(history, "columns") and (
         required - set(history.columns) or {"observation_status", "publication_payload_json"} & set(history.columns)
     ):
         raise RuntimeError("Incompatible Processing State schema; existing progress is preserved and cannot be inferred safely.")
+
+
+@ExecutionTiming.activity("Processing State collection", action="Processing State")
+def _processing_state_rows(history, *, workspace_id=None, target_table_id=None, recovery_source=None):
+    """Collect only one publication scope, retaining all its source and receipt members."""
+    _validate_processing_state_schema(history)
     snapshot_types = {"source_snapshot", "source_row_evidence", "source_drift_baseline", "source_snapshot_acceptance"}
     if hasattr(history, "where"):
         from pyspark.sql import functions as F
@@ -2293,6 +2737,20 @@ def _processing_state_rows(history, *, workspace_id=None, target_table_id=None):
         if target_table_id is not None:
             history = history.where(F.col("target_table_id") == target_table_id)
         history = history.where(F.col("record_type").isNull() | ~F.col("record_type").isin(*snapshot_types))
+        if recovery_source is not None:
+            from pyspark.sql import Window
+            # Incremental reads need only this source's checkpoints and all members
+            # of its staged publications. Keep malformed rows for validation below.
+            kind, status = F.col("record_type"), F.col("status")
+            source = F.col("source_table_id") == recovery_source
+            valid = (F.col("record_id").isNotNull() & (F.col("record_id") != "") & (
+                ((kind == "source_observation") & (status == "observed"))
+                | (kind.isin("incremental_checkpoint", "drift_baseline", "full_source_baseline", "publication_receipt")
+                   & status.isin("staged", "committed"))))
+            staged = F.max(F.when(source & (status == "staged"), 1).otherwise(0)).over(Window.partitionBy("publication_id"))
+            history = (history.withColumn("_needs_recovery", staged)
+                .where((F.col("_needs_recovery") == 1) | (source & (kind == "incremental_checkpoint"))
+                    | ~F.coalesce(valid, F.lit(False))).drop("_needs_recovery"))
     rows = [row for row in observation_rows(history) if row.get("record_type") not in snapshot_types
             and (workspace_id is None or row.get("workspace_id") == workspace_id)
             and (target_table_id is None or row.get("target_table_id") == target_table_id)]
@@ -2355,6 +2813,7 @@ def matches_committed_publication(table_id, workspace_id, receipt, commit_instan
     return _publication_receipt(row) == receipt
 
 
+@ExecutionTiming.activity("Target marker and receipt check", action="Publication verification")
 def _physical_target_has_publication(
     identity: Mapping[str, Any], receipt: Mapping[str, Any], *, context: Mapping[str, Any]
 ) -> bool:
@@ -2421,6 +2880,15 @@ def _physical_target_has_publication(
         raise
 
 
+def _validate_observation_records(records):
+    """Require valid state rows and a unique receipt for each publication member."""
+    _processing_state_rows(records)
+    for row in records:
+        if row["record_type"] != "source_observation" and not _publication_receipt(row, records):
+            raise ValueError("A checkpoint or baseline requires its publication receipt in the same atomic merge.")
+
+
+@ExecutionTiming.activity("Processing State merge", action="Processing State")
 def _merge_source_observation_records(
     records: list[dict[str, Any]], *, context: Mapping[str, Any]
 ) -> None:
@@ -2437,14 +2905,19 @@ def _merge_source_observation_records(
     frame = spark.createDataFrame(records, schema=processing_state_schema())
     path = processing_state_path(context)
     target = DeltaTable.forPath(spark, path)
-    _processing_state_rows(target.toDF().limit(0))
-    _processing_state_rows(records)
-    for row in records:
-        if row["record_type"] != "source_observation" and not _publication_receipt(row, records):
-            raise ValueError("A checkpoint or baseline requires its publication receipt in the same atomic merge.")
+    _validate_processing_state_schema(target.toDF())
+    _validate_observation_records(records)
+    from pyspark.sql import functions as F
+
+    match = F.col("target.record_id") == F.col("source.record_id")
+    # Give Delta a target-only filter for small receipt batches. Avoid growing
+    # the physical plan with a literal list for large observation batches.
+    if len(records) <= 32:
+        match = match & F.col("target.record_id").isin([row["record_id"] for row in records])
+        frame = frame.coalesce(1)
     (
         retry_delta_metadata(lambda: target.alias("target")
-        .merge(frame.alias("source"), "target.record_id = source.record_id")
+        .merge(frame.alias("source"), match)
         .whenMatchedUpdate(condition="target.status <> 'committed'", set={name: f"source.{name}" for name in frame.columns})
         .whenNotMatchedInsertAll().execute())
     )
@@ -2455,7 +2928,8 @@ def _recover_completed_source_observations(
     source_table_id: str, target_table_id: str,
 ) -> list[dict[str, Any]]:
     """Accept an entire staged publication in one Delta transaction after verification."""
-    rows = _processing_state_rows(history, workspace_id=active_workspace_id, target_table_id=target_table_id)
+    rows = _processing_state_rows(history, workspace_id=active_workspace_id, target_table_id=target_table_id,
+        recovery_source=source_table_id)
     publication_ids = {row.get("publication_id") for row in rows
                        if row.get("workspace_id") == active_workspace_id and row.get("source_table_id") == source_table_id
                        and row.get("target_table_id") == target_table_id and row.get("status") == "staged"}
@@ -2514,6 +2988,7 @@ def resolve_incremental_source_scope(
     source_table_id: str,
     target_table_id: str,
     observation: Any,
+    initial_watermark: str | None = None,
     context=None,
 ) -> dict[str, Any]:
     """Resolve and stage the unconsumed scope for one source-to-target relationship."""
@@ -2589,11 +3064,22 @@ def resolve_incremental_source_scope(
             value = row.get("partition_value")
             if value not in (None, ""):
                 row["partition_value"] = _watermark_timestamp(value)
+    seeded = not previous and initial_watermark is not None
+    if seeded:
+        from fabricops_kit.pipeline.pipeline_write import _target_has_rows
+
+        day = date.fromisoformat(initial_watermark)
+        if day.isoformat() != initial_watermark or first.get("watermark_type") not in {"timestamp", "timestamp_ntz"}:
+            raise ValueError("initial_watermark requires YYYY-MM-DD and a timestamp watermark column.")
+        spark = context.get("_pipeline_spark")
+        target = resolve_catalogue_table_identity(config, active_workspace_id, target_table_id,
+                                                  context=context, spark_session=spark)
+        if not _target_has_rows(identity=target, context=context, spark_session=spark):
+            raise ValueError("initial_watermark requires an existing populated target. Verify the manual backfill.")
     has_rows = any(int(row.get("row_count") or 0) > 0 for row in current)
     pending = [dict(row) for row in current] if has_rows else []
     key = (active_workspace_id, activity_id, source_table_id, target_table_id)
     _ensure_unambiguous_source_observation(key, pending, accepted=previous)
-    _PENDING_SOURCE_OBSERVATIONS[key] = pending
 
     previous_values = [
         str(row["max_change_value"])
@@ -2616,7 +3102,11 @@ def resolve_incremental_source_scope(
         default=None,
     )
 
-    if not previous:
+    if seeded:
+        # Warehouse datetime2 is a wall clock. Its SQL literal is rendered
+        # from the UTC component of the connector's TimestampType encoding.
+        baseline = initial_watermark + "T23:59:59" + (".000000Z" if timestamp_watermark else ".000000")
+    if not previous and not seeded:
         scope = {
             "type": "full",
             "first_run": True,
@@ -2636,6 +3126,9 @@ def resolve_incremental_source_scope(
             "after": baseline,
             "through": current_max,
         }
+    if seeded:
+        scope["seeded"] = True
+    _PENDING_SOURCE_OBSERVATIONS[key] = pending if scope["has_data"] else []
     _INCREMENTAL_SOURCE_SCOPES[key] = scope
     return scope
 
@@ -2689,7 +3182,8 @@ def _pipeline_write_state_records(success_context, *, audit, active_workspace_id
     records = [{**common, "record_id": publication_id, "record_type": "publication_receipt",
                 "run_id": receipt.get("run_id"), "publication_batch_id": receipt["batch_id"],
                 "publication_activity_id": receipt["activity_id"], "publication_at": datetime.fromisoformat(receipt["committed_at"]),
-                "publication_input_rows": receipt["input_rows"], "publication_strategy": receipt["strategy"]}]
+                "publication_input_rows": receipt["input_rows"], "publication_strategy": receipt["strategy"],
+                "snapshot_payload_json": success_context.get("hash_validation") if status == "committed" else None}]
     for source_id in success_context.get("source_table_ids", []):
         captured = success_context["observation_snapshot"][source_id]
         source_name = _CURRENT_TABLE_IDENTITIES.get(source_id, {}).get("table_name") or resolve_catalogue_table_identity(
@@ -2735,6 +3229,7 @@ def commit_pipeline_write_success(success_context: Mapping[str, Any]) -> list[di
     return records
 
 
+@ExecutionTiming.activity("Stage Source Observations", action="Processing State")
 def stage_pipeline_write_observations(success_context: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Durably stage target-specific observations before physical publication."""
     target_table_id = str(success_context.get("target_table_id") or "").strip()
@@ -2746,7 +3241,13 @@ def stage_pipeline_write_observations(success_context: Mapping[str, Any]) -> lis
     audit = build_pipeline_audit_fields(config=config, active_workspace_id=active_workspace_id, runtime_context=context)
     audit["_activity_id"] = activity_id
     records = _pipeline_write_state_records(success_context, audit=audit, active_workspace_id=active_workspace_id, status="staged")
-    _merge_source_observation_records(records, context=context)
+    # An exact retry already loaded these members from Processing State.
+    # Rewriting staged rows cannot advance them. Acceptance still follows
+    # physical confirmation and commits the original membership together.
+    if success_context.get("publication_snapshot"):
+        _validate_observation_records(records)
+    else:
+        _merge_source_observation_records(records, context=context)
     return records
 
 
@@ -2765,7 +3266,8 @@ def _validate_token_mapping(mapping):
     """Reject missing or conflicting assignments in the supplied lookup scope."""
     from pyspark.sql import functions as F
 
-    checked = mapping.cache()
+    caller_cached = mapping.is_cached
+    checked = mapping if caller_cached else mapping.cache()
     try:
         if checked.where(F.col("original_value").isNull() | F.col("token_value").isNull()).limit(1).count():
             raise ValueError("Existing token mappings must contain non-null original and token values.")
@@ -2774,7 +3276,8 @@ def _validate_token_mapping(mapping):
         if checked.groupBy("token_value").agg(F.countDistinct("original_value").alias("count")).where(F.col("count") > 1).limit(1).count():
             raise ValueError("Existing mapping reuses one token for multiple original values.")
     finally:
-        checked.unpersist()
+        if not caller_cached:
+            checked.unpersist()
 
 
 def _build_token_mapping(dataframe, *, column_name, column_id, table_id, existing_mapping,
@@ -3132,6 +3635,9 @@ def write_guardrail_result_row(
         for key, value in result.items()
         if key not in {"dataframe", "support_mapping"}
     }
+    timing = ExecutionTiming.current()
+    if timing is not None and timing.root.operation_key:
+        payload["operation_key"] = timing.root.operation_key
     rule_context = result.get("rule_context") or {}
     if not rule_context:
         try:
@@ -3787,20 +4293,33 @@ def validated_pipeline_processing(*, role, read_mode, write_mode, read_parameter
         if read_mode not in {"full", "incremental"} or write_mode is not None or write_parameters is not None or repartition_by is not None:
             raise ValueError("Invalid source processing configuration.")
         parameters = read_parameters if read_parameters is not None else {}
-        if not isinstance(parameters, dict) or set(parameters) - {"watermark_column"}:
-            raise ValueError("Invalid read_parameters; only watermark_column is supported.")
+        if not isinstance(parameters, dict) or set(parameters) - {"watermark_column", "initial_watermark"}:
+            raise ValueError("Invalid read_parameters; expected watermark_column and optional initial_watermark.")
         if read_mode == "incremental":
             if not isinstance(parameters.get("watermark_column"), str) or not parameters["watermark_column"].strip():
                 raise ValueError("Incremental reads require an explicit watermark_column.")
+            if "initial_watermark" in parameters:
+                seed = parameters["initial_watermark"]
+                try:
+                    if date.fromisoformat(seed).isoformat() != seed:
+                        raise ValueError
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("initial_watermark must be a YYYY-MM-DD business date.") from exc
         elif parameters:
             raise ValueError("Full reads do not accept read_parameters.")
         return {"read_parameters": dict(parameters), "write_parameters": None, "repartition_by": None}
     if role != "target" or read_mode is not None or read_parameters is not None:
         raise ValueError("Invalid target processing configuration.")
     parameters = write_parameters if write_parameters is not None else {}
-    if not isinstance(parameters, dict) or set(parameters) - {"watermark_column", "key_columns", "effective_column", "tracked_columns"}:
+    if not isinstance(parameters, dict) or set(parameters) - {"watermark_column", "key_columns", "effective_column", "tracked_columns", "partition_by", "repartition_columns"}:
         raise ValueError("Invalid write_parameters.")
-    validated_processing({**parameters, "load_strategy": write_mode})
+    layout = {key: parameters[key] for key in ("partition_by", "repartition_columns") if key in parameters}
+    for name, columns in layout.items():
+        if (write_mode not in {"append_all", "append_new_only", "overwrite"} or not isinstance(columns, list)
+                or not columns or any(not isinstance(c, str) or not c.strip() for c in columns)
+                or len(set(columns)) != len(columns)):
+            raise ValueError(f"Invalid {name} for simple table write.")
+    validated_processing({**{k: v for k, v in parameters.items() if k not in layout}, "load_strategy": write_mode})
     if repartition_by is not None and (type(repartition_by) is not int or repartition_by < 1):
         raise ValueError("repartition_by must be a positive integer.")
     return {"read_parameters": None, "write_parameters": json.loads(canonical_pipeline_json(parameters)), "repartition_by": repartition_by}
@@ -3874,9 +4393,14 @@ def validate_processing_input(dataframe, processing):
     keys = list(definition["key_columns"])
     if len(columns) != len(set(columns)) or set(keys) - set(columns):
         raise ValueError("SCD input must have unique named columns and all business keys.")
-    if dataframe.where(reduce(lambda a, b: a | b, [F.col(key).isNull() for key in keys])).limit(1).count():
+    invalid_keys = reduce(lambda a, b: a | b, [F.col(key).isNull() for key in keys])
+    checks = dataframe.groupBy(*keys).count().agg(
+        F.max(F.when(invalid_keys, 1).otherwise(0)).alias("has_null"),
+        F.max(F.when(F.col("count") > 1, 1).otherwise(0)).alias("has_duplicate"),
+    ).first()
+    if checks["has_null"]:
         raise ValueError("Incoming target scope contains null business keys.")
-    if dataframe.groupBy(*keys).count().where(F.col("count") > 1).limit(1).count():
+    if checks["has_duplicate"]:
         raise ValueError("Incoming target scope contains duplicate business keys.")
     if strategy == "scd2":
         if definition["effective_column"] not in columns:
@@ -3951,6 +4475,9 @@ def execute_lakehouse_processing(
         )
         if native is None:
             return
+        if type(native.get("numTargetBytesAdded")) is int and 0 <= native["numTargetBytesAdded"] < 2**63:
+            metrics.update(write_bytes=native["numTargetBytesAdded"], byte_measurement_source="tagged_delta_merge_v1",
+                           byte_measurement_scope="new_data_files_added_by_merge")
         inserted = native.get("numTargetRowsInserted")
         updated = native.get("numTargetRowsUpdated")
         if inserted is None:
@@ -4012,6 +4539,7 @@ def execute_lakehouse_processing(
     current_for_change = current_rows.select(
         *[F.col(name) for name in keys],
         *[F.col(name).alias(f"_fabricops_current_{index}") for index, name in enumerate(tracked)],
+        F.col("_effective_from").alias("_fabricops_previous_start"),
     )
     joined = persisted_df.alias("incoming").join(current_for_change.alias("current"), on=keys, how="inner")
     changed_expression = reduce(
@@ -4023,14 +4551,9 @@ def execute_lakehouse_processing(
         F.lit(False),
     )
     changed_matches = joined.where(changed_expression)
-    current_starts = current_rows.select(
-        *[F.col(name) for name in keys],
-        F.col("_effective_from").alias("_fabricops_previous_start"),
-    )
-    invalid_time = (
-        changed_matches.select("incoming.*")
-        .join(current_starts, on=keys, how="inner")
-        .where(F.col(effective).isNull() | (F.col(effective) <= F.col("_fabricops_previous_start")))
+    incoming_time = F.col("incoming.`" + effective.replace("`", "``") + "`")
+    invalid_time = changed_matches.where(
+        incoming_time.isNull() | (incoming_time <= F.col("current._fabricops_previous_start"))
     )
     if invalid_time.limit(1).count():
         raise ValueError("Changed SCD2 rows require an effective time later than the current version start.")
@@ -5103,7 +5626,8 @@ def check_dq_runtime(
                       + ("within tolerance." if check["passed"] else "tolerance exceeded."),
             "expected_value_json": json.dumps({key: value for key, value in rule.items() if key not in {"description", "guardrail_rule_id", "rule_id", "rule_key", "severity"}}, default=str, sort_keys=True),
             "actual_value_json": json.dumps({"failed_count": check["failed_count"], "failed_percent": check["failed_percent"], "total_count": check["total_count"]}, sort_keys=True),
-            "result_payload_json": json.dumps(check, default=str, sort_keys=True),
+            "result_payload_json": json.dumps({**check, **({"operation_key": ExecutionTiming.current().root.operation_key}
+                if ExecutionTiming.current() is not None and ExecutionTiming.current().root.operation_key else {})}, default=str, sort_keys=True),
             **audit,
         })
     plan = (context or {}).get("execution_plan")
@@ -5833,7 +6357,7 @@ def _validated_observation_identity(
     return resolved
 
 
-@ExecutionTiming.activity("Source Observation")
+@ExecutionTiming.activity("Source Observation", action='Source Observation')
 def capture_source_observation(
     *,
     table_id: str,
@@ -6059,10 +6583,19 @@ def resolve_file_write_participant(*, store, relative_path, file_format, context
     return resolve_file_participant(store=store, relative_path=relative_path, file_format=file_format, context=context)
 
 
-def writer_scheduled_refresh(*, audit: dict[str, Any]) -> dict[str, Any]:
+def writer_scheduled_refresh(*, audit: dict[str, Any], context=None) -> dict[str, Any]:
     """Return the writer schedule, recording unavailable discovery without blocking writes."""
     from fabricops_kit.data_contract.scheduled_refresh import discover_scheduled_refresh
 
+    from copy import deepcopy
+
+    plan = (context or {}).get("execution_plan")
+    key = (audit.get("_workspace_id"), audit.get("_notebook_id"))
+    cache = None
+    if plan is not None and all(isinstance(v, str) and v.strip() for v in key):
+        cache = plan.evidence.setdefault("_writer_schedules", {})
+        if key in cache:
+            return deepcopy(cache[key])
     try:
         discovered = discover_scheduled_refresh(
             context={
@@ -6074,17 +6607,17 @@ def writer_scheduled_refresh(*, audit: dict[str, Any]) -> dict[str, Any]:
         )
         status = str(discovered.get("status") or "").strip().lower()
         if status in {"configured", "not_configured"}:
-            return {
-                "status": status,
-                "schedules": list(discovered.get("schedules") or []),
-            }
+            result = {"status": status, "schedules": list(discovered.get("schedules") or [])}
+            if cache is not None:
+                cache[key] = deepcopy(result)
+            return result
     except Exception:
         # Schedule discovery is optional operational metadata, including runtime/auth failures.
         pass
     return {"status": "unavailable", "schedules": []}
 
 
-@ExecutionTiming.activity("File Catalogue metadata")
+@ExecutionTiming.activity("File Catalogue metadata", action='Recording run and table details')
 def persist_file_catalogue(identity, *, context, profile_summary=None, columns=None, write_mode=None):
     """Upsert the current FILE asset and its latest observed schema."""
     if not persistence_permitted(context):
@@ -6097,10 +6630,15 @@ def persist_file_catalogue(identity, *, context, profile_summary=None, columns=N
         raise ValueError("File Catalogue requires a resolved file participant.")
     config, workspace_id, runtime = resolve_fabric_context(context=context)
     audit = build_pipeline_audit_fields(config=config, active_workspace_id=workspace_id, runtime_context=runtime)
+    try:
+        configured_workspace_name = getattr(get_store(config, workspace_id, identity["store"]), "workspace_name", None)
+    except ValueError:
+        configured_workspace_name = None
     asset = {
         "asset_type": "FILE", "table_id": table_id,
         "asset_workspace_id": expected["asset_workspace_id"], "item_id": expected["item_id"],
-        "asset_workspace_name": resolve_asset_workspace_name(expected["asset_workspace_id"], context=runtime),
+        "asset_workspace_name": resolve_asset_workspace_name(expected["asset_workspace_id"], context=runtime,
+            configured_name=configured_workspace_name, allow_id_fallback=True),
         "columns_json": _catalogue_columns(table_id, None if columns is None else
             [(column.get("column_name"), column.get("data_type")) for column in columns]),
         "layer": identity["store"], "store_type": "lakehouse", "table_name": expected["relative_path"],
@@ -6112,11 +6650,11 @@ def persist_file_catalogue(identity, *, context, profile_summary=None, columns=N
         asset.update(load_strategy=write_mode, load_strategy_parameters_json={},
             writer_workspace_id=audit["_workspace_id"], writer_notebook_id=audit["_notebook_id"],
             writer_notebook_name=audit["_notebook_name"],
-            scheduled_refresh_json=writer_scheduled_refresh(audit=audit))
+            scheduled_refresh_json=writer_scheduled_refresh(audit=audit, context=context))
     if profile_summary and "grain" in profile_summary.get("activities", []):
         asset["profile_key_candidates_json"] = {"status": "resolved", "max_combination_width": 3,
             **profile_summary["scope"], "candidates": profile_summary["grain_candidates"]}
-    merge_catalogue_asset(asset, context=runtime, spark_session=get_spark_session(context=runtime))
+    merge_catalogue_assets([asset], context=runtime, spark_session=get_spark_session(context=runtime))
     return table_id
 
 
@@ -6129,12 +6667,13 @@ def read_file_participant(identity, *, context, spark_session):
     _, _, path = resolve_configured_file_path(identity["store"], identity["relative_path"], context=context)
     frame = readers[identity["file_format"]](identity["relative_path"], store=identity["store"],
         context={**context, "_spark_session": spark_session, "_fabricops_suppress_io_log": True}, **identity["reader_options"])
+    from fabricops_kit.io.shared import measure_selected_file_bytes
     return {**file_participant_source(identity), "store": identity["store"], "dataframe": frame,
             "source_location": {"asset_workspace_id": identity["asset_workspace_id"], "item_id": identity["item_id"],
                                 "relative_path": identity["relative_path"]},
             "resolved_path": path, "read_mode": "full", "is_query": False,
             "_reader_name": readers[identity["file_format"]].__name__,
-            "read_metrics": {"rows_read": None, "columns": len(frame.columns), "measurement_source": None}}
+            "read_metrics": {"rows_read": None, "columns": len(frame.columns), "measurement_source": None, **measure_selected_file_bytes(frame)}}
 
 
 def _file_profiling_event(plan, source_id, operation, activity, *, executed_at, **outcome):
@@ -6143,6 +6682,7 @@ def _file_profiling_event(plan, source_id, operation, activity, *, executed_at, 
                  "kind": "lakehouse", "schema": None, "table_name": binding["relative_path"]}
                 if binding else None)
     return {"context_key": source_id, "table_id": source_id, "asset_type": "FILE",
+            "profiling_mode": (plan.evidence.get("profiling_configuration") or {}).get("profiling_mode", "minimal"),
             "asset_workspace_id": binding["asset_workspace_id"] if binding else None,
             "workspace_id": plan.workspace_id, "physical": physical,
             "activity": activity, "trigger": operation, "pipeline_run_id": plan.plan_id,
@@ -6153,6 +6693,19 @@ def _file_assessment_reference(plan, source_id, operation):
     binding = plan.runtime_context.get("_pipeline_bindings", {}).get(source_id, {})
     return {"table_id": source_id, "asset_type": "FILE", "asset_workspace_id": binding.get("asset_workspace_id"),
             "run_id": plan.plan_id, "operation": operation, "profile_subject": "file_selection"}
+
+
+def retain_checked_source(dataframe, *, context):
+    """Share the required validation action with consumers until session close."""
+    from pyspark import StorageLevel
+
+    plan = context.get("execution_plan")
+    if plan is None or not hasattr(dataframe, "persist") or dataframe.is_cached:
+        return
+    if dataframe.storageLevel != StorageLevel.NONE:
+        return
+    dataframe.persist(StorageLevel.MEMORY_AND_DISK)
+    plan.evidence.setdefault("source_observation_caches", []).append(dataframe)
 
 
 def schedule_file_profiling(dataframe, *, source_id, context, presentations, operation="read"):
@@ -6177,49 +6730,32 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                {"reason": "Not due for this operation" if enabled else "disabled"})))
     if not due:
         return {"status": "not_due" if any(policy[name]["enabled"] for name in policy) else "disabled",
+                "profiling_mode": settings["profiling_mode"],
                 "table_id": source_id, "results_persisted": False,
                 "assessment_reference": _file_assessment_reference(plan, source_id, operation)}
     limit = settings["profiling_max_rows"]
-    scope = {"profile_scope": "bounded_selection" if limit is not None else "supplied_dataframe", "profiling_max_rows": limit}
+    scope = {"profiling_mode": settings["profiling_mode"], "profile_scope": "bounded_selection" if limit is not None else "supplied_dataframe", "profiling_max_rows": limit}
+    if operation == "read" and limit is None:
+        retain_checked_source(dataframe, context=context)
     selected = dataframe.limit(limit) if limit is not None else dataframe
-    profile = None
     try:
-        profile = build_profile_dataframe(selected).cache()
-        row = profile.select("ROW_COUNT").first()
-        row_count = int(row["ROW_COUNT"]) if row is not None else 0
-        candidates = (_spark_profile_key_candidates(selected, profile, max_columns=3, max_candidates=8)
-                      if "grain" in due else [])
-        frequency_columns = _selected_frequency_columns(selected, profile, None, 80.0) if "frequency" in due else []
-        frequency = build_frequency_distribution_dataframe(selected, columns=frequency_columns, top_n=5) if frequency_columns else None
-        if "standard" in due:
-            presentation = capture_profile_presentation(profile, scope=scope, dry_run=not plan.permits_persistence)
-            if presentation:
-                presentation["title"] += " · File selection"
-                presentations.append(presentation)
-        sample = None
-        if "standard" in due and settings["data_sample_enabled"] and plan.permits_persistence:
-            safe_write = operation == "write" and context.get("_sample_file_write_mode") in {"overwrite", "error", "errorifexists"}
-            sample = (capture_data_sample(selected) if safe_write else
-                      {"capture_status": "omitted", "reason": "unversioned_file_selection",
-                       "candidate_count": 0, "sample_count": 0, "rows_json": None, "columns_json": None})
-        # Materialize only bounded per-column aggregates, never business rows.
-        # File overwrite may replace a lazy source before operation completion.
-        if plan.permits_persistence or ("standard" in due and settings["sensitivity_assessment_enabled"]):
-            spark = dataframe.sparkSession
-            captured = spark.createDataFrame(profile.collect(), profile.schema)
+        metrics = {"preview_rows": []}
+        profile = build_profile_dataframe(selected, profiling_mode=settings["profiling_mode"], metrics=metrics)
+        row_count = metrics["row_count"]
+        presentation = capture_profile_presentation(metrics["preview_rows"], scope=scope, dry_run=not plan.permits_persistence)
+        if presentation:
+            presentation["spark_session"] = profile.sparkSession
+            presentation["title"] += " · File selection"
+            presentations.append(presentation)
         if plan.permits_persistence:
-            captured_frequency = (spark.createDataFrame(frequency.collect(), frequency.schema)
-                                  if frequency is not None else None)
             plan.evidence.setdefault("pending_file_profiles", {})[(source_id, operation)] = {
-                "profile": captured, "frequency": captured_frequency, "activities": sorted(due),
-                "grain_candidates": candidates, "scope": scope, "executed_at": executed_at, "data_sample": sample,
+                "profile": profile, "activities": sorted(due), "grain_candidates": [],
+                "scope": scope, "executed_at": executed_at,
             }
-        result = {"status": "completed", "table_id": source_id,
-                "profile": captured if plan.permits_persistence or ("standard" in due and settings["sensitivity_assessment_enabled"]) else profile, "row_count": row_count,
-                "results_persisted": False, **scope, "grain_candidates": candidates,
-                "frequency_profile": captured_frequency if plan.permits_persistence else frequency,
-                "assessment_reference": _file_assessment_reference(plan, source_id, operation),
-                "activities": sorted(due)}
+        result = {"status": "completed", "table_id": source_id, "profile": profile, "row_count": row_count,
+                  "results_persisted": False, **scope, "grain_candidates": [], "frequency_profile": None,
+                  "assessment_reference": _file_assessment_reference(plan, source_id, operation),
+                  "activities": sorted(due)}
         if plan.permits_persistence:
             plan.evidence["pending_file_profiles"][(source_id, operation)]["result"] = result
         else:
@@ -6228,7 +6764,7 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                 journal.append(_file_profiling_event(plan, source_id, operation, activity,
                     executed_at=executed_at, status="passed", results_persisted=False,
                     reason="read_only_diagnostic", completed_at=completed_at,
-                    empty_result=activity == "frequency" and frequency is None,
+                    empty_result=False,
                     row_count=row_count, **scope))
         return result
     except BaseException as exc:
@@ -6236,9 +6772,6 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
             journal.append(_file_profiling_event(plan, source_id, operation, activity,
                 executed_at=executed_at, status="failed", results_persisted=False, reason=type(exc).__name__))
         raise
-    finally:
-        if profile is not None:
-            profile.unpersist()
 
 
 @ExecutionTiming.activity("File profile metadata")
@@ -6264,37 +6797,20 @@ def _persist_file_profile(identity, *, operation, context):
         if "standard" in pending["activities"]:
             _replace_snapshot_rows(dataframe=profiled, table_name=PROFILED_TABLE, row_id="profile_id",
                 config=context["config"], active_workspace_id=plan.workspace_id, spark_session=spark)
-        if "frequency" in pending["activities"]:
-            frequency = (_frequency_metadata_dataframe(pending["frequency"], profiled_df=profiled, table_id=identity["table_id"], config=context["config"], active_workspace_id=plan.workspace_id,
-                runtime_context=runtime) if pending["frequency"] is not None else None)
-            if frequency is not None and "standard" not in pending["activities"]:
-                from pyspark.sql import functions as F
-                frequency = frequency.withColumn("profile_id", F.lit(None).cast("string"))
-            _replace_frequency_rows(frequency_df=frequency, profiled_df=profiled, config=context["config"],
-                active_workspace_id=plan.workspace_id, spark_session=spark)
         completed_at = datetime.now(UTC).isoformat()
         if "standard" in pending["activities"]:
             audit = build_pipeline_audit_fields(config=context["config"], active_workspace_id=plan.workspace_id,
                                                 runtime_context=context)
-            merge_catalogue_asset({"asset_type": "FILE", "asset_workspace_id": identity["asset_workspace_id"],
+            merge_catalogue_assets([{"asset_type": "FILE", "asset_workspace_id": identity["asset_workspace_id"],
                 "table_id": identity["table_id"], "first_profiled_at": audit["_committed_at"],
-                "last_profiled_at": audit["_committed_at"], **audit}, context=context, spark_session=spark)
-        if pending.get("data_sample") is not None:
-            pending["result"]["data_sample"] = publish_profile_sample(
-                None, identity=identity, profile_snapshot_id=snapshot, context={**runtime, "_spark_session": spark},
-                provenance={"profile_subject": "published_write_batch" if operation == "write" else "file_selection"},
-                captured=pending["data_sample"])
+                "last_profiled_at": audit["_committed_at"], **audit}], context=context, spark_session=spark)
         pending["profile_snapshot_id"] = snapshot
         pending["result"].update(results_persisted=True, profile_snapshot_id=snapshot)
         history = plan.evidence.setdefault("file_profiles", {}).setdefault(identity["table_id"], {}).setdefault(operation, {})
         for activity in pending["activities"]:
-            empty = activity == "frequency" and pending["frequency"] is None
             event = _file_profiling_event(plan, identity["table_id"], operation, activity,
                 executed_at=pending["executed_at"], status="passed", results_persisted=True,
-                profile_snapshot_id=snapshot if activity != "grain" and not empty else None,
-                completed_at=completed_at, empty_result=empty,
-                **({"data_sample": pending["result"]["data_sample"]}
-                   if activity == "standard" and pending["result"].get("data_sample") else {}),
+                profile_snapshot_id=snapshot, completed_at=completed_at, empty_result=False,
                 row_count=pending["result"]["row_count"], **pending["scope"])
             plan.evidence.setdefault("profiling", []).append(event)
             history[activity] = {"last_success": completed_at}
@@ -7051,7 +7567,9 @@ def publish_column_lineage(run, *, context, spark_session=None):
     spark = get_spark_session(spark_session, context=context)
     table = "METADATA_DATA_LINEAGE"
     schema = metadata_table_schema_registry()[table]
-    physical = [coerce_metadata_row_types(table, row) for row in rows]
+    # Spark materializes omitted nullable columns as SQL NULL. Compare the same
+    # physical shape, including sparse CAPTURE_GAP rows, without dropping fields.
+    physical = [coerce_metadata_row_types(table, {**dict.fromkeys(schema.fieldNames()), **row}) for row in rows]
     expected = {row["lineage_id"]: pipeline_record_content(row) for row in physical}
     if len(expected) != len(physical):
         raise ValueError("Column lineage contains duplicate fact identities.")
@@ -7067,11 +7585,19 @@ def publish_column_lineage(run, *, context, spark_session=None):
     if "delta.setTransactionRetentionDuration" in properties:
         raise RuntimeError("Column lineage requires unbounded Delta transaction identity retention.")
 
+    confirmation = {}
     def confirmed():
         observed = (spark.read.format("delta").load(path).where((F.col("run_id") == run["run_id"])
             & (F.col("lineage_version") == 1)).select(*schema.fieldNames()))
         values = [pipeline_record_content(row) for row in _collect_pipeline_metadata_rows(observed)]
-        return len(values) == len(expected) and {row["lineage_id"]: row for row in values} == expected
+        actual = {row["lineage_id"]: row for row in values}
+        different = {key for key in expected.keys() & actual.keys() if expected[key] != actual[key]}
+        fields = sorted({name for key in different for name in expected[key].keys() | actual[key].keys()
+                         if name not in expected[key] or name not in actual[key] or expected[key][name] != actual[key][name]})
+        confirmation.update(expected_rows=len(expected), observed_rows=len(values),
+            missing_rows=len(expected.keys() - actual.keys()), unexpected_rows=len(actual.keys() - expected.keys()),
+            duplicate_rows=len(values) - len(actual), mismatched_rows=len(different), differing_fields=fields)
+        return len(values) == len(expected) and actual == expected
 
     frame = spark.createDataFrame(physical, schema)
     try:
@@ -7080,11 +7606,14 @@ def publish_column_lineage(run, *, context, spark_session=None):
         if not confirmed():
             raise
     if not confirmed():
-        raise RuntimeError("Column lineage projection was not confirmed; inspect the Run and projection before retrying.")
+        error = RuntimeError("Column lineage projection was not confirmed; inspect the Run and projection before retrying. "
+                             "Confirmation: " + canonical_pipeline_json(confirmation))
+        error.lineage_confirmation = dict(confirmation)
+        raise error
     return {"status": "published", "row_count": len(physical), "source_run_sha256": _metadata_hash(_column_lineage_snapshot(run))}
 
 
-@ExecutionTiming.activity("Lineage metadata")
+@ExecutionTiming.activity("Lineage metadata", action='Recording run and table details')
 def sync_pipeline_lineage(plan, *, spark_session=None):
     """Retry projection independently of the already committed business/Run outcome."""
     run = plan.evidence["final_result"]
@@ -7098,6 +7627,8 @@ def sync_pipeline_lineage(plan, *, spark_session=None):
             context={**plan.runtime_context, "execution_plan": plan}, spark_session=spark_session)
     except Exception as exc:
         plan.evidence["lineage_projection"] = {"status": "failed", "error_type": type(exc).__name__}
+        if getattr(exc, "lineage_confirmation", None) is not None:
+            plan.evidence["lineage_projection"]["confirmation"] = dict(exc.lineage_confirmation)
         error = RuntimeError(f"Run {run['run_id']} is committed, but column lineage projection failed. Retry finalize_pipeline(pipeline) "
                              "or rebuild from the finalized Run; do not replay business Writes.")
         error.run_id = run["run_id"]
@@ -7106,6 +7637,7 @@ def sync_pipeline_lineage(plan, *, spark_session=None):
         raise error from exc
 
 
+@ExecutionTiming.activity("Run serialization")
 def pipeline_run_row(plan, *, status, completed_at=None, durable=False):
     """Capture actual table/contract participation and governed settings."""
     identities, contracts = json.loads(plan.participants_json), json.loads(plan.contracts_json)
@@ -7132,6 +7664,7 @@ def pipeline_run_row(plan, *, status, completed_at=None, durable=False):
                     "started_at", "completed_at", "rows_read", "rows_written", "observed_columns_json")},
                 "metrics": dict(actual.get("metrics") or {}),
                 **({"lineage": actual["lineage"]} if "lineage" in actual else {}),
+                **({"timing": actual["timing"]} if actual.get("timing") is not None else {}),
                 "source_assets": actual.get("source_assets", []),
                 "status": actual["status"], "stages": actual["stages"]})
     config = plan.runtime_context["config"]
@@ -7172,7 +7705,19 @@ def _collect_pipeline_metadata_rows(frame):
     return rows
 
 
-def _read_pipeline_run_rows(plan, *, spark_session=None):
+@ExecutionTiming.activity("Run read-back")
+def _read_pipeline_run_rows(plan, *, spark_session=None, candidate=None):
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.counts["spark_collect_actions"] = 1
+    if candidate is not None:
+        frame = committed_run_frame(spark_session, candidate)
+        if frame is not None:
+            if timing is not None:
+                timing.counts["committed_file_reads"] = 1
+            return _collect_pipeline_metadata_rows(frame.limit(2))
+    if timing is not None:
+        timing.counts["table_lookups"] = 1
     frame = read_lakehouse_table("METADATA_PIPELINE_RUN", store="Metadata",
         schema=metadata_table_physical_schema(plan.runtime_context["config"], "METADATA_PIPELINE_RUN"),
         context={**(plan.runtime_context or {}), "_spark_session": spark_session, "_fabricops_suppress_io_log": True})
@@ -7187,6 +7732,7 @@ def _pipeline_run_publication_content(row):
             if not (name in retirements and retirements[name] is None and value is None)}
 
 
+@ExecutionTiming.activity("Run publication")
 def _merge_pipeline_run_row(plan, row, *, spark_session=None):
     from delta.tables import DeltaTable
     from pyspark.sql.types import StructField, StructType
@@ -7198,21 +7744,46 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
     expected = plan.evidence.get("persisted_run_row")
     if expected is not None:
         expected = encode_metadata_row(table, expected)
-    frame = spark.createDataFrame([{**physical, "_expected": expected}], StructType([
-        *schema.fields, StructField("_expected", schema, True)]))
+    unchanged = expected is not None and _pipeline_run_publication_content(expected) == _pipeline_run_publication_content(physical)
     _store, _table, _schema, path = resolve_configured_lakehouse_table(
         "Metadata", table, metadata_table_physical_schema(plan.runtime_context["config"], table), context=plan.runtime_context)
-    if expected is None:
-        if _read_pipeline_run_rows(plan, spark_session=spark_session):
-            raise RuntimeError("Pipeline Run identity already exists; create a new plan.")
-        properties = DeltaTable.forPath(spark, path).detail().select("properties").first()["properties"]
-        if "delta.setTransactionRetentionDuration" in properties:
-            raise RuntimeError("Pipeline Run requires unbounded Delta transaction identity retention.")
-        write_metadata_frame(frame.drop("_expected"), path, table, options={"txnAppId": "fabricops-pipeline-run:" + plan.plan_id, "txnVersion": 0})
-    else:
+    previous = plan._run_files.get(path)
+    plan._run_files.clear()
+    candidate = None
+    replaced = False
+    if previous is not None and expected is not None and not unchanged:
+        with ExecutionTiming("Run Delta replacement", parent=ExecutionTiming.current()) as timing:
+            def count_replacement(name):
+                timing.counts[name] = timing.counts.get(name, 0) + 1
+            replaced, candidate = retry_delta_metadata(lambda: replace_confirmed_run_file(
+                spark, path, previous, expected, physical, schema, count_replacement))
+            timing.counts["snapshot_misses"] = int(not replaced)
+            timing.counts["retries"] = max(0, timing.counts.get("delta_attempts", 0) - 1)
+    if unchanged:
+        candidate = previous
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.counts["unchanged_writes_avoided"] = 1
+    elif expected is None:
+        # The pinned append transaction checks the ID and unbounded retention.
+        # Confirm the winner below even when SetTransaction reports a replay.
+        with ExecutionTiming("Run Delta append", parent=ExecutionTiming.current()) as timing:
+            timing.counts["delta_write_invocations"] = 1
+            def count_action(name):
+                timing.counts[name] = timing.counts.get(name, 0) + 1
+                if name == "delta_attempts":
+                    timing.counts["retries"] = timing.counts[name] - 1
+            candidate = write_metadata_frame(physical, path, table, spark_session=spark,
+                options={"txnAppId": "fabricops-pipeline-run:" + plan.plan_id, "txnVersion": 0}, on_action=count_action)
+    elif not replaced:
         # Compare the complete previous row inside the transaction. No physical
         # token column or per-update table metadata mutation is needed.
-        validate_metadata_merge(table, frame.drop("_expected"), path)
+        with ExecutionTiming("Run merge validation", parent=ExecutionTiming.current()) as timing:
+            def count_action(name):
+                timing.counts[name] = timing.counts.get(name, 0) + 1
+            validate_metadata_merge(table, [physical], path, on_action=count_action, spark_session=spark)
+        frame = spark.createDataFrame([{**physical, "_expected": expected}], StructType([
+            *schema.fields, StructField("_expected", schema, True)])).coalesce(1)
         previous = "struct(" + ",".join("target.`" + name + "`" for name in schema.fieldNames()) + ")"
         changes = {name: "source.`" + name + "`" for name in schema.fieldNames()}
         # Newly published Runs leave retained retired columns NULL. Fence those
@@ -7222,9 +7793,20 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
         changes["run_id"] = ("CASE WHEN target.completed_at IS NULL AND "
             "(target.status <> 'failed' OR source.status = 'failed') AND (" + previous + " <=> source._expected) " + retired_nulls + " "
             "THEN source.run_id ELSE CAST(raise_error('Stale or terminal Pipeline Run') AS STRING) END")
-        retry_delta_metadata(lambda: DeltaTable.forPath(spark, path).alias("target")
-            .merge(frame.alias("source"), "target.run_id = source.run_id").whenMatchedUpdate(set=changes).execute())
-    stored = _read_pipeline_run_rows(plan, spark_session=spark_session)
+        from pyspark.sql import functions as F
+        # Give Delta a target-only predicate for file pruning as well as the
+        # source equality. Keep the complete previous-row fence on the update.
+        match = (F.col("target.run_id") == F.lit(physical["run_id"])) & (F.col("target.run_id") == F.col("source.run_id"))
+        timing = ExecutionTiming.current()
+        def attempt():
+            if timing is not None:
+                timing.counts["delta_attempts"] = timing.counts.get("delta_attempts", 0) + 1
+                timing.counts["retries"] = timing.counts["delta_attempts"] - 1
+            with ExecutionTiming("Run Delta merge", parent=timing):
+                return DeltaTable.forPath(spark, path).alias("target").merge(
+                    frame.alias("source"), match).whenMatchedUpdate(set=changes).execute()
+        retry_delta_metadata(attempt)
+    stored = _read_pipeline_run_rows(plan, spark_session=spark, candidate=None if unchanged else candidate)
     observed = validate_pipeline_run(stored[0]) if len(stored) == 1 else {}
     wanted = validate_pipeline_run(physical)
     observed_content, wanted_content = _pipeline_run_publication_content(observed), _pipeline_run_publication_content(wanted)
@@ -7237,9 +7819,17 @@ def _merge_pipeline_run_row(plan, row, *, spark_session=None):
                            + ("Differing fields: " + ", ".join(differing) if len(stored) == 1
                               else f"Expected one Run row; observed {len(stored)}."))
     plan.evidence["persisted_run_row"] = stored[0]
+    # Retain provenance only after the exact physical read-back, including raw
+    # JSON, timestamps and audit fields. Unknown acknowledgements never seed it.
+    if (candidate is not None and candidate.physical == stored[0]
+            and stored[0]["completed_at"] is None and stored[0]["status"] == "incomplete"):
+        plan._run_files[path] = candidate
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.counts["confirmed_changed_publications"] = int(not unchanged)
 
 
-@ExecutionTiming.activity("Run metadata")
+@ExecutionTiming.activity("Run metadata", action='Recording run and table details')
 def persist_pipeline_run(plan, *, spark_session=None, status="incomplete", completed_at=None):
     """Persist one authoritative Delta snapshot; confirm lost acknowledgements by read-back."""
     durable = plan.permits_persistence
@@ -7250,6 +7840,13 @@ def persist_pipeline_run(plan, *, spark_session=None, status="incomplete", compl
             status = "failed"
         row = pipeline_run_row(plan, status=status, completed_at=completed_at, durable=durable)
         if durable:
+            previous = plan.evidence.get("persisted_run_row")
+            if previous is not None:
+                before, after = (_pipeline_run_publication_content(value) for value in (previous, row))
+                before.pop("_committed_at", None)
+                after.pop("_committed_at", None)
+                if before == after:
+                    row["_committed_at"] = previous.get("_committed_at")
             _merge_pipeline_run_row(plan, row, spark_session=spark_session)
         return row
     except Exception as exc:
@@ -7322,6 +7919,7 @@ class PipelineOperation:
             timing = ExecutionTiming.current()
             if timing is not None:
                 timing.root.operation_key = key
+            self.timing_started = time.perf_counter()
             self.record = {"status": "incomplete", "stages": [],
                            "started_at": datetime.now(UTC).isoformat()}
             plan.evidence["operations"][key] = self.record
@@ -7373,6 +7971,7 @@ class PipelineOperation:
                 from fabricops_kit.activated_pipeline.shared import guard_ungoverned_write
                 guard_ungoverned_write(plan, table_id, actual_binding, spark_session=args.get("spark_session"))
             persist_pipeline_run(plan, spark_session=args.get("spark_session"))
+            self.profiling_token = _PIPELINE_OPERATION.set(plan)
             return self
         except BaseException as exc:
             try:
@@ -7458,6 +8057,10 @@ class PipelineOperation:
                     if self.arguments.get("relative_path") is not None:
                         self.record["output_path"] = getattr(exc, "resolved_path", None) or self.record.get("output_path")
                 plan.evidence["failures"].append({"code": "operation_failed", "exception_type": exc_type.__name__})
+            self.record["completed_at"] = datetime.now(UTC).isoformat()
+            timing = ExecutionTiming.current()
+            if timing is not None and hasattr(self, "timing_started"):
+                self.record["timing"] = timing.root.persisted_operation(self.timing_started)
             try:
                 persist_pipeline_run(plan, spark_session=self.arguments.get("spark_session"))
             except RuntimeError as persistence_error:
@@ -7472,6 +8075,7 @@ class PipelineOperation:
                     persistence_error.failed_stage = "Run evidence"
                 raise
         finally:
+            _PIPELINE_OPERATION.reset(self.profiling_token)
             plan.lock.release()
             session = plan.evidence.get("session")
             if session is not None:
@@ -7493,7 +8097,9 @@ def finalize_pipeline_run(plan, *, spark_session=None, failed=False):
         if plan.evidence.get("persistence_failed"):
             raise RuntimeError("Evidence persistence failed; create a new plan.")
         if plan.evidence.get("sealed"):
+            sync_pipeline_catalogue(plan, spark_session=spark_session)
             sync_pipeline_lineage(plan, spark_session=spark_session)
+            plan.evidence.setdefault("_timing_finalized", time.perf_counter())
             return plan.evidence["final_result"]
         if failed:
             plan.evidence["failures"].append({"code": "project_execution_failed"})
@@ -7538,6 +8144,7 @@ def finalize_pipeline_run(plan, *, spark_session=None, failed=False):
                     except Exception:
                         plan.evidence["source_snapshot_acceptance"]["diagnostics_persisted"] = False
         plan.evidence.update(sealed=True, final_result=row)
+        sync_pipeline_catalogue(plan, spark_session=spark_session)
         sync_pipeline_lineage(plan, spark_session=spark_session)
         if plan.execution_mode == "dry_run" and status == "dry_run_completed" and plan.evidence.get("notebook_snapshot") is not None:
             from fabricops_kit.activated_pipeline.shared import persist_engineering_dry_run
@@ -7546,6 +8153,7 @@ def finalize_pipeline_run(plan, *, spark_session=None, failed=False):
             except Exception:
                 plan.evidence["submission_persistence_failed"] = True
                 raise
+        plan.evidence.setdefault("_timing_finalized", time.perf_counter())
         return row
 
 
@@ -7708,32 +8316,46 @@ class PipelineSession:
         """Refresh a compact report using status text as well as mode color."""
         if self.report is None:
             return
-        import html
-        mode = PIPELINE_MODE_NAMES[self.plan.execution_mode]
-        color = {"Dry Run": "#986f0b", "Ungoverned": "#0078d4", "Governed": "#107c10"}[mode]
-        result = self.plan.evidence.get("final_result", {})
-        status = result.get("status") or ("failed" if self.plan.evidence["failures"] else "incomplete")
-        operations = "".join(f"<li>{html.escape(key)}: {html.escape(item['status'])}</li>"
-                             for key, item in self.plan.evidence["operations"].items())
-        checks = "".join(f"<li>{html.escape(str(row.get('guardrail_type', 'Guardrail')))}: "
-                         f"{html.escape(str(row.get('status', 'unknown')))}</li>" for row in self.plan.results)
-        failures = "".join(f"<li>{html.escape(str(row.get('code', 'execution_failed')))}</li>"
-                           for row in self.plan.evidence["failures"])
-        self.report.value = (f'<div style="font:13px Segoe UI, sans-serif;color:#243449;border-left:4px solid {color};padding:10px 14px">'
-            f'<b>{html.escape(self.plan.pipeline_id)}</b> · {mode} · {html.escape(status)}'
-            '<p>Source associations describe pipeline participation.</p>'
-            f'<ul>{operations}</ul><details><summary>Guardrail results and diagnostics</summary><ul>{checks}{failures}</ul></details></div>')
-        for table_id, (detail, row) in self.reviews.items():
-            detail.value = self.inspector(row, ("source", "target"), self.plan.results)
-        for control in self.controls:
-            control.disabled = self.closed or bool(self.plan.evidence["operations"])
+        try:
+            import html
+            mode = PIPELINE_MODE_NAMES[self.plan.execution_mode]
+            color = {"Dry Run": "#986f0b", "Ungoverned": "#0078d4", "Governed": "#107c10"}[mode]
+            result = self.plan.evidence.get("final_result", {})
+            status = result.get("status") or ("failed" if self.plan.evidence["failures"] else "incomplete")
+            operations = "".join(f"<li>{html.escape(key)}: {html.escape(item['status'])}</li>"
+                                 for key, item in self.plan.evidence["operations"].items())
+            checks = "".join(f"<li>{html.escape(str(row.get('guardrail_type', 'Guardrail')))}: "
+                             f"{html.escape(str(row.get('status', 'unknown')))}</li>" for row in self.plan.results)
+            failures = "".join(f"<li>{html.escape(str(row.get('code', 'execution_failed')))}</li>"
+                               for row in self.plan.evidence["failures"])
+            self.report.value = (f'<div style="font:13px Segoe UI, sans-serif;color:#243449;border-left:4px solid {color};padding:10px 14px">'
+                f'<b>{html.escape(self.plan.pipeline_id)}</b> · {mode} · {html.escape(status)}'
+                '<p>Source associations describe pipeline participation.</p>'
+                f'<ul>{operations}</ul><details><summary>Guardrail results and diagnostics</summary><ul>{checks}{failures}</ul></details></div>')
+            for table_id, (detail, row) in self.reviews.items():
+                detail.value = self.inspector(row, ("source", "target"), self.plan.results)
+            for control in self.controls:
+                control.disabled = self.closed or bool(self.plan.evidence["operations"])
+        except Exception as exc:
+            ExecutionTiming.emit(f"Pipeline report unavailable ({type(exc).__name__}); Run ID: {self.plan.plan_id}. Execution outcome is unchanged.")
 
     def cell_completed(self, result):
         """Use IPython's supported error signal, never its per-cell success as run success."""
         if not self.owns_current_execution():
             return
-        if getattr(result, "error_before_exec", None) is not None or getattr(result, "error_in_exec", None) is not None:
-            self.close(failed=True)
+        error = getattr(result, "error_before_exec", None) or getattr(result, "error_in_exec", None)
+        if error is not None:
+            try:
+                self.close(failed=True)
+            except Exception as finalization_error:
+                error.add_note(f"Pipeline failure finalization also failed ({type(finalization_error).__name__}).")
+                recovery = ("Retry finalize_pipeline(pipeline, failed=True) with the retained session."
+                    if self.plan.evidence.get("sealed") else
+                    "Run finalization was not confirmed; inspect METADATA_PIPELINE_RUN before recovery.")
+                ExecutionTiming.emit(
+                    f"Pipeline failure finalization failed ({type(finalization_error).__name__}); "
+                    f"Run ID: {self.plan.plan_id}. {recovery} Do not repeat completed Writes."
+                )
         else:
             self.refresh()
 
@@ -7741,15 +8363,25 @@ class PipelineSession:
         """Seal failure or an incomplete boundary and discard source references."""
         if self.closed:
             return
+        primary_error = None
         try:
             finalize_pipeline_run(self.plan, spark_session=self.spark, failed=failed)
+        except BaseException as exc:
+            primary_error = exc
+            raise
         finally:
             import atexit
             atexit.unregister(self.close)
-            for frame in self.plan.evidence.pop("source_observation_caches", []):
-                frame.unpersist()
-            self.plan.evidence.pop("pending_file_profiles", None)
             self.closed = True
+            if _ACTIVE_PIPELINE.get() is self:
+                _ACTIVE_PIPELINE.set(None)
+            cleanup_errors = []
+            for frame in self.plan.evidence.pop("source_observation_caches", []):
+                try:
+                    frame.unpersist()
+                except Exception as exc:
+                    cleanup_errors.append(exc)
+            self.plan.evidence.pop("pending_file_profiles", None)
             if failed or not self.plan.evidence.get("boundary_completed") or self.plan.evidence.get("final_result", {}).get("status") not in {"succeeded", "ungoverned_completed", "dry_run_completed"}:
                 self.plan.evidence.pop("profile_observations", None)
             self.sources.clear()
@@ -7761,10 +8393,18 @@ class PipelineSession:
                     if key[:2] == (self.plan.workspace_id, self.plan.plan_id):
                         cache.pop(key, None)
             if self.shell is not None:
-                self.shell.events.unregister("post_run_cell", self.cell_completed)
-            if _ACTIVE_PIPELINE.get() is self:
-                _ACTIVE_PIPELINE.set(None)
-            self.refresh()
+                try:
+                    self.shell.events.unregister("post_run_cell", self.cell_completed)
+                except Exception as exc:
+                    cleanup_errors.append(exc)
+            try:
+                self.refresh()
+            except Exception as exc:
+                cleanup_errors.append(exc)
+            for exc in cleanup_errors:
+                if primary_error is not None:
+                    primary_error.add_note(f"Pipeline cleanup also failed ({type(exc).__name__}).")
+                ExecutionTiming.emit(f"Pipeline cleanup warning ({type(exc).__name__}); Run ID: {self.plan.plan_id}.")
 
 
 def close_current_pipeline_session():
@@ -7917,18 +8557,18 @@ PROFILING_ACTIVITIES = ("standard", "grain", "frequency")
 
 def validate_pipeline_profiling(configuration=None):
     """Validate Engineering-owned profiling settings without bool-as-int coercion."""
-    result = {"profiling_enabled": True, "profiling_interval_days": 1,
-              "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False, "data_sample_enabled": False,
+    result = {"profiling_mode": "minimal", "profiling_interval_days": 1, "profiling_max_rows": None,
               "sensitivity_assessment_enabled": False}
     if configuration is not None:
         if not isinstance(configuration, dict) or set(configuration) - set(result):
             raise ValueError("Invalid pipeline profiling configuration.")
         result.update(configuration)
-    for name in ("profiling_enabled", "grain_discovery_enabled", "frequency_enabled", "data_sample_enabled", "sensitivity_assessment_enabled"):
-        if not isinstance(result[name], bool):
-            raise ValueError(f"{name} must be a boolean.")
-    if result["sensitivity_assessment_enabled"] and not result["profiling_enabled"]:
-        raise ValueError("sensitivity_assessment_enabled=True requires profiling_enabled=True.")
+    if result["profiling_mode"] not in ("minimal", "full", None):
+        raise ValueError("profiling_mode must be 'minimal', 'full' or None.")
+    if not isinstance(result["sensitivity_assessment_enabled"], bool):
+        raise ValueError("sensitivity_assessment_enabled must be a boolean.")
+    if result["sensitivity_assessment_enabled"] and result["profiling_mode"] is None:
+        raise ValueError("sensitivity_assessment_enabled=True requires profiling_mode='minimal' or 'full'.")
     for name in ("profiling_interval_days", "profiling_max_rows"):
         value = result[name]
         if name == "profiling_max_rows" and value is None:
@@ -7942,10 +8582,10 @@ def pipeline_profiling_policy(*, context):
     """Read only the active pipeline session's independent activity configuration."""
     configuration = validate_pipeline_profiling(context["execution_plan"].evidence.get("profiling_configuration"))
     return {
-        activity: {"enabled": configuration[flag], "frequency": frequency, "trigger": "read_or_write",
-                   **({"days": configuration["profiling_interval_days"]} if activity == "standard" else {})}
-        for activity, flag, frequency in (("standard", "profiling_enabled", "interval"),
-            ("grain", "grain_discovery_enabled", "first"), ("frequency", "frequency_enabled", "first"))
+        "standard": {"enabled": configuration["profiling_mode"] is not None, "frequency": "interval",
+                     "trigger": "read_or_write", "days": configuration["profiling_interval_days"]},
+        "grain": {"enabled": False, "frequency": "first", "trigger": "read_or_write"},
+        "frequency": {"enabled": False, "frequency": "first", "trigger": "read_or_write"},
     }
 
 
@@ -7980,13 +8620,18 @@ def profiling_context_key(table_id, *, context, spark_session=None):
     return key, descriptor
 
 
+@ExecutionTiming.activity("Profiling history", action='Checking profiling history')
 def profiling_completion_history(table_id, *, context, spark_session=None, activity=None):
     """Aggregate confirmed physical-context completions in Spark before collecting."""
     from pyspark.sql import functions as F
 
     config, active_workspace_id, _runtime = resolve_fabric_context(context=context)
     key, _descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
+    requested_activities = None if activity is None else (activity,) if isinstance(activity, str) else tuple(activity)
+    timing = ExecutionTiming.current()
     def frame(table):
+        if timing is not None:
+            timing.counts["metadata_table_read_invocations"] = timing.counts.get("metadata_table_read_invocations", 0) + 1
         return read_lakehouse_table(table, store="Metadata",
             schema=metadata_table_physical_schema(config, table),
             context={**(context or {}), "_spark_session": spark_session, "_fabricops_suppress_io_log": True})
@@ -7997,7 +8642,11 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
         .select("event.*")
         .filter((F.col("context_key") == key) & (F.col("status") == "passed")
                 & F.col("results_persisted") & F.col("completed_at").isNotNull()))
-    requested_limit = validate_pipeline_profiling(context["execution_plan"].evidence.get("profiling_configuration"))["profiling_max_rows"]
+    settings = validate_pipeline_profiling(context["execution_plan"].evidence.get("profiling_configuration"))
+    requested_limit = settings["profiling_max_rows"]
+    # Released Standard completions predate Minimal and contain exact counts.
+    if settings["profiling_mode"] == "full":
+        events = events.filter(F.col("profiling_mode").isNull() | (F.col("profiling_mode") == "full"))
     # Historical scheduler completions predate bounded profiling and covered full
     # physical tables. Supplied DataFrames never establish physical coverage.
     sufficient_scope = F.col("profile_scope").isNull() | (F.col("profile_scope") == "full_table")
@@ -8005,21 +8654,40 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
         sufficient_scope = sufficient_scope | ((F.col("profile_scope") == "bounded_selection")
             & (F.col("profiling_max_rows") >= requested_limit))
     events = events.filter(sufficient_scope)
-    if activity is not None:
-        events = events.filter(F.col("activity") == activity)
-    markers = events.filter((F.col("activity") == "grain") |
-        ((F.col("activity") == "frequency") & F.col("empty_result"))).select("activity", "completed_at", "profile_scope", "profiling_max_rows")
-    completed = (markers.withColumn("profile_snapshot_id", F.lit(None).cast("string"))
-                 .withColumn("delta_version", F.lit(None).cast("long")))
+    if requested_activities is not None:
+        events = events.filter(F.col("activity").isin(*requested_activities))
+    marker = (F.col("activity") == "grain") | ((F.col("activity") == "frequency") & F.col("empty_result"))
+    references = None
     for kind, table in (("standard", "METADATA_DATA_PROFILED"), ("frequency", "METADATA_DATA_PROFILED_FREQUENCY")):
-        if activity is not None and activity != kind:
+        if requested_activities is not None and kind not in requested_activities:
             continue
-        snapshots = frame(table).filter(F.col("table_id") == table_id).select("profile_snapshot_id").dropDuplicates()
-        matched = events.filter(F.col("activity") == kind).join(snapshots, "profile_snapshot_id", "left_semi")
-        completed = completed.unionByName(matched.select("activity", "completed_at", "profile_scope", "profiling_max_rows", "profile_snapshot_id", "delta_version"))
+        snapshots = (frame(table).filter(F.col("table_id") == table_id)
+            .select(F.col("profile_snapshot_id").alias("_retained_snapshot_id"))
+            .withColumn("_retained_activity", F.lit(kind)))
+        references = snapshots if references is None else references.unionByName(snapshots)
+    if requested_activities == ("standard",):
+        # Only existence matters. Repeated column rows need no distinct shuffle.
+        completed = events.join(references, events.profile_snapshot_id == references._retained_snapshot_id, "left_semi")
+        matched = F.lit(True)
+    elif references is not None:
+        references = references.dropDuplicates()
+        # Keep one Run-event branch, rather than repeating its JSON decode and
+        # filters in a marker branch and a branch per snapshot table.
+        completed = events.join(references,
+            (events.profile_snapshot_id == references._retained_snapshot_id)
+            & (events.activity == references._retained_activity), "left")
+        matched = F.col("_retained_snapshot_id").isNotNull()
+        completed = completed.filter(marker | matched)
+    else:
+        completed, matched = events.filter(marker), F.lit(False)
+    completed = completed.select("activity", "completed_at", "profile_scope", "profiling_max_rows",
+        F.when(matched, F.col("profile_snapshot_id")).otherwise(F.lit(None).cast("string")).alias("profile_snapshot_id"),
+        F.when(matched, F.col("delta_version")).otherwise(F.lit(None).cast("long")).alias("delta_version"))
     latest = completed.groupBy("activity").agg(
         F.max(F.struct("completed_at", "profile_snapshot_id", "profile_scope", "profiling_max_rows", "delta_version")).alias("latest")
     )
+    if timing is not None:
+        timing.counts["spark_collect_actions"] = 1
     return {row["activity"]: {"last_success": row["latest"]["completed_at"],
                               "profile_snapshot_id": row["latest"]["profile_snapshot_id"],
                               "profile_scope": row["latest"]["profile_scope"],
@@ -8028,13 +8696,20 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
             for row in latest.collect()}
 
 
-@ExecutionTiming.activity("Profiling schedule metadata")
+@ExecutionTiming.activity("Profiling schedule metadata", action='Recording run and table details')
 def record_profiling_outcome(outcome, *, context, spark_session=None):
     """Persist activity status without changing logical pipeline completion status."""
     plan = context["execution_plan"]
     journal = plan.evidence.setdefault("profiling", [])
     event = dict(outcome)
     journal.append(event)
+    if event.get("status") == "skipped" and _PIPELINE_OPERATION.get() is plan:
+        # No work started: the operation's mandatory exit snapshot records this
+        # decision before returning, including when a later stage raises.
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.counts["decisions_coalesced_with_operation"] = 1
+        return
     try:
         persist_pipeline_run(plan, spark_session=spark_session)
     except BaseException:
@@ -8043,16 +8718,30 @@ def record_profiling_outcome(outcome, *, context, spark_session=None):
         raise
 
 
-def skip_table_profiling(table_id, operation, reason, *, context, spark_session=None):
+def skip_table_profiling(table_id, operation, reason, *, context, spark_session=None, selected_activities=None):
     """Journal all activities when a target has no successful publication."""
     key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
-    activities = {}
-    for activity in PROFILING_ACTIVITIES:
+    activities, events = {}, []
+    for activity in PROFILING_ACTIVITIES if selected_activities is None else selected_activities:
         outcome = {"status": "skipped", "reason": reason}
-        record_profiling_outcome({**descriptor, **outcome, "context_key": key, "activity": activity,
+        events.append({**descriptor, **outcome, "context_key": key, "activity": activity,
             "trigger": operation, "pipeline_run_id": context["execution_plan"].plan_id,
-            "executed_at": datetime.now(UTC).isoformat()}, context=context, spark_session=spark_session)
+            "executed_at": datetime.now(UTC).isoformat()})
         activities[activity] = outcome
+    plan = context["execution_plan"]
+    journal = plan.evidence.setdefault("profiling", [])
+    previous_length = len(journal)
+    journal.extend(events)
+    if _PIPELINE_OPERATION.get() is not plan:
+        try:
+            persist_pipeline_run(plan, spark_session=spark_session)
+        except BaseException:
+            del journal[previous_length:]
+            raise
+    else:
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.counts["decisions_coalesced_with_operation"] = len(events)
     return {"status": "skipped", "reason": reason, "activities": activities,
             "assessment_reference": _table_assessment_reference(descriptor, context, operation)}
 
@@ -8067,14 +8756,14 @@ _METRICS = (
     ("NON_NULL_COUNT", "non_null_count", "Non-null", "count"),
     ("NULL_COUNT", "null_count", "Nulls", "count"),
     ("NULL_PERCENT", "null_percent", "Null %", "percent"),
+    ("PROFILING_MODE", "profiling_mode", "Mode", "text"),
+    ("DISTINCT_RANGE", "distinct_range", "Estimated distinct", "text"),
+    ("DISTINCT_METHOD", "distinct_method", "Method", "text"),
     ("DISTINCT_COUNT", "distinct_count", "Distinct", "count"),
     ("DISTINCT_PERCENT", "distinct_percent", "Distinct % (all rows)", "percent"),
     ("MEAN", "mean_value", "Mean", "number"),
     ("STDDEV", "stddev_value", "Std. deviation", "number"),
     ("MIN_VALUE", "min_value", "Minimum", "text"),
-    ("PERCENTILE_25", "percentile_25_value", "25th percentile", "number"),
-    ("MEDIAN", "median_value", "Median", "number"),
-    ("PERCENTILE_75", "percentile_75_value", "75th percentile", "number"),
     ("MAX_VALUE", "max_value", "Maximum", "text"),
 )
 
@@ -8310,28 +8999,33 @@ def build_profile_presentation_rows(rows, *, title):
 
 @ExecutionTiming.activity("Profile preview materialization")
 def capture_profile_presentation(profile, *, scope, dry_run=False, table=None):
-    """Detach at most 101 compact aggregate rows while their cache is owned.
+    """Format detached aggregate rows or capture a bounded Spark preview.
 
-    One row per profiled column is read, with one sentinel to detect truncation.
+    Detached row sequences require no Spark action. DataFrames read at most one
+    row per profiled column, with one sentinel to detect truncation.
     String projection is bounded in Spark before collection. No source rows,
     frequency values, count action, pandas conversion or metadata read is needed.
     Presentation errors never change the profiling outcome.
     """
     try:
-        from pyspark.sql import functions as F
+        detached = isinstance(profile, (list, tuple))
+        if detached:
+            rows = profile[:_PREVIEW_COLUMNS + 1]
+        else:
+            from pyspark.sql import functions as F
 
-        columns = set(profile.columns)
-        selected = []
-        for raw, persisted, label, kind in _METRICS:
-            name = raw if raw in columns else persisted
-            expression = F.col(name)
-            if kind == "text":
-                expression = F.substring(expression.cast("string"), 1, _CELL_CHARACTERS)
-            selected.append(expression.alias(raw))
-        # Keep exact column identifiers for joining assessment labels after the
-        # bounded preview is detached. Displayed names remain text-bounded.
-        name = "COLUMN_NAME" if "COLUMN_NAME" in columns else "column_name"
-        rows = profile.select(*selected, F.col(name).alias("_column_name")).limit(_PREVIEW_COLUMNS + 1).collect()
+            columns = set(profile.columns)
+            selected = []
+            for raw, persisted, label, kind in _METRICS:
+                name = raw if raw in columns else persisted
+                expression = F.col(name) if name in columns else F.lit(None)
+                if kind == "text":
+                    expression = F.substring(expression.cast("string"), 1, _CELL_CHARACTERS)
+                selected.append(expression.alias(raw))
+            # Keep exact column identifiers for joining assessment labels after the
+            # bounded preview is detached. Displayed names remain text-bounded.
+            name = "COLUMN_NAME" if "COLUMN_NAME" in columns else "column_name"
+            rows = profile.select(*selected, F.col(name).alias("_column_name")).limit(_PREVIEW_COLUMNS + 1).collect()
         if scope["profile_scope"] == "bounded_selection":
             coverage = f"Bounded selection (at most {scope['profiling_max_rows']:,} rows); not the entire table"
         elif scope["profile_scope"] == "full_table":
@@ -8346,8 +9040,11 @@ def capture_profile_presentation(profile, *, scope, dry_run=False, table=None):
         if len(rows) > _PREVIEW_COLUMNS:
             title += f" · First {_PREVIEW_COLUMNS} columns shown (presentation limit only)"
         title += f" · Text cells limited to {_CELL_CHARACTERS} characters"
-        presentation = build_profile_presentation_rows([row.asDict() for row in rows], title=title)
-        return {**presentation, "spark_session": profile.sparkSession}
+        presentation = build_profile_presentation_rows([
+            row.asDict() if hasattr(row, "asDict") else row for row in rows], title=title)
+        if not detached:
+            presentation["spark_session"] = profile.sparkSession
+        return presentation
     except Exception:
         return None
 
@@ -8396,6 +9093,11 @@ def display_profile_presentations(presentations):
             print(presentation["title"])
             if not presentation["rows"]:
                 print("No statistical profile rows.")
+                continue
+
+            if presentation.get("spark_session") is None:
+                from IPython import display as ip
+                ip.display(ip.HTML(profile_presentation_html(presentation)))
                 continue
 
             from pyspark.sql.types import StringType, StructField, StructType
@@ -8454,7 +9156,7 @@ def display_profile_presentations(presentations):
                 pass
 
 
-@ExecutionTiming.activity("AI sensitivity assessment")
+@ExecutionTiming.activity("AI sensitivity assessment", action='Sensitivity assessment')
 def assess_pipeline_profile(profile_result, *, context, presentations, spark_session=None):
     """Assess fresh or retained Standard profiles, retaining only in-session results.
 
@@ -8531,7 +9233,7 @@ def display_sensitivity_assessment(assessment, profile_result):
         print("Sensitivity assessment display unavailable; inspect the returned assessment for recommendations and review flags.")
 
 
-@ExecutionTiming.activity("Retained profile lookup")
+@ExecutionTiming.activity("Retained profile lookup", action='Checking profiling history')
 def _show_previous_table_profile(table_id, previous, *, context, spark_session, presentations, reuse_for_assessment=False):
     """Present and optionally reuse one confirmed snapshot without a source scan."""
     snapshot_id = previous.get("profile_snapshot_id")
@@ -8552,6 +9254,24 @@ def _show_previous_table_profile(table_id, previous, *, context, spark_session, 
             instant = instant.replace(tzinfo=UTC)
         local_time = instant.astimezone(ZoneInfo(zone_name))
         timestamp = local_time.strftime("%Y-%m-%d %H:%M:%S %Z (%z)")
+        scope = {"profile_scope": previous.get("profile_scope") or "full_table",
+                 "profiling_max_rows": previous.get("profiling_max_rows")}
+        plan = context.get("execution_plan")
+        descriptor = None
+        if plan is not None:
+            _key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
+        cache_key = _metadata_hash({"table_id": table_id, "snapshot_id": snapshot_id,
+            "completed_at": completed_at, "scope": scope, "timezone": zone_name, "descriptor": descriptor})
+        cached = plan.evidence.get("_retained_profile_preview") if plan is not None else None
+        cached = cached if cached is not None and cached["key"] == cache_key else None
+        if cached is not None and presentations is not None and not reuse_for_assessment:
+            from copy import deepcopy
+            presentations.append(deepcopy(cached["preview"]))
+            timing = ExecutionTiming.current()
+            if timing is not None:
+                timing.status = "reused"
+                timing.counts["preview_collects_avoided"] = 1
+            return None
         profile = read_lakehouse_table(
             "METADATA_DATA_PROFILED",
             store="Metadata",
@@ -8560,22 +9280,24 @@ def _show_previous_table_profile(table_id, previous, *, context, spark_session, 
         ).filter(
             (F.col("table_id") == table_id) & (F.col("profile_snapshot_id") == snapshot_id)
         )
-        if context.get("execution_plan") is not None:
-            _key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
+        if descriptor is not None:
             profile = profile.filter((F.col("asset_workspace_id") == descriptor["asset_workspace_id"])
                                      & (F.col("asset_type") == descriptor["asset_type"]))
-        scope = {"profile_scope": previous.get("profile_scope") or "full_table",
-                 "profiling_max_rows": previous.get("profiling_max_rows")}
         if reuse_for_assessment:
             retained = {"profile": profile, **scope, "profile_snapshot_id": snapshot_id,
                         "profile_reused": True, "delta_version": previous.get("delta_version")}
         if presentations is not None:
-            preview = capture_profile_presentation(profile, scope=scope)
+            from copy import deepcopy
+            preview = deepcopy(cached["preview"]) if cached is not None else capture_profile_presentation(profile, scope=scope)
             if preview and preview["rows"]:
-                preview["title"] = (
-                    f"Profiling skipped; showing previous state as of {timestamp} "
-                    f"[{zone_name}] · " + preview["title"]
-                )
+                if cached is None:
+                    preview["title"] = (
+                        f"Profiling skipped; showing previous state as of {timestamp} "
+                        f"[{zone_name}] · " + preview["title"]
+                    )
+                if plan is not None and cached is None:
+                    plan.evidence["_retained_profile_preview"] = {"key": cache_key,
+                        "preview": deepcopy({key: value for key, value in preview.items() if key != "spark_session"})}
                 presentations.append(preview)
                 timing = ExecutionTiming.current()
                 if timing is not None:
@@ -8602,12 +9324,16 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
     configuration = validate_pipeline_profiling(context["execution_plan"].evidence.get("profiling_configuration"))
     max_rows = configuration["profiling_max_rows"]
     scope = "bounded_selection" if max_rows is not None else ("supplied_dataframe" if dataframe is not None and operation == "write" and not persistence_permitted(context) else "full_table")
-    profile_scope = {"profile_scope": scope, "profiling_max_rows": max_rows}
+    profile_scope = {"profiling_mode": configuration["profiling_mode"], "profile_scope": scope, "profiling_max_rows": max_rows}
     context = {**context, "_profile_run_id": context["execution_plan"].plan_id,
                "_profile_role": "source" if operation == "read" else "target"}
     scope_message = (f"bounded selection of at most {max_rows} rows; physical reads may exceed the limit."
         if max_rows is not None else "prepared Dry Run DataFrame; no physical target publication or complete-table coverage asserted."
-        if scope == "supplied_dataframe" else "complete physical table when due; may scan all physical source rows, including rows outside the SQL query.")
+        if scope == "supplied_dataframe" else "complete table from the available input when due.")
+    if configuration["profiling_mode"] is None or context.get("_defer_profile"):
+        reason = "disabled" if configuration["profiling_mode"] is None else "deferred_to_profile_table"
+        skipped = skip_table_profiling(table_id, operation, reason, context=context, spark_session=spark_session)
+        return {**skipped, "row_count": None, "profiled_row_count": None, "profiling_mode": configuration["profiling_mode"]}
     scope_reported = False
     outcomes = {}
     standard_profile = None
@@ -8615,7 +9341,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
     if not persistence_permitted(context):
         # Dry Run can inspect due work, but never consumes successful intervals.
         policy = pipeline_profiling_policy(context=context)
-        history = profiling_completion_history(table_id, context=context, spark_session=spark_session)
+        history = profiling_completion_history(table_id, context=context, spark_session=spark_session, activity="standard")
         key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
         due = {activity for activity in PROFILING_ACTIVITIES
                if profiling_due(policy[activity], history.get(activity, {}), operation, datetime.now(UTC))}
@@ -8650,19 +9376,27 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
                 "row_count": profile.get("row_count") if scope != "bounded_selection" else None, **profile_scope,
                 "profiled_row_count": profile.get("row_count"),
                 "assessment_reference": _table_assessment_reference(descriptor, context, operation)}
-    key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
     policy = pipeline_profiling_policy(context=context)
+    if all(not policy[activity].get("enabled", True) or policy[activity]["trigger"] not in {operation, "read_or_write"}
+           for activity in PROFILING_ACTIVITIES):
+        skipped = skip_table_profiling(table_id, operation, "disabled", context=context, spark_session=spark_session)
+        return {**skipped, "status": "passed", "row_count": None, **profile_scope, "profiled_row_count": None}
+    key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
+    eligible = tuple(activity for activity in PROFILING_ACTIVITIES
+                     if policy[activity].get("enabled", True) and policy[activity]["trigger"] in {operation, "read_or_write"})
+    disabled = tuple(activity for activity in PROFILING_ACTIVITIES if activity not in eligible)
+    if disabled:
+        skipped = skip_table_profiling(table_id, operation, "disabled", context=context,
+            spark_session=spark_session, selected_activities=disabled)
+        outcomes.update(skipped["activities"])
+    history = profiling_completion_history(table_id, context=context, spark_session=spark_session,
+        activity=eligible[0] if len(eligible) == 1 else eligible)
     for activity in PROFILING_ACTIVITIES:
         base = {**descriptor, "context_key": key, "activity": activity, "trigger": operation,
                 "pipeline_run_id": context["execution_plan"].plan_id, "executed_at": datetime.now(UTC).isoformat()}
         settings = policy[activity]
         if not settings.get("enabled", True) or settings["trigger"] not in {operation, "read_or_write"}:
-            skipped = {"status": "skipped", "reason": "disabled"}
-            outcomes[activity] = skipped
-            record_profiling_outcome({**base, **skipped}, context=context, spark_session=spark_session)
             continue
-        history = profiling_completion_history(
-            table_id, context=context, spark_session=spark_session, activity=activity)
         if not profiling_due(settings, history.get(activity, {}), operation, datetime.now(UTC)):
             skipped = {"status": "skipped", "reason": (
                 "already_completed" if settings["frequency"] == "first" else "interval_not_elapsed")}
@@ -8724,7 +9458,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
 
 # Persisted-table profiling implementation shared by standalone and scheduled calls.
 import math
-from itertools import combinations
+from itertools import combinations, islice
 from typing import Sequence
 from uuid import NAMESPACE_URL, uuid5
 
@@ -8841,8 +9575,8 @@ def _warehouse_columns(identity: Mapping[str, Any], *, spark_session: Any, conte
     return rows
 
 
-def _warehouse_statistical_query(identity: Mapping[str, Any], columns: Sequence[tuple[str, str, str]]) -> str:
-    """Build one wide aggregate pass for exact Warehouse statistics."""
+def _warehouse_statistical_query(identity: Mapping[str, Any], columns: Sequence[tuple[str, str, str]], *, profiling_mode="minimal") -> str:
+    """Push supported aggregates down without assuming sketch support in Fabric SQL."""
     source = f"{_sql_identifier(str(identity['schema']))}.{_sql_identifier(str(identity['table_name']))}"
     expressions = ["COUNT_BIG(*) AS ROW_COUNT"]
     for index, (name, _canonical_type, sql_type) in enumerate(columns):
@@ -8853,7 +9587,8 @@ def _warehouse_statistical_query(identity: Mapping[str, Any], columns: Sequence[
         expressions.extend(
             [
                 f"COUNT_BIG({column}) AS {prefix}_NON_NULL_COUNT",
-                f"COUNT_BIG(DISTINCT {column}) AS {prefix}_DISTINCT_COUNT",
+                *([f"COUNT_BIG(DISTINCT {column}) AS {prefix}_DISTINCT_COUNT"] if profiling_mode == "full" else
+                  [f"CASE WHEN MIN({column}) = MAX({column}) THEN 1 ELSE 0 END AS {prefix}_CONSTANT"] if min_max else []),
                 (
                     f"AVG(CONVERT(float, {column})) AS {prefix}_MEAN"
                     if numeric else f"CAST(NULL AS float) AS {prefix}_MEAN"
@@ -8875,69 +9610,55 @@ def _warehouse_statistical_query(identity: Mapping[str, Any], columns: Sequence[
     return "SELECT\n  " + ",\n  ".join(expressions) + f"\nFROM {source}"
 
 
-def _warehouse_percentile_query(identity: Mapping[str, Any], *, column_name: str, prefix: str) -> str:
-    """Build one compact exact percentile query for one Warehouse numeric column."""
-    source = f"{_sql_identifier(str(identity['schema']))}.{_sql_identifier(str(identity['table_name']))}"
-    column = _sql_identifier(column_name)
-    return (
-        "SELECT TOP (1)\n"
-        f"  PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY CONVERT(float, {column})) OVER () AS {prefix}_P25,\n"
-        f"  PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY CONVERT(float, {column})) OVER () AS {prefix}_P50,\n"
-        f"  PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY CONVERT(float, {column})) OVER () AS {prefix}_P75\n"
-        f"FROM {source}"
-    )
+def _compact_profile(collected, columns, *, spark_session, profiling_mode, metrics=None):
+    """Collect a single aggregate row from Spark or Warehouse and reshape locally."""
+    from decimal import Decimal, ROUND_HALF_UP
 
-
-def _warehouse_statistical_dataframe(
-    wide_frame: Any, columns, *, spark_session: Any, percentile_values: Mapping[str, Any] | None = None, metrics=None
-):
-    """Reshape compact Warehouse aggregates and percentiles into canonical profile rows."""
-    from pyspark.sql import types as T
-
-    collected = wide_frame.collect()
     if len(collected) != 1:
-        raise RuntimeError("Warehouse statistical profiling must return exactly one compact aggregate row.")
-    raw = collected[0].asDict(recursive=True) if hasattr(collected[0], "asDict") else dict(collected[0])
+        raise RuntimeError("Statistical profiling must return exactly one compact aggregate row.")
+    raw = collected[0].asDict() if hasattr(collected[0], "asDict") else dict(collected[0])
     values = {str(key).upper(): value for key, value in raw.items()}
-    if percentile_values:
-        values.update({str(key).upper(): value for key, value in percentile_values.items()})
-    row_count = int(values.get("ROW_COUNT") or 0)
+    total = int(values["ROW_COUNT"])
     if metrics is not None:
-        metrics["row_count"] = row_count
+        metrics["row_count"] = total
 
-    def percent(numerator: int) -> float:
-        return 0.0 if row_count == 0 else round((numerator / row_count) * 100.0, 3)
+    def percent(count):
+        if not total:
+            return 0.0
+        return float((Decimal(count) * 100 / total).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
 
     rows = []
-    for index, (name, canonical_type, sql_type) in enumerate(columns):
-        prefix = f"C{index}"
-        non_null_count = int(values.get(f"{prefix}_NON_NULL_COUNT") or 0)
-        distinct_count = int(values.get(f"{prefix}_DISTINCT_COUNT") or 0)
-        numeric = sql_type in _WAREHOUSE_NUMERIC_TYPES
-        rows.append(
-            (
-                name, canonical_type, row_count, non_null_count, row_count - non_null_count,
-                percent(row_count - non_null_count), distinct_count, percent(distinct_count),
-                values.get(f"{prefix}_MEAN") if numeric else None,
-                values.get(f"{prefix}_STDDEV") if numeric else None,
-                values.get(f"{prefix}_MIN_VALUE"), values.get(f"{prefix}_P25") if numeric else None,
-                values.get(f"{prefix}_P50") if numeric else None,
-                values.get(f"{prefix}_P75") if numeric else None, values.get(f"{prefix}_MAX_VALUE"),
-            )
-        )
-    schema = T.StructType(
-        [
-            T.StructField("COLUMN_NAME", T.StringType(), False), T.StructField("DATA_TYPE", T.StringType(), False),
-            T.StructField("ROW_COUNT", T.LongType(), False), T.StructField("NON_NULL_COUNT", T.LongType(), False),
-            T.StructField("NULL_COUNT", T.LongType(), False), T.StructField("NULL_PERCENT", T.DoubleType(), False),
-            T.StructField("DISTINCT_COUNT", T.LongType(), False), T.StructField("DISTINCT_PERCENT", T.DoubleType(), False),
-            T.StructField("MEAN", T.DoubleType(), True), T.StructField("STDDEV", T.DoubleType(), True),
-            T.StructField("MIN_VALUE", T.StringType(), True), T.StructField("PERCENTILE_25", T.DoubleType(), True),
-            T.StructField("MEDIAN", T.DoubleType(), True), T.StructField("PERCENTILE_75", T.DoubleType(), True),
-            T.StructField("MAX_VALUE", T.StringType(), True),
-        ]
-    )
-    return spark_session.createDataFrame(rows, schema=schema)
+    for i, (name, dtype, sql_type) in enumerate(columns):
+        prefix = f"C{i}_"
+        count = int(values[prefix + "NON_NULL_COUNT"])
+        constant = values.get(prefix + "CONSTANT")
+        estimate = values.get(prefix + "ESTIMATE")
+        exact = values.get(prefix + "DISTINCT_COUNT") if profiling_mode == "full" else None
+        band = None
+        if count <= 1 or constant:
+            exact = min(1, count)
+        if exact is not None:
+            method = "exact"
+        elif estimate is not None:
+            method = "spark_hll_rsd_0.1"
+            band = _distinct_band(estimate, count, different=constant is False)
+        else:
+            method = "warehouse_estimator_unverified" if sql_type else "unsupported_type"
+        rows.append((name, dtype, total, count, total - count, percent(total - count),
+                     exact, percent(exact) if exact is not None else None,
+                     values.get(prefix + "MEAN"), values.get(prefix + "STDDEV"),
+                     values.get(prefix + "MIN_VALUE"), values.get(prefix + "MAX_VALUE"),
+                     profiling_mode, method, band))
+    if metrics is not None and "compact_rows" in metrics:
+        metrics["compact_rows"] = tuple(dict(zip(PROFILE_DATAFRAME_COLUMNS, row, strict=True)) for row in rows)
+    if metrics is not None and "preview_rows" in metrics:
+        metrics["preview_rows"].extend(dict(zip(PROFILE_DATAFRAME_COLUMNS, row, strict=True))
+                                       for row in rows[:_PREVIEW_COLUMNS + 1])
+    return spark_session.createDataFrame(rows, schema=(
+        "COLUMN_NAME string, DATA_TYPE string, ROW_COUNT long, NON_NULL_COUNT long, NULL_COUNT long, "
+        "NULL_PERCENT double, DISTINCT_COUNT long, DISTINCT_PERCENT double, MEAN double, STDDEV double, "
+        "MIN_VALUE string, MAX_VALUE string, PROFILING_MODE string, DISTINCT_METHOD string, DISTINCT_RANGE string"
+    ))
 
 
 def _warehouse_frequency_query(
@@ -8962,7 +9683,7 @@ def _warehouse_frequency_query(
 
 
 @ExecutionTiming.activity("Warehouse profile calculations")
-def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency_columns, threshold_percent, top_n, metrics=None):
+def _warehouse_profile_dataframes(identity, *, grain_only=False, spark_session, context, frequency_columns, threshold_percent, top_n, metrics=None, profiling_mode="minimal"):
     """Calculate compact canonical profile outputs in Fabric Warehouse."""
     from fabricops_kit.pipeline.shared import FREQUENCY_PROFILE_COLUMNS, PROFILE_DATAFRAME_COLUMNS
 
@@ -8970,38 +9691,23 @@ def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency
     all_columns = _warehouse_columns(identity, spark_session=spark_session, context=io_context)
     profile_columns = [
         column for column in all_columns
-        if column[0] not in _PROFILE_EXCLUDED_NAMES
+        if column[0] not in _PROFILE_EXCLUDED_NAMES and column[0].casefold() not in STANDARD_AUDIT_COLUMNS
         and not any(column[0].startswith(prefix) for prefix in _PROFILE_EXCLUDED_PREFIXES)
     ]
     if not profile_columns:
         raise ValueError("No eligible non-technical columns found for metadata profiling.")
+    if grain_only and any(col[2] not in _WAREHOUSE_NON_SCALAR_TYPES for col in all_columns):
+        return None, None, all_columns
     wide_profile = read_warehouse_query(
-        _warehouse_statistical_query(identity, profile_columns),
+        _warehouse_statistical_query(identity, profile_columns, profiling_mode=profiling_mode),
         store=str(identity["store"]), context={**(io_context or {}), "_spark_session": spark_session},
     )
-    percentile_values = {}
-    for index, (name, _canonical_type, sql_type) in enumerate(profile_columns):
-        if sql_type not in _WAREHOUSE_NUMERIC_TYPES:
-            continue
-        percentile_rows = read_warehouse_query(
-            _warehouse_percentile_query(identity, column_name=name, prefix=f"C{index}"),
-            store=str(identity["store"]), context={**(io_context or {}), "_spark_session": spark_session},
-        ).collect()
-        if percentile_rows:
-            row = percentile_rows[0]
-            values = row.asDict(recursive=True) if hasattr(row, "asDict") else dict(row)
-            percentile_values.update(values)
-    profile = _warehouse_statistical_dataframe(
-        wide_profile,
-        profile_columns,
-        spark_session=spark_session,
-        percentile_values=percentile_values,
-        metrics=metrics,
-    ).select(*PROFILE_DATAFRAME_COLUMNS)
+    profile = _compact_profile(wide_profile.collect(), profile_columns, spark_session=spark_session,
+                               profiling_mode=profiling_mode, metrics=metrics)
     if frequency_columns is None:
         scalar = {name for name, _canonical, sql_type in profile_columns if sql_type not in _WAREHOUSE_NON_SCALAR_TYPES}
         selected = _automatic_frequency_columns(
-            profile, scalar_columns=list(scalar), threshold_percent=threshold_percent
+            (metrics or {}).get("compact_rows") or profile, scalar_columns=list(scalar), threshold_percent=threshold_percent
         )
     else:
         selected = list(frequency_columns)
@@ -9009,6 +9715,9 @@ def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency
         missing = [name for name in selected if name not in available]
         if missing:
             raise ValueError(f"Requested columns do not exist: {', '.join(missing)}")
+    timing = ExecutionTiming.current()
+    if timing is not None and timing.parent is not None and timing.parent.name == "Frequency profiling":
+        timing.workload = {"columns": len(selected), "column_label": "columns selected"}
     frequency = None
     if selected:
         selected_set = set(selected)
@@ -9046,9 +9755,27 @@ def _key_candidate_payload(columns: Sequence[str], *, row_count: int) -> dict[st
     }
 
 
-@ExecutionTiming.activity("Grain discovery")
+def _possible_grain_keys(rows, size, row_count):
+    """Yield candidates in discovery order using only exact null-free counts."""
+    # A constant cannot improve a smaller key. Singles were already checked.
+    varying = [row for row in rows if row["distinct_count"] > 1]
+    # Both backends sort by descending cardinality. If even the strongest
+    # group falls short, avoid enumerating the entire width on the driver.
+    if size > len(varying):
+        return
+    for index, group in enumerate(combinations(varying, size)):
+        upper = 1
+        for row in group:
+            upper = min(row_count, upper * row["distinct_count"])
+        if upper == row_count:
+            yield tuple(row["column_name"] for row in group)
+        elif index == 0:
+            return
+
+
+@ExecutionTiming.activity("Grain discovery", action=True)
 def _spark_profile_key_candidates(
-    dataframe: Any, statistical_profile: Any, *, metrics=None,
+    dataframe: Any, statistical_profile: Any, *, metrics=None, pinned_rows=None,
     max_columns: int = _KEY_CANDIDATE_MAX_SIZE, max_candidates: int = _KEY_CANDIDATE_MAX_RESULTS
 ) -> list[dict[str, Any]]:
     """Discover the smallest null-free unique keys from all scalar Spark columns."""
@@ -9061,19 +9788,36 @@ def _spark_profile_key_candidates(
         if not isinstance(field.dataType, ArrayType | MapType | StructType)
     ]
     if not fields:
+        if metrics is not None and metrics.get("row_count") is None:
+            metrics["row_count"] = dataframe.count()
         return []
 
-    expressions = [F.count(F.lit(1)).cast("long").alias("__ROW_COUNT")]
-    for index, field in enumerate(fields):
-        column = F.col(f"`{field.name.replace('`', '``')}`")
-        expressions.extend([
-            F.count(column).cast("long").alias(f"C{index}_NON_NULL_COUNT"),
-            F.count_distinct(column).cast("long").alias(f"C{index}_DISTINCT_COUNT"),
-        ])
-    values = dataframe.agg(*expressions).first()
+    timing = ExecutionTiming.current()
+    if pinned_rows and len(fields) == len(pinned_rows) and all(
+        row["PROFILING_MODE"] == "full" and row["DISTINCT_COUNT"] is not None
+        and (row["COLUMN_NAME"], row["DATA_TYPE"]) == (field.name, field.dataType.simpleString())
+        for field, row in zip(fields, pinned_rows)
+    ):
+        values = {"__ROW_COUNT": pinned_rows[0]["ROW_COUNT"]}
+        for index, row in enumerate(pinned_rows):
+            values[f"C{index}_NON_NULL_COUNT"] = row["NON_NULL_COUNT"]
+            values[f"C{index}_DISTINCT_COUNT"] = row["DISTINCT_COUNT"]
+    else:
+        expressions = [F.count(F.lit(1)).cast("long").alias("__ROW_COUNT")]
+        for index, field in enumerate(fields):
+            column = F.col(f"`{field.name.replace('`', '``')}`")
+            expressions.extend([
+                F.count(column).cast("long").alias(f"C{index}_NON_NULL_COUNT"),
+                F.count_distinct(column).cast("long").alias(f"C{index}_DISTINCT_COUNT"),
+            ])
+        if timing is not None:
+            timing.counts["statistical_aggregate_actions"] = 1
+        values = dataframe.agg(*expressions).first()
     if values is None:
         return []
     row_count = int(values["__ROW_COUNT"] or 0)
+    if timing is not None:
+        timing.workload = {"rows": row_count, "columns": len(fields)}
     if metrics is not None:
         metrics["row_count"] = row_count
     if row_count <= 0:
@@ -9102,27 +9846,46 @@ def _spark_profile_key_candidates(
     if singles:
         return singles[:max_candidates]
 
-    candidate_columns = [str(row["column_name"]) for row in rows]
-    for size in range(2, min(max_columns, len(candidate_columns)) + 1):
+    for size in range(2, min(max_columns, len(rows)) + 1):
         matches = []
-        for columns in combinations(candidate_columns, size):
-            if int(dataframe.select(*columns).dropDuplicates().count()) == row_count:
-                matches.append(_key_candidate_payload(columns, row_count=row_count))
-                if len(matches) >= max_candidates:
-                    break
+        candidates = _possible_grain_keys(rows, size, row_count)
+        # Preserve early exit for the strongest candidate. Bound later exact
+        # checks to four sets per aggregate to limit distinct-state expansion.
+        batch = list(islice(candidates, 1))
+        while batch:
+            if timing is not None:
+                timing.counts["candidate_check_actions"] = timing.counts.get("candidate_check_actions", 0) + 1
+                timing.counts["candidate_sets_checked"] = timing.counts.get("candidate_sets_checked", 0) + len(batch)
+            if len(batch) == 1:
+                counts = [int(dataframe.select(*[F.col("`" + name.replace("`", "``") + "`")
+                                               for name in batch[0]]).dropDuplicates().count())]
+            else:
+                distinct = dataframe.agg(*[
+                    F.count_distinct(F.struct(*[F.col("`" + name.replace("`", "``") + "`") for name in columns]))
+                        .alias(f"candidate_{index}") for index, columns in enumerate(batch)
+                ]).first()
+                counts = [int(distinct[f"candidate_{index}"]) for index in range(len(batch))]
+            for columns, distinct_count in zip(batch, counts):
+                if distinct_count == row_count:
+                    matches.append(_key_candidate_payload(columns, row_count=row_count))
+                    if len(matches) >= max_candidates:
+                        break
+            if len(matches) >= max_candidates:
+                break
+            batch = list(islice(candidates, 4))
         if matches:
             return matches
     return []
 
 
-@ExecutionTiming.activity("Grain discovery")
+@ExecutionTiming.activity("Grain discovery", action=True)
 def _warehouse_profile_key_candidates(
     identity: Mapping[str, Any],
     statistical_profile: Any,
     *,
     spark_session: Any,
     context: dict[str, Any],
-    warehouse_columns: Sequence[tuple[str, str, str]] | None = None,
+    warehouse_columns: Sequence[tuple[str, str, str]] | None = None, metrics=None,
     max_columns: int = _KEY_CANDIDATE_MAX_SIZE,
     max_candidates: int = _KEY_CANDIDATE_MAX_RESULTS,
 ) -> list[dict[str, Any]]:
@@ -9162,15 +9925,24 @@ def _warehouse_profile_key_candidates(
         store=str(identity["store"]),
         context={**(io_context or {}), "_spark_session": spark_session},
     ).collect()
-    if not values:
-        return []
+    if len(values) != 1:
+        raise RuntimeError("Warehouse Grain discovery requires exactly one aggregate row.")
     mapped = (
         values[0].asDict(recursive=True)
         if hasattr(values[0], "asDict")
         else dict(values[0])
     )
     normalized = {str(key).upper(): value for key, value in mapped.items()}
-    row_count = int(normalized.get("ROW_COUNT") or 0)
+    required = ["ROW_COUNT", *(f"C{i}_{metric}" for i in range(len(all_columns))
+                               for metric in ("NON_NULL_COUNT", "DISTINCT_COUNT"))]
+    if any(normalized.get(key) is None for key in required):
+        raise RuntimeError("Warehouse Grain discovery requires complete exact counts.")
+    row_count = int(normalized["ROW_COUNT"])
+    if metrics is not None:
+        metrics["row_count"] = row_count
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.workload = {"rows": row_count, "columns": len(all_columns), "scope": "full_table"}
     if row_count <= 0:
         return []
 
@@ -9197,10 +9969,9 @@ def _warehouse_profile_key_candidates(
     if singles:
         return singles[:max_candidates]
 
-    candidate_columns = [str(row["column_name"]) for row in rows]
-    for size in range(2, min(max_columns, len(candidate_columns)) + 1):
+    for size in range(2, min(max_columns, len(rows)) + 1):
         matches = []
-        for columns in combinations(candidate_columns, size):
+        for columns in _possible_grain_keys(rows, size, row_count):
             projected = ", ".join(_sql_identifier(column) for column in columns)
             query = (
                 "SELECT COUNT_BIG(*) AS DISTINCT_COUNT FROM "
@@ -9247,8 +10018,26 @@ def _automatic_frequency_columns(
     """Return automatic scalar columns that pass the frequency cardinality guard."""
     from pyspark.sql import functions as F
 
+    if isinstance(profile_df, tuple):
+        scalar = set(scalar_columns)
+        selected = []
+        for row in profile_df:
+            count = row["NON_NULL_COUNT"]
+            if not count or row["COLUMN_NAME"] not in scalar:
+                continue
+            distinct = row["DISTINCT_COUNT"]
+            if distinct is None and row["DISTINCT_RANGE"]:
+                distinct = int(row["DISTINCT_RANGE"].split("–")[1].replace(",", ""))
+            if threshold_percent is None or (distinct is not None and float(distinct) / float(count) * 100 <= threshold_percent):
+                selected.append(row["COLUMN_NAME"])
+        return selected
+
     non_null_count = F.col("NON_NULL_COUNT").cast("double")
     distinct_count = F.col("DISTINCT_COUNT").cast("double")
+    if "DISTINCT_RANGE" in profile_df.columns:
+        # Automatic selection is opt-in. Use the upper end for a conservative filter.
+        upper = F.regexp_replace(F.split(F.col("DISTINCT_RANGE"), "–").getItem(1), ",", "").cast("double")
+        distinct_count = F.coalesce(distinct_count, upper)
     raw_cardinality_percent = (distinct_count / non_null_count) * 100
     eligible = profile_df.where(F.col("COLUMN_NAME").isin(list(scalar_columns))).where(
         F.col("NON_NULL_COUNT").cast("long") > 0
@@ -9264,8 +10053,7 @@ def _selected_frequency_columns(
     """Return explicitly requested or automatically eligible frequency columns."""
     if frequency_columns is not None:
         return list(frequency_columns)
-    profiled_columns = [row.COLUMN_NAME for row in profile_df.select("COLUMN_NAME").collect()]
-    scalar_columns = _scalar_frequency_columns(source_df, profiled_columns)
+    scalar_columns = _scalar_frequency_columns(source_df, source_df.columns)
     return _automatic_frequency_columns(profile_df, scalar_columns=scalar_columns, threshold_percent=threshold_percent)
 
 
@@ -9315,13 +10103,16 @@ def _canonical_profiled_dataframe(
         F.col("NULL_COUNT").cast("long").alias("null_count"),
         F.col("NULL_PERCENT").cast("double").alias("null_percent"),
         F.col("DISTINCT_COUNT").cast("long").alias("distinct_count"),
+        F.col("DISTINCT_METHOD").alias("distinct_method"),
+        F.col("DISTINCT_RANGE").alias("distinct_range"),
+        F.col("PROFILING_MODE").alias("profiling_mode"),
         F.col("DISTINCT_PERCENT").cast("double").alias("distinct_percent"),
         F.col("MEAN").cast("double").alias("mean_value"),
         F.col("STDDEV").cast("double").alias("stddev_value"),
         F.col("MIN_VALUE").cast("string").alias("min_value"),
-        F.col("PERCENTILE_25").cast("double").alias("percentile_25_value"),
-        F.col("MEDIAN").cast("double").alias("median_value"),
-        F.col("PERCENTILE_75").cast("double").alias("percentile_75_value"),
+        F.lit(None).cast("double").alias("percentile_25_value"),
+        F.lit(None).cast("double").alias("median_value"),
+        F.lit(None).cast("double").alias("percentile_75_value"),
         F.col("MAX_VALUE").cast("string").alias("max_value"),
     )
     return base.select(
@@ -9342,6 +10133,7 @@ def _canonical_profiled_dataframe(
         "non_null_count",
         "null_count",
         "null_percent",
+        "profiling_mode", "distinct_method", "distinct_range",
         "distinct_count",
         "distinct_percent",
         "mean_value",
@@ -9409,7 +10201,8 @@ def _frequency_metadata_dataframe(
 
 
 def _replace_snapshot_rows(
-    *, dataframe: Any, table_name: str, row_id: str, config: Any, active_workspace_id: str, spark_session: Any
+    *, dataframe: Any, table_name: str, row_id: str, config: Any, active_workspace_id: str, spark_session: Any,
+    materialized_snapshot: tuple[str, int] | None = None,
 ) -> None:
     """Atomically replace one snapshot's rows using their deterministic row identities."""
     try:
@@ -9421,10 +10214,16 @@ def _replace_snapshot_rows(
         context={"config": config, "scope_workspace_id": active_workspace_id},
     )
     validate_metadata_merge(table_name, dataframe, path)
-    snapshot = dataframe.select("profile_snapshot_id").dropDuplicates().first()
-    if snapshot is None:
-        return
-    snapshot_id = str(snapshot["profile_snapshot_id"]).replace("'", "''")
+    if materialized_snapshot is not None:
+        snapshot_id, columns = materialized_snapshot
+        if not columns:
+            return
+    else:
+        snapshot = dataframe.select("profile_snapshot_id").first()
+        if snapshot is None:
+            return
+        snapshot_id = snapshot["profile_snapshot_id"]
+    snapshot_id = str(snapshot_id).replace("'", "''")
     (
         retry_delta_metadata(lambda: DeltaTable.forPath(spark_session, path)
         .alias("target")
@@ -9501,7 +10300,7 @@ def _stage_catalogue_profile_retry(*, catalogue_asset, context, spark_session) -
     if len(existing) > 1:
         raise ValueError(f"Profiling requires one Catalogue parent for {table_id!r} in {workspace_id!r}.")
     if not existing or existing[0]["is_active"] is False:
-        merge_catalogue_asset(catalogue_asset, context=context, spark_session=spark_session)
+        merge_catalogue_assets([catalogue_asset], context=context, spark_session=spark_session)
         return False
     item = existing[0]["item_id"]
     if item and item.lower() != catalogue_asset["item_id"].lower():
@@ -9546,7 +10345,8 @@ def table_catalogue_observation(identity, *, context, dataframe=None, fields=Non
         fields = [(field.name, field.dataType.simpleString()) for field in dataframe.schema.fields]
     return {
         "asset_type": "TABLE", "asset_workspace_id": workspace,
-        "asset_workspace_name": resolve_asset_workspace_name(workspace, context=runtime), "item_id": store.item_id,
+        "asset_workspace_name": resolve_asset_workspace_name(workspace, context=runtime,
+            configured_name=getattr(store, "workspace_name", None), allow_id_fallback=True), "item_id": store.item_id,
         "table_id": identity["table_id"], "store_type": identity.get("store_kind") or identity["store_type"],
         "layer": identity["store"], "schema_name": identity.get("schema"), "table_name": identity["table_name"],
         "columns_json": _catalogue_columns(identity["table_id"], fields),
@@ -9556,21 +10356,98 @@ def table_catalogue_observation(identity, *, context, dataframe=None, fields=Non
     }
 
 
-@ExecutionTiming.activity("Catalogue metadata")
-def merge_catalogue_asset(row, *, context, spark_session):
-    """Merge one asset, preserving schema when no new full schema was observed."""
-    from delta.tables import DeltaTable
+def record_table_observation(row, *, context, spark_session):
+    """Queue observational Read metadata; standalone reads publish immediately."""
+    plan = context.get("execution_plan")
+    if plan is None or _PIPELINE_OPERATION.get() is not plan:
+        merge_catalogue_assets([row], context=context, spark_session=spark_session)
+        return
+    key = (row["asset_workspace_id"], row["table_id"], row["asset_type"])
+    from copy import deepcopy
+    pending = plan.evidence.setdefault("pending_table_observations", {})
+    previous = pending.get(key, {})
+    if (previous.get("item_id") and row.get("item_id")
+            and str(previous["item_id"]).lower() != str(row["item_id"]).lower()):
+        raise ValueError("Catalogue asset key is already registered to a different Fabric item")
+    observation = deepcopy(row)
+    first = previous.get("first_observed_at")
+    if first is not None:
+        current = observation.get("first_observed_at")
+        observation["first_observed_at"] = min(first, current) if current is not None else first
+    old_observed, new_observed = previous.get("last_observed_at"), observation.get("last_observed_at")
+    if previous.get("columns_json") is not None and (observation.get("columns_json") is None
+            or new_observed is None or old_observed is not None and old_observed > new_observed):
+        observation["columns_json"] = deepcopy(previous["columns_json"])
+    if old_observed is not None:
+        observation["last_observed_at"] = max(old_observed, new_observed) if new_observed is not None else old_observed
+    pending[key] = observation
 
+
+@ExecutionTiming.activity("Catalogue metadata finalization", action="Recording run and table details")
+def sync_pipeline_catalogue(plan, *, spark_session=None):
+    """Publish queued observations after Run commit; retry without replaying business IO."""
+    pending = plan.evidence.get("pending_table_observations", {})
+    if not pending or not plan.permits_persistence:
+        return
+    try:
+        # Builders supply identical fields; one MERGE covers every observed table.
+        merge_catalogue_assets(list(pending.values()), context=plan.runtime_context,
+            spark_session=get_spark_session(spark_session, context=plan.runtime_context), observations_only=True)
+    except Exception as exc:
+        plan.evidence["catalogue_projection"] = {"status": "failed", "error_type": type(exc).__name__}
+        error = RuntimeError("Run is committed, but Catalogue observations were not confirmed. "
+                             "Retry finalize_pipeline(pipeline); do not replay business Writes.")
+        error.run_id = plan.plan_id
+        error.failed_stage = "Catalogue finalization"
+        error.published = any(op.get("publication_status") == "published"
+                              for op in plan.evidence.get("final_result", {}).get("operations", []))
+        raise error from exc
+    plan.evidence["catalogue_projection"] = {"status": "published", "row_count": len(pending)}
+    pending.clear()
+
+
+@ExecutionTiming.activity("Catalogue metadata", action='Recording run and table details')
+def merge_catalogue_assets(rows, *, context, spark_session, observations_only=False):
+    """Merge one homogeneous batch, preserving schema and newer observations."""
     config = context["config"]
     schema = metadata_table_schema_registry()[CATALOGUE_TABLE]
-    source = spark_session.createDataFrame([encode_metadata_row(CATALOGUE_TABLE, row)], schema=schema)
+    rows = [dict(row) for row in rows]
+    if not rows:
+        return
+    plan = context.get("execution_plan")
+    pending = plan.evidence.get("pending_table_observations", {}) if plan is not None else {}
+    for item in rows:
+        key = tuple(item.get(name) for name in ("asset_workspace_id", "table_id", "asset_type"))
+        previous = pending.get(key) or {}
+        if (previous.get("item_id") and item.get("item_id")
+                and str(previous["item_id"]).lower() != str(item["item_id"]).lower()):
+            raise ValueError("Catalogue asset key is already registered to a different Fabric item")
+        first, observed = previous.get("first_observed_at"), item.get("first_observed_at")
+        if isinstance(first, datetime) and isinstance(observed, datetime):
+            item["first_observed_at"] = min(first, observed)
+    row = rows[0]
+    if any(set(item) != set(row) for item in rows):
+        raise ValueError("Catalogue batches require the same fields for every asset.")
+    physical = [encode_metadata_row(CATALOGUE_TABLE, item) for item in rows]
+    from delta.tables import DeltaTable
+
+    source = spark_session.createDataFrame(physical, schema=schema)
+    if len(physical) == 1:
+        source = source.coalesce(1)
     _, _, _, path = resolve_configured_lakehouse_table(
         "Metadata", CATALOGUE_TABLE, metadata_table_physical_schema(config, CATALOGUE_TABLE), context=context,
     )
-    validate_metadata_merge(CATALOGUE_TABLE, source, path)
+    validate_metadata_merge(CATALOGUE_TABLE, physical, path, spark_session=spark_session)
     updates = {name: f"source.{name}" for name in row
                if name not in {"asset_workspace_id", "table_id", "asset_type", "first_observed_at", "first_profiled_at"}}
-    if row.get("item_id"):
+    if "asset_workspace_name" in row:
+        updates["asset_workspace_name"] = (
+            "CASE WHEN source.asset_workspace_name = source.asset_workspace_id "
+            "AND target.asset_workspace_name IS NOT NULL "
+            "AND target.asset_workspace_name <> target.asset_workspace_id "
+            "THEN target.asset_workspace_name ELSE source.asset_workspace_name END"
+        )
+    if any(item.get("item_id") for item in rows):
         updates["item_id"] = (
             "CASE WHEN target.item_id IS NOT NULL AND lower(target.item_id) <> lower(source.item_id) "
             "THEN CAST(raise_error('Catalogue asset key is already registered to a different Fabric item') AS STRING) "
@@ -9586,6 +10463,14 @@ def merge_catalogue_asset(row, *, context, spark_session):
             "THEN source.columns_json ELSE target.columns_json END"
         )
         updates["last_observed_at"] = "greatest(target.last_observed_at, source.last_observed_at)"
+    if observations_only:
+        # Observation freshness and profile/audit freshness are different clocks.
+        # A newer profile-only update must not suppress a newly observed schema.
+        for name, expression in list(updates.items()):
+            if name in {"item_id", "columns_json", "last_observed_at", "first_observed_at", "first_profiled_at"}:
+                continue
+            fresh = "target._committed_at IS NULL OR source._committed_at >= target._committed_at"
+            updates[name] = f"CASE WHEN {fresh} THEN {expression} ELSE target.`{name}` END"
     retry_delta_metadata(lambda: DeltaTable.forPath(spark_session, path).alias("target")
         .merge(source.alias("source"), "target.asset_workspace_id = source.asset_workspace_id "
                "AND target.table_id = source.table_id AND target.asset_type = source.asset_type")
@@ -9593,8 +10478,19 @@ def merge_catalogue_asset(row, *, context, spark_session):
         .whenNotMatchedInsert(values={name: f"source.{name}" for name in schema.fieldNames()})
         .execute())
 
+    plan = context.get("execution_plan")
+    pending = plan.evidence.get("pending_table_observations", {}) if plan is not None else {}
+    if not observations_only:
+        for item in rows:
+            key = tuple(item.get(name) for name in ("asset_workspace_id", "table_id", "asset_type"))
+            previous = pending.get(key)
+            old, new = (previous or {}).get("_committed_at"), item.get("_committed_at")
+            if (previous and set(previous) <= set(item) and isinstance(old, datetime)
+                    and isinstance(new, datetime) and new >= old):
+                pending.pop(key)
 
-@ExecutionTiming.activity("Profile calculation")
+
+@ExecutionTiming.activity("Profile calculation", action=True)
 def execute_table_profile(
     *,
     dataframe=None,
@@ -9618,6 +10514,7 @@ def execute_table_profile(
     presentations=None,
     include_presentation: bool = True,
     data_sample_enabled: bool = False,
+    profiling_mode: str | None = "minimal",
 ):
     """Profile a Spark DataFrame, a physical table, or a Lakehouse file selection."""
     for name, value in (
@@ -9660,6 +10557,13 @@ def execute_table_profile(
     selected_frequency_columns = [] if not frequency_enabled else (None if frequency_columns is None else list(frequency_columns))
     if frequency_top_n is not None and frequency_top_n <= 0:
         raise ValueError("frequency_top_n must be greater than zero when supplied.")
+    if activities is not None:
+        profiling_mode = (context.get("_profile_scope") or {}).get("profiling_mode", profiling_mode)
+    validate_pipeline_profiling({"profiling_mode": profiling_mode})
+    if profiling_mode is None:
+        if frequency_enabled or grain_discovery_enabled or data_sample_enabled:
+            raise ValueError("Explicit profiling activities require an active profiling_mode.")
+        return {"profiling_mode": None, "profile": None, "frequency_profile": None, "row_count": None, "status": "disabled"}
     spark_session = get_spark_session(spark_session, dataframe=dataframe, context=context)
     identity = None
     file_identity = None
@@ -9741,23 +10645,27 @@ def execute_table_profile(
         "profiling_max_rows": None,
     })
     max_rows = scope["profiling_max_rows"]
+    if activities is not None and max_rows is None and context.get("_profile_role") == "source" and profile_input_label == "supplied DataFrame":
+        retain_checked_source(dataframe, context=context)
     if max_rows is not None:
         if warehouse_physical:
             dataframe = read_warehouse_query(
                 f"SELECT TOP ({max_rows}) * FROM {_sql_identifier(identity['schema'])}.{_sql_identifier(identity['table_name'])}",
                 store=identity["store"], context={**context, "_spark_session": spark_session})
             warehouse_physical = False
-        dataframe = dataframe.limit(max_rows).cache()
+        dataframe = dataframe.limit(max_rows)
+        if grain_discovery_enabled or frequency_enabled:
+            dataframe = dataframe.cache()
     context = {**(context or {}), "_profile_scope": scope}
-    transient_profile = None
     try:
-        profile_metrics = {"row_count": None}
+        profile_metrics = {"row_count": None, "compact_rows": None}
+        grain_only = selected_activities == {"grain"} and identity is not None and persistence_permitted(context)
         profile_key_candidates: list[dict[str, Any]] = []
         if warehouse_physical:
             statistical_profile, frequency_profile, warehouse_columns = _warehouse_profile_dataframes(
                 identity, spark_session=spark_session, context=context,
-                frequency_columns=selected_frequency_columns,
-                threshold_percent=frequency_max_distinct_percent, top_n=frequency_top_n, metrics=profile_metrics,
+                frequency_columns=selected_frequency_columns, grain_only=grain_only,
+                threshold_percent=frequency_max_distinct_percent, top_n=frequency_top_n, metrics=profile_metrics, profiling_mode=profiling_mode,
             )
             warehouse_fields = [(name, canonical) for name, canonical, _sql_type in warehouse_columns]
             if identity is not None and grain_discovery_enabled:
@@ -9766,35 +10674,40 @@ def execute_table_profile(
                     statistical_profile,
                     spark_session=spark_session,
                     context=context,
-                    warehouse_columns=warehouse_columns,
+                    warehouse_columns=warehouse_columns, metrics=profile_metrics if grain_only else None,
                     max_columns=grain_discovery_max_columns,
                     max_candidates=grain_discovery_max_candidates,
                 )
         else:
-            statistical_profile = build_profile_dataframe(dataframe)
-            if "standard" in selected_activities and (identity is None or not persistence_permitted(context)):
-                # Share the lazy aggregates across diagnostics and presentation;
-                # release only our cache after the bounded preview is detached.
-                transient_profile = statistical_profile.cache()
-                statistical_profile = transient_profile
+            statistical_profile = None
+            if grain_only:
+                if not resolve_profiled_columns(dataframe):
+                    raise ValueError("No eligible non-technical columns found for metadata profiling.")
+            else:
+                statistical_profile = build_profile_dataframe(dataframe, profiling_mode=profiling_mode, metrics=profile_metrics)
+            compact = profile_metrics["compact_rows"]
+            # Only a complete versionAsOf read here pins the same physical input
+            # across actions. Arbitrary frames and unordered limits can change.
+            pinned = compact if delta_version is not None and delta_table_id and max_rows is None else None
             selected_columns = _selected_frequency_columns(
-                dataframe, statistical_profile, selected_frequency_columns, frequency_max_distinct_percent
+                dataframe, compact or statistical_profile, selected_frequency_columns, frequency_max_distinct_percent
             )
             frequency_profile = None
             if selected_columns:
                 frequency_profile = build_frequency_distribution_dataframe(
-                    dataframe, columns=selected_columns, top_n=frequency_top_n
+                    dataframe, columns=selected_columns, top_n=frequency_top_n, pinned_rows=pinned
                 )
             if identity is not None and grain_discovery_enabled:
                 profile_key_candidates = _spark_profile_key_candidates(
-                    dataframe, statistical_profile, metrics=profile_metrics,
+                    dataframe, statistical_profile, metrics=profile_metrics, pinned_rows=pinned,
                     max_columns=grain_discovery_max_columns, max_candidates=grain_discovery_max_candidates,
                 )
 
+        compact = profile_metrics.pop("compact_rows")
         if identity is not None:
             emit("   Grain discovery → " + ("calculated" if grain_discovery_enabled else "disabled; saved candidates preserved"))
         frequency_label = "calculated" if frequency_profile is not None else "skipped; no eligible/requested columns"
-        emit("3. Statistical profile → calculated")
+        emit("3. Statistical profile → calculated" if statistical_profile is not None else "3. Statistical profile → skipped")
         emit(f"4. Frequency profile → {frequency_label}")
 
 
@@ -9841,10 +10754,8 @@ def execute_table_profile(
             result = _persist_profile_observation(observation,
                 context={**context, "config": config, "scope_workspace_id": active_workspace_id},
                 spark_session=spark_session, emit=emit)
-        sample_enabled = data_sample_enabled or validate_pipeline_profiling(
-            getattr(context.get("execution_plan"), "evidence", {}).get("profiling_configuration")
-        )["data_sample_enabled"]
-        if sample_enabled and "standard" in selected_activities and "data_sample" not in result:
+        result["profiling_mode"] = profiling_mode
+        if data_sample_enabled and "standard" in selected_activities and "data_sample" not in result:
             sample_identity = ({**identity, "asset_type": "TABLE", "asset_workspace_id":
                 get_store(config, active_workspace_id, identity["store"]).workspace_id.lower()}
                 if identity is not None else file_identity)
@@ -9882,14 +10793,34 @@ def execute_table_profile(
             descriptor = {**identity, "asset_type": "TABLE", "asset_workspace_id": identity.get("asset_workspace_id")
                           or get_store(config, active_workspace_id, identity["store"]).workspace_id}
             result.update(scope, assessment_reference=_table_assessment_reference(descriptor, context, operation))
+        detached_profile_rows = None
         if "standard" in selected_activities and result.get("profile") is not None:
             # Detach compact statistical rows while the profiling cache is owned.
             # A later explicit assessment must not replay lazy source aggregates.
             retained_profile = result["profile"]
-            result["profile"] = spark_session.createDataFrame(retained_profile.collect(), retained_profile.schema)
-            retained_profile.unpersist()
+            if retained_profile is statistical_profile and compact is not None:
+                detached_profile_rows = compact
+            else:
+                try:
+                    detached_profile_rows = retained_profile.collect()
+                    result["profile"] = spark_session.createDataFrame(detached_profile_rows, retained_profile.schema)
+                finally:
+                    retained_profile.unpersist()
+        timing = ExecutionTiming.current()
+        if timing is not None and selected_activities != {"grain"}:
+            rows = result.get("row_count")
+            if rows is None and detached_profile_rows:
+                first = detached_profile_rows[0]
+                first = first.asDict() if hasattr(first, "asDict") else first
+                rows = first.get("row_count", first.get("ROW_COUNT"))
+            columns = len(detached_profile_rows) if detached_profile_rows is not None else None
+            if selected_activities == {"frequency"} and not warehouse_physical:
+                columns = len(selected_columns)
+            timing.workload = {"rows": rows, "columns": columns, "scope": scope["profile_scope"]}
+            if selected_activities == {"frequency"}:
+                timing.workload["column_label"] = "columns selected"
         if include_presentation and "standard" in selected_activities and result.get("profile") is not None:
-            presentation = capture_profile_presentation(result["profile"], scope=scope,
+            presentation = capture_profile_presentation(detached_profile_rows, scope=scope,
                 dry_run=not persistence_permitted(context), table=physical_identity if identity is not None else None)
             if presentations is None:
                 display_profile_presentations([presentation])
@@ -9897,9 +10828,7 @@ def execute_table_profile(
                 presentations.append(presentation)
         return result
     finally:
-        if transient_profile is not None:
-            transient_profile.unpersist()
-        if max_rows is not None:
+        if max_rows is not None and (grain_discovery_enabled or frequency_enabled):
             dataframe.unpersist()
 
 
@@ -9933,10 +10862,16 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
         profile_snapshot_id=profile_snapshot_id,
     ).cache()
     try:
-        profiled_df.count()
         if profile_metrics["row_count"] is None:
-            measured = profiled_df.select("row_count").first()
-            profile_metrics["row_count"] = measured["row_count"] if measured is not None else 0
+            from pyspark.sql import functions as F
+            # A full aggregate fills every cached partition; a bare first()
+            # would leave later partitions free to recompute generated IDs.
+            measured = profiled_df.agg(F.count(F.lit(1)).alias("_columns"),
+                F.first("row_count", ignorenulls=False).alias("row_count")).first()
+            profile_columns = measured["_columns"]
+            profile_metrics["row_count"] = measured["row_count"] if profile_columns else 0
+        else:
+            profile_columns = profiled_df.count()
         frequency_metadata_df = None
         if frequency_profile is not None:
             frequency_metadata_df = _frequency_metadata_dataframe(
@@ -9948,7 +10883,8 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
                 runtime_context=context,
             )
         if "standard" not in selected_activities:
-            _require_catalogue_assets(profiled_df, context=context, table_name=PROFILED_FREQUENCY_TABLE)
+            _require_catalogue_assets(profiled_df, context=context, table_name=PROFILED_FREQUENCY_TABLE,
+                                      single_asset=(physical_workspace_id, identity["table_id"], "TABLE") if profile_columns else None)
             if "grain" in selected_activities:
                 _persist_grain_candidates(identity, profile_key_candidates, max_columns=grain_discovery_max_columns,
                     config=config, active_workspace_id=active_workspace_id, context=context, spark_session=spark_session)
@@ -9973,6 +10909,7 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
             )
             _replace_snapshot_rows(
                 dataframe=profiled_df, table_name=PROFILED_TABLE, row_id="profile_id",
+                materialized_snapshot=(profile_snapshot_id, profile_columns),
                 config=config, active_workspace_id=active_workspace_id, spark_session=spark_session,
             )
             summary_persisted = True
@@ -9998,7 +10935,7 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
             if grain_discovery_enabled:
                 row["profile_key_candidates_json"] = _key_candidate_evidence(
                     profile_key_candidates, max_columns=grain_discovery_max_columns, scope=context.get("_profile_scope"))
-            merge_catalogue_asset(row, context=context, spark_session=spark_session)
+            merge_catalogue_assets([row], context=context, spark_session=spark_session)
         except Exception:
             if summary_persisted:
                 try:
@@ -10049,6 +10986,7 @@ def _persist_grain_candidates(identity, candidates, *, max_columns, config, acti
     retry_delta_metadata(lambda: DeltaTable.forPath(spark_session, path).update(condition=condition, set=updates))
 
 
+@ExecutionTiming.activity("Data sample capture", action="Data sampling")
 def capture_data_sample(dataframe):
     """Detach <=32 candidates in one bounded action and select <=8 intact rows locally.
 
@@ -10075,8 +11013,12 @@ def capture_data_sample(dataframe):
         # Limit precedes serialization. Bound bytes returned to the driver, including
         # large values in a single row. No UDF, shuffle, random sort or source count.
         bounded = dataframe.limit(32).select(encoded.alias("row_json"))
-        candidates = bounded.select(F.when(F.length(F.encode("row_json", "UTF-8")) <= 16384,
-                                            F.col("row_json")).alias("row_json")).collect()
+        candidate_frame = bounded.select(F.when(F.length(F.encode("row_json", "UTF-8")) <= 16384,
+                                                F.col("row_json")).alias("row_json"))
+        timing = ExecutionTiming.current()
+        if timing is not None:
+            timing.counts["spark_collect_invocations"] = 1
+        candidates = candidate_frame.collect()
         result["candidate_count"] = len(candidates)
         if any(row["row_json"] is None for row in candidates):
             return {**result, "reason": "row_payload_limit"}
@@ -10112,6 +11054,7 @@ def select_sample_rows(rows):
     return selected
 
 
+@ExecutionTiming.activity("Sample publication", action="Data sampling")
 def publish_profile_sample(dataframe, *, identity, profile_snapshot_id, context, provenance,
                            omission_reason=None, captured=None):
     """Best-effort sample publication after its exact Standard profile succeeds.
@@ -10123,8 +11066,11 @@ def publish_profile_sample(dataframe, *, identity, profile_snapshot_id, context,
     import json
     from fabricops_kit.config.metadata_schemas import metadata_table_schema_registry
 
+    timing = ExecutionTiming.current()
     reference = {"sample_id": None, "capture_status": "omitted", "reason": omission_reason}
     if not identity or not profile_snapshot_id or not persistence_permitted(context):
+        if timing is not None:
+            timing.status = "disabled" if not persistence_permitted(context) else "skipped"
         return {**reference, "reason": omission_reason or "profile_snapshot_not_published"}
     key = "|".join(str(identity[name]) for name in ("asset_workspace_id", "table_id", "asset_type"))
     reference["sample_id"] = str(uuid5(NAMESPACE_URL, f"fabricops-data-sample|{key}|{profile_snapshot_id}"))
@@ -10144,8 +11090,14 @@ def publish_profile_sample(dataframe, *, identity, profile_snapshot_id, context,
         spark = get_spark_session(context=context, dataframe=dataframe)
         frame = spark.createDataFrame([row], metadata_table_schema_registry()["METADATA_DATA_SAMPLE"])
         _require_catalogue_assets(frame, context=context, table_name="METADATA_DATA_SAMPLE")
+        if timing is not None:
+            timing.counts["metadata_publication_invocations"] = 1
         _replace_snapshot_rows(dataframe=frame, table_name="METADATA_DATA_SAMPLE", row_id="sample_id",
             config=config, active_workspace_id=workspace_id, spark_session=spark)
     except Exception as exc:
+        if timing is not None:
+            timing.status = "failed"
         return {**reference, "capture_status": "failed", "reason": "metadata_" + type(exc).__name__}
+    if timing is not None:
+        timing.status = reference["capture_status"] if reference["capture_status"] in {"omitted", "failed"} else "completed"
     return reference

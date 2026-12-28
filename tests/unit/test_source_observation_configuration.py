@@ -15,7 +15,7 @@ def test_source_drift_defaults_and_independent_pipeline_configuration(monkeypatc
     setup.setup_pipeline()
     assert session.plan.evidence['source_drift_policy'] == {
         'source_drift_enabled': False, 'source_drift_interval_days': 1, 'source_drift_block': True}
-    setup.setup_pipeline(pipeline_mode='Dry Run', profiling_enabled=False, profiling_max_rows=10,
+    setup.setup_pipeline(pipeline_mode='Dry Run', profiling_mode=None, profiling_max_rows=10,
         source_drift_enabled=True, source_drift_interval_days=7, source_drift_block=False)
     assert session.plan.evidence['source_drift_policy'] == {
         'source_drift_enabled': True, 'source_drift_interval_days': 7, 'source_drift_block': False}

@@ -257,7 +257,7 @@ The final target profile is also based on the successfully published treated tar
 
 ## Related documentation
 
-- [Governance workflow](../governance.md#sensitive-data-discovery-classification-and-treatment)
+- [Governance workflow](../governance/guardrails.md#sensitive-data-discovery-classification-and-treatment)
 - [Plug-and-Play pipelines and orchestration](../engineering.md#plug-and-play-pipelines-and-orchestration)
 - [Read & Write Modes](read-and-load-strategies.md)
 - [Sensitive Data stage](../api/reference/orchestrate_write.md)

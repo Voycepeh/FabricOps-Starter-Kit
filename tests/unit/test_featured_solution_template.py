@@ -11,8 +11,8 @@ FEATURED_SOLUTION_PAGES = (
 
 ABSORBED_SOLUTION_REDIRECTS = {
     ROOT / "docs/solutions/plug-and-play-data-pipelines.md": "../../engineering/#plug-and-play-pipelines-and-orchestration",
-    ROOT / "docs/solutions/ai-assisted-data-contract-authoring.md": "../../governance/#sensitive-data-discovery-classification-and-treatment",
-    ROOT / "docs/solutions/business-rules-to-data-quality.md": "../../governance/#business-rules-and-data-quality",
+    ROOT / "docs/solutions/ai-assisted-data-contract-authoring.md": "../../governance/guardrails/#sensitive-data-discovery-classification-and-treatment",
+    ROOT / "docs/solutions/business-rules-to-data-quality.md": "../../governance/guardrails/#business-rules-and-data-quality",
 }
 
 REQUIRED_HEADINGS = (

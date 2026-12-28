@@ -151,7 +151,7 @@ Spark transformations; Delta can push these into the eventual scan.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 33 |
+| Live-critical dependencies | 34 |
 
 ### Release history
 
@@ -166,11 +166,16 @@ Spark transformations; Delta can push these into the eventual scan.
 | Live | 0.4.1 |
 | Live | 0.5.0 |
 | Live | 0.5.1 |
+| Live | 0.5.2 |
+| Live | 0.5.3 |
+| Live | 0.5.4 |
+| Live | 0.5.5 |
 
 ### Live-critical dependencies
 
 <ul class="reference-compact-list">
 <li><code>fabricops_kit.config.metadata_schemas._canonical_profiling_workspaces</code></li>
+<li><code>fabricops_kit.config.metadata_schemas._decoder_fields</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.audit_schema_fields</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.build_metadata_schema</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.decode_metadata_row</code></li>

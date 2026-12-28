@@ -6,6 +6,85 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-24
+
+### Added
+
+- After verifying a full backfill into a populated target, set `initial_watermark` alongside `watermark_column` in `orchestrate_read(read_parameters=...)`. Incremental reads start strictly after 23:59:59 on that `YYYY-MM-DD` date. Use second-precision timestamps in the intended business clock. An accepted checkpoint takes precedence.
+- In `orchestrate_write()`, use the optional keyword `partition_by` for physical Delta layout on Lakehouse table writes with `append_all`, `append_new_only` or `overwrite`. Existing layouts must match. For Spark repartitioning, `repartition_by` still accepts a positive count and now accepts column names, optionally preceded by a count such as `(64, "day")`. Pass both options directly to the function.
+- Pipeline Run operations can record phase timing from acceptance until just before persistence, with complete or partial coverage. Measured bytes cover selected source files, published replacement files or new Delta data files where available. Missing measurements, including historical gaps, remain unknown.
+
+### Fixed
+
+- Empty incremental results skip physical publication and leave the checkpoint unchanged. Only successful nonempty publication advances it to the observed maximum.
+
+### Preview
+
+- Drill from workspace to pipeline, Run and table in `widget_operations_dashboard()` to inspect guardrails, classifications, profiles and available samples. The widget is outside the Live compatibility guarantee.
+- Sensitivity review flags unresolved classifications for follow-up and identifies where to add context before reassessment.
+
+### Documentation
+
+- The Pipeline Builder skill and guides clarify backfills, partitioning and performance measurement. Sensitivity guidance distinguishes contact details from highly sensitive data. These resources evolve separately from the package contract.
+
+### Upgrade instructions
+
+- Install the 0.5.5 wheel and restart the Fabric session. Standard 0.5.4 `02_pipeline` calls need no edits. The new parameters, timing and metrics are optional fields in existing Run operations JSON. Keep existing metadata tables and Run history.
+- The corrected registry and manifest record `setup_environment_config()` as Live since 0.5.4. Its calling convention is unchanged.
+
+### Validation limits
+
+- The maintainer reported a successful existing pipeline run in Fabric without specifying strategy coverage. Signed-in checks remain for Warehouse connector clocks and business-day boundaries, Delta layout and receipt recovery, and the Preview dashboard.
+
+## [0.5.4] - 2026-12-16
+
+### Fixed
+
+- Accept table names beginning with digits, such as `2530_module`, in the table routing used by Reads and Writes. Continue validating schema names and rejecting qualified names, paths, and unsupported characters.
+- Clean up the staging output after a Lakehouse Files write has published, even if the previous output backup cannot be deleted. Report the retained backup so the write can be inspected without replaying publication.
+
+### Changed
+
+- Simplify `00_env_config` to a flat list of stores. Fabric supplies the caller workspace ID. Each store declares the workspace and item IDs of its physical Lakehouse or Warehouse.
+- Move configuration validation and handoff into the Live `setup_environment_config()` helper. Run `00_env_config` directly with `INITIALIZE_METADATA = True` to create, validate, or upgrade the Metadata tables. When `02_pipeline` calls `setup_notebook()`, it only loads configuration. The direct run guard already existed in the 0.5.3 template and is now enforced by the package.
+- Restore the default Read and Write outcome table in `finalize_pipeline()`. It appears above the timing table and uses recorded operation data without extra Spark jobs.
+
+### Upgrade instructions
+
+- Install the 0.5.4 wheel, restart the Fabric session, and import the matching `00_env_config.ipynb` snapshot if adopting the new settings format.
+- Move the previous settings into `STORES` and supply the physical workspace ID for each store, including local stores. Run `00_env_config` directly for initial Metadata setup or after a Metadata upgrade. Routine pipeline runs can use the initialized tables.
+
+## [0.5.3] - 2026-12-10
+
+### Changed
+
+- Reduce repeated orchestrator metadata work: coalesce inactive profiling decisions into the required operation outcome, skip unchanged Run mutations, share eligible profiling-history queries, and remove redundant Spark actions from metadata validation, profiling and Grain checks. Operation start/outcome confirmation, fresh profiling transitions and write/replay safeguards remain durable.
+- Batch observational table Catalogue updates at pipeline finalization. A single Read mainly moves this work; repeated Reads can share one final Catalogue MERGE. Write dependencies and new profiling parent records remain immediate.
+- Replace verbose timing output with compact notebook summaries showing executed actions, elapsed time and available row/column counts. Hide inactive actions and duplicate progress messages; retain precise timing, call and retry data in returned results, with a plaintext fallback outside rich notebooks.
+
+### Fixed
+
+- Confirm sparse column-lineage coverage-gap records against Spark's NULL-filled physical schema, avoiding false finalization failures after a successful lineage append. Keep exact missing, duplicate and changed-record checks and allow projection retries without replaying business Writes.
+- Preserve primary operation errors and completed-write outcomes through cleanup failures. Use reliable write checkpoints when a shared Spark checkpoint directory is configured, and keep failure/recovery guidance visible.
+- Suppress raw configuration JSON during direct `00_env_config` runs while retaining the child-notebook configuration handoff. Keep finalization examples assigned without printing the full Run dictionary.
+
+### Upgrade instructions
+
+- Install the 0.5.3 wheel and restart the Fabric session. When replacing an earlier 0.5.3 test wheel, force reinstall it.
+- Import the matching `00_env_config.ipynb` and `02_pipeline.ipynb` release snapshots, or apply their cell changes to existing notebooks. Package installation does not edit notebook source. Keep `pipeline_result = finalize_pipeline(pipeline)` and remove any full-result print.
+- Always finalize the pipeline, including failed runs, to flush pending Catalogue observations. A hard kernel loss before finalization can lose those queued observations; essential Run and write-publication records remain durable. Without a configured shared checkpoint directory, executor-local write snapshots can still be lost with their executor.
+- If business Writes committed but a prior finalization failed during lineage confirmation, retry finalization with the retained session or rebuild lineage from the saved finalized Run as documented in the maintainer recovery guide. Do not replay business Writes to repair a projection.
+
+### Validation limits
+
+- Local regression tests cover native Delta confirmation, retry and batching behavior. Mocked timing benchmarks are diagnostic only; this release does not claim a measured end-to-end Microsoft Fabric speedup. Compare whole-pipeline time, including finalization, in your workspace.
+
+## [0.5.2] - 2026-12-10
+
+### Fixed
+
+- Fix HTTP 403 during cross-workspace Catalogue registration when the executing identity can access a Lakehouse or Warehouse but cannot read workspace details. Use the configured workspace name or physical workspace ID without calling the workspace-details REST API, and preserve an existing readable Catalogue workspace name when only the ID is available.
+
 ### Added
 
 - Unify embedded Fabric AI and manual external AI assessment with a versioned response schema, assessment IDs, prompt download/copy and JSON validation. Both methods use one Data Contract review editor. Apply to draft stages provenance; Save draft and Freeze retain it alongside authoritative Enrichment. Retain all 58 teaching examples and document NUS Policy v4.0 as the design basis with organisation policy precedence.
@@ -15,6 +94,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Add Preview `assess_data_sensitivity(profile_result)` to reuse an existing profile and the canonical sensitivity skill. Results display a dataset summary and column recommendations with supplied statistics, AI/sample status and review flags; Assessment is AI-only and incomplete AI never invokes a heuristic fallback. The `ai_model`, `ai_reasoning_effort` and `ai_verbosity` options match Data Contract authoring. Approved matching Metadata samples are included automatically unless opted out. Assessment results and AI usage remain in-session without FabricOps Metadata writes; maintained 02 pipeline variants include optional review cells.
 - Simplify the sensitivity guide and calculator, with eight selectable dataset stories and a portable AI prompt that excludes raw CSV rows and values. Preserve all 58 maintained assessment cases.
 
+### Engineering changes
+
+Configure the optional assessment and sample snapshots through `setup_pipeline()`.
+
+| Previously | In 0.5.2 |
+| --- | --- |
+| Read/Write show the newly produced statistical profile. | They can also show a saved profile, labelled historical, when profiling is not due. |
+| No orchestrator AI assessment opt-in. | `sensitivity_assessment_enabled=True` optionally assesses the profile after Read/Write. |
+| No sample snapshot opt-in. | `data_sample_enabled=True` can create bounded sample snapshots in `METADATA_DATA_SAMPLE`. Sample capture remains separate from AI value-sharing permission. |
+| Reported timings do not account clearly for all work inside the orchestrator. | Read/Write and finalization have a fuller timing breakdown and revised summaries. |
+
 ### Breaking changes
 
 - Retire `METADATA_SENSITIVITY_FEEDBACK` from active setup, reads and writes. Existing physical historical data remains untouched and is not linked speculatively to Contract versions. Supplemental guidance now uses owned frozen Contract history. AI providers must return response schema version 1 and echo the current assessment ID; older response JSON must be regenerated.
@@ -22,7 +112,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Remove the assessment `use_ai` switch and standalone `widget_sensitivity_settings`; manage reviewed sensitivity prompt guidance in Data Steward. Contract classification changes and freeze require resolved ownership and an authorised Governance reviewer. Existing sharing parties do not automatically establish dataset ownership.
 
 - Remove `assess_sensitivity` and `sensitivity_options` from `profile_table()`. Replace combined calls with `profile = profile_table(...)` followed by `assessment = assess_data_sensitivity(profile)`.
-- Read, Write and scheduled profiling no longer assess advisory sensitivity, annotate statistical output with classifications, or publish/reuse advisory assessment payloads. Approved Contract validation and sensitive-data treatments remain active. Historical metadata stays readable.
+- Automatic AI sensitivity assessment is separate from deterministic statistics and runs only when `setup_pipeline(sensitivity_assessment_enabled=True)` opts in. It does not approve Contracts or persist assessment payloads; AI failure leaves recommendations incomplete without failing I/O.
 
 
 ## [0.5.1] - 2026-11-23

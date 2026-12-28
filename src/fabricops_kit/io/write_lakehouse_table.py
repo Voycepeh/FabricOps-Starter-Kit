@@ -334,6 +334,10 @@ def write_lakehouse_table(
         write_delta_path(df, path, mode=normalized_mode, partition_by=partition_by, options=physical_options if attempt is not None else options)
     if attempt is not None:
         metrics["rows_committed"] = attempt.read(getattr(df, "sparkSession", None), path)
+        native = getattr(attempt, "native_metrics", None)
+        if isinstance(native, dict) and type(native.get("numOutputBytes")) is int and 0 <= native["numOutputBytes"] < 2**63:
+            metrics.update(write_bytes=native["numOutputBytes"], byte_measurement_source="tagged_delta_commit_v1",
+                           byte_measurement_scope="new_data_files_added_by_write")
         if metrics["rows_committed"] is not None:
             metrics["measurement_source"] = "delta_commit"
             if normalized_mode == "append":

@@ -804,6 +804,16 @@ def _profile_html(context: dict[str, Any]) -> str:
         return f"<b>{html.escape(shown(value))}{suffix}</b>"
 
     facts = []
+    if profile.get("_committed_at"):
+        facts.append("Captured " + bold_value(profile["_committed_at"]))
+    if profile.get("profile_scope") == "full_table":
+        facts.append("Complete table")
+    if profile.get("profiling_mode"):
+        facts.append("Mode " + bold_value(profile["profiling_mode"]))
+    if profile.get("distinct_range"):
+        facts.append("Estimated distinct " + bold_value(profile["distinct_range"]) + " (cannot establish uniqueness)")
+    if profile.get("distinct_method") == "warehouse_estimator_unverified":
+        facts.append("Distinct estimate unavailable for Warehouse SQL")
     if profile.get("profile_scope") == "bounded_selection":
         facts.append("Sampled evidence: arbitrary bounded selection (at most " +
                      html.escape(str(profile.get("profiling_max_rows"))) +
@@ -2064,7 +2074,7 @@ def widget_data_contract(
                         **{
                             name: profile.get(name)
                             for name in (
-                                "profile_scope", "profiling_max_rows",
+                                "profile_scope", "profiling_max_rows", "profiling_mode", "distinct_range", "distinct_method",
                                 "row_count", "non_null_count", "null_count", "null_percent",
                                 "distinct_count", "distinct_percent",
                             )

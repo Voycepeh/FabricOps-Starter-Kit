@@ -1763,14 +1763,22 @@ def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
     status = status_message(widgets)
     policy, _ = config_shared.resolve_sensitivity_policy(context["config"], context=context, spark=spark)
     labels = [("Select classification", "")] + [(label, label) for label in policy.classification_levels]
+    assessment_completed = assessment.get("ai_status") == "completed"
     try:
         contracts.require_dataset_steward(assessment["asset"], context=context, spark_session=spark)
-        allowed = assessment.get("ai_status") == "completed"
+        allowed = assessment_completed
     except (ValueError, PermissionError):
         allowed = False
     findings = [*([("dataset", assessment.get("ai_dataset_classification"), assessment.get("dataset_rationale"), assessment.get("approved_classification"))] if not assessment["scope"].get("column_only") else []),
         *[("column:" + item["column_name"], item.get("ai_suggested_classification"), item.get("rationale"), item.get("approved_classification")) for item in assessment["columns"]]]
     for name, suggestion, reason, approved in findings:
+        reason_html = _html_escape(reason or "AI assessment incomplete")
+        if assessment_completed and suggestion is None:
+            description_field = "Table description" if name == "dataset" else "column description"
+            reason_html = (
+                "<strong>Needs follow-up</strong><br>" + reason_html
+                + f"<br>Add the missing context to the {description_field}, then reassess."
+            )
         choice = widgets.Dropdown(description="Classification" if name == "dataset" else name.removeprefix("column:") + " classification", tooltip=name, options=labels, value=suggestion if suggestion in policy.classification_levels else "", disabled=not allowed,
             layout=widgets.Layout(width="100%"))
         rationale = widgets.Textarea(description="Override rationale" if name == "dataset" else name.removeprefix("column:") + " override rationale", tooltip=name, placeholder="Required when changing the AI suggestion", disabled=not allowed,
@@ -1783,11 +1791,11 @@ def sensitivity_review_editor(widgets, assessment, *, context, spark, stage):
         editors[name] = {"classification": choice, "rationale": rationale}
         if name == "dataset":
             dataset_fields = [form_section(widgets, title="Dataset assessment", children=[
-                widgets.HTML('<p>' + _html_escape(reason or 'AI assessment incomplete') + '</p>'),
+                widgets.HTML('<p>' + reason_html + '</p>'),
                 form_grid(widgets, [choice, rationale])])]
             continue
         cells = [widgets.HTML('<b>' + _html_escape(name.removeprefix('column:')) + '</b>'),
-            choice, widgets.HTML(_html_escape(reason or 'AI assessment incomplete')), rationale]
+            choice, widgets.HTML(reason_html), rationale]
         row = widgets.GridBox(cells, layout=widgets.Layout(width="100%", min_width="720px", grid_template_columns=grid_columns, grid_gap="8px"))
         row.add_class("fabricops-assessment-review-row")
         rows.append(row)

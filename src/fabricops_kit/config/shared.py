@@ -184,7 +184,10 @@ def resolve_runtime_context(
     }
 
 
-def resolve_asset_workspace_name(workspace_id: str, *, context: dict[str, Any] | None = None) -> str:
+def resolve_asset_workspace_name(
+    workspace_id: str, *, context: dict[str, Any] | None = None,
+    configured_name: str | None = None, allow_id_fallback: bool = False,
+) -> str:
     """Resolve the display name for a verified physical Fabric workspace ID."""
     from uuid import UUID
 
@@ -195,6 +198,11 @@ def resolve_asset_workspace_name(workspace_id: str, *, context: dict[str, Any] |
         if (str(runtime.get("workspace_id") or "").lower() == workspace_id.lower()
                 and isinstance(name, str) and name.strip() and name.strip().lower() != "unknown"):
             return name.strip()
+
+    if isinstance(configured_name, str) and configured_name.strip():
+        return configured_name.strip()
+    if allow_id_fallback:
+        return workspace_id
 
     from fabricops_kit.access_scanner.shared import FABRIC_API_ROOT, fabric_access_token, request_fabric_json
 
@@ -351,6 +359,7 @@ class FabricStore:
     schema_enabled: bool = False
     schema: str | None = None
     name: str | None = field(default=None, kw_only=True)
+    workspace_name: str | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         """Validate and normalize initialized values."""
@@ -362,6 +371,10 @@ class FabricStore:
             if not isinstance(self.name, str) or not self.name.strip():
                 raise ValueError("name must be a non-empty physical Fabric item name when supplied.")
             object.__setattr__(self, "name", self.name.strip())
+        if self.workspace_name is not None:
+            if not isinstance(self.workspace_name, str) or not self.workspace_name.strip():
+                raise ValueError("workspace_name must be a non-empty physical Fabric workspace name when supplied.")
+            object.__setattr__(self, "workspace_name", self.workspace_name.strip())
         normalized_kind = self.kind.strip().lower()
         if normalized_kind not in {"lakehouse", "warehouse"}:
             raise ValueError("kind must be one of: lakehouse, warehouse.")
@@ -1367,6 +1380,7 @@ def get_store(config: Any | dict[str, Any] | None, active_workspace_id: str, sto
         schema=configured_store.schema,
         key=store,
         name=configured_store.name,
+        workspace_name=configured_store.workspace_name,
     )
 
 

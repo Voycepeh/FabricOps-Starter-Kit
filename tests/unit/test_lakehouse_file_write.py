@@ -368,7 +368,11 @@ def test_backup_cleanup_failure_retains_published_outcome_in_run(files, output, 
     session = setup_pipeline(pipeline_mode='Ungoverned')
     with pytest.raises(RuntimeError) as caught:
         orchestrate_write(output.frame, store='Silver', relative_path='orders.csv', file_format='csv', write_mode='overwrite')
-    assert caught.value.published is True and caught.value.recovery_paths
+    assert caught.value.published is True
+    assert len(caught.value.recovery_paths) == 1
+    backup = caught.value.recovery_paths[0]
+    assert '.fabricops-backup-' in backup and backup in output.fs.entries
+    assert {key for key in output.fs.entries if '.fabricops-' in key} == {backup}
     record = next(iter(session.plan.evidence['operations'].values()))
     outcome = json.loads(record['file_write_parameters_json'])
     assert record['publication_status'] == 'published' and record['status'] == 'failed'
@@ -551,3 +555,20 @@ def test_file_snapshot_failure_prevents_publication(files, monkeypatch):
             file_format='csv', write_mode='overwrite')
     writer.assert_not_called()
     assert session.closed
+
+
+def test_file_publication_error_survives_snapshot_cleanup_error(files, monkeypatch):
+    """A missing cache must not hide a physical publisher's original failure."""
+    original = RuntimeError('file publication failed')
+    writer = Mock(side_effect=original)
+    monkeypatch.setattr(importlib.import_module('fabricops_kit.io'), 'write_lakehouse_file', writer)
+    snapshot = files.runtime.frame.localCheckpoint()
+    snapshot.unpersist.side_effect = ValueError('checkpoint already lost')
+    files.runtime.frame.localCheckpoint.side_effect = lambda **kwargs: snapshot
+    session = setup_pipeline(pipeline_mode='Ungoverned')
+    with pytest.raises(RuntimeError) as caught:
+        orchestrate_write(files.runtime.frame, store='Silver', relative_path='orders.csv',
+            file_format='csv', write_mode='overwrite')
+    assert caught.value.__cause__ is original
+    assert 'File Write snapshot cleanup also failed' in caught.value.__notes__[0]
+    assert session.closed and session.plan.run_result['status'] == 'failed'

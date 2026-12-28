@@ -246,6 +246,7 @@ class BatchDouble:
         self.finalization_recovery = False
         self.publication_snapshot = []
         self.input_rows = None
+        self.snapshot_output_rows = None
         self.dataframe = dataframe
         self.audit = kwargs["audit"]
         self.receipt = {"batch_id": "batch", "activity_id": "activity", "committed_at": "2026-08-22T00:00:00Z"}
@@ -586,6 +587,7 @@ def test_target_processing_catalogue_row_contains_strategy_and_parameters(monkey
     rows = []
     attempts = []
     targets = []
+    partitions = []
     monkeypatch.setattr("fabricops_kit.io.shared.sleep", lambda _: None)
 
     class FabricConflict(Exception):
@@ -602,6 +604,10 @@ def test_target_processing_catalogue_row_contains_strategy_and_parameters(monkey
         error = FabricConflict()
 
     class Source:
+        def coalesce(self, count):
+            partitions.append(count)
+            return self
+
         def alias(self, _name):
             return self
 
@@ -697,6 +703,7 @@ def test_target_processing_catalogue_row_contains_strategy_and_parameters(monkey
     assert len(attempts) == (2 if conflict else 1)
     assert len(targets) == len(attempts)
     assert len(rows) == 1
+    assert partitions == [1]
 
 
 @pytest.mark.parametrize(
@@ -1044,6 +1051,8 @@ def test_non_scd_retry_skips_verified_exact_batch(monkeypatch, strategy):
     assert result["table_id"] == "target"
     assert result["write_metrics"]["rows_committed"] == 0
     assert result["write_metrics"]["measurement_source"] == "already_applied"
+    assert result["write_metrics"]["write_bytes"] == 0
+    assert result["write_metrics"]["byte_measurement_scope"] == "no_physical_write"
 
 
 @pytest.mark.parametrize("has_data,committed", [(True, 3), (False, 0)])
@@ -1064,6 +1073,36 @@ def test_incremental_append_preserves_physical_commit_metrics(monkeypatch, has_d
     result = write_module.pipeline_write(object(), table_id="target", source_table_ids=["source"], verbose=False)
     assert result["write_metrics"]["rows_committed"] == committed
     assert result["write_metrics"]["input_rows"] is None
+
+
+@pytest.mark.parametrize('has_data', [True, False])
+def test_proven_empty_incremental_scope_records_zero_bytes_without_writer(monkeypatch, has_data):
+    _patch_write(monkeypatch, strategy='append_all')
+    monkeypatch.setattr(write_module,'incremental_publication_scopes',lambda **kw:{'source':{'first_run':False,'has_data':has_data}})
+    original=BatchDouble.__enter__
+    def empty(batch):
+        batch.input_rows=0
+        return original(batch)
+    monkeypatch.setattr(BatchDouble,'__enter__',empty)
+    monkeypatch.setattr(io_package,'write_lakehouse_table',lambda *a,**k:pytest.fail('No physical write is permitted'))
+    result=write_module.pipeline_write(object(),table_id='target',source_table_ids=['source'],verbose=False)
+    assert result['published'] is False
+    assert result['write_metrics']['write_bytes']==0
+    assert result['write_metrics']['byte_measurement_source']=='execution_no_physical_write_v1'
+
+
+def test_no_unseen_hashes_records_zero_bytes_without_writer(monkeypatch):
+    _patch_write(monkeypatch,strategy='append_new_only')
+    class Empty:
+        def persist(self,*args):return self
+        def count(self):return 0
+    frame=Empty()
+    monkeypatch.setattr(write_module,'filter_unpublished_rows',lambda *a,**k:frame)
+    monkeypatch.setattr(io_package,'write_lakehouse_table',lambda *a,**k:pytest.fail('No physical write is permitted'))
+    result=write_module.pipeline_write(frame,table_id='target',source_table_ids=[],verbose=False)
+    assert result['publication_status']=='no_unseen_hashes'
+    assert result['write_metrics']['write_bytes']==0
+    assert result['write_metrics']['byte_measurement_scope']=='no_physical_write'
 
 
 @pytest.mark.parametrize("strategy", ["scd1", "scd2"])
@@ -1089,6 +1128,7 @@ def test_scd_bootstrap_reports_only_measured_insertions(monkeypatch, spark_sessi
     metrics = result["write_metrics"]
     assert metrics["rows_committed"] == 8
     assert metrics["rows_inserted" if strategy == "scd1" else "versions_inserted"] == 8
+    assert metrics.get("write_bytes") is None  # Zero changed rows would not prove zero physical bytes either.
     assert metrics["rows_updated" if strategy == "scd1" else "versions_expired"] == 0
     assert metrics["rows_unchanged"] == 0
 
@@ -1145,3 +1185,51 @@ def test_warehouse_receipt_metrics_only_after_confirmation(monkeypatch, strategy
     expected = 0 if already_applied else None if strategy in {"scd1", "scd2"} else 4
     assert result["write_metrics"]["rows_committed"] == expected
     assert result["write_metrics"]["input_rows"] == 4
+    assert result['write_metrics'].get('write_bytes') == (0 if already_applied else None)
+
+
+@pytest.mark.parametrize("partition", ["day", ["day"], ("day",)])
+def test_delta_date_partition_forwarding(monkeypatch, spark_session, partition):
+    from datetime import date
+    from pyspark.sql.types import DateType
+
+    _patch_write(monkeypatch)
+    calls = []
+    monkeypatch.setattr(write_module, "_check_delta_layout", lambda identity, columns, **kw: calls.append(columns))
+    monkeypatch.setattr(io_package, "write_lakehouse_table", lambda df, *a, **kw: calls.append((df, kw)))
+    monkeypatch.setattr(shared_module, "commit_pipeline_write_success", lambda context: None)
+    frame = spark_session.createDataFrame([(1, date(2026, 1, 1))], ["id", "day"])
+    write_module.pipeline_write(frame, table_id="target", source_table_ids=[], partition_by=partition,
+                                repartition_by=(64, "day"), verbose=False)
+    assert calls[0] == ["day"]
+    df, kwargs = calls[1]
+    assert isinstance(df.schema["day"].dataType, DateType)
+    assert kwargs["partition_by"] == partition and kwargs["repartition_by"] == (64, "day")
+    assert kwargs["options"]["txnVersion"] == 0
+
+
+@pytest.mark.parametrize("kind,strategy,column", [
+    ("warehouse", "append_all", "day"), ("lakehouse", "scd1", "day"),
+    ("lakehouse", "scd2", "day"), ("lakehouse", "append_all", "missing"),
+])
+def test_invalid_physical_partition_fails_before_publication(monkeypatch, kind, strategy, column):
+    from types import SimpleNamespace
+
+    _patch_write(monkeypatch, store_type=kind, strategy=strategy)
+    with pytest.raises(ValueError, match="partition_by"):
+        write_module.pipeline_write(SimpleNamespace(columns=["day"]), table_id="target", source_table_ids=[],
+                                    partition_by=column, verbose=False)
+
+
+@pytest.mark.parametrize("layout", [[], ["month"], ["day", "id"]])
+def test_existing_delta_layout_must_match(monkeypatch, layout):
+    import sys
+    from unittest.mock import MagicMock
+
+    tables = MagicMock()
+    monkeypatch.setitem(sys.modules, "delta.tables", tables)
+    monkeypatch.setattr(io_shared, "resolve_configured_lakehouse_table", lambda *a, **kw: ("path",))
+    tables.DeltaTable.forPath.return_value.detail.return_value.select.return_value.first.return_value = (layout,)
+    with pytest.raises(ValueError, match="existing Delta layout"):
+        write_module._check_delta_layout({"store": "Silver", "table_name": "orders"}, ["day"],
+                                         context={}, spark_session=object())

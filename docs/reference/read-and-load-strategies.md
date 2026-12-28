@@ -1,5 +1,7 @@
 # Read & Write Modes
 
+[Compare modes](#common-combinations) · [Choose SCD1 or SCD2](#practical-scd-decision-guide) · [Troubleshoot retries and recovery](#retry-and-concurrency-boundaries) · [Processing State setup](../maintainer/processing-state.md)
+
 Read Mode and Write Mode define the two sides of governed pipeline processing:
 
 - **Read Mode** answers: *how much source data should this run process?*

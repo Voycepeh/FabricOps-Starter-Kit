@@ -487,7 +487,7 @@ def test_writers_preserve_processing_keys_for_source_snapshots(catalogue_delta, 
     profile_row = {name: original_row[name] for name in ('asset_workspace_id', 'asset_workspace_name', 'table_id', 'asset_type')}
     profile_row.update(audit)
     profile_row['profile_key_candidates_json'] = {'status': 'unresolved', 'max_combination_width': 2, 'candidates': []}
-    shared.merge_catalogue_asset(profile_row, context=context, spark_session=rt.spark)
+    shared.merge_catalogue_assets([profile_row], context=context, spark_session=rt.spark)
     current = decode_metadata_row(TABLE, rt.read().first().asDict(recursive=True))
     assert current['extension'] == 'keep' and current['scheduled_refresh_json'] == SCHEDULE
     assert current['profile_key_candidates_json'] == decode_metadata_row(TABLE, profile_row)['profile_key_candidates_json']
@@ -618,7 +618,7 @@ def test_current_catalogue_reader_draft_and_all_insert_paths(catalogue_delta, mo
     observed = shared.table_catalogue_observation(inserted, context=context, dataframe=business, audit=audit)
     observed['profile_key_candidates_json'] = {'status': 'resolved', 'max_combination_width': 2,
         'candidates': [{**CANDIDATE, 'columns': ['id'], 'column_count': 1}]}
-    shared.merge_catalogue_asset(observed, context=context, spark_session=rt.spark)
+    shared.merge_catalogue_assets([observed], context=context, spark_session=rt.spark)
     assert rt.read().where("table_id='inserted'").count() == 1
     resolved = shared.resolve_catalogue_table_identity(config, 'dev', 'inserted', spark_session=rt.spark, context=context)
     assert resolved['scheduled_refresh_json'] == SCHEDULE
@@ -660,7 +660,7 @@ def test_same_asset_key_cannot_rebind_to_another_item(catalogue_delta, monkeypat
     rt.seed([parent])
     version = rt.version()
     with pytest.raises(Exception, match="already registered to a different Fabric item"):
-        pipeline.merge_catalogue_asset({**parent, "item_id": "different-item", "load_strategy": "overwrite"},
+        pipeline.merge_catalogue_assets([{**parent, "item_id": "different-item", "load_strategy": "overwrite"}],
             context={"config": rt.config, "scope_workspace_id": "dev"}, spark_session=rt.spark)
     assert rt.version() == version
     row = rt.read().first()

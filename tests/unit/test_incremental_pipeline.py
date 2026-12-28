@@ -367,7 +367,7 @@ def test_timestamp_upper_and_lower_bounds_are_utc_instants(spark_session, timezo
             "after": "2026-10-07T02:29:59.000000Z", "through": "2026-10-07T02:30:00.000000Z",
         })
         assert result.count() == 1
-        assert result.first().modified_at == upper.replace(tzinfo=None)
+        assert result.first().modified_at.astimezone(UTC) == upper
     finally:
         spark_session.conf.set("spark.sql.session.timeZone", previous_timezone)
 
@@ -645,3 +645,68 @@ def test_pending_read_cannot_change_watermark_meaning_at_same_bounds(monkeypatch
     with pytest.raises(RuntimeError, match="already awaiting publication"):
         shared._ensure_unambiguous_source_observation(key, [{**pending[0], field: value}])
     assert shared._PENDING_SOURCE_OBSERVATIONS[key] == pending
+
+
+@pytest.mark.parametrize("maximum,has_data", [
+    ("2025-12-31T23:59:59Z", False), ("2026-01-01T00:00:00Z", True),
+    ("2026-01-01T11:22:33Z", True), (None, False),
+])
+def test_manual_backfill_boundary_is_not_an_accepted_checkpoint(monkeypatch, maximum, has_data):
+    from types import SimpleNamespace
+
+    _configure_scope(monkeypatch, [])
+    monkeypatch.setattr(shared, "resolve_catalogue_table_identity", lambda *a, **kw: {"store_type": "lakehouse"})
+    monkeypatch.setattr(import_module("fabricops_kit.pipeline.pipeline_write"), "_target_has_rows", lambda **kw: True)
+    current = _current(maximum)
+    current.rows[0]["watermark_type"] = "timestamp"
+    scope = shared.resolve_incremental_source_scope(source_table_id="source-orders", target_table_id="target",
+        observation=current, initial_watermark="2025-12-31")
+    assert not scope["first_run"] and scope["has_data"] is has_data
+    assert scope["after"] == "2025-12-31T23:59:59.000000Z"
+    assert bool(shared._PENDING_SOURCE_OBSERVATIONS[("dev", "run-1", "source-orders", "target")]) is has_data
+    sql = read_module._warehouse_incremental_query({"schema": "demo", "table_name": "orders"}, scope)
+    assert ("[watermark] > '2025-12-31 23:59:59'" if has_data else "WHERE 1 = 0") in sql
+    batch = SimpleNamespace(context={"scope_workspace_id": "dev"}, audit={"_activity_id": "run-1"},
+                            source_table_ids=["source-orders"], identity={"table_id": "target"}, already_applied=False)
+    shared._verify_publication_progress(batch, [])
+    if has_data:
+        history = [_row(target="target", maximum=scope["through"])]
+        with pytest.raises(RuntimeError, match="advanced"):
+            shared._verify_publication_progress(batch, history)
+        batch.already_applied = True
+        shared._verify_publication_progress(batch, history)
+
+
+@pytest.mark.parametrize("seed", ["2025-01-01", "2026-04-01"])
+def test_checkpoint_wins_over_manual_boundary(monkeypatch, seed):
+    checkpoint = _row(target="target", maximum="2026-01-01T14:03:00Z")
+    checkpoint["watermark_type"] = "timestamp"
+    _configure_scope(monkeypatch, [checkpoint])
+    current = _current("2026-01-01T14:03:01Z")
+    current.rows[0]["watermark_type"] = "timestamp"
+    scope = shared.resolve_incremental_source_scope(source_table_id="source-orders", target_table_id="target",
+        observation=current, initial_watermark=seed)
+    assert scope["after"] == "2026-01-01T14:03:00.000000Z" and scope["has_data"]
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_seed_requires_existing_nonempty_target(monkeypatch, missing):
+    from types import SimpleNamespace
+
+    _configure_scope(monkeypatch, [])
+    target = {"store_type": "lakehouse", "store": "Silver", "table_name": "orders"}
+    monkeypatch.setattr(shared, "resolve_catalogue_table_identity", lambda *a, **kw: target)
+    monkeypatch.setattr(import_module("fabricops_kit.pipeline.pipeline_write"), "is_table_not_found_error", lambda exc: missing)
+
+    def read(*a, **kw):
+        if missing:
+            raise FileNotFoundError
+        return SimpleNamespace(limit=lambda n: SimpleNamespace(count=lambda: 0))
+
+    monkeypatch.setattr(import_module("fabricops_kit.io"), "read_lakehouse_table", read)
+    current = _current("2026-01-01T00:00:00")
+    current.rows[0]["watermark_type"] = "timestamp_ntz"
+    with pytest.raises(ValueError, match="existing populated target"):
+        shared.resolve_incremental_source_scope(source_table_id="source-orders", target_table_id="target",
+            observation=current, initial_watermark="2025-12-31")
+    assert not shared._PENDING_SOURCE_OBSERVATIONS

@@ -11,7 +11,7 @@ from fabricops_kit.io import read_lakehouse_table, read_warehouse_query, read_wa
 from fabricops_kit.pipeline.shared import (
     capture_source_observation,
     observe_full_source,
-    merge_catalogue_asset,
+    record_table_observation,
     persistence_permitted,
     table_catalogue_observation,
     resolve_catalogue_table_identity,
@@ -19,29 +19,6 @@ from fabricops_kit.pipeline.shared import (
     resolve_pipeline_data_contract,
     resolve_physical_table_identity,
 )
-
-
-def _measure_returned_rows(dataframe: Any, *, context: dict[str, Any]) -> int | None:
-    """Materialize one returned scope once and retain its cache for downstream work."""
-    count = getattr(dataframe, "count", None)
-    if not callable(count):
-        return None
-    owned_cache = False
-    plan = context.get("execution_plan")
-    try:
-        if plan is not None and not bool(getattr(dataframe, "is_cached", False)) and hasattr(dataframe, "persist"):
-            from pyspark import StorageLevel
-
-            dataframe.persist(StorageLevel.MEMORY_AND_DISK)
-            owned_cache = True
-        rows = int(count())
-    except Exception:
-        if owned_cache and hasattr(dataframe, "unpersist"):
-            dataframe.unpersist()
-        return None
-    if owned_cache:
-        plan.evidence.setdefault("source_observation_caches", []).append(dataframe)
-    return rows
 
 
 def _warehouse_incremental_query(identity: dict[str, Any], scope: dict[str, Any]) -> str:
@@ -284,7 +261,7 @@ def pipeline_read(
         read. ``incremental`` resolves unconsumed work from the last Source
         Observation committed for this exact source-to-target relationship.
     read_parameters : dict, optional
-        Required for incremental mode; supports only watermark_column.
+        Required for incremental mode; supports watermark_column and optional initial_watermark.
         Engineering owns this configuration and Pipeline Activation approves it.
         For incremental mode, provide ``{"watermark_column": "modified_at"}``.
         Data Contracts contain no watermark processing configuration.
@@ -304,6 +281,9 @@ def pipeline_read(
     Returns
     -------
     dict
+        Full Lakehouse selections may also retain bounded stored input-file
+        bytes and their source/scope. Incremental and query bytes stay unavailable.
+
         ``read_metrics`` contains the rows actually returned by this full,
         query, bootstrap, or target-specific incremental scope, plus ``columns``
         from schema metadata. A known empty incremental scope is exactly zero;
@@ -356,11 +336,8 @@ def pipeline_read(
        required by the notebook.
 
     Exact row measurement reuses a matching Source Observation aggregate when
-    it describes the same Lakehouse bootstrap/full scope. Other returned scopes
-    are materialized once and cached for downstream checks and transformations;
-    the pipeline lifecycle releases that cache. Warehouse query and incremental
-    counts therefore scan only their pushed-down result scope, not the complete
-    physical table. Finalization performs no count.
+    it describes the same Lakehouse bootstrap/full scope. Other scopes stay lazy. An unavailable count
+    is None. Finalization performs no count.
 
     Higher-level governed pipeline code normally uses ``pipeline_read``.
     Foundational readers remain available for direct lower-level or
@@ -444,7 +421,7 @@ def pipeline_read(
             raise ValueError("read_parameters must be a dictionary.")
         if read_mode != "incremental":
             raise ValueError("read_parameters is supported only for incremental reads.")
-        unexpected = set(read_parameters) - {"watermark_column"}
+        unexpected = set(read_parameters) - {"watermark_column", "initial_watermark"}
         if unexpected:
             raise ValueError(f"Unsupported read_parameters: {', '.join(sorted(unexpected))}.")
         value = read_parameters.get("watermark_column")
@@ -536,7 +513,7 @@ def pipeline_read(
             )
             scope = resolve_incremental_source_scope(
                 source_table_id=str(identity["table_id"]),
-                target_table_id=str(canonical_target_id),
+                target_table_id=str(canonical_target_id), initial_watermark=(read_parameters or {}).get("initial_watermark"),
                 observation=observation, context=context,
             )
             dataframe = _filter_lakehouse_incremental(complete_dataframe, scope)
@@ -557,7 +534,7 @@ def pipeline_read(
         )
         scope = resolve_incremental_source_scope(
             source_table_id=str(identity["table_id"]),
-            target_table_id=str(canonical_target_id),
+            target_table_id=str(canonical_target_id), initial_watermark=(read_parameters or {}).get("initial_watermark"),
             observation=observation, context=context,
         )
         dataframe = read_warehouse_query(
@@ -616,20 +593,20 @@ def pipeline_read(
     ):
         rows_read = int(scope["observed_row_count"])
         measurement_source = "incremental_observation"
-    else:
-        rows_read = _measure_returned_rows(dataframe, context=context)
-        if rows_read is not None:
-            measurement_source = "returned_dataframe"
 
     if persistence_permitted(context) and getattr(getattr(dataframe, "schema", None), "fields", None) is not None:
         # A projection is not authoritative for the physical table schema.
         row = table_catalogue_observation(identity, context=context, dataframe=dataframe if query is None else None)
-        merge_catalogue_asset(row, context=context, spark_session=spark_session)
+        record_table_observation(row, context=context, spark_session=spark_session)
+
+    from fabricops_kit.io.shared import measure_selected_file_bytes
 
     return {
         "source_observation_recovery": recovery,
         "full_source_observation": full_observation,
         "read_metrics": {
+            **(measure_selected_file_bytes(dataframe)
+               if store_kind == "lakehouse" and read_mode == "full" and query is None else {}),
             "rows_read": rows_read,
             "columns": len(dataframe.columns) if hasattr(dataframe, "columns") else None,
             "measurement_source": measurement_source,

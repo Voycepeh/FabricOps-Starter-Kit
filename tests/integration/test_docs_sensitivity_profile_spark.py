@@ -1,4 +1,4 @@
-"""Compare local CSV aggregates with the unchanged canonical Spark profiler."""
+"""Compare local CSV aggregates with the Full Spark profiler."""
 
 import csv
 import json
@@ -33,10 +33,9 @@ def test_browser_csv_metrics_match_equivalent_native_spark_profile(spark_session
     schema = StructType([StructField(name, kind, True) for name, kind in zip(records[0], kinds, strict=True)])
     spark_session.conf.set("spark.sql.session.timeZone", "UTC")
     canonical = {row.COLUMN_NAME: row.asDict() for row in build_profile_dataframe(
-        spark_session.createDataFrame(rows, schema)).collect()}
+        spark_session.createDataFrame(rows, schema), profiling_mode="full").collect()}
     actual = json.loads(handle_message(json.dumps({"action": "dataset", "text": FIXTURE.read_text()})))["profile"]["profile"]
-    aliases = {"mean_value": "MEAN", "stddev_value": "STDDEV", "percentile_25_value": "PERCENTILE_25",
-               "median_value": "MEDIAN", "percentile_75_value": "PERCENTILE_75"}
+    aliases = {"mean_value": "MEAN", "stddev_value": "STDDEV"}
     for row in actual:
         expected = canonical[row["column_name"]]
         assert len(row) == len(expected)
@@ -58,10 +57,9 @@ def test_browser_csv_metrics_match_equivalent_native_spark_profile(spark_session
 ])
 def test_rounding_and_decimal_edges_match_spark(spark_session, text, schema, rows):
     """Exercise half-up percentage ties, rounded decimal means and precision 38."""
-    expected = build_profile_dataframe(spark_session.createDataFrame(rows, schema)).first().asDict()
+    expected = build_profile_dataframe(spark_session.createDataFrame(rows, schema), profiling_mode="full").first().asDict()
     actual = json.loads(handle_message(json.dumps({"action": "dataset", "text": text})))["profile"]["profile"][0]
-    aliases = {"mean_value": "MEAN", "stddev_value": "STDDEV", "percentile_25_value": "PERCENTILE_25",
-               "median_value": "MEDIAN", "percentile_75_value": "PERCENTILE_75"}
+    aliases = {"mean_value": "MEAN", "stddev_value": "STDDEV"}
     for key, value in actual.items():
         reference = expected[aliases.get(key, key.upper())]
         if isinstance(value, float):

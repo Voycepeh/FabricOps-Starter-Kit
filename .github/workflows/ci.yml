@@ -8,6 +8,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      test_wheel_version:
+        description: Optional patch version for an isolated test build (no release publication)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -169,12 +174,39 @@ jobs:
           retention-days: 7
 
       - name: Build distributions
-        run: uv build
+        env:
+          TEST_WHEEL_VERSION: ${{ inputs.test_wheel_version }}
+        run: |
+          if [ -z "$TEST_WHEEL_VERSION" ]; then
+            uv build
+          else
+            # Keep release manifests and the validated checkout unchanged.
+            staging_dir="${RUNNER_TEMP}/fabricops-test-build"
+            mkdir -p "$staging_dir"
+            git archive HEAD | tar -x -C "$staging_dir"
+            export TEST_BUILD_PROJECT="$staging_dir/pyproject.toml"
+            python - <<'PY'
+          import os
+          from pathlib import Path
+          import re
+
+          version = os.environ["TEST_WHEEL_VERSION"]
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+              raise SystemExit("Test wheel version must be X.Y.Z")
+          project = Path(os.environ["TEST_BUILD_PROJECT"])
+          text, count = re.subn(r'(?m)^version = "[^"]+"$', f'version = "{version}"', project.read_text(), count=1)
+          assert count == 1
+          project.write_text(text)
+          PY
+            uv build "$staging_dir" --out-dir "$GITHUB_WORKSPACE/dist"
+          fi
 
       - name: Check distributions
         run: uvx twine check dist/*
 
       - name: Install wheel and smoke-test public imports
+        env:
+          TEST_WHEEL_VERSION: ${{ inputs.test_wheel_version }}
         shell: bash
         run: |
           set -euo pipefail
@@ -185,13 +217,25 @@ jobs:
           source "${RUNNER_TEMP}/fabricops-wheel-smoke/bin/activate"
           python - <<'PY'
           from importlib.metadata import version
+          import os
           import fabricops_kit as kit
 
           assert kit.__version__ == version("fabricops-kit")
+          if os.environ.get("TEST_WHEEL_VERSION"):
+              assert kit.__version__ == os.environ["TEST_WHEEL_VERSION"]
           for public_name in kit.__all__:
               getattr(kit, public_name)
           print(f"Imported fabricops_kit {kit.__version__} with {len(kit.__all__)} public names")
           PY
+
+      - name: Upload test wheel
+        if: github.event_name == 'pull_request' || inputs.test_wheel_version != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabricops-kit-test-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Configure GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

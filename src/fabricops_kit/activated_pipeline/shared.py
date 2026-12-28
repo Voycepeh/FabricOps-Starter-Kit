@@ -191,8 +191,13 @@ def activation_operations(value):
 
 def resolve_activation_contract(activation, *, context, spark_session=None):
     """Resolve a separately frozen exact Contract; never copy its payload into Registry."""
-    row = exact_record(metadata_records("METADATA_DATA_CONTRACT", context=context, spark_session=spark_session),
-        contract_id=activation["contract_id"], contract_version=activation["contract_version"])
+    rows = metadata_records("METADATA_DATA_CONTRACT", context=context, spark_session=spark_session)
+    return _contract_from_rows(activation, rows)
+
+
+def _contract_from_rows(activation, rows):
+    """Check one selection against the Contract rows read for this verification."""
+    row = exact_record(rows, contract_id=activation["contract_id"], contract_version=activation["contract_version"])
     return {**row, "contract_payload": validate_activation_contract_payload(row, activation)}
 
 
@@ -742,7 +747,7 @@ def promoted_notebook(raw):
                     raise ValueError("Promotion requires one unconditional module-level setup_pipeline call.")
                 found += 1
                 values = {kw.arg: kw.value for kw in call.keywords}
-                if call.args or None in values or set(values) - {"pipeline_mode", "source_drift_enabled", "source_drift_interval_days", "source_drift_block", "profiling_enabled", "profiling_interval_days", "profiling_max_rows", "grain_discovery_enabled", "frequency_enabled", "data_sample_enabled", "sensitivity_assessment_enabled"}:
+                if call.args or None in values or set(values) - {"pipeline_mode", "source_drift_enabled", "source_drift_interval_days", "source_drift_block", "profiling_mode", "profiling_interval_days", "profiling_max_rows", "sensitivity_assessment_enabled"}:
                     raise ValueError("Promotion requires literal setup_pipeline parameters without argument overrides.")
                 try:
                     literal = {key: constants[node.id] if isinstance(node, ast.Name) else ast.literal_eval(node)
@@ -754,7 +759,7 @@ def promoted_notebook(raw):
                 from fabricops_kit.pipeline.shared import validate_pipeline_profiling
 
                 profiling = validate_pipeline_profiling({key: value for key, value in literal.items()
-                    if key in {"profiling_enabled", "profiling_interval_days", "profiling_max_rows", "grain_discovery_enabled", "frequency_enabled", "data_sample_enabled", "sensitivity_assessment_enabled"}})
+                    if key in {"profiling_mode", "profiling_interval_days", "profiling_max_rows", "sensitivity_assessment_enabled"}})
                 from fabricops_kit.pipeline.shared import validate_source_drift_configuration
 
                 drift = validate_source_drift_configuration({key: value for key, value in literal.items()
@@ -845,12 +850,13 @@ def reviewed_contracts(operations, *, context, spark_session=None):
     from fabricops_kit.pipeline.shared import contract_guardrail_rows
     from fabricops_kit.data_contract.shared import validate_contract_definitions
     activations = read_activations(context=context, spark_session=spark_session)
+    rows = metadata_records("METADATA_DATA_CONTRACT", context=context, spark_session=spark_session) if operations else []
     contracts = {}
     for op in operations:
         active = exact_record(activations, **operation_activation_identity(op))
         if normalized_destination(migrate_asset_references(parse_metadata_json(active["destination_json"], field="destination_json"))) != normalized_destination(operation_physical_binding(op)):
             raise ValueError("Contract physical binding differs from the reviewed operation.")
-        contract = resolve_activation_contract(active, context=context, spark_session=spark_session)
+        contract = _contract_from_rows(active, rows)
         validate_contract_definitions(contract["contract_payload"])
         contract_guardrail_rows(contract, workspace_id=active["asset_workspace_id"], table_id=participant_id(op))
         _, execution_workspace, _ = resolve_fabric_context(context=context)
@@ -1555,8 +1561,8 @@ def build_governed_pipeline_plan(*, pipeline_id, context=None, spark_session=Non
         governed_notebook_id=row["governed_notebook_id"], activated_operations_json=canonical_pipeline_json(operations))
     plan.evidence["promotion"] = deepcopy(row)
     plan.evidence["governance_approval"] = deepcopy(verify_registry_approval(row, context=context, spark_session=spark_session, captured=True)[0])
-    plan.evidence["contract_activations"] = [exact_record(read_activations(context=context, spark_session=spark_session),
-        **operation_activation_identity(op)) for op in operations]
+    activations = read_activations(context=context, spark_session=spark_session)
+    plan.evidence["contract_activations"] = [exact_record(activations, **operation_activation_identity(op)) for op in operations]
     plan.evidence["approved_parameters"] = parse_metadata_json(row["parameters_json"], field="parameters_json")
     return plan
 
@@ -1577,9 +1583,12 @@ def verify_governed_plan(plan, *, spark_session=None):
     verify_promotion_integrity(row, context=plan.runtime_context, spark_session=spark_session, captured=True)
     for activation in plan.evidence["contract_activations"]:
         check_contract_agreement(activation, execution_workspace_id=plan.workspace_id, context=plan.runtime_context, spark_session=spark_session)
-    for contract in json.loads(plan.contracts_json).values():
-        resolve_activation_contract({**contract, "payload_sha256": hashlib.sha256(contract["contract_payload_json"].encode()).hexdigest()},
-            context=plan.runtime_context, spark_session=spark_session)
+    contracts = json.loads(plan.contracts_json)
+    if contracts:
+        rows = metadata_records("METADATA_DATA_CONTRACT", context=plan.runtime_context, spark_session=spark_session)
+        for contract in contracts.values():
+            digest = hashlib.sha256(contract["contract_payload_json"].encode()).hexdigest()
+            _contract_from_rows({**contract, "payload_sha256": digest}, rows)
 
 
 def restore_promoted_notebook(pipeline_id, *, workspace_id, expected_active_version, approval_id,

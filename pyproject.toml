@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fabricops-kit"
-version = "0.5.2"
+version = "0.5.5"
 description = "A practical starter kit for building governed, quality-checked Microsoft Fabric notebook workflows."
 requires-python = ">=3.11"
 dependencies = [
@@ -48,6 +48,7 @@ package-dir = {"" = "src"}
 include-package-data = true
 
 [tool.setuptools.package-data]
+"fabricops_kit.operations" = ["dashboard.html"]
 "fabricops_kit.data_contract" = ["skills/sensitivity_assessment/*.md", "skills/sensitivity_assessment/*.json"]
 
 [tool.setuptools.packages.find]

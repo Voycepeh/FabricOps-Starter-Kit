@@ -34,7 +34,7 @@ def test_saved_demo_matches_dataset_and_updated_prompt_pack(dataset):
     """Each teaching example identifies the exact synthetic source and canonical prompt."""
     skill = load_sensitivity_assessment_skill()
     assert SAVED["canonical_skill_sha256"] == skill["sha256"]
-    assert SAVED["canonical_skill_version"] == skill["version"] == 4
+    assert SAVED["canonical_skill_version"] == skill["version"] == 5
     item = SAVED["datasets"][dataset["id"]]
     fingerprint = hashlib.sha256(json.dumps(dataset, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     assert item["source_sha256"] == fingerprint
@@ -158,6 +158,27 @@ def test_prompt_contains_complete_canonical_exchange_and_no_uploaded_values():
     assert "secret" in prompt and "date_col" in prompt
 
 
+def test_download_prompt_includes_contact_guidance_and_highly_sensitive_categories():
+    """The calculator uses the shared policy and exposes its category in the readable result."""
+    loaded = message(action="dataset", text="email,amount\nwork@example.test,5000\n")
+    exchange = message(action="prepare_assessment", profile=loaded["profile"])
+    prompt = exchange["prompt"]
+    reference = (ASSETS.parent / "reference" / "data-sensitivity-assessment.md").read_text()
+    for category in (
+        "Payroll Data", "Performance Management", "Donation Data", "Health & Wellbeing Data",
+        "Disciplinary Action Data", "Not Applicable",
+    ):
+        assert category in prompt and category in reference
+    assert "propose Restricted for contact details supplied in a professional capacity" in prompt
+    assert "Propose Confidential for personal contact details" in prompt
+    assert "leave the standalone classification unresolved (null)" in prompt
+    assert "render an omitted category or null classification as Unknown" in prompt
+    assert "Highly sensitive business category" in prompt
+    assert "work@example.test" not in prompt
+    response_fields = exchange["response_schema"]["properties"]["columns"]["items"]["properties"]
+    assert response_fields["business_category"]["type"] == "string"
+
+
 @pytest.mark.parametrize("count", [89, 100, 101, 150, 500])
 def test_wide_upload_assessment_column_limit(count):
     """Assess all columns together, bounded by prompt size rather than count."""
@@ -175,11 +196,13 @@ def test_wide_upload_assessment_column_limit(count):
 
 
 def test_complete_file_statistics_are_not_preview_statistics():
-    """Rows after the tenth must affect counts, mean, maximum and quartiles."""
+    """Rows after the tenth must affect counts, mean and maximum."""
     loaded = message(action="dataset", text="value\n" + "1\n" * 10 + "1001\n")
     row = loaded["profile"]["profile"][0]
     assert len(loaded["exampleRows"]) == 10
     assert row["row_count"] == 11 and row["mean_value"] == pytest.approx(1011 / 11)
+    assert row["profiling_mode"] == "full" and row["distinct_method"] == "exact"
+    assert "median_value" not in row
     assert row["max_value"] == "1001" and row["distinct_count"] == 2
     assert loaded["profile"]["profile_scope"] == "full_table"
 

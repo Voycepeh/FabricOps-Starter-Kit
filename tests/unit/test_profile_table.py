@@ -130,7 +130,7 @@ def test_profile_table_public_signature_and_removed_symbols():
     assert hasattr(fabricops_kit, "assess_data_sensitivity")
 
     assert str(inspect.signature(profile_table)) == (
-        "(*, dataframe=None, store: 'str | None' = None, schema: 'str | None' = None, "
+        "(*, dataframe=None, profiling_mode: 'str | None' = 'minimal', store: 'str | None' = None, schema: 'str | None' = None, "
         "table_name: 'str | None' = None, table_id: 'str | None' = None, relative_path: 'str | None' = None, "
         "file_format: 'str | None' = None, read_options: 'dict[str, Any] | None' = None, "
         "grain_discovery_enabled: 'bool' = False, grain_discovery_max_columns: 'int' = 3, grain_discovery_max_candidates: 'int' = 8, frequency_columns=None, "
@@ -151,7 +151,7 @@ def test_dataframe_only_profiles_without_metadata_writes_and_prints(spark_sessio
 
     result = profile_table(dataframe=source, frequency_enabled=True, frequency_columns=["status"])
 
-    assert set(result) == {"profile", "frequency_profile", "row_count"}
+    assert set(result) == {"profile", "frequency_profile", "row_count", "profiling_mode"}
     assert _rows(result["profile"])["amount"]["ROW_COUNT"] == 3
     frequency = result["frequency_profile"].collect()
     assert {(row.VALUE, row.FREQUENCY_COUNT) for row in frequency} == {(None, 1), ("A", 2)}
@@ -169,8 +169,7 @@ def test_dataframe_only_raw_file_shape_does_not_invent_identity(spark_session):
     result = profile_table(dataframe=source, frequency_columns=[])
     assert result["profile"].columns == [
         "COLUMN_NAME", "DATA_TYPE", "ROW_COUNT", "NON_NULL_COUNT", "NULL_COUNT", "NULL_PERCENT",
-        "DISTINCT_COUNT", "DISTINCT_PERCENT", "MEAN", "STDDEV", "MIN_VALUE", "PERCENTILE_25",
-        "MEDIAN", "PERCENTILE_75", "MAX_VALUE",
+        "DISTINCT_COUNT", "DISTINCT_PERCENT", "MEAN", "STDDEV", "MIN_VALUE", "MAX_VALUE", "PROFILING_MODE", "DISTINCT_METHOD", "DISTINCT_RANGE",
     ]
     assert result["frequency_profile"] is None
 
@@ -253,7 +252,7 @@ def test_dataframe_plus_identity_does_not_reread(spark_session, monkeypatch, cap
     monkeypatch.setattr(module, "_stage_catalogue_profile_retry", lambda **k: None)
     monkeypatch.setattr(module, "table_catalogue_observation", lambda *a, **kw: {"_committed_at": None})
     monkeypatch.setattr(module, "get_store", lambda *a, **kw: Mock(workspace_id="remote", item_id="item"))
-    monkeypatch.setattr(module, "merge_catalogue_asset", lambda *a, **k: None)
+    monkeypatch.setattr(module, "merge_catalogue_assets", lambda *a, **k: None)
 
     result = profile_table(dataframe=source, table_id=identity["table_id"], frequency_columns=[])
 
@@ -289,10 +288,6 @@ def test_physical_warehouse_uses_compact_sql_profilers(spark_session, monkeypatc
             "C1_MIN_VALUE", "C1_MAX_VALUE",
         ],
     )
-    percentile_rows = spark_session.createDataFrame(
-        [(1.0, 2.0, 3.0)],
-        ["C0_P25", "C0_P50", "C0_P75"],
-    )
     frequency_rows = spark_session.createDataFrame(
         [("status", "string", "A", 2, 66.667, 1, 3, 2), ("status", "string", None, 1, 33.333, 2, 3, 2)],
         ["COLUMN_NAME", "DATA_TYPE", "VALUE", "FREQUENCY_COUNT", "FREQUENCY_PERCENT", "FREQUENCY_RANK", "PROFILED_ROW_COUNT", "PROFILED_NON_NULL_COUNT"],
@@ -307,8 +302,6 @@ def test_physical_warehouse_uses_compact_sql_profilers(spark_session, monkeypatc
             return schema_rows
         if "FREQUENCY_RANK" in query:
             return frequency_rows
-        if "PERCENTILE_CONT" in query:
-            return percentile_rows
         return profile_rows
 
     monkeypatch.setattr(module, "resolve_fabric_context", lambda: ({}, "dev", {}))
@@ -326,28 +319,26 @@ def test_physical_warehouse_uses_compact_sql_profilers(spark_session, monkeypatc
     monkeypatch.setattr(module, "_stage_catalogue_profile_retry", lambda **k: None)
     monkeypatch.setattr(module, "table_catalogue_observation", lambda *a, **kw: {"_committed_at": None})
     monkeypatch.setattr(module, "get_store", lambda *a, **kw: Mock(workspace_id="dev", item_id="item"))
-    monkeypatch.setattr(module, "merge_catalogue_asset", lambda *a, **k: None)
+    monkeypatch.setattr(module, "merge_catalogue_assets", lambda *a, **k: None)
 
     result = profile_table(table_id=identity["table_id"], frequency_enabled=True, frequency_columns=["status"], frequency_top_n=2)
 
     assert result["row_count"] == 3
     assert _rows(result["profile"])["amount"]["NULL_COUNT"] == 1
     assert {(row.VALUE, row.FREQUENCY_RANK) for row in result["frequency_profile"].collect()} == {("A", 1), (None, 2)}
-    assert len(queries) == 4
+    assert len(queries) == 3
     assert all(context and context.get("_fabricops_suppress_io_log") is True for context in query_contexts)
     assert all("SELECT *" not in query.upper() for query in queries)
     assert "ORDINAL_POSITION" not in queries[0]
     assert "ORDER BY" not in queries[0].upper()
     assert "PERCENTILE_CONT" not in queries[1]
-    assert "PERCENTILE_CONT(0.5)" in queries[2]
-    assert queries[2].count("FROM [dbo].[orders]") == 1
-    assert "UNION ALL" not in queries[2]
-    assert "FREQUENCY_RANK <= 2" in queries[3]
+    assert "COUNT_BIG(DISTINCT" not in queries[1]
+    assert "FREQUENCY_RANK <= 2" in queries[2]
     assert "NVARCHAR" not in queries[1].upper()
     assert "NVARCHAR" not in queries[2].upper()
-    assert "NVARCHAR" not in queries[3].upper()
+    assert "NVARCHAR" not in queries[2].upper()
     assert "CONVERT(VARCHAR(MAX)" in queries[1].upper()
-    assert "CONVERT(VARCHAR(MAX)" in queries[3].upper()
+    assert "CONVERT(VARCHAR(MAX)" in queries[2].upper()
     output = capsys.readouterr().out
     assert "FabricOps PROFILE Summary" in output
     assert "Statistical profile" in output and "Calculated" in output
@@ -505,25 +496,14 @@ def test_key_candidate_evidence_distinguishes_resolved_and_unresolved():
     }
 
 
-def test_warehouse_percentile_query_isolated_per_numeric_column():
-    """Keep each ordered percentile scope isolated for Fabric Warehouse compatibility."""
+def test_warehouse_modes_do_not_issue_percentile_queries():
+    """Only Full performs an exact SQL cardinality aggregate."""
     module = importlib.import_module("fabricops_kit.pipeline.shared")
-    identity = {"store": "Gold", "schema": "demo", "table_name": "customer_summary"}
-
-    query = module._warehouse_percentile_query(
-        identity,
-        column_name="total_order_net_amount",
-        prefix="C2",
-    )
-
-    assert query.count("PERCENTILE_CONT") == 3
-    assert query.count("ORDER BY CONVERT(float, [total_order_net_amount])") == 3
-    assert "SELECT TOP (1)" in query
-    assert "C2_P25" in query
-    assert "C2_P50" in query
-    assert "C2_P75" in query
-    assert "CROSS JOIN" not in query
-    assert "FROM [demo].[customer_summary]" in query
+    for mode in ("minimal", "full"):
+        query = module._warehouse_statistical_query({"schema": "demo", "table_name": "t"},
+            [("x", "double", "float")], profiling_mode=mode)
+        assert ("COUNT_BIG(DISTINCT" in query) == (mode == "full")
+        assert "PERCENTILE" not in query
 
 
 def test_spark_and_warehouse_profile_backends_produce_equivalent_canonical_metrics(spark_session):
@@ -537,7 +517,7 @@ def test_spark_and_warehouse_profile_backends_produce_equivalent_canonical_metri
 
     spark_profile = {
         row["COLUMN_NAME"]: row.asDict()
-        for row in shared.build_profile_dataframe(source).collect()
+        for row in shared.build_profile_dataframe(source, profiling_mode="full").collect()
     }
 
     warehouse_wide = spark_session.createDataFrame(
@@ -556,11 +536,11 @@ def test_spark_and_warehouse_profile_backends_produce_equivalent_canonical_metri
     )
     warehouse_profile = {
         row["COLUMN_NAME"]: row.asDict()
-        for row in module._warehouse_statistical_dataframe(
-            warehouse_wide,
+        for row in module._compact_profile(
+            warehouse_wide.collect(),
             [("amount", "int", "int"), ("status", "string", "varchar")],
             spark_session=spark_session,
-            percentile_values={"C0_P25": 1.75, "C0_P50": 2.5, "C0_P75": 3.25},
+            profiling_mode="full",
         ).collect()
     }
 
@@ -630,7 +610,7 @@ def test_supplied_dataframe_with_warehouse_identity_stays_in_spark(spark_session
     monkeypatch.setattr(module, "_stage_catalogue_profile_retry", lambda **k: None)
     monkeypatch.setattr(module, "table_catalogue_observation", lambda *a, **kw: {"_committed_at": None})
     monkeypatch.setattr(module, "get_store", lambda *a, **kw: Mock(workspace_id="dev", item_id="item"))
-    monkeypatch.setattr(module, "merge_catalogue_asset", lambda *a, **k: None)
+    monkeypatch.setattr(module, "merge_catalogue_assets", lambda *a, **k: None)
 
     result = profile_table(dataframe=source, table_id=identity["table_id"], frequency_columns=[])
 
@@ -640,7 +620,8 @@ def test_supplied_dataframe_with_warehouse_identity_stays_in_spark(spark_session
 def test_profile_catalogue_refresh_preserves_target_processing(monkeypatch):
     """Keep table processing fields when structural profiling supplies null values."""
     module = importlib.import_module("fabricops_kit.pipeline.shared")
-    monkeypatch.setattr(module, "validate_metadata_merge", lambda *a, **kw: None)
+    validation = Mock()
+    monkeypatch.setattr(module, "validate_metadata_merge", validation)
     updates = []
 
     class Merge:
@@ -650,7 +631,7 @@ def test_profile_catalogue_refresh_preserves_target_processing(monkeypatch):
         def merge(self, *_args):
             return self
 
-        def whenMatchedUpdate(self, *, set):
+        def whenMatchedUpdate(self, *, set, condition=None):
             updates.append(set)
             return self
 
@@ -664,6 +645,10 @@ def test_profile_catalogue_refresh_preserves_target_processing(monkeypatch):
             return None
 
     class Catalogue:
+        def coalesce(self, partitions):
+            assert partitions == 1
+            return self
+
         def select(self, *_columns):
             return self
 
@@ -686,10 +671,13 @@ def test_profile_catalogue_refresh_preserves_target_processing(monkeypatch):
 
     spark = Mock()
     spark.createDataFrame.return_value = Catalogue()
-    module.merge_catalogue_asset(
-        {"asset_workspace_id": "dev", "table_id": "target-id", "asset_type": "TABLE",
-         "columns_json": [], "last_observed_at": None}, context={"config": {}}, spark_session=spark,
+    module.merge_catalogue_assets(
+        [{"asset_workspace_id": "dev", "table_id": "target-id", "asset_type": "TABLE",
+         "columns_json": [], "last_observed_at": None}], context={"config": {}}, spark_session=spark,
     )
+    assert isinstance(validation.call_args.args[1], list)
+    assert validation.call_args.args[1][0]["table_id"] == "target-id"
+    assert validation.call_args.kwargs["spark_session"] is spark
     assert "load_strategy" not in updates[0]
     assert "load_strategy_parameters_json" not in updates[0]
     assert "profile_key_candidates_json" not in updates[0]
@@ -795,7 +783,7 @@ def test_first_profile_activity_is_not_reported_as_retry(spark_session, monkeypa
     monkeypatch.setattr(module, "metadata_table_physical_schema", lambda *_a: None)
 
     register = Mock()
-    monkeypatch.setattr(module, "merge_catalogue_asset", register)
+    monkeypatch.setattr(module, "merge_catalogue_assets", register)
     is_retry = module._stage_catalogue_profile_retry(
         catalogue_asset={"asset_workspace_id": "dev", "table_id": "table-1", "item_id": "item", "_activity_id": "activity-2"},
         context={"config": {}}, spark_session=spark_session,
@@ -844,7 +832,7 @@ def test_failed_governed_profile_removes_uncommitted_snapshot(
     monkeypatch.setattr(module, "get_store", lambda *a, **kw: Mock(workspace_id="dev", item_id="item"))
     monkeypatch.setattr(
         module,
-        "merge_catalogue_asset",
+        "merge_catalogue_assets",
         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("catalogue failed"))
         if failure_stage == "catalogue" else events.append("catalogue"),
     )
@@ -926,14 +914,21 @@ def test_grain_discovery_can_be_disabled_and_reenabled_independently(
     profile.cache.return_value = profile
     profile.first.return_value = None
     profile.select.return_value.first.return_value = {"row_count": 2}
+    profile.agg.return_value.first.return_value = {"_columns": 1, "row_count": 2}
     monkeypatch.setattr(module, "resolve_fabric_context", lambda: ({}, "dev", {}))
     monkeypatch.setattr(module, "resolve_catalogue_table_identity", lambda *a, **k: dict(identity))
-    monkeypatch.setattr(module, "build_profile_dataframe", Mock(return_value=profile))
+    def spark_stats(*args, metrics, **kwargs):
+        metrics["row_count"] = 2
+        return profile
+    monkeypatch.setattr(module, "build_profile_dataframe", spark_stats)
     selection = Mock(side_effect=lambda df, stats, columns, threshold: ["status"] if columns is None else columns)
     monkeypatch.setattr(module, "_selected_frequency_columns", selection)
     frequency = Mock(return_value=Mock())
     monkeypatch.setattr(module, "build_frequency_distribution_dataframe", frequency)
-    warehouse = Mock(return_value=(profile, None, [("id", "long", "bigint")]))
+    def warehouse_stats(*args, metrics, **kwargs):
+        metrics["row_count"] = 2
+        return profile, None, [("id", "long", "bigint")]
+    warehouse = Mock(side_effect=warehouse_stats)
     monkeypatch.setattr(module, "_warehouse_profile_dataframes", warehouse)
     candidates = [{"columns": ["id"], "row_count": 2}]
     spark_discovery, warehouse_discovery = Mock(return_value=candidates), Mock(return_value=candidates)
@@ -942,7 +937,7 @@ def test_grain_discovery_can_be_disabled_and_reenabled_independently(
     monkeypatch.setattr(module, "_canonical_profiled_dataframe", lambda *a, **k: profile)
     monkeypatch.setattr(module, "_profile_snapshot_id", lambda **k: "snapshot")
     for name in ("_stage_catalogue_profile_retry", "_replace_snapshot_rows",
-                 "_replace_frequency_rows", "_frequency_metadata_dataframe", "merge_catalogue_asset"):
+                 "_replace_frequency_rows", "_frequency_metadata_dataframe", "merge_catalogue_assets"):
         monkeypatch.setattr(module, name, Mock())
     monkeypatch.setattr(module, "get_store", lambda *a, **k: Mock(workspace_id="dev", item_id="item"))
     monkeypatch.setattr(module, "table_catalogue_observation", lambda *args, **kwargs: {"_committed_at": None})
@@ -956,7 +951,7 @@ def test_grain_discovery_can_be_disabled_and_reenabled_independently(
         assert result["profile"] is spark.createDataFrame.return_value
         assert spark.createDataFrame.call_args.args == (profile.collect.return_value, profile.schema)
         assert discovery.call_count == int(enabled)
-        evidence = module.merge_catalogue_asset.call_args.args[0].get("profile_key_candidates_json")
+        evidence = module.merge_catalogue_assets.call_args.args[0][0].get("profile_key_candidates_json")
         if enabled:
             assert evidence["candidates"] == candidates
             assert evidence["status"] == "resolved"
@@ -995,13 +990,13 @@ def test_spark_discovery_respects_candidate_limit(spark_session, single_column_k
     assert candidates[0]["columns"] == (["a"] if single_column_keys else ["a", "b"])
 
 
-@pytest.mark.parametrize("max_columns,expected_queries", [(1, 1), (2, 4), (3, 5)])
+@pytest.mark.parametrize("max_columns,expected_queries", [(1, 1), (2, 1), (3, 2)])
 def test_warehouse_discovery_respects_maximum_key_width(monkeypatch, max_columns, expected_queries):
     """Do not issue SQL for combinations wider than the caller's limit."""
     module = importlib.import_module("fabricops_kit.pipeline.shared")
     summary = {"ROW_COUNT": 8, **{f"C{i}_{metric}": value for i in range(3)
                for metric, value in [("NON_NULL_COUNT", 8), ("DISTINCT_COUNT", 2)]}}
-    responses = [summary, *[{"DISTINCT_COUNT": 4}] * 3, {"DISTINCT_COUNT": 8}]
+    responses = [summary, {"DISTINCT_COUNT": 8}]
     query = Mock(side_effect=[Mock(collect=Mock(return_value=[row])) for row in responses])
     monkeypatch.setattr(module, "read_warehouse_query", query)
     candidates = module._warehouse_profile_key_candidates(
@@ -1060,7 +1055,7 @@ def test_warehouse_discovery_can_search_beyond_previous_width_limit(monkeypatch,
     module = importlib.import_module("fabricops_kit.pipeline.shared")
     summary = {"ROW_COUNT": 16, **{f"C{i}_{metric}": value for i in range(4)
                for metric, value in [("NON_NULL_COUNT", 16), ("DISTINCT_COUNT", 2)]}}
-    responses = [summary, *[{"DISTINCT_COUNT": 4}] * 6, *[{"DISTINCT_COUNT": 8}] * 4, {"DISTINCT_COUNT": 16}]
+    responses = [summary, {"DISTINCT_COUNT": 16}]
     query = Mock(side_effect=[Mock(collect=Mock(return_value=[row])) for row in responses])
     monkeypatch.setattr(module, "read_warehouse_query", query)
     candidates = module._warehouse_profile_key_candidates(
@@ -1069,7 +1064,7 @@ def test_warehouse_discovery_can_search_beyond_previous_width_limit(monkeypatch,
         max_columns=max_columns,
     )
     assert len(candidates) == expected_count
-    assert query.call_count == 11 + expected_count
+    assert query.call_count == 1 + expected_count
     if candidates:
         assert candidates[0]["columns"] == ["a", "b", "c", "d"]
 
@@ -1247,3 +1242,29 @@ def test_explicit_assessment_cannot_replay_spark_source_work(spark_session):
     assert len(assessed["columns"]) == 1
     assert evaluated.value == before
     assert "lazy_frequency_values_not_reused" in assessed["limitations"]
+
+
+def test_impossible_grain_width_stops_after_strongest_group(monkeypatch):
+    """Avoid enumerating millions of groups on the driver after the first bound fails."""
+    module = importlib.import_module("fabricops_kit.pipeline.shared")
+    rows = [{"column_name": f"c{i}", "distinct_count": 2} for i in range(64)]
+
+    def groups(columns, size):
+        yield tuple(columns[:size])
+        pytest.fail("weaker groups cannot reach the row count")
+
+    monkeypatch.setattr(module, "combinations", groups)
+    assert list(module._possible_grain_keys(rows, 8, 257)) == []
+    assert next(module._possible_grain_keys(rows, 8, 256)) == tuple(f"c{i}" for i in range(8))
+
+
+@pytest.mark.parametrize("rows", [[], [{"ROW_COUNT": 4}], [{"ROW_COUNT": None}]])
+def test_warehouse_grain_rejects_incomplete_evidence(monkeypatch, rows):
+    """Missing counts cannot justify pruning or a persisted unresolved result."""
+    module = importlib.import_module("fabricops_kit.pipeline.shared")
+    query = Mock(return_value=Mock(collect=Mock(return_value=rows)))
+    monkeypatch.setattr(module, "read_warehouse_query", query)
+    with pytest.raises(RuntimeError, match="Warehouse Grain discovery"):
+        module._warehouse_profile_key_candidates(
+            {"store": "Gold", "schema": "dbo", "table_name": "orders"}, None,
+            spark_session=object(), context={}, warehouse_columns=[("a", "long", "bigint")], metrics={})

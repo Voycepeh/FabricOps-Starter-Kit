@@ -140,6 +140,10 @@ No related guides documented.
 | Live | 0.4.1 |
 | Preview | 0.5.0 |
 | Preview | 0.5.1 |
+| Preview | 0.5.2 |
+| Preview | 0.5.3 |
+| Preview | 0.5.4 |
+| Preview | 0.5.5 |
 
 
 </details>

@@ -73,6 +73,22 @@ def test_fabric_store_preserves_physical_name_and_logical_key():
     assert FabricStore("workspace", "item", "warehouse").name is None
 
 
+def test_catalogue_name_uses_configured_workspace_without_api(monkeypatch):
+    """Cross-workspace catalogue observations use configured names or IDs without REST calls."""
+    from fabricops_kit.config import shared as config
+
+    workspace_id = "00000000-0000-4000-8000-000000000001"
+    monkeypatch.setattr(config, "_get_fabric_runtime_metadata", lambda **_kwargs: {})
+    assert config.resolve_asset_workspace_name(
+        workspace_id, context={"workspace_id": "other"}, configured_name=" HR Workspace ", allow_id_fallback=True
+    ) == "HR Workspace"
+    assert config.resolve_asset_workspace_name(
+        workspace_id, context={"workspace_id": "other"}, allow_id_fallback=True
+    ) == workspace_id
+    store = FabricStore(workspace_id, "item", "warehouse", workspace_name=" HR Workspace ")
+    assert get_store(PathConfig(paths={"other": {"HR": store}}), "other", "HR").workspace_name == "HR Workspace"
+
+
 
 def test_get_store_requires_exact_canonical_metadata_case():
     """Metadata resolves only when callers use the configured exact-case key."""
@@ -103,18 +119,18 @@ def test_get_store_requires_exact_canonical_metadata_case():
         get_store(canonical, "dev", "metadata")
 
 
-def test_env_config_uses_physical_item_keys_without_duplicate_names():
-    """The starter configuration exposes only its four physical item names."""
+def test_env_config_declares_explicit_physical_store_settings():
+    """The starter configuration defines one physical destination per alias."""
     notebook = json.loads(Path("templates/notebooks/00_env_config.ipynb").read_text(encoding="utf-8"))
-    source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
+    settings = next("".join(cell["source"]) for cell in notebook["cells"] if "STORES = {\n" in cell["source"])
+    namespace = {}
+    exec(compile(settings, "<00_env_config settings>", "exec"), namespace)
 
-    for key in ("Bronze", "Silver", "Gold"):
-        assert f'"{key}": {{' in source
-    assert 'WORKSPACE_PATHS[registered_id][alias] = FabricStore(' in source
-    assert 'WORKSPACE_PATHS[registered_id] = {"Metadata": METADATA_STORE}' in source
-    for removed_alias in ("source", "unified", "product"):
-        assert f'"{removed_alias}": FabricStore(' not in source
-    assert 'name=_required_config_value(item.get("name")' in source
+    assert set(namespace["STORES"]) == {"Bronze", "Silver", "Gold"}
+    for alias, definition in namespace["STORES"].items():
+        assert definition["workspace_id"] == f"<{alias.upper()}_WORKSPACE_ID>"
+        assert definition["item_id"] == f"<{alias.upper()}_ITEM_ID>"
+        assert definition["name"] == f"<{alias.upper()}_NAME>"
 
 
 def test_framework_config_allows_shared_metadata_store_across_environments():
@@ -1088,10 +1104,8 @@ def test_env_config_template_exposes_audit_timezone_setting():
     configured_timezone = timezone_assignment.group(1)
     assert _validate_audit_timezone(configured_timezone) == configured_timezone
     assert "FABRICOPS_AUDIT_TIMEZONE" in source
-    assert "_validate_audit_timezone" in source or "audit_timezone=FABRICOPS_AUDIT_TIMEZONE" in source
     assert "audit_timezone=FABRICOPS_AUDIT_TIMEZONE" in source
-    assert '"config": asdict(CONFIG)' in source
-    assert source.index("CONFIG = FrameworkConfig(") < source.index('notebookutils.notebook.exit(')
+    assert source.index("FABRICOPS_AUDIT_TIMEZONE =") < source.index("CONFIG = setup_environment_config(")
 
 
 def test_downstream_notebooks_use_config_aware_audit_timestamps_only():
@@ -1193,7 +1207,7 @@ def test_env_config_template_imports_config_from_root_only():
     notebook = json.loads(Path("templates/notebooks/00_env_config.ipynb").read_text(encoding="utf-8"))
     source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
 
-    assert "from fabricops_kit import (" in source
+    assert "from fabricops_kit import setup_environment_config" in source
     assert "from fabricops_kit.config" not in source
     assert "NotebookRuntimeConfig" not in source
     assert "NOTEBOOK_PREFIXES" not in source
@@ -1240,6 +1254,10 @@ def test_canonical_metadata_schemas_include_audit_and_runtime_python_types():
             return [sample_value(data_type.elementType, native=native)]
         if hasattr(data_type, "fields"):
             result = {field.name: "TABLE" if field.name == "asset_type" else sample_value(field.dataType, native=native) for field in data_type.fields}
+            if {"boundary", "coverage", "duration_seconds", "phases"} <= result.keys():
+                result.update(version=1, boundary="accepted_operation_to_pre_persistence", coverage="complete", duration_seconds=10.0,
+                    phases=[{"id": 0, "parent_id": None, "name": "READ", "status": "completed", "start_seconds": 0.0,
+                             "end_seconds": 10.0, "inclusive_seconds": 10.0, "exclusive_seconds": 10.0}])
             if {"result_json", "result_sha256", "eligible_for_reuse"} <= result.keys():
                 import hashlib
 
@@ -1262,6 +1280,8 @@ def test_canonical_metadata_schemas_include_audit_and_runtime_python_types():
         elif hasattr(data_type, "fields"):
             assert isinstance(value, dict), path
             for field in data_type.fields:
+                if value[field.name] is None and field.nullable:
+                    continue
                 assert_runtime_type(value[field.name], field.dataType, path + "." + field.name)
         else:
             expected = {"TimestampType": datetime, "DateType": date, "BooleanType": bool,

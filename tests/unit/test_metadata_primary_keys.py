@@ -24,3 +24,17 @@ def test_key_validation_for_conditional_governance_mutations(table):
     for rows in ([row, row], [{**row, keys[0]: None}], [{**row, keys[0]: " "}]):
         with pytest.raises(ValueError, match="primary key"):
             validate_metadata_primary_key(table, rows)
+
+
+@pytest.mark.parametrize('rows,valid', [([], True), ([('a', 1), ('a', 2)], True),
+    ([('a', 1), ('a', 1)], False), ([(None, 1)], False), ([(' ', 1)], False), ([('a', None)], False)])
+def test_spark_composite_keys_use_one_action(spark_session, rows, valid):
+    """One grouped check retains empty, null, blank and composite-key semantics."""
+    frame = spark_session.createDataFrame(rows, 'contract_id string, contract_version long')
+    actions = []
+    if valid:
+        validate_metadata_primary_key('METADATA_DATA_CONTRACT', frame, on_action=actions.append)
+    else:
+        with pytest.raises(ValueError, match='primary key'):
+            validate_metadata_primary_key('METADATA_DATA_CONTRACT', frame, on_action=actions.append)
+    assert actions == ['invalid_or_duplicate_key_count']

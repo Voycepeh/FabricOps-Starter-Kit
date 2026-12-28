@@ -28,7 +28,7 @@ def metadata(monkeypatch):
         return {'config': {}, 'scope_workspace_id': 'dev', '_pipeline_identities': {
             'orders': {'table_id': 'orders', 'store': 'Bronze', 'schema': 'demo', 'table_name': 'orders'}},
             '_pipeline_contracts': {'orders': None},
-            'execution_plan': SimpleNamespace(plan_id=run_id, permits_persistence=True, evidence={"profiling_configuration": {"grain_discovery_enabled": True, "frequency_enabled": True}}), **overrides}
+            'execution_plan': SimpleNamespace(plan_id=run_id, permits_persistence=True, evidence={"profiling_configuration": {}}), **overrides}
     monkeypatch.setattr(shared, 'resolve_fabric_context', lambda context=None: (context['config'], context['scope_workspace_id'], context))
     monkeypatch.setattr(shared, 'pipeline_physical_bindings', lambda identities, config, workspace_id: {
         table_id: {'asset_workspace_id': config.get('workspace', 'workspace'), 'item_id': config.get('item', 'lakehouse'),
@@ -53,7 +53,7 @@ def metadata(monkeypatch):
                     continue
                 if event.get('context_key') != key or event['status'] != 'passed' or not event.get('results_persisted'):
                     continue
-                if activity is not None and activity != kind:
+                if activity is not None and kind not in ((activity,) if isinstance(activity, str) else activity):
                     continue
                 if kind != 'grain' and not (kind == 'frequency' and event.get('empty_result')) and event.get('profile_snapshot_id') not in result_ids[kind]:
                     continue
@@ -83,15 +83,15 @@ def metadata(monkeypatch):
 
 def test_independent_defaults_and_validation():
     configuration = shared.validate_pipeline_profiling()
-    assert configuration == {"profiling_enabled": True, "profiling_interval_days": 1,
-        "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False, "data_sample_enabled": False, "sensitivity_assessment_enabled": False}
+    assert configuration == {"profiling_mode": "minimal", "profiling_interval_days": 1,
+        "profiling_max_rows": None, "sensitivity_assessment_enabled": False}
     for name in ('profiling_interval_days', 'profiling_max_rows'):
         for value in (0, -1, True, 1.2, '1'):
             with pytest.raises(ValueError, match='positive integer'):
                 shared.validate_pipeline_profiling({name: value})
     for name in ('profiling_enabled', 'grain_discovery_enabled', 'frequency_enabled'):
         for value in (0, 1, None, 'true'):
-            with pytest.raises(ValueError, match='boolean'):
+            with pytest.raises(ValueError, match='Invalid pipeline'):
                 shared.validate_pipeline_profiling({name: value})
 
 
@@ -110,13 +110,13 @@ def test_all_schedule_combinations(frequency, trigger):
 
 def test_shared_history_survives_a_new_pipeline_and_process(metadata):
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
-    assert metadata.profiler.call_count == 3
+    assert metadata.profiler.call_count == 1
     metadata.profiler.reset_mock()
     other = metadata.make_context('other-pipeline')
     result = shared.schedule_table_profiling('orders', 'write', context=other)
     metadata.profiler.assert_not_called()
     assert result['activities']['standard']['reason'] == 'interval_not_elapsed'
-    assert result['activities']['grain']['reason'] == 'already_completed'
+    assert result['activities']['grain']['reason'] == 'disabled'
     assert len(metadata.rows['METADATA_PIPELINE_RUN']) == 2
 
 
@@ -138,7 +138,7 @@ def test_environment_and_physical_destinations_are_independent(metadata):
         {'_pipeline_identities': {'orders': {**metadata.context['_pipeline_identities']['orders'], 'schema': 'other'}}},
         {'_pipeline_identities': {'orders': {**metadata.context['_pipeline_identities']['orders'], 'table_name': 'other'}}})):
         shared.schedule_table_profiling('orders', 'read', context=metadata.make_context(str(index), **overrides))
-    assert metadata.profiler.call_count == 18
+    assert metadata.profiler.call_count == 6
 
 
 def test_concurrent_due_runs_publish_isolated_consistent_snapshots(metadata):
@@ -155,12 +155,11 @@ def test_concurrent_due_runs_publish_isolated_consistent_snapshots(metadata):
     assert all(result['status'] == 'passed' for result in results)
     summaries = metadata.rows['METADATA_DATA_PROFILED']
     frequencies = metadata.rows['METADATA_DATA_PROFILED_FREQUENCY']
-    assert len(summaries) == len(frequencies) == 2
+    assert len(summaries) == 2 and not frequencies
     assert len({row['profile_snapshot_id'] for row in summaries}) == 2
-    assert len({row['profile_snapshot_id'] for row in frequencies}) == 2
     for context in contexts:
         passed = [event for event in context['execution_plan'].evidence['profiling'] if event['status'] == 'passed']
-        assert len(passed) == 3 and all(event['completed_at'] for event in passed)
+        assert len(passed) == 1 and all(event['completed_at'] for event in passed)
     retry = shared.schedule_table_profiling('orders', 'read', context=metadata.make_context('after-concurrency'))
     assert all(outcome['status'] == 'skipped' for outcome in retry['activities'].values())
 
@@ -181,33 +180,27 @@ def test_failure_after_results_persist_does_not_consume_interval(metadata):
 
 
 def test_later_failure_preserves_earlier_success(metadata):
-    def execute(**kwargs):
-        if kwargs['activities'] == {'grain'}:
-            raise RuntimeError('grain failed')
-        return metadata.execute(**kwargs)
-    metadata.profiler.side_effect = execute
-    with pytest.raises(RuntimeError, match='grain failed'):
-        shared.schedule_table_profiling('orders', 'read', context=metadata.context)
+    shared.schedule_table_profiling('orders', 'read', context=metadata.context)
+    other = metadata.make_context('next', config={'item': 'changed'})
+    metadata.profiler.side_effect = RuntimeError('profile failed')
+    with pytest.raises(RuntimeError, match='profile failed'):
+        shared.schedule_table_profiling('orders', 'read', context=other)
     assert set(shared.profiling_completion_history('orders', context=metadata.context)) == {'standard'}
-    outcomes = metadata.context['execution_plan'].evidence['profiling']
-    assert outcomes[-1]['status'] == 'failed' and outcomes[-1]['activity'] == 'grain'
-    assert outcomes[1]['status'] == 'passed' and outcomes[1]['activity'] == 'standard'
+    assert other['execution_plan'].evidence['profiling'][-1]['status'] == 'failed'
 
 
 def test_result_rows_are_required_for_nonempty_completion(metadata):
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
     metadata.rows['METADATA_DATA_PROFILED'].clear()
     metadata.rows['METADATA_DATA_PROFILED_FREQUENCY'].clear()
-    assert set(shared.profiling_completion_history('orders', context=metadata.context)) == {'grain'}
+    assert not shared.profiling_completion_history('orders', context=metadata.context)
 
 
-def test_empty_frequency_has_durable_marker(metadata):
-    def execute(**kwargs):
-        return {'row_count': 100, 'empty_result': True} if kwargs['activities'] == {'frequency'} else metadata.execute(**kwargs)
-    metadata.profiler.side_effect = execute
-    shared.schedule_table_profiling('orders', 'read', context=metadata.context)
-    assert not metadata.rows['METADATA_DATA_PROFILED_FREQUENCY']
-    assert 'frequency' in shared.profiling_completion_history('orders', context=metadata.context)
+def test_deferred_scope_never_reads_history_or_source(metadata):
+    result = shared.schedule_table_profiling('orders', 'read', context={**metadata.context, '_defer_profile': True})
+    assert result['reason'] == 'deferred_to_profile_table'
+    assert not metadata.history_reads
+    metadata.profiler.assert_not_called()
 
 
 def test_read_only_testing_does_not_consume_schedule(metadata):
@@ -216,7 +209,7 @@ def test_read_only_testing_does_not_consume_schedule(metadata):
     assert result['persistence_status'] == 'disabled' and result['row_count'] == 100
     assert not metadata.rows['METADATA_PIPELINE_RUN']
     metadata.profiler.assert_called_once()
-    assert metadata.profiler.call_args.kwargs['activities'] == {'standard', 'grain', 'frequency'}
+    assert metadata.profiler.call_args.kwargs['activities'] == {'standard'}
 
 
 @pytest.mark.parametrize(
@@ -241,10 +234,10 @@ def test_profiling_execution_modes_compute_and_persist_as_required(
         assert result['persistence_status'] == 'disabled'
         assert not metadata.rows['METADATA_PIPELINE_RUN']
     else:
-        assert metadata.profiler.call_count == 3
+        assert metadata.profiler.call_count == 1
         assert context['execution_plan'].plan_id in metadata.rows['METADATA_PIPELINE_RUN']
     assert bool(metadata.rows['METADATA_DATA_PROFILED']) is expected_persisted
-    assert bool(metadata.rows['METADATA_DATA_PROFILED_FREQUENCY']) is expected_persisted
+    assert not metadata.rows['METADATA_DATA_PROFILED_FREQUENCY']
 
 
 def test_contract_owned_policy_has_no_execution_authority(metadata):
@@ -252,9 +245,9 @@ def test_contract_owned_policy_has_no_execution_authority(metadata):
         'profiling': {'standard': {'frequency': 'every', 'trigger': 'write'}}})}
     original = copy.deepcopy(metadata.context['_pipeline_contracts'])
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
-    assert metadata.profiler.call_count == 3
+    assert metadata.profiler.call_count == 1
     shared.schedule_table_profiling('orders', 'write', context=metadata.context)
-    assert metadata.profiler.call_count == 3
+    assert metadata.profiler.call_count == 1
     assert metadata.context['_pipeline_contracts'] == original
 
 
@@ -265,7 +258,7 @@ def test_multiple_tables_keep_independent_outcomes_in_one_run(metadata):
     assert len(metadata.rows['METADATA_PIPELINE_RUN']) == 1
     saved = metadata.rows['METADATA_PIPELINE_RUN']['A']['profiling']
     passed = [outcome for outcome in saved if outcome['status'] == 'passed']
-    assert len(passed) == 6 and {outcome['table_id'] for outcome in passed} == {'orders', 'customers'}
+    assert len(passed) == 2 and {outcome['table_id'] for outcome in passed} == {'orders', 'customers'}
     assert all(outcome['physical']['table_name'] == outcome['table_id'] for outcome in passed)
 
 
@@ -285,14 +278,14 @@ def test_real_profiler_activities_publish_independent_metadata(activity,spark_se
     monkeypatch.setattr(module, 'table_catalogue_observation', lambda *a, **kw: {"_committed_at": None})
     monkeypatch.setattr(module, 'get_store', lambda *a, **kw: Mock(workspace_id="dev"))
     spies={}
-    for name in ['_replace_snapshot_rows','_replace_frequency_rows','merge_catalogue_asset','_persist_grain_candidates','_stage_catalogue_profile_retry','_require_catalogue_assets']:
+    for name in ['_replace_snapshot_rows','_replace_frequency_rows','merge_catalogue_assets','_persist_grain_candidates','_stage_catalogue_profile_retry','_require_catalogue_assets']:
         spies[name]=Mock(return_value=False)
         monkeypatch.setattr(module,name,spies[name])
     result=module.execute_table_profile(table_id='orders',context={'config':{},'scope_workspace_id':'dev'},
-        spark_session=spark_session,activities={'grain', 'frequency'} if activity == 'grain_frequency' else {activity},verbose=False)
+        spark_session=spark_session,frequency_columns=['category'],activities={'grain', 'frequency'} if activity == 'grain_frequency' else {activity},verbose=False)
     assert reader.call_args.kwargs['table_id']=='orders' and result['row_count']==3
     assert spies['_replace_snapshot_rows'].called is (activity=='standard')
-    assert spies['merge_catalogue_asset'].called is (activity=='standard')
+    assert spies['merge_catalogue_assets'].called is (activity=='standard')
     assert spies['_persist_grain_candidates'].called is (activity in {'grain', 'grain_frequency'})
     assert spies['_replace_frequency_rows'].called is (activity in {'frequency', 'grain_frequency'})
     if activity in {'frequency', 'grain_frequency'}:
@@ -358,14 +351,14 @@ def test_failed_journal_write_cannot_leak_into_a_later_snapshot(metadata, monkey
 
 def test_scheduler_checks_history_once_per_activity_and_not_for_mismatched_triggers(metadata):
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
-    assert metadata.history_reads == ['standard', 'grain', 'frequency']
+    assert metadata.history_reads == ['standard']
     metadata.history_reads.clear()
-    metadata.context['execution_plan'].evidence['profiling_configuration']['profiling_enabled'] = False
+    metadata.context['execution_plan'].evidence['profiling_configuration']['profiling_mode'] = None
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
-    assert metadata.history_reads == ['grain', 'frequency']
+    assert metadata.history_reads == []
 
 
-@pytest.mark.parametrize('activity', [None, 'standard', 'grain', 'frequency'])
+@pytest.mark.parametrize('activity', [None, 'standard', 'grain', 'frequency', ('standard', 'frequency'), ('grain', 'frequency')])
 def test_history_filters_and_aggregates_in_spark(metadata, spark_session, monkeypatch, activity):
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
     completed = shared.profiling_completion_history('orders', context=metadata.context)
@@ -392,8 +385,17 @@ def test_history_filters_and_aggregates_in_spark(metadata, spark_session, monkey
         return tables[table]
     monkeypatch.setattr(shared, 'read_lakehouse_table', reader)
     monkeypatch.setattr(shared, 'metadata_table_physical_schema', lambda *args: 'engineering')
+    DataFrame = type(spark_session.range(1))
+    collect = DataFrame.collect
+    plans = []
+    def collect_plan(frame):
+        plans.append(frame._jdf.queryExecution().optimizedPlan().toString())
+        return collect(frame)
+    monkeypatch.setattr(DataFrame, 'collect', collect_plan)
     actual = REAL_HISTORY('orders', context=metadata.context, spark_session=spark_session, activity=activity)
-    expected = ({activity: completed[activity]} if activity is not None else completed)
+    assert len(plans) == 1
+    assert sum('LogicalRDD [run_id' in line for line in plans[0].splitlines()) == 1
+    expected = (completed if activity is None else {kind: completed[kind] for kind in ((activity,) if isinstance(activity, str) else activity) if kind in completed})
     assert {kind: {"last_success": row["last_success"]} for kind, row in actual.items()} == expected
     for kind, row in actual.items():
         assert row["profile_scope"] == "full_table"
@@ -402,18 +404,18 @@ def test_history_filters_and_aggregates_in_spark(metadata, spark_session, monkey
             assert row["profile_snapshot_id"] is None
         else:
             assert row["profile_snapshot_id"]
-    assert len(reads) == (3 if activity is None else 1 if activity == 'grain' else 2)
+    selected = shared.PROFILING_ACTIVITIES if activity is None else (activity,) if isinstance(activity, str) else activity
+    assert len(reads) == 1 + int('standard' in selected) + int('frequency' in selected)
 
 
 def test_test_activity_selection_and_supplied_frame_do_not_override_policy(metadata):
     """Combined Test work honors each frozen trigger and uses the prepared input."""
     metadata.context['execution_plan'].permits_persistence = False
-    metadata.context['execution_plan'].evidence['profiling_configuration']['profiling_enabled'] = False
+    metadata.context['execution_plan'].evidence['profiling_configuration']['profiling_mode'] = None
     frame = object()
     result = shared.schedule_table_profiling('orders', 'write', dataframe=frame, context=metadata.context)
-    metadata.profiler.assert_called_once()
-    assert metadata.profiler.call_args.kwargs['dataframe'] is frame
-    assert metadata.profiler.call_args.kwargs['activities'] == {'grain', 'frequency'}
+    metadata.profiler.assert_not_called()
+    assert not metadata.history_reads
     assert result['activities']['standard']['status'] == 'skipped'
 
 
@@ -421,7 +423,7 @@ def test_persistent_full_read_reuses_supplied_source_frame(metadata):
     """Due persistent profiling must not reopen an already supplied complete source."""
     frame = object()
     shared.schedule_table_profiling('orders', 'read', dataframe=frame, context=metadata.context)
-    assert metadata.profiler.call_count == 3
+    assert metadata.profiler.call_count == 1
     assert all(call.kwargs['dataframe'] is frame for call in metadata.profiler.call_args_list)
 
 
@@ -434,14 +436,11 @@ def test_not_due_profiling_does_not_scan_source(metadata):
     assert all(activity['status'] == 'skipped' for activity in result['activities'].values())
 
 
-@pytest.mark.parametrize('standard', [True, False])
-@pytest.mark.parametrize('grain', [True, False])
-@pytest.mark.parametrize('frequency', [True, False])
-def test_pipeline_activity_flags_are_independent(metadata, standard, grain, frequency):
-    metadata.context['execution_plan'].evidence['profiling_configuration'] = {
-        'profiling_enabled': standard, 'grain_discovery_enabled': grain, 'frequency_enabled': frequency}
+@pytest.mark.parametrize('mode', ['minimal', 'full', None])
+def test_pipeline_profiles_only_statistics(metadata, mode):
+    metadata.context['execution_plan'].evidence['profiling_configuration'] = {'profiling_mode': mode}
     result = shared.schedule_table_profiling('orders', 'read', context=metadata.context)
-    expected = {kind for kind, enabled in zip(shared.PROFILING_ACTIVITIES, (standard, grain, frequency)) if enabled}
+    expected = {'standard'} if mode else set()
     assert {next(iter(call.kwargs['activities'])) for call in metadata.profiler.call_args_list} == expected
     assert {kind for kind, outcome in result['activities'].items() if outcome['status'] == 'passed'} == expected
 
@@ -473,7 +472,7 @@ def test_bounded_counts_cannot_be_reported_as_physical_totals(metadata, persiste
     assert result['profile_scope'] == 'bounded_selection'
     for call in metadata.profiler.call_args_list:
         assert call.kwargs['context']['_profile_scope'] == {
-            'profile_scope': 'bounded_selection', 'profiling_max_rows': 100}
+            'profile_scope': 'bounded_selection', 'profiling_max_rows': 100, 'profiling_mode': 'minimal'}
     if persistent:
         passed = [event for event in metadata.rows['METADATA_PIPELINE_RUN']['A']['profiling'] if event['status'] == 'passed']
         assert all(event['profile_scope'] == 'bounded_selection' and event['profiling_max_rows'] == 100 for event in passed)
@@ -522,7 +521,7 @@ def test_scope_output_only_for_verbose_due_work(metadata, capsys, persistent, ve
         shared.schedule_table_profiling('orders', 'read', context=metadata.context)
     if state == 'disabled':
         metadata.context['execution_plan'].evidence['profiling_configuration'] = {
-            'profiling_enabled': False, 'grain_discovery_enabled': False, 'frequency_enabled': False}
+            'profiling_mode': None}
     metadata.context['execution_plan'].permits_persistence = persistent
     capsys.readouterr()
     shared.schedule_table_profiling('orders', 'read', context=metadata.context, verbose=verbose)
@@ -531,7 +530,7 @@ def test_scope_output_only_for_verbose_due_work(metadata, capsys, persistent, ve
 
 
 @pytest.mark.parametrize('first_limit,next_limit,expected_runs', [
-    (100, None, 6), (100, 1000, 6), (100, 50, 3), (100, 100, 3), (None, 100, 3), (None, None, 3)])
+    (100, None, 2), (100, 1000, 2), (100, 50, 1), (100, 100, 1), (None, 100, 1), (None, None, 1)])
 def test_scope_switching_does_not_suppress_stronger_requests(metadata, first_limit, next_limit, expected_runs):
     metadata.context['execution_plan'].evidence['profiling_configuration']['profiling_max_rows'] = first_limit
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
@@ -539,13 +538,13 @@ def test_scope_switching_does_not_suppress_stronger_requests(metadata, first_lim
     other['execution_plan'].evidence['profiling_configuration']['profiling_max_rows'] = next_limit
     shared.schedule_table_profiling('orders', 'write', context=other)
     assert metadata.profiler.call_count == expected_runs
-    assert len(metadata.rows['METADATA_DATA_PROFILED']) == expected_runs // 3
-    assert len(metadata.rows['METADATA_DATA_PROFILED_FREQUENCY']) == expected_runs // 3
+    assert len(metadata.rows['METADATA_DATA_PROFILED']) == expected_runs
+    assert not metadata.rows['METADATA_DATA_PROFILED_FREQUENCY']
 
 
 @pytest.mark.parametrize('requested_limit,eligible', [(None, False), (101, False), (100, True), (50, True)])
-@pytest.mark.parametrize('activity', ['standard', 'grain', 'frequency'])
-def test_real_history_filters_bounded_completion_scope_in_spark(metadata, spark_session, monkeypatch, requested_limit, eligible, activity):
+@pytest.mark.parametrize('mode', ['minimal', 'full'])
+def test_real_history_filters_bounded_completion_scope_in_spark(metadata, spark_session, monkeypatch, requested_limit, eligible, mode):
     """Filter before MAX so a newer sample cannot hide an older complete snapshot."""
     metadata.context['execution_plan'].evidence['profiling_configuration']['profiling_max_rows'] = 100
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
@@ -557,8 +556,9 @@ def test_real_history_filters_bounded_completion_scope_in_spark(metadata, spark_
     metadata.context['execution_plan'].evidence['profiling_configuration']['profiling_max_rows'] = requested_limit
     monkeypatch.setattr(shared, 'read_lakehouse_table', lambda table, **kwargs: tables[table])
     monkeypatch.setattr(shared, 'metadata_table_physical_schema', lambda *a: 'engineering')
-    history = REAL_HISTORY('orders', context=metadata.context, spark_session=spark_session, activity=activity)
-    assert bool(history) is eligible
+    metadata.context['execution_plan'].evidence['profiling_configuration']['profiling_mode'] = mode
+    history = REAL_HISTORY('orders', context=metadata.context, spark_session=spark_session, activity='standard')
+    assert bool(history) is (eligible and mode == "minimal")
 
 
 def test_newer_sample_does_not_replace_latest_full_completion_for_history(metadata, spark_session, monkeypatch):
@@ -643,3 +643,22 @@ def test_skipped_profile_supplies_saved_aggregates_only_for_opt_in_assessment(me
     assert result.get('assessment_profile') == (saved if enabled else None)
     assert loader.call_args.kwargs['reuse_for_assessment'] is enabled
     metadata.profiler.assert_not_called()
+
+
+def test_enabled_sampling_does_not_force_not_due_standard_profile(metadata, monkeypatch):
+    """Sampling opt-in follows an exact new Standard snapshot rather than a separate scan."""
+    metadata.context['execution_plan'].evidence['profiling_configuration'] = {
+        'profiling_mode': 'minimal'}
+    monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {
+        'standard': {'last_success': datetime.now(UTC).isoformat()}})
+    capture, publish = Mock(), Mock()
+    monkeypatch.setattr(shared, 'capture_data_sample', capture)
+    monkeypatch.setattr(shared, 'publish_profile_sample', publish)
+    with shared.ExecutionTiming('READ') as root:
+        result = shared.schedule_table_profiling('orders', 'read', context=metadata.context)
+    assert result['activities']['standard']['status'] == 'skipped'
+    assert result['activities']['standard']['reason'] == 'interval_not_elapsed'
+    metadata.profiler.assert_not_called()
+    capture.assert_not_called()
+    publish.assert_not_called()
+    assert all(row['action'] != 'Data sampling' for row in root.snapshot()['phases'])

@@ -10,12 +10,13 @@ from typing import Any
 from fabricops_kit.config.audit import build_runtime_audit_fields
 from fabricops_kit.config.shared import is_table_not_found_error, resolve_fabric_context
 from fabricops_kit.pipeline.shared import (
+    ExecutionTiming,
     add_target_audit_fields,
     add_row_hash,
     filter_unpublished_rows,
     validate_target_row_hash,
     catalogue_authored_processing,
-    merge_catalogue_asset,
+    merge_catalogue_assets,
     table_catalogue_observation,
     incremental_publication_scopes,
     record_pipeline_publication,
@@ -72,7 +73,7 @@ def _persist_target_processing(
         writer_notebook_name=audit["_notebook_name"],
         scheduled_refresh_json=scheduled_refresh,
     )
-    merge_catalogue_asset(row, context=runtime_context, spark_session=spark_session or dataframe.sparkSession)
+    merge_catalogue_assets([row], context=runtime_context, spark_session=spark_session or dataframe.sparkSession)
 
 
 def _write_scope() -> dict[str, Any]:
@@ -172,6 +173,20 @@ def _record_recovered_metrics(metrics, strategy):
         metrics["rows_inserted"] = 0
 
 
+def _check_delta_layout(identity, columns, *, context, spark_session):
+    """Reject incompatible partitioning before any publication or overwrite."""
+    from delta.tables import DeltaTable
+    from fabricops_kit.io.shared import resolve_configured_lakehouse_table
+
+    *_, path = resolve_configured_lakehouse_table(
+        identity["store"], identity["table_name"], identity.get("schema"), context=context,
+    )
+    if DeltaTable.isDeltaTable(spark_session, path):
+        existing = DeltaTable.forPath(spark_session, path).detail().select("partitionColumns").first()[0]
+        if existing != columns:
+            raise ValueError(f"partition_by {columns} conflicts with existing Delta layout {existing}.")
+
+
 def pipeline_write(
     df,
     *,
@@ -182,7 +197,7 @@ def pipeline_write(
     load_strategy: str | None = None,
     load_strategy_parameters: dict[str, Any] | None = None,
     source_table_ids: list[str] | tuple[str, ...] | None = None,
-    repartition_by=None,
+    partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None,
     options: dict[str, Any] | None = None,
     verbose: bool = True,
     context=None,
@@ -229,6 +244,8 @@ def pipeline_write(
         this publication. Orchestration supplies successful Reads registered
         so far. This association does not prove which sources contributed to
         the target DataFrame; no transformation dependency is inferred.
+    partition_by : str or list or tuple, optional
+        Ordered physical Delta columns for simple Lakehouse writes.
     repartition_by : int or str or list[str] or tuple[str, ...], optional
         Optional Spark repartitioning passed to simple physical writes.
     options : dict, optional
@@ -325,6 +342,9 @@ def pipeline_write(
     again. Append New Only deduplicates incoming hashes and appends a distributed
     anti-join against target hashes. A changed hash is additional content, not an update.
     An empty unseen scope is an explicit no-op and does not advance Processing State.
+    New Run metrics record zero Write bytes only for explicit empty-scope,
+    no-unseen-hash or verified-retry branches that skip the physical writer.
+    Zero changed rows alone never imply zero physical bytes; old Runs are not filled.
     Target leases in the existing Serializable Pipeline Registry exclude concurrent
     managed writers; interrupted leases require reconciliation before another writer.
 
@@ -459,6 +479,15 @@ def pipeline_write(
         target_parts.append(f"Schema: {identity['schema']}")
     target_parts.append(f"Table: {identity['table_name']}")
     input_columns = getattr(df, "columns", None)
+    if partition_by is not None:
+        if store_kind != "lakehouse" or strategy not in {"append_all", "append_new_only", "overwrite"}:
+            raise ValueError("partition_by requires a simple Lakehouse table write.")
+        columns = [partition_by] if isinstance(partition_by, str) else partition_by
+        if (not isinstance(columns, (list, tuple)) or not columns
+                or any(not isinstance(c, str) or not c.strip() or c not in (input_columns or []) for c in columns)
+                or len(set(columns)) != len(columns)):
+            raise ValueError("partition_by requires distinct existing DataFrame columns.")
+        _check_delta_layout(identity, list(columns), context=context, spark_session=spark_session)
     write_metrics = {
         "input_columns": len(input_columns) if input_columns is not None else None,
         "input_rows": None, "rows_committed": None, "total_target_rows": None,
@@ -492,8 +521,8 @@ def pipeline_write(
             source_table_ids=publication_source_ids, context=context,
         ),
     }
-    prepared_df = add_target_audit_fields(add_row_hash(df), audit)
     if not persistence_permitted(context):
+        prepared_df = add_target_audit_fields(add_row_hash(df), audit)
         if strategy == "append_all" and bootstrap_sources and _target_has_rows(
             identity=identity, context=context, spark_session=spark_session,
         ):
@@ -527,15 +556,16 @@ def pipeline_write(
         if strategy == "append_new_only":
             batch.target_hashes = validate_target_row_hash(identity, context=context, cache_hashes=True)
         audit = batch.audit
+        prepared_df = (batch.dataframe if strategy in {"append_all", "overwrite"}
+                       else add_target_audit_fields(batch.dataframe, audit))
         write_metrics["input_rows"] = batch.input_rows
-        if batch.input_rows == 0 and incremental_scopes and all(
-            not value.get("has_data", True) for value in incremental_scopes.values()
-        ):
+        if batch.input_rows == 0 and incremental_scopes and not batch.already_applied:
             record_pipeline_publication(target_table_id, "empty_incremental_scope", context=context)
-            write_metrics.update(rows_committed=0, measurement_source="empty_incremental_scope")
+            write_metrics.update(rows_committed=0, measurement_source="empty_incremental_scope",
+                write_bytes=0, byte_measurement_source="execution_no_physical_write_v1", byte_measurement_scope="no_physical_write")
             if verbose:
                 print("FabricOps Write → empty incremental scope; no publication or checkpoint commit")
-            prepared_df = batch.materialize_caller_snapshot(add_target_audit_fields(batch.dataframe, audit))
+            prepared_df = batch.materialize_caller_snapshot(prepared_df)
             return {"table_id": target_table_id, "strategy": strategy, "published": False,
                     "publication_status": "empty_incremental_scope", "write_metrics": write_metrics,
                     "dataframe": batch.transfer_caller_snapshot()}
@@ -544,12 +574,19 @@ def pipeline_write(
         io_context["_fabricops_publication_receipt"] = batch.receipt
         if store_kind == "lakehouse" and strategy == "overwrite":
             physical_options["overwriteSchema"] = "true"
+            # Only standard whole-table replacements can certify all target rows.
+            # Custom options or dynamic partitions may retain historical files.
+            if not options:
+                try:
+                    batch.complete_overwrite = (
+                        prepared_df.sparkSession.conf.get("spark.sql.sources.partitionOverwriteMode").upper() == "STATIC")
+                except Exception:
+                    batch.complete_overwrite = False
         if store_kind == "lakehouse" and strategy in {"append_all", "append_new_only", "overwrite"}:
             physical_options["userMetadata"] = json.dumps(batch.receipt, sort_keys=True)
             if strategy in {"append_all", "append_new_only"}:
                 physical_options["txnAppId"] = f"fabricops-publication:{batch.receipt['batch_id']}"
                 physical_options["txnVersion"] = 0
-        prepared_df = add_target_audit_fields(batch.dataframe, audit)
         if (
             strategy == "append_all"
             and bootstrap_sources
@@ -566,15 +603,16 @@ def pipeline_write(
             prepared_df = prepared_df.limit(0)
         if strategy == "append_new_only" and not batch.already_applied:
             prepared_df = filter_unpublished_rows(prepared_df, identity, context=context, target_hashes=batch.target_hashes)
-            # Materialize once; both the receipt and the physical write use this snapshot.
-            from pyspark import StorageLevel
-            prepared_df.persist(StorageLevel.MEMORY_AND_DISK)
-            batch.filtered_dataframe = prepared_df
-            output_rows = prepared_df.count()
+            # Count the final detached input, including for a zero-row receipt.
+            prepared_df = batch.materialize_caller_snapshot(prepared_df)
+            output_rows = batch.snapshot_output_rows
+            # Neither deduplication nor a left anti join can add rows.
+            if output_rows is None or output_rows > batch.input_rows:
+                output_rows = prepared_df.count()
             if output_rows == 0:
                 record_pipeline_publication(target_table_id, "no_unseen_hashes", context=context)
-                write_metrics.update(rows_committed=0, rows_inserted=0, measurement_source="no_unseen_hashes")
-                prepared_df = batch.materialize_caller_snapshot(prepared_df)
+                write_metrics.update(rows_committed=0, rows_inserted=0, measurement_source="no_unseen_hashes",
+                    write_bytes=0, byte_measurement_source="execution_no_physical_write_v1", byte_measurement_scope="no_physical_write")
                 return {"table_id": target_table_id, "strategy": strategy, "published": False,
                         "publication_status": "no_unseen_hashes", "write_metrics": write_metrics,
                         "dataframe": batch.transfer_caller_snapshot()}
@@ -627,63 +665,66 @@ def pipeline_write(
 
         if batch.already_applied:
             _record_recovered_metrics(write_metrics, strategy)
+            write_metrics.update(write_bytes=0, byte_measurement_source="execution_no_physical_write_v1", byte_measurement_scope="no_physical_write")
             if verbose:
                 label = "metadata-finalization recovery" if batch.finalization_recovery else "already-applied exact batch"
                 print(f"5. Physical publication → {label}; exact batch verified")
-        elif store_kind == "lakehouse":
-            if strategy in {"append_all", "append_new_only", "overwrite"}:
-                write_lakehouse_table(
-                    prepared_df,
-                    str(identity["table_name"]),
-                    store=str(identity["store"]),
-                    schema=identity.get("schema"),
-                    mode="append" if strategy in {"append_all", "append_new_only"} else "overwrite",
-                    repartition_by=repartition_by,
-                    options=physical_options,
-                    verbose=False,
-                    context=io_context,
-                )
-            elif strategy in {"scd1", "scd2"}:
-                execute_lakehouse_processing(
-                    prepared_df,
-                    table_name=str(identity["table_name"]),
-                    store=str(identity["store"]),
-                    schema=identity.get("schema"),
-                    processing=physical_processing,
-                    scope=scope,
-                    context=io_context,
-                )
-            else:
-                raise ValueError(f"Unsupported governed load strategy {strategy!r}.")
-        elif store_kind == "warehouse":
-            if strategy in {"append_all", "append_new_only", "overwrite"}:
-                write_warehouse_table(
-                    prepared_df,
-                    str(identity["schema"]),
-                    str(identity["table_name"]),
-                    store=str(identity["store"]),
-                    mode="append" if strategy in {"append_all", "append_new_only"} else "overwrite",
-                    repartition_by=repartition_by,
-                    options=physical_options,
-                    context=io_context,
-                )
-            elif strategy in {"scd1", "scd2"}:
-                execute_warehouse_processing(
-                    prepared_df,
-                    schema=str(identity["schema"]),
-                    table_name=str(identity["table_name"]),
-                    store=str(identity["store"]),
-                    processing=physical_processing,
-                    context=io_context,
-                    options=physical_options,
-                )
-            else:
-                raise ValueError(f"Unsupported governed load strategy {strategy!r}.")
         else:
-            raise ValueError(f"Configured store has unsupported kind {store_kind or '<blank>'!r}.")
+            with ExecutionTiming("Physical Write", parent=ExecutionTiming.current(), action="Physical Write"):
+                if store_kind == "lakehouse":
+                    if strategy in {"append_all", "append_new_only", "overwrite"}:
+                        write_lakehouse_table(
+                            prepared_df,
+                            str(identity["table_name"]),
+                            store=str(identity["store"]),
+                            schema=identity.get("schema"),
+                            mode="append" if strategy in {"append_all", "append_new_only"} else "overwrite",
+                            partition_by=partition_by, repartition_by=repartition_by,
+                            options=physical_options,
+                            verbose=False,
+                            context=io_context,
+                        )
+                    elif strategy in {"scd1", "scd2"}:
+                        execute_lakehouse_processing(
+                            prepared_df,
+                            table_name=str(identity["table_name"]),
+                            store=str(identity["store"]),
+                            schema=identity.get("schema"),
+                            processing=physical_processing,
+                            scope=scope,
+                            context=io_context,
+                        )
+                    else:
+                        raise ValueError(f"Unsupported governed load strategy {strategy!r}.")
+                elif store_kind == "warehouse":
+                    if strategy in {"append_all", "append_new_only", "overwrite"}:
+                        write_warehouse_table(
+                            prepared_df,
+                            str(identity["schema"]),
+                            str(identity["table_name"]),
+                            store=str(identity["store"]),
+                            mode="append" if strategy in {"append_all", "append_new_only"} else "overwrite",
+                            repartition_by=repartition_by,
+                            options=physical_options,
+                            context=io_context,
+                        )
+                    elif strategy in {"scd1", "scd2"}:
+                        execute_warehouse_processing(
+                            prepared_df,
+                            schema=str(identity["schema"]),
+                            table_name=str(identity["table_name"]),
+                            store=str(identity["store"]),
+                            processing=physical_processing,
+                            context=io_context,
+                            options=physical_options,
+                        )
+                    else:
+                        raise ValueError(f"Unsupported governed load strategy {strategy!r}.")
+                else:
+                    raise ValueError(f"Configured store has unsupported kind {store_kind or '<blank>'!r}.")
 
         attempted_receipt = success_context["publication"]
-        batch.confirm()
+        success_context["hash_validation"] = batch.confirm()
         if batch.receipt != attempted_receipt:
             success_context["publication"] = batch.receipt
             if store_kind == "lakehouse":
@@ -715,7 +756,7 @@ def pipeline_write(
                 published_table = read_warehouse_query(
                     f"SELECT TOP (0) * FROM {schema_name}.{table_name}", store=identity["store"], context=schema_context,
                 )
-            scheduled_refresh = writer_scheduled_refresh(audit=audit)
+            scheduled_refresh = writer_scheduled_refresh(audit=audit, context=context)
             _persist_target_processing(
                 identity=identity,
                 processing=processing,

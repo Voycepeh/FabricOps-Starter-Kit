@@ -4,8 +4,6 @@ Shows which values appear most often in a column and how frequently they occur.
 
 ## Writer functions
 
-* [`orchestrate_read`](../../api/reference/orchestrate_read.md)
-* [`orchestrate_write`](../../api/reference/orchestrate_write.md)
 * [`profile_table`](../../api/reference/profile_table.md)
 
 ## Used in Workflow Template
@@ -33,7 +31,7 @@ via `asset_workspace_id` + `table_id` + `asset_type`
 `METADATA_DATA_PROFILED` **(N → 1)**
 via `profile_id`
 
-**Implementation details:** New frequency snapshots require one active physical Catalogue asset. Frequency distributions retain asset_type, the common table_id and column_id, workspace, column name and datatype. File rows also retain Run ID and role. Independently scheduled Frequency Profiling owns its activity snapshot and leaves profile_id null; combined standalone profiling may link a statistical Profile. Captured names do not follow later renames.
+**Implementation details:** New frequency snapshots require one active physical Catalogue asset. Frequency distributions retain asset_type, the common table_id and column_id, workspace, column name and datatype. File rows also retain Run ID and role. Historical independently scheduled Frequency Profiling owns its activity snapshot and leaves profile_id null; combined standalone profiling may link a statistical Profile. Captured names do not follow later renames.
 
 ## Column summary
 

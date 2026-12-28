@@ -80,7 +80,13 @@ dict
     materializes scalar versioned dependency facts in METADATA_DATA_LINEAGE.
     lineage_projection reports the separate projection outcome; a projection
     failure after Run commit is retryable via finalize_pipeline(pipeline)
-    without replaying business Writes. Dry Run retains graphs only in memory.
+    without replaying business Writes. Table Read observations are batched
+    into the Catalogue after Run commit. A Catalogue finalization failure is
+    retryable with the retained session and does not replay business Writes.
+    Dry Run retains graphs only in memory. ``catalogue_projection`` reports
+    the observational batch outcome when present. Structured timing includes
+    end_to_end_duration_seconds through final metadata/lineage projection,
+    alongside the unchanged immutable Run audit duration.
     When no session is active, returns the resolved pipeline_id and handoff
     (the displayed controls and their state/actions), without a Run record.
 
@@ -91,9 +97,9 @@ ValueError
 RuntimeError
     If notebook setup is invalid, runtime identity has changed, another task
     owns the execution, or metadata publication fails. Run and Guardrail IDs
-    remain stable for supported publication retries. A column-lineage projection
-    failure can occur after the immutable Run commits; retrying this function
-    with the retained session retries only that projection.
+    remain stable for supported publication retries. Catalogue or column-lineage
+    projection failure can occur after the immutable Run commits; retrying
+    with the retained session retries pending projections without business IO.
 
 ## Behavior and scope
 
@@ -134,7 +140,7 @@ finalization records whole-run completion. Interrupted runs remain incomplete
 and are never reported as successful finalization. Each target has one owning
 pipeline; schedules must prevent overlapping writes to the same target.
 
-The compact operation table shows Operation, Dataset, Mode, Rows, Status
+The default operation table appears above finalization timing and shows Operation, Dataset, Mode, Rows, Status
 and Duration; detailed metrics and stage records remain in the returned Run.
 ``execution_timing`` is an in-memory reconciliation of the historical Run
 clock: plan creation through Run completed_at. Setup before that boundary
@@ -154,9 +160,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/finalize_pipeline.py:143`
+`fabricops_kit/pipeline/finalize_pipeline.py:210`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L143-L291">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L210-L374">View on GitHub</a>
 </div>
 
 
@@ -172,7 +178,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 140 |
+| Live-critical dependencies | 151 |
 
 ### Release history
 
@@ -184,10 +190,15 @@ No related guides documented.
 | Live | 0.4.1 |
 | Live | 0.5.0 |
 | Live | 0.5.1 |
+| Live | 0.5.2 |
+| Live | 0.5.3 |
+| Live | 0.5.4 |
+| Live | 0.5.5 |
 
 ### Live-critical dependencies
 
 <ul class="reference-compact-list">
+<li><code>fabricops_kit.activated_pipeline.shared._contract_from_rows</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared._strict_package_json</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.activation_operations</code></li>
 <li><code>fabricops_kit.activated_pipeline.shared.agreement_definition</code></li>
@@ -240,11 +251,13 @@ No related guides documented.
 <li><code>fabricops_kit.config.metadata_schemas._canonical_profiling_workspaces</code></li>
 <li><code>fabricops_kit.config.metadata_schemas._coerce_metadata_field</code></li>
 <li><code>fabricops_kit.config.metadata_schemas._coerce_metadata_value</code></li>
+<li><code>fabricops_kit.config.metadata_schemas._decoder_fields</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.audit_schema_fields</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.build_metadata_schema</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.coerce_metadata_row_types</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.coerce_schema_row_types</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.decode_metadata_row</code></li>
+<li><code>fabricops_kit.config.metadata_schemas.encode_metadata_row</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.has_retained_asset_workspaces</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.metadata_json_schema</code></li>
 <li><code>fabricops_kit.config.metadata_schemas.metadata_schema_type_name</code></li>
@@ -276,11 +289,13 @@ No related guides documented.
 <li><code>fabricops_kit.data_contract.shared.validate_grain_contract</code></li>
 <li><code>fabricops_kit.data_contract.shared.validate_sensitive_data_parameters</code></li>
 <li><code>fabricops_kit.io.shared._build_warehouse_object_name</code></li>
+<li><code>fabricops_kit.io.shared._commit_metadata_files</code></li>
 <li><code>fabricops_kit.io.shared._join_lakehouse_area_path</code></li>
 <li><code>fabricops_kit.io.shared._normalize_schema_name</code></li>
 <li><code>fabricops_kit.io.shared._normalize_table_name</code></li>
 <li><code>fabricops_kit.io.shared._resolve_lakehouse_schema</code></li>
 <li><code>fabricops_kit.io.shared._resolve_lakehouse_table_path</code></li>
+<li><code>fabricops_kit.io.shared._run_file</code></li>
 <li><code>fabricops_kit.io.shared._validate_lakehouse_store</code></li>
 <li><code>fabricops_kit.io.shared._validate_relative_path</code></li>
 <li><code>fabricops_kit.io.shared._validate_warehouse_store</code></li>
@@ -294,13 +309,17 @@ No related guides documented.
 <li><code>fabricops_kit.io.shared.resolve_warehouse_name</code></li>
 <li><code>fabricops_kit.io.shared.resolve_warehouse_table_location</code></li>
 <li><code>fabricops_kit.io.shared.retry_delta_metadata</code></li>
+<li><code>fabricops_kit.io.shared.validate_metadata_merge</code></li>
 <li><code>fabricops_kit.io.shared.validate_metadata_primary_key</code></li>
 <li><code>fabricops_kit.io.shared.write_delta_path</code></li>
 <li><code>fabricops_kit.io.shared.write_metadata_frame</code></li>
+<li><code>fabricops_kit.pipeline.finalize_pipeline._display_operation_summary</code></li>
+<li><code>fabricops_kit.pipeline.finalize_pipeline._display_run_costs</code></li>
 <li><code>fabricops_kit.pipeline.finalize_pipeline._elapsed_seconds</code></li>
 <li><code>fabricops_kit.pipeline.finalize_pipeline._format_duration</code></li>
 <li><code>fabricops_kit.pipeline.finalize_pipeline._operation_summary_rows</code></li>
 <li><code>fabricops_kit.pipeline.finalize_pipeline._print_pipeline_summary</code></li>
+<li><code>fabricops_kit.pipeline.finalize_pipeline._run_costs</code></li>
 <li><code>fabricops_kit.pipeline.shared._collect_pipeline_metadata_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared._column_lineage_snapshot</code></li>
 <li><code>fabricops_kit.pipeline.shared._contract_payload</code></li>
@@ -312,6 +331,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.current_pipeline_session</code></li>
 <li><code>fabricops_kit.pipeline.shared.file_binding_source</code></li>
 <li><code>fabricops_kit.pipeline.shared.file_participant_source</code></li>
+<li><code>fabricops_kit.pipeline.shared.merge_catalogue_assets</code></li>
 <li><code>fabricops_kit.pipeline.shared.participant_id</code></li>
 <li><code>fabricops_kit.pipeline.shared.persistence_permitted</code></li>
 <li><code>fabricops_kit.pipeline.shared.pipeline_physical_bindings</code></li>
@@ -319,6 +339,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.publish_column_lineage</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_file_participant</code></li>
 <li><code>fabricops_kit.pipeline.shared.resolve_physical_table_identity</code></li>
+<li><code>fabricops_kit.pipeline.shared.sync_pipeline_catalogue</code></li>
 <li><code>fabricops_kit.pipeline.shared.sync_pipeline_lineage</code></li>
 <li><code>fabricops_kit.pipeline.shared.validate_freshness_parameters</code></li>
 <li><code>fabricops_kit.pipeline.shared.validate_grain_parameters</code></li>

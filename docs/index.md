@@ -4,6 +4,8 @@
 
 **FabricOps gives you the Plug-and-play Data Engineering and Data Governance foundations.**
 
+[Download FabricOps](releases/index.md) · [Notebook templates](https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks) · [Guided Demo](guided-demo.md) · [Pipeline Builder](pipeline-builder.md) · [Function Reference](reference/index.md)
+
 <video class="fabricops-page-video" controls preload="metadata" aria-label="FabricOps Starter Kit overview video">
   <source src="assets/FabricOps_Overview_Video_web.mp4" type="video/mp4">
   Your browser does not support embedded video. <a href="assets/FabricOps_Overview_Video_web.mp4">Open the FabricOps overview video</a>.
@@ -28,7 +30,7 @@ FabricOps keeps project-specific PySpark visible between governed boundaries. Go
         <source src="assets/plug-and-play-pipeline-preview.mp4" type="video/mp4">
       </video>
     </span>
-    <span class="fabricops-card-video-action">Watch the pipeline walkthrough →</span>
+    <span class="fabricops-card-video-action">Explore Engineering →</span>
   </a>
 </div>
 
@@ -38,11 +40,11 @@ FabricOps keeps project-specific PySpark visible between governed boundaries. Go
   <span class="fabricops-metadata-preview__body">
     <span class="fabricops-metadata-preview__eyebrow">Architecture</span>
     <strong class="fabricops-metadata-preview__title">See how FabricOps fits together</strong>
-    <span class="fabricops-metadata-preview__description">Understand Governance, Engineering, optional Consumption workspaces, shared metadata, Data Contracts, and workspace-scoped approvals.</span>
+    <span class="fabricops-metadata-preview__description">Explore central Governance, connected Engineering workspaces, project-specific Fabric Consumption, and external data flows.</span>
     <span class="fabricops-metadata-preview__action">Explore Architecture <span aria-hidden="true">→</span></span>
   </span>
   <span class="fabricops-metadata-preview__image" aria-hidden="true">
-    <img src="assets/fabricops-workspace-operating-model.png" alt="" loading="eager" decoding="async">
+    <img src="assets/fabricops-workspace-operating-model.svg" alt="" loading="eager" decoding="async">
   </span>
 </a>
 

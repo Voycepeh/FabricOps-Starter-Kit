@@ -354,6 +354,35 @@ def test_data_contract_review_controls_stage_without_metadata_writes(review_runt
     assert staged[0][1]["review"]["reviewer_id"] == "alice"
 
 
+@pytest.mark.parametrize("assessment_status", ["completed", "provider_unavailable"])
+def test_review_flags_unresolved_context_in_completed_assessment(review_runtime, assessment_status):
+    """Show follow-up in the existing review, using the matching description field."""
+    import ipywidgets as widgets
+    from fabricops_kit.widgets import shared as ui
+
+    assessment = deepcopy(review_runtime["assessment"])
+    assessment.update(ai_status=assessment_status, ai_dataset_classification=None,
+                      dataset_rationale="What is the purpose of this dataset?")
+    column = {**assessment["columns"][0], "column_name": "email", "ai_suggested_classification": None,
+              "rationale": "Were these addresses supplied for <work> or private contact?"}
+    assessment["columns"].append(column)
+    editor = ui.sensitivity_review_editor(widgets, assessment, context={"config": {}},
+        spark=Mock(), stage=Mock())
+    def html_values(widget):
+        if isinstance(widget, widgets.HTML):
+            return [widget.value]
+        return [value for child in getattr(widget, "children", ()) for value in html_values(child)]
+
+    rendered = " ".join(html_values(editor["container"]))
+    assert "Were these addresses supplied for &lt;work&gt; or private contact?" in rendered
+    if assessment_status == "completed":
+        assert rendered.count("Needs follow-up") == 2
+        assert "Table description, then reassess." in rendered
+        assert "column description, then reassess." in rendered
+    else:
+        assert "Needs follow-up" not in rendered
+
+
 def test_review_controls_are_read_only_for_engineering_identity(review_runtime, monkeypatch):
     """A renderable assessment does not grant review permissions."""
     import ipywidgets as widgets

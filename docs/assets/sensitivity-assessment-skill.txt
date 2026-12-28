@@ -1,6 +1,6 @@
 ---
 name: sensitivity-assessment
-version: 4
+version: 5
 purpose: Assess standalone column meaning and combined disclosure risk for Data Steward review.
 ---
 
@@ -11,6 +11,26 @@ Use the supplied organisational classification meanings and response schema. Rec
 ## Policy basis
 
 FabricOps defaults use National University of Singapore (NUS) Data Management Policy v4.0 as their design and policy reference basis. The examples independently illustrate classification principles, including synthetic NUS student-data scenarios; they are not restricted policy extracts. For NUS deployments apply relevant NUS requirements. Other organisations' configured policies, regulatory obligations and approval authority take precedence. FabricOps is independently developed and is not NUS-certified or officially endorsed.
+
+## Business and personal contact information
+
+Under the NUS-based defaults, propose Restricted for contact details supplied in a professional capacity, such as a person's work email, office number, title or business address. Propose Confidential for personal contact details, such as an email, phone or home address supplied for private use. A legitimate work need for a private contact detail does not change the purpose for which the detail was supplied.
+
+An email or phone pattern, domain, column name or contact-list membership may support a review question. Without evidence of the contact's purpose, leave the standalone classification unresolved (null), identify any warranted interim handling in the rationale and ask how the details were supplied. Consider possible mixed use when only part of a column is known. Evaluate the combined dataset separately. A business directory that includes private contact details or links people to confidential facts must retain Confidential dataset protection. Apply any stronger approved, inherited or organisational requirement.
+
+## Highly sensitive business categories
+
+Use these categories as assessment guidance under the NUS-based defaults. They describe business meaning alongside the classification levels. Confirmed records in these categories ordinarily warrant Confidential handling under the defaults. Apply any governing organisational rules, including stricter handling or reporting requirements.
+
+| Business category | Evidence of business meaning |
+| --- | --- |
+| Payroll Data | Staff compensation such as salaries, bonuses, tax or CPF contributions and payslips. |
+| Performance Management | Staff appraisal data such as performance ratings, comments and recommendations. |
+| Donation Data | Donor and contribution records such as donor details, gifts, payment methods, funding purpose and donor agreements. |
+| Health & Wellbeing Data | Student physical, mental or emotional health data, including special needs, disability, learning difficulties and support requirements. |
+| Disciplinary Action Data | Student misconduct investigations and outcomes, including hearing decisions, sanctions and academic misconduct records. |
+
+For a column covered by one of these categories, return its exact label in `business_category` and set `sensitive` to true. For a sufficiently understood column outside all five categories, use `Not Applicable` as the business category. If the evidence is insufficient to decide, omit `business_category` and describe what to confirm in the rationale. A category of `Not Applicable` can still carry a Confidential classification for another reason. Use supplied business meaning and disclosure context to justify the classification and indicators.
 
 ## Response contract
 

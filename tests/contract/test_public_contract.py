@@ -47,6 +47,7 @@ LIVE_V010_CALLABLES = {
     "write_warehouse_table",
 }
 EXPECTED_CURRENT_LIVE_CALLABLES = LIVE_V010_CALLABLES | {
+    "setup_environment_config",
     "finalize_pipeline",
     "orchestrate_read",
     "orchestrate_write",
@@ -152,8 +153,8 @@ def test_supported_public_api_contract_uses_orchestrated_reads():
         "and release docs intentionally if this changes."
     )
 
-    assert len(SUPPORTED_PUBLIC_API) == 21, message
-    assert len(set(SUPPORTED_PUBLIC_API)) == 21
+    assert len(SUPPORTED_PUBLIC_API) == 22, message
+    assert len(set(SUPPORTED_PUBLIC_API)) == 22
     assert APPROVED_V1_CALLABLES == EXPECTED_CURRENT_LIVE_CALLABLES
 
 

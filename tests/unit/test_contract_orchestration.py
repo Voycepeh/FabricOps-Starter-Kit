@@ -102,8 +102,8 @@ def runtime(monkeypatch, spark_session):
     # Every mutation reachable from Read, validation, recovery and Write is observed.
     spies = {}
     for owner, names in ((shared, ["write_lakehouse_table"]),
-                         (profile_module, ["_replace_snapshot_rows", "_replace_frequency_rows", "merge_catalogue_asset", "_delete_profile_snapshot", "_stage_catalogue_profile_retry"]),
-                         (read_module, ["merge_catalogue_asset"]),
+                         (profile_module, ["_replace_snapshot_rows", "_replace_frequency_rows", "merge_catalogue_assets", "_delete_profile_snapshot", "_stage_catalogue_profile_retry"]),
+                         (read_module, ["record_table_observation"]),
                          (write_module, ["_persist_target_processing"]),
                          (importlib.import_module("fabricops_kit.io"), ["write_lakehouse_table", "write_warehouse_table"]),
                          (importlib.import_module("fabricops_kit.io.shared"), ["execute_warehouse_processing"])):
@@ -617,3 +617,21 @@ def test_independent_contract_coverage_executes_and_records_every_table(runtime,
     assert all(row["contract_id"] == choices[row["table_id"]]["contract_id"] for row in plan.results)
     assert len(plan.results) == 2 * len(selected)
     assert_testing_mutations_are_diagnostics_only(spies)
+
+
+def test_simple_write_records_layout_and_forwards_shuffle(runtime, spark_session, monkeypatch):
+    """Keep physical partition columns separate from Spark's partition count."""
+    make, _, spies, _ = runtime
+    plan = make("governed", contracted=True, strategy="append_all")
+    source = read(plan, spark_session)
+    frame = source["dataframe"]
+    monkeypatch.setattr(write_module, "_check_delta_layout", lambda *args, **kw: None)
+    run_pipeline_operation(orchestrate_write, frame, plan=plan, sources=[source], **TARGET,
+                           write_mode="append_all", partition_by="id",
+                           repartition_by=(64, "id"), spark_session=spark_session, verbose=False)
+    kwargs = spies["fabricops_kit.io.write_lakehouse_table"].call_args.kwargs
+    assert kwargs["partition_by"] == "id"
+    assert kwargs["repartition_by"] == (64, "id")
+    record = next(row for row in plan.evidence["operations"].values() if row.get("write_mode"))
+    assert record["repartition_by"] == 64
+    assert record["write_parameters"] == {"partition_by": ["id"], "repartition_columns": ["id"]}

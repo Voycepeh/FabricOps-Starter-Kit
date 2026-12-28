@@ -429,3 +429,28 @@ def test_fixed_width_rejects_origin_that_reduces_decimal_precision(spark_session
     frame = spark_session.createDataFrame([(1e-17,)], 'value double')
     with pytest.raises(ValueError, match='supported decimal precision'):
         shared._bucket_column(frame, column_name='value', parameters={'bin_width': 1e20, 'bin_origin': 1e20})
+
+
+@pytest.mark.parametrize('caller_cached', [False, True])
+@pytest.mark.parametrize('rows,error', [([('a', 'x'), ('b', 'y')], None),
+    ([(None, 'x')], 'non-null'), ([('a', 'x'), ('a', 'y')], 'multiple tokens'),
+    ([('a', 'x'), ('b', 'x')], 'multiple original')])
+def test_mapping_validation_preserves_cache_ownership(spark_session, caller_cached, rows, error):
+    """Success and all conflict failures preserve the caller's cache and level."""
+    from pyspark import StorageLevel
+    from fabricops_kit.pipeline import shared
+    frame = spark_session.createDataFrame(rows, 'original_value string, token_value string')
+    if caller_cached:
+        frame.persist(StorageLevel.DISK_ONLY)
+        frame.count()
+    level = frame.storageLevel
+    try:
+        if error:
+            with pytest.raises(ValueError, match=error):
+                shared._validate_token_mapping(frame)
+        else:
+            shared._validate_token_mapping(frame)
+        assert frame.is_cached == caller_cached
+        assert frame.storageLevel == level
+    finally:
+        frame.unpersist()

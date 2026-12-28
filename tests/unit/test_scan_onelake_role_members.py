@@ -3,6 +3,8 @@
 import importlib
 import io
 import json
+import sys
+from types import SimpleNamespace
 from urllib.error import HTTPError
 
 import pytest
@@ -486,3 +488,23 @@ def test_workspace_discovery_without_portal_reports_missing_item_access(monkeypa
     monkeypatch.setattr(m, '_collection', lambda url, token: [{'id': ITEM, 'displayName': 'Data'}] if url.endswith('/lakehouses') else [])
     result = m.scan_onelake_role_members(WORKSPACE, access_token='test-token')
     assert any(row['source'] == 'PORTAL_ITEM_ACCESS' and row['status'] == 'UNAVAILABLE' for row in result['coverage'])
+
+
+def test_notebook_scan_discovers_current_workspace(monkeypatch):
+    """The notebook needs neither explicit IDs nor a portal origin."""
+    notebook = SimpleNamespace(
+        runtime=SimpleNamespace(context={"currentWorkspaceId": WORKSPACE}),
+        credentials=SimpleNamespace(getToken=lambda audience: "test-token"),
+    )
+    monkeypatch.setitem(sys.modules, "notebookutils", notebook)
+    calls = []
+
+    def collection(url, token):
+        calls.append((url, token))
+        return [{"id": ITEM, "displayName": "Metadata"}] if url.endswith("/lakehouses") else []
+
+    monkeypatch.setattr(m, "_collection", collection)
+    result = m.scan_onelake_role_members()
+    assert calls[0] == (f"{m.FABRIC_API_ROOT}/workspaces/{WORKSPACE}/lakehouses", "test-token")
+    assert result["lakehouses"][0]["lakehouse_name"] == "Metadata"
+    assert result["lakehouses"][0]["result"] is not None

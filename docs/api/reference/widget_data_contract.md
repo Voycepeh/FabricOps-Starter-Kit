@@ -199,9 +199,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/widgets/widget_data_contract.py:869`
+`fabricops_kit/widgets/widget_data_contract.py:879`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L869-L7369">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/widgets/widget_data_contract.py#L879-L7379">View on GitHub</a>
 </div>
 
 
@@ -230,6 +230,10 @@ No related guides documented.
 | Preview | 0.4.1 |
 | Preview | 0.5.0 |
 | Preview | 0.5.1 |
+| Preview | 0.5.2 |
+| Preview | 0.5.3 |
+| Preview | 0.5.4 |
+| Preview | 0.5.5 |
 
 
 </details>

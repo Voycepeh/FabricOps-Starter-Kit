@@ -1211,3 +1211,43 @@
   overflow-wrap: normal;
   word-break: normal;
 }
+
+
+/* Keep function catalogue cards inside the article column at every viewport size.
+   Long notebook usage labels previously forced the grid's min-content width
+   beyond the article, covering the right-hand table of contents. */
+.md-typeset .reference-function-group,
+.md-typeset .reference-function-group .reference-catalogue-list,
+.md-typeset .reference-catalogue-item,
+.md-typeset .reference-catalogue-item-badges {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.md-typeset .reference-catalogue-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.md-typeset .reference-catalogue-item .reference-chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.md-typeset .reference-catalogue-item-name,
+.md-typeset .reference-catalogue-item-title,
+.md-typeset .reference-catalogue-item-title code,
+.md-typeset .reference-catalogue-item-purpose {
+  overflow-wrap: anywhere;
+}
+
+.md-typeset .reference-function-group > summary {
+  min-width: 0;
+}
+
+.md-typeset .reference-function-group-title,
+.md-typeset .reference-function-group-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

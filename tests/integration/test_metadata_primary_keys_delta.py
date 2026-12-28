@@ -62,11 +62,11 @@ def test_competing_appends_recheck_pinned_keys(keyed_delta, monkeypatch, same_ke
     table = "METADATA_DATA_CONTRACT"
     path, frame = create(table)
     barrier, state = Barrier(2), local()
-    def validate(table, candidate):
+    def validate(table, candidate, **kwargs):
         state.calls = getattr(state, "calls", 0) + 1
         if state.calls == 2:
             barrier.wait(timeout=60)
-        validate_metadata_primary_key(table, candidate)
+        validate_metadata_primary_key(table, candidate, **kwargs)
     monkeypatch.setattr(io, "validate_metadata_primary_key", validate)
     def insert(index):
         try:
@@ -146,8 +146,8 @@ def test_native_catalogue_merge_preserves_composite_key_under_contention(keyed_d
     audit = {name: datetime(2026, 1, 1) if name == "_committed_at" else "test" for name, *_ in AUDIT_SCHEMA_FIELDS}
     def insert(index):
         barrier.wait(timeout=60)
-        shared.merge_catalogue_asset({**audit, "asset_workspace_id": "physical", "table_id": "orders", "asset_type": "TABLE",
-            "table_name": "orders", "item_id": "item", "is_active": True}, context={"config": {}}, spark_session=spark)
+        shared.merge_catalogue_assets([{**audit, "asset_workspace_id": "physical", "table_id": "orders", "asset_type": "TABLE",
+            "table_name": "orders", "item_id": "item", "is_active": True}], context={"config": {}}, spark_session=spark)
     with ThreadPoolExecutor(2) as pool:
         list(pool.map(insert, range(2)))
     stored = spark.read.format("delta").load(path)
@@ -219,3 +219,82 @@ def test_competing_creation_never_falls_back_to_blind_append(keyed_delta, monkey
         outcomes = list(pool.map(insert, range(2)))
     assert sorted(outcomes) == ["committed", "conflict"]
     assert spark.read.format("delta").load(path).count() == 1
+
+
+def test_coalesced_read_observations_keep_earliest_time_and_latest_physical_schema(keyed_delta, monkeypatch, tmp_path):
+    """Repeated reads and a later query publish one complete native Catalogue row."""
+    from datetime import UTC, datetime
+    import json
+    from types import SimpleNamespace
+    from fabricops_kit.config.metadata_schemas import AUDIT_SCHEMA_FIELDS, metadata_table_schema_registry
+    from fabricops_kit.pipeline import shared
+
+    spark, _ = keyed_delta
+    table = 'METADATA_DATA_CATALOGUE'
+    path = str(tmp_path / 'catalogue')
+    spark.createDataFrame([], metadata_table_schema_registry()[table]).write.format('delta').option('delta.isolationLevel', 'Serializable').save(path)
+    monkeypatch.setattr(shared, 'resolve_configured_lakehouse_table', lambda *a, **kw: (None, table, 'engineering', path))
+    first, later = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 1, 2, tzinfo=UTC)
+    audit = {name: later if name == '_committed_at' else 'test' for name, *_ in AUDIT_SCHEMA_FIELDS}
+    row = {**audit, 'asset_workspace_id': 'physical', 'table_id': 'orders', 'asset_type': 'TABLE',
+        'table_name': 'orders', 'item_id': 'item', 'is_active': True,
+        'first_observed_at': first, 'last_observed_at': first,
+        'columns_json': [{'column_id': 'id', 'column_name': 'id', 'data_type': 'bigint'}]}
+    plan = SimpleNamespace(evidence={})
+    context = {'config': {}, 'execution_plan': plan}
+    observations = [row, {**row, 'first_observed_at': later, 'last_observed_at': later,
+        'columns_json': [{'column_id': 'new', 'column_name': 'new', 'data_type': 'string'}]},
+        {**row, 'first_observed_at': None, 'last_observed_at': None, 'columns_json': None}]
+    token = shared._PIPELINE_OPERATION.set(plan)
+    try:
+        for observation in observations:
+            shared.record_table_observation(observation, context=context, spark_session=spark)
+    finally:
+        shared._PIPELINE_OPERATION.reset(token)
+    shared.merge_catalogue_assets(list(plan.evidence['pending_table_observations'].values()),
+        context=context, spark_session=spark, observations_only=True)
+    stored = spark.read.format('delta').load(path)
+    assert stored.count() == 1
+    captured = stored.selectExpr('unix_micros(first_observed_at) AS first',
+        'unix_micros(last_observed_at) AS last', 'columns_json').first()
+    assert captured['first'] == int(first.timestamp() * 1_000_000)
+    assert captured['last'] == int(later.timestamp() * 1_000_000)
+    assert json.loads(captured['columns_json'])[0]['column_name'] == 'new'
+    from delta.tables import DeltaTable
+    assert DeltaTable.forPath(spark, path).history().where("operation = 'MERGE'").count() == 1
+    # Compare the old per-Read publication pattern on an independent Delta table.
+    baseline = str(tmp_path / 'immediate')
+    spark.createDataFrame([], metadata_table_schema_registry()[table]).write.format('delta').option('delta.isolationLevel', 'Serializable').save(baseline)
+    monkeypatch.setattr(shared, 'resolve_configured_lakehouse_table', lambda *a, **kw: (None, table, 'engineering', baseline))
+    for observation in observations:
+        shared.merge_catalogue_assets([observation], context={'config': {}}, spark_session=spark)
+    assert DeltaTable.forPath(spark, baseline).history().where("operation = 'MERGE'").count() == 3
+    previous = spark.read.format('delta').load(baseline).selectExpr(
+        'unix_micros(first_observed_at) AS first', 'unix_micros(last_observed_at) AS last', 'columns_json').first()
+    assert previous == captured
+
+
+def test_append_materializes_source_once_and_validates_pinned_keys(keyed_delta):
+    """The source group check materializes the IDs used by the actual commit."""
+    from pyspark.sql import functions as F
+
+    spark, create = keyed_delta
+    table = "METADATA_PIPELINE_RUN"
+    path, _ = create(table)
+    frame = spark.range(20, numPartitions=4).select(F.expr("uuid()").alias("run_id"), F.lit("test").alias("payload"))
+    actions, ids = [], []
+
+    def record(name):
+        actions.append(name)
+        if name == "delta_attempts":
+            cached = spark.sparkContext._jsc.sc().getRDDStorageInfo()
+            assert any(info.numCachedPartitions() == info.numPartitions() == 4 for info in cached)
+            ids.extend(row.run_id for row in frame.collect())
+
+    write_metadata_frame(frame, path, table, on_action=record)
+    assert "materialize_count" not in actions
+    assert actions.count("invalid_or_duplicate_key_count") == 2
+    assert actions.count("existing_key_count") == 1
+    assert not frame.is_cached
+    assert len(set(ids)) == 20
+    assert set(ids) == {row.run_id for row in spark.read.format("delta").load(path).collect()}

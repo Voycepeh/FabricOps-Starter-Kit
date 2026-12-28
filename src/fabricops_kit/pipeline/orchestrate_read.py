@@ -12,6 +12,7 @@ from fabricops_kit.pipeline.shared import (
     resolve_file_participant,
     read_file_participant,
     schedule_file_profiling,
+    retain_checked_source,
     display_profile_presentations,
     assess_pipeline_profile,
     current_pipeline_session,
@@ -55,10 +56,8 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     FabricOps resolves source and target Table IDs through configured workspace routing.
     dq_diagnostics accepts sample, none or full for explicit debugging.
 
-    Table profiling uses pipeline-owned settings and shared
-    persisted completion history. Full table reads reuse the exact returned DataFrame;
-    query and incremental Reads profile the physical source when due, bounded only
-    by setup_pipeline(profiling_max_rows=...).
+    Full table Reads profile the returned source when due. Query and incremental
+    Reads defer physical-table profiling to an explicit profile_table call.
     A restricted query never replaces full-source observations or profile snapshots.
     Disabled or not-due activities cause no separate profiling scan; configured
     Source Observation, Freshness and Source Drift checks retain their physical scope. Successful
@@ -88,9 +87,16 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     monotonic phase intervals, statuses and exclusive durations. The full call
     clock includes preparation, profiling, AI assessment, rendering and exit
     metadata. ``total_duration_seconds`` uses that clock. The final summary is
-    emitted after exit metadata; live stage progress follows ``verbose``.
+    emitted after exit metadata. Rich notebooks show one compact report with
+    available workload counts; routine console progress is suppressed. Outside
+    rich notebooks, live stage progress follows ``verbose``. No extra Spark
+    action is performed to measure rows or columns for presentation.
     Profiling children and concurrent work are counted once in the exclusive
     breakdown. Persisted operation timestamps retain their existing boundaries.
+    Table Catalogue observations are batched by ``finalize_pipeline``; a hard
+    kernel loss before finalization can lose these observational updates.
+    Essential Run outcomes and fresh profiling evidence remain durable before
+    return. Deferred Catalogue work is included in finalization timing.
 
     Parameters
     ----------
@@ -103,7 +109,12 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     read_mode : {"full", "incremental"}
         Full reads profile the source; incremental reads retain checkpoint bounds.
     read_parameters : dict, optional
-        Required for incremental reads; Engineering watermark_column captured by Pipeline Activation.
+        Required for incremental reads; supply watermark_column. After a verified manual
+        backfill, optional initial_watermark="2025-12-31" starts strictly after
+        23:59:59 on that business date for second-precision timestamps. Use a
+        Singapore wall-clock column for Singapore days. A missing or empty
+        target fails. Accepted checkpoints take precedence. Only a successful
+        nonempty publication advances progress to the observed maximum.
     target_store : str, optional
         Configured target store key; required for incremental reads.
     target_schema : str, optional
@@ -127,7 +138,7 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
         Format-specific reader keyword settings, retained exactly for approval.
         Options cannot override the source location or execution context.
     verbose : bool
-        Print concise stage outcomes and summary.
+        Print concise stage outcomes outside rich notebooks; rich output avoids duplicate console progress.
     dq_diagnostics : {"sample", "none", "full"}
         Rule metrics plus bounded examples, no examples, or lazy full failures.
 
@@ -139,7 +150,10 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
         physical source or file selection, which may differ from the Read output.
         ``read_metrics.rows_read`` and the notebook summary describe the exact
         returned scope. For incremental reads this is the target-specific batch,
-        never the complete physical Source Observation count.
+        never the complete physical Source Observation count. The value is
+        None when no required action measured that scope. Lazy evaluation can
+        defer connector errors until a downstream action. No diagnostic count
+        or cache warm-up is performed.
 
     Raises RuntimeError when no pipeline is active or a persistent stage fails, and
     ValueError for an invalid operation or inconsistent approved configuration.
@@ -149,6 +163,7 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     >>> orders = orchestrate_read(store="Bronze", schema="demo", table_name="orders")
     >>> changes = orchestrate_read(
     ...     store="Bronze", schema="demo", table_name="orders", read_mode="incremental",
+    ...     read_parameters={"watermark_column": "modified_at"},
     ...     target_store="Silver", target_schema="demo", target_table_name="orders_clean",
     ... )
 
@@ -247,17 +262,25 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
         if source.get("has_data") is False:
             summary.details([("Scope", "Empty incremental scope")])
         dataframe = source["dataframe"]
+        if active.intersection({"data_quality", "freshness", "grain"}) and source.get("has_data") is not False:
+            retain_checked_source(dataframe, context=context)
         if not is_file:
             table_id = source["table_id"]
         skipped = {"status": "skipped", "can_continue": True, "checks": []}
         freshness = run("Freshness", lambda: check_freshness(table_id, dataframe=dataframe, read_mode=read_mode, verbose=False, context={**(context or {}), "_spark_session": spark_session})) if "freshness" in active else dict(skipped)
         schema_result = run("Schema", lambda: check_schema(dataframe, table_id=table_id, verbose=False, context={**(context or {}), "_spark_session": spark_session})) if "schema" in active else dict(skipped)
         dq_result = run("Data Quality", lambda: check_dq(dataframe, table_id=table_id, verbose=False, context={**(context or {}), "_spark_session": spark_session}, diagnostics=dq_diagnostics)) if "data_quality" in active else dict(skipped)
-        profile = run("Profile", lambda: schedule_file_profiling(dataframe, source_id=table_id, context=context, presentations=presentations)) if is_file else run("Profile", lambda: schedule_table_profiling(table_id, "read", verbose=verbose, presentations=presentations, context=context, spark_session=spark_session,
-            **({"dataframe": dataframe} if read_mode == "full" and query is None and not source.get("is_query") else {})))
+        profile = run("Profile", lambda: schedule_file_profiling(dataframe, source_id=table_id, context=context, presentations=presentations)) if is_file else run("Profile", lambda: schedule_table_profiling(table_id, "read", verbose=verbose, presentations=presentations,
+            context=context if read_mode == "full" and query is None and not source.get("is_query") else {**context, "_defer_profile": True},
+            spark_session=spark_session, **({"dataframe": dataframe} if read_mode == "full" and query is None and not source.get("is_query") else {})))
 
-        if metrics["rows_read"] is None and read_mode == "full" and not source.get("is_query") and not (is_file and profile.get("profiling_max_rows") is not None):
-            metrics["rows_read"] = profile.get("row_count")
+        if metrics["rows_read"] is None:
+            checked = (dq_result.get("summary") or {}).get("DQ_TOTAL_ROW_COUNT")
+            if checked is not None:
+                metrics.update(rows_read=checked, measurement_source="data_quality")
+            elif (read_mode == "full" and query is None and not source.get("is_query")
+                  and profile.get("profiling_max_rows") is None and profile.get("row_count") is not None):
+                metrics.update(rows_read=profile["row_count"], measurement_source="profile")
         operation.complete(stages, rows_read=metrics.get("rows_read"), metrics=metrics)
         assess_pipeline_profile(profile, context=context, presentations=presentations, spark_session=spark_session)
         duration = summary.finish([

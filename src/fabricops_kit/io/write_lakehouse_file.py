@@ -85,6 +85,11 @@ def write_lakehouse_file(
     expose a temporary gap between renames. Resolve ambiguous failures before
     retrying. Production use requires signed-in Fabric validation of permissions,
     shortcut support, rename outcomes, rollback and recovery.
+    ``write_metrics.write_bytes`` is available for an exclusively published
+    overwrite replacement. Append retains resulting-target ``output_bytes`` but
+    does not label that size as bytes written by this operation. Byte source and
+    scope accompany supported measurements.
+
     Temporary output is
     removed after successful publication or failures before publication begins. Empty frames use Spark's native empty output.
     Permission and read-only/unsupported shortcut failures propagate with a clear
@@ -155,14 +160,19 @@ def write_lakehouse_file(
         raise
     except Exception as exc:
         failure = RuntimeError("Lakehouse Files write failed; check destination permissions and shortcut write/rename support.")
-        if retain_staging:
-            recovery = [str(staging), *getattr(exc, "recovery_paths", ())]
+        publication_confirmed = getattr(exc, "published", False)
+        if publication_confirmed:
+            # A failed backup deletion does not make the staged output needed for recovery.
+            retain_staging = False
+        recovery = [str(staging)] if retain_staging else []
+        recovery.extend(getattr(exc, "recovery_paths", ()))
+        if recovery:
             failure.recovery_paths = list(dict.fromkeys(recovery))
             failure.args = (str(failure) + " Recovery paths retained for inspection: " + ", ".join(failure.recovery_paths),)
         failure.output_layout = "single_file" if actual_single_file else "dataset_folder"
         failure.overflow_occurred = overflow_reason is not None
         failure.overflow_reason = overflow_reason
-        if getattr(exc, "published", False):
+        if publication_confirmed:
             failure.published = True
             failure.resolved_path = path
             failure.publication_status = "published"
@@ -208,6 +218,9 @@ def _result(fs, target, path, relative_path, file_format, single_file, mode, pub
                 count += 1
                 size += entry.getLen()
         metrics.update(file_count=count, output_bytes=size)
+        if published and mode == "overwrite":
+            metrics.update(write_bytes=size, byte_measurement_source="exclusive_file_replacement_v1",
+                           byte_measurement_scope="published_replacement_data_files")
     except Exception:
         pass  # Publication succeeded even if optional listing metrics are unavailable.
     return {"resolved_path": path, "relative_path": relative_path, "file_format": file_format,

@@ -4,6 +4,8 @@
 
 The [Release Guide](index.md) owns release procedure. This page owns architecture review details used during implementation cleanup and release validation.
 
+For a code review, trace the [public function call graph](../function-call-graph.md) and check the [technical limits](#technical-limits-and-validation) and [regeneration commands](#regeneration-commands). Before publishing, confirm [generator ownership](index.md#18-human-ai-generator-and-automation-ownership-table) and run the [required CI tests](index.md#12-canonical-ci-gate).
+
 ## Supported public API boundary
 
 `fabricops_kit.public_api.SUPPORTED_PUBLIC_API` is the canonical machine-readable boundary for notebook-facing supported public callables.
@@ -85,6 +87,11 @@ A completed manual Dry Run and the full saved notebook form the promotion review
 Finalize records actual whole-run completion. Failed, incomplete and uncertain outcomes cannot be represented as successful completion. Exact durable readback recovers lost acknowledgements without replaying business writes. Each target has one owning pipeline. Scheduling prevents overlapping target writes; stop that pipeline before Contract Activation. Shared metadata statements retry confirmed aborted Delta conflicts with bounded backoff, while stale approvals and unknown commit outcomes fail closed.
 
 The [Pipeline Promotion architecture](governed-pipeline-promotion.md) owns the detailed invariants and failure boundaries. The [Fabric acceptance checklist](governed-pipeline-fabric-acceptance.md) owns required signed-in runtime tests. Governed admission remains blocked pending those results; local mocks and passing CI do not establish Fabric execution or permission guarantees.
+
+## Technical limits and validation
+
+- [Shared Metadata Lakehouse concurrency](concurrent-metadata-reliability-plan.md) and [Processing State setup](processing-state.md)
+- [Dataset sample performance](data-sample-performance.md) and [sensitivity calculator limits](sensitivity-calculator-performance.md)
 
 ## Review surfaces
 

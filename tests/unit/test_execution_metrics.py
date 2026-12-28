@@ -135,11 +135,11 @@ def test_write_summary_keeps_profile_total_separate_from_committed(mode, profile
     assert result["write_metrics"]["rows_committed"] == (8 if mode in {"append_all", "append_new_only", "overwrite"} else None)
     output = capsys.readouterr().out
     assert "FabricOps WRITE Summary" in output
-    assert "Load status     → Loaded" in output
+    assert "Load status: Loaded" in output
     if mode == "scd1":
-        assert "Rows updated    → Not captured" in output
+        assert "Rows updated: Not captured" in output
     if mode == "scd2":
-        assert "Versions expired → Not captured" in output
+        assert "Versions expired: Not captured" in output
 
 
 @pytest.mark.parametrize(
@@ -196,7 +196,7 @@ def test_write_summary_uses_data_engineering_load_status(
             write_mode="append_all",
         )
     output = capsys.readouterr().out
-    assert f"Load status     → {expected_label}" in output
+    assert f"Load status: {expected_label}" in output
     assert "Publication" not in output
     assert "Published" not in output
 
@@ -218,7 +218,7 @@ def test_read_summary_reuses_profile_only_for_full_scope(incremental, rows, is_q
     assert result["read_metrics"] == {
         "rows_read": None if is_query and not incremental else rows,
         "columns": 1,
-        "measurement_source": None,
+        "measurement_source": None if is_query or incremental else "profile",
     }
     assert "FabricOps READ Summary" in capsys.readouterr().out
     assert profile.call_count == 1
@@ -310,16 +310,25 @@ def test_delta_merge_metrics_preserve_native_business_counts():
     }
 
 
-def test_returned_read_scope_is_counted_once_and_cached_for_lifecycle_reuse():
-    module = import_module("fabricops_kit.pipeline.pipeline_read")
-    plan = SimpleNamespace(evidence={})
-    frame = Mock(is_cached=False)
-    frame.count.return_value = 125
+def test_checked_source_cache_is_lazy_and_owned(spark_session):
+    from fabricops_kit.pipeline.shared import retain_checked_source
 
-    assert module._measure_returned_rows(frame, context={"execution_plan": plan}) == 125
-    frame.persist.assert_called_once()
-    frame.count.assert_called_once()
-    assert plan.evidence["source_observation_caches"] == [frame]
+    plan = SimpleNamespace(evidence={})
+    frame = spark_session.range(125).selectExpr("id", "rand() as value")
+    context = {"execution_plan": plan}
+    try:
+        retain_checked_source(frame, context=context)
+        retain_checked_source(frame, context=context)
+        assert plan.evidence["source_observation_caches"] == [frame]
+        assert frame.collect() == frame.collect()
+    finally:
+        frame.unpersist()
+    other = spark_session.range(5).cache()
+    try:
+        retain_checked_source(other, context=context)
+        assert plan.evidence["source_observation_caches"] == [frame]
+    finally:
+        other.unpersist()
 
 
 @pytest.mark.parametrize(
@@ -330,7 +339,7 @@ def test_returned_read_scope_is_counted_once_and_cached_for_lifecycle_reuse():
         ("warehouse", "SELECT id FROM demo.orders WHERE active = 1", "read_warehouse_query", 3),
     ],
 )
-def test_full_and_query_reads_count_the_exact_returned_dataframe(
+def test_full_and_query_reads_leave_diagnostic_counts_unavailable(
     monkeypatch, store_kind, query, reader_name, rows
 ):
     module = import_module("fabricops_kit.pipeline.pipeline_read")
@@ -348,18 +357,19 @@ def test_full_and_query_reads_count_the_exact_returned_dataframe(
 
     observation, merge = Mock(return_value={"asset_type": "TABLE"}), Mock()
     monkeypatch.setattr(module, "table_catalogue_observation", observation)
-    monkeypatch.setattr(module, "merge_catalogue_asset", merge)
+    monkeypatch.setattr(module, "record_table_observation", merge)
 
     result = module.pipeline_read(
         store="Bronze", schema="demo", table_name="orders", query=query,
         context={"config": object(), "scope_workspace_id": "dev"}, verbose=False,
     )
 
-    assert result["read_metrics"]["rows_read"] == rows
-    assert result["read_metrics"]["measurement_source"] == "returned_dataframe"
+    assert result["read_metrics"]["rows_read"] is None
+    assert result["read_metrics"]["measurement_source"] is None
     assert observation.call_args.kwargs["dataframe"] is (frame if query is None else None)
     merge.assert_called_once()
-    frame.count.assert_called_once()
+    frame.count.assert_not_called()
+    frame.persist.assert_not_called()
 
 
 def test_incremental_read_never_reports_physical_source_observation_total(monkeypatch):
@@ -382,7 +392,7 @@ def test_incremental_read_never_reports_physical_source_observation_total(monkey
     monkeypatch.setattr(module, "observe_full_source", lambda *_args, **_kwargs: {"status": "skipped"})
 
     monkeypatch.setattr(module, "table_catalogue_observation", Mock(return_value={"asset_type": "TABLE"}))
-    monkeypatch.setattr(module, "merge_catalogue_asset", Mock())
+    monkeypatch.setattr(module, "record_table_observation", Mock())
 
     result = module.pipeline_read(
         store="Bronze", schema="demo", table_name="orders",
@@ -391,7 +401,8 @@ def test_incremental_read_never_reports_physical_source_observation_total(monkey
         verbose=False,
     )
 
-    assert result["read_metrics"]["rows_read"] == 125
+    assert result["read_metrics"]["rows_read"] is None
+    batch.count.assert_not_called()
     assert result["read_metrics"]["rows_read"] != 10_000_000
 
 
@@ -424,3 +435,65 @@ def test_summary_groups_numeric_values_without_changing_fields(verbose, capsys):
         assert expected in output
     assert fields[0][1] == 333298
     assert "00:00:01" in output
+
+
+def test_selected_input_bytes_are_bounded_metadata_without_spark_actions():
+    """Use only selected file status receipts and stop on oversized selections."""
+    from fabricops_kit.io.shared import measure_selected_file_bytes
+    frame=Mock()
+    frame._jdf.inputFiles.return_value=['one','two','one']
+    stat=SimpleNamespace(isFile=lambda:True,getLen=lambda:12)
+    fs=SimpleNamespace(getFileStatus=lambda path:stat)
+    path=SimpleNamespace(getFileSystem=lambda config:fs)
+    frame.sparkSession._jvm.org.apache.hadoop.fs.Path.return_value=path
+    assert measure_selected_file_bytes(frame) == {}
+    frame.sparkSession._jvm.org.apache.hadoop.fs.Path.assert_not_called()
+    frame._jdf.inputFiles.return_value = ['one']
+    assert measure_selected_file_bytes(frame)['read_bytes'] == 12
+    frame.count.assert_not_called();frame.collect.assert_not_called()
+    frame._jdf.inputFiles.return_value=list(range(1025))
+    assert measure_selected_file_bytes(frame)=={}
+    frame._jdf.inputFiles.side_effect=RuntimeError('unsupported reader')
+    assert measure_selected_file_bytes(frame)=={}
+
+
+def test_tagged_write_receipt_retains_bytes_without_second_commit_read():
+    """Capture native byte metrics during the existing bounded receipt read."""
+    from fabricops_kit.io.shared import DeltaCommitMetrics
+    attempt=DeltaCommitMetrics('token')
+    with patch.object(attempt,'read_metrics',return_value={'numOutputRows':4,'numOutputBytes':120}) as read:
+        assert attempt.read(object(),'/target')==4
+        assert attempt.native_metrics['numOutputBytes']==120
+        assert read.call_count==1
+
+
+@pytest.mark.spark
+def test_lazy_read_preserves_parquet_projection(spark_session, tmp_path, monkeypatch):
+    """The source stays unevaluated and the sink can request only one field."""
+    module = import_module("fabricops_kit.pipeline.pipeline_read")
+    path = str(tmp_path / "wide")
+    spark_session.range(10).selectExpr("id", "repeat('x', 1024) as unused").write.parquet(path)
+    frame = spark_session.read.parquet(path)
+    identity = {"table_id": "source", "store_type": "lakehouse", "store": "Bronze",
+                "schema": "demo", "table_name": "orders"}
+    monkeypatch.setattr(module, "get_spark_session", lambda **kwargs: spark_session)
+    monkeypatch.setattr(module, "resolve_physical_table_identity", lambda *args, **kwargs: identity)
+    monkeypatch.setattr(module, "resolve_pipeline_data_contract", lambda *args, **kwargs: None)
+    monkeypatch.setattr(module, "observe_full_source", lambda *args, **kwargs: {"status": "skipped"})
+    monkeypatch.setattr(module, "read_lakehouse_table", lambda *args, **kwargs: frame)
+    monkeypatch.setattr(module, "table_catalogue_observation", Mock(return_value={"asset_type": "TABLE"}))
+    monkeypatch.setattr(module, "record_table_observation", Mock())
+    sc = spark_session.sparkContext
+    group = str(tmp_path)
+    previous = sc.getLocalProperty("spark.jobGroup.id")
+    sc.setLocalProperty("spark.jobGroup.id", group)
+    try:
+        result = module.pipeline_read(store="Bronze", schema="demo", table_name="orders",
+            context={"config": object(), "scope_workspace_id": "dev"}, verbose=False)
+        projected = result["dataframe"].select("id")
+        assert not frame.is_cached
+        assert not sc.statusTracker().getJobIdsForGroup(group)
+        assert "ReadSchema: struct<id:bigint>" in projected._jdf.queryExecution().executedPlan().toString()
+        assert sorted(row.id for row in projected.collect()) == list(range(10))
+    finally:
+        sc.setLocalProperty("spark.jobGroup.id", previous)

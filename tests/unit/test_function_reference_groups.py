@@ -9,13 +9,13 @@ ROOT = Path(__file__).resolve().parents[2]
 REFERENCE_PAGE = ROOT / "docs" / "reference" / "index.md"
 EXPECTED_GROUPS = [
     ("engineering", "Engineering Functions", [
-        "setup_notebook", "setup_pipeline", "orchestrate_read", "profile_table",
+        "setup_environment_config", "setup_notebook", "setup_pipeline", "orchestrate_read", "profile_table",
         "orchestrate_write", "finalize_pipeline",
     ]),
     ("governance", "Governance Functions", [
         "setup_metadata_tables", "widget_data_steward", "widget_data_agreement",
         "widget_data_contract", "assess_data_sensitivity",
-        "widget_activate_data_contract", "widget_activate_pipeline",
+        "widget_activate_data_contract", "widget_activate_pipeline", "generate_operations_dashboard",
     ]),
     ("foundational-io", "Foundational I/O", [
         "read_lakehouse_csv", "read_lakehouse_excel", "read_lakehouse_json",
@@ -75,3 +75,11 @@ def test_grouping_preserves_individual_lifecycle_badges() -> None:
         assert name in live_names | preview_names
         assert f'reference-lifecycle-{status}' in body
         assert f'reference-lifecycle-{"preview" if status == "live" else "live"}' not in body
+
+
+def test_environment_config_is_live_since_054() -> None:
+    """Verify the environment setup carries its release-specific Live badge."""
+    text = REFERENCE_PAGE.read_text(encoding="utf-8")
+    article = re.search(r'data-callable-name="setup_environment_config"[^>]*>(.*?)</article>', text, re.S)
+    assert article is not None
+    assert "Live since 0.5.4" in article[1]

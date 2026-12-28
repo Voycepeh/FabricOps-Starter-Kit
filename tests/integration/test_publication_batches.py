@@ -89,7 +89,7 @@ def publication_runtime(monkeypatch, spark_session, tmp_path):
     monkeypatch.setattr(writer, '_persist_target_processing', lambda **kw: None)
     reader = import_module('fabricops_kit.pipeline.pipeline_read')
     monkeypatch.setattr(reader, 'table_catalogue_observation', lambda *args, **kw: {})
-    monkeypatch.setattr(reader, 'merge_catalogue_asset', lambda *args, **kw: None)
+    monkeypatch.setattr(reader, 'record_table_observation', lambda *args, **kw: None)
     monkeypatch.setattr(shared, 'record_pipeline_publication', lambda *args, **kw: None)
     monkeypatch.setattr(shared, '_merge_source_observation_records', merge_metadata)
     monkeypatch.setattr(shared, 'metadata_table_physical_schema', lambda *a: None)
@@ -800,7 +800,11 @@ def test_exact_retry_without_volatile_snapshots_accepts_all_original_members(dur
         cache.clear()
     writer_name = "write_warehouse_table" if store_kind == "warehouse" else "write_lakehouse_table"
     monkeypatch.setattr(io, writer_name, lambda *a, **kw: pytest.fail("an exact verified retry must not publish twice"))
+    state = run.delta.forPath(run.spark, str(run.path / PROCESSING_STATE_PATH))
+    staged_version = state.history(1).first().version
     result = publish(run.read("source"))
+    # Exact recovery only acknowledges the durable members, without restaging them.
+    assert state.history(1).first().version == staged_version + 1
     accepted = shared.observation_rows(run.read(PROCESSING_STATE_PATH))
     assert result["publication_status"] == "metadata_recovered"
     assert {row["record_id"] for row in accepted} == {row["record_id"] for row in staged}

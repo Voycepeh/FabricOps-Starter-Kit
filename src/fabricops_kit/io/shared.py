@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from importlib import import_module
 from time import sleep
 from typing import Any, Mapping
@@ -43,8 +44,8 @@ def _normalize_table_name(table: str) -> str:
         raise ValueError("table is required.")
     if any(separator in value for separator in ("/", "\\", ".")):
         raise ValueError("table must be a simple table name; pass schema separately and do not use paths or dots.")
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value):
-        raise ValueError("table must contain only letters, numbers, and underscores, and must not start with a number.")
+    if not re.fullmatch(r"[A-Za-z0-9_]+", value):
+        raise ValueError("table must contain only letters, numbers, and underscores.")
     return value
 
 
@@ -345,8 +346,21 @@ def read_json_path(spark_obj, path: str, *, options: dict[str, Any]):
 
 def repartition_dataframe_for_write(df, repartition_by):
     """Return ``df`` or a repartitioned DataFrame for a write operation."""
+    count, columns = split_repartition(repartition_by)
+    if not columns:
+        return df if count is None else df.repartition(count)
+    available = getattr(df, "columns", None)
+    if available:
+        missing = [column for column in columns if column not in available]
+        if missing:
+            raise ValueError(f"repartition_by column(s) do not exist in df: {', '.join(missing)}.")
+    return df.repartition(count, *columns) if count is not None else df.repartition(*columns)
+
+
+def split_repartition(repartition_by):
+    """Separate the Spark count from column names for execution and Run records."""
     if repartition_by is None:
-        return df
+        return None, []
     if isinstance(repartition_by, bool):
         raise ValueError(
             "repartition_by must be a positive integer, column name, or non-empty list/tuple of column names."
@@ -354,7 +368,7 @@ def repartition_dataframe_for_write(df, repartition_by):
     if isinstance(repartition_by, int):
         if repartition_by <= 0:
             raise ValueError("repartition_by integer partition count must be greater than zero.")
-        return df.repartition(repartition_by)
+        return repartition_by, []
     partition_count = None
     if isinstance(repartition_by, str):
         columns = [repartition_by]
@@ -369,7 +383,7 @@ def repartition_dataframe_for_write(df, repartition_by):
             if partition_count <= 0:
                 raise ValueError("repartition_by integer partition count must be greater than zero.")
             if not values:
-                return df.repartition(partition_count)
+                return partition_count, []
         if not all(isinstance(column, str) for column in values):
             raise ValueError(
                 "repartition_by list or tuple values must be column names, optionally preceded by a positive integer."
@@ -383,14 +397,7 @@ def repartition_dataframe_for_write(df, repartition_by):
     normalized_columns = [column.strip() for column in columns]
     if any(not column for column in normalized_columns):
         raise ValueError("repartition_by column names must be non-empty strings.")
-    available_columns = list(getattr(df, "columns", []) or [])
-    if available_columns:
-        missing = [column for column in normalized_columns if column not in available_columns]
-        if missing:
-            raise ValueError(f"repartition_by column(s) do not exist in df: {', '.join(missing)}.")
-    if partition_count is not None:
-        return df.repartition(partition_count, *normalized_columns)
-    return df.repartition(*normalized_columns)
+    return partition_count, normalized_columns
 
 
 def retry_delta_metadata(action):
@@ -429,7 +436,7 @@ def retry_delta_metadata(action):
             sleep(random.uniform(0.1, min(8.0, 0.2 * 2 ** attempt)))
 
 
-def validate_metadata_primary_key(table, frame):
+def validate_metadata_primary_key(table, frame, *, on_action=None, new_run_id=None):
     """Reject missing, null, blank or duplicate canonical row identities without exposing values."""
     from fabricops_kit.config.metadata_schemas import METADATA_PRIMARY_KEYS
 
@@ -450,43 +457,210 @@ def validate_metadata_primary_key(table, frame):
         raise ValueError(error)
     invalid = reduce(lambda a, b: a | b,
         (F.col(name).isNull() | (F.trim(F.col(name).cast("string")) == "") for name in keys))
-    if frame.where(invalid).limit(1).count() or frame.groupBy(*keys).count().where(F.col("count") > 1).limit(1).count():
+    if on_action is not None:
+        on_action("invalid_or_duplicate_key_count")
+    # Grouping is already required for uniqueness. Validate the grouped keys in
+    # that same action instead of scanning the input once more for invalid keys.
+    rejected = invalid | (F.col("count") > 1)
+    if new_run_id is not None:
+        # The entire pinned key set must be valid AND exclude this new identity.
+        # Compare a literal from the same Python record used to build the write.
+        rejected = rejected | (F.col("run_id") == F.lit(new_run_id))
+    if frame.groupBy(*keys).count().where(rejected).limit(1).count():
         raise ValueError(error)
 
 
-def validate_metadata_merge(table, source, path):
+def validate_metadata_merge(table, source, path, *, on_action=None, spark_session=None):
     """Fence native key-preserving Delta MERGEs with validated inputs and Serializable isolation."""
-    from delta.tables import DeltaTable
-
-    spark = source.sparkSession
-    properties = DeltaTable.forPath(spark, path).detail().select("properties").first()["properties"]
+    spark = spark_session if spark_session is not None else source.sparkSession
+    # Read fresh log metadata using the same Delta API as canonical appends.
+    # DESCRIBE DETAIL also computes file statistics that this fence never uses.
+    if on_action is not None:
+        on_action("metadata_reads")
+    log = spark._jvm.org.apache.spark.sql.delta.DeltaLog.forTable(spark._jsparkSession, path)
+    properties = json.loads(log.startTransaction().metadata().json())["metaData"].get("configuration", {})
     if properties.get("delta.isolationLevel") != "Serializable":
         raise ValueError(f"{table}: primary key enforcement requires Serializable isolation; run setup_metadata_tables().")
-    validate_metadata_primary_key(table, source)
-    validate_metadata_primary_key(table, spark.read.format("delta").load(path))
+    validate_metadata_primary_key(table, source, on_action=on_action)
+    validate_metadata_primary_key(table, spark.read.format("delta").load(path), on_action=on_action)
 
 
-def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, options=None):
+def _commit_metadata_files(spark, txn, proposed, actions, mode, options, on_action):
+    """Commit the proposed files and return only the acknowledged Delta result."""
+    from py4j.protocol import Py4JError
+
+    jvm = spark._jvm
+    delta = jvm.org.apache.spark.sql.delta
+    if on_action is not None:
+        on_action("delta_write_files")
+    added = txn.writeFiles(proposed._jdf)
+    for index in range(added.size()):
+        actions.add(added.apply(index))
+    option = jvm.scala.Option
+    if "txnAppId" in options:
+        actions.add(delta.actions.SetTransaction(str(options["txnAppId"]), int(options["txnVersion"]),
+            option.apply(jvm.java.lang.System.currentTimeMillis())))
+    seq = jvm.scala.collection.JavaConverters.asScalaBufferConverter(actions).asScala().toSeq()
+    args = (jvm.org.apache.spark.sql.SaveMode.Append if mode == "append" else jvm.org.apache.spark.sql.SaveMode.Overwrite,
+            option.empty(), option.empty(), option.apply(str(options["userMetadata"])) if "userMetadata" in options else option.empty())
+    try:
+        operation = delta.DeltaOperations.Write(*args, option.empty(), option.empty(), option.empty())
+    except Py4JError as exc:
+        if "Constructor org.apache.spark.sql.delta.DeltaOperations$Write" not in str(exc) or "does not exist" not in str(exc):
+            raise
+        operation = delta.DeltaOperations.Write(*args)
+    version = txn.commit(seq, operation)
+    if on_action is not None:
+        on_action("acknowledged_commits")
+    return version, added
+
+
+@dataclass(frozen=True, repr=False)
+class _RunFile:
+    """Private provenance of one key-validated, single-record Delta write."""
+
+    path: str
+    table_id: str
+    version: int
+    added: Any
+    physical: dict
+
+
+def _run_file(txn, path, version, added, record):
+    """Only track consecutive singleton writes on plain, unpartitioned Delta.
+
+    Writer protocol 3 includes setup's required-key CHECK constraint. Higher
+    versions can have change data feeds, column mapping or deletion vectors.
+    """
+    try:
+        if type(version) is not int or version != txn.readVersion() + 1 or added.size() != 1:
+            return None
+        metadata = txn.metadata()
+        table_id = metadata.id()
+        if (not isinstance(table_id, str) or not table_id or not metadata.partitionColumns().isEmpty()
+                or txn.snapshot().protocol().minWriterVersion() > 3):
+            return None
+        action = added.apply(0)
+        if json.loads(action.stats()).get("numRecords") != 1:
+            return None
+        return _RunFile(path, table_id, version, action, dict(record))
+    except Exception:
+        # Missing optional stats/protocol APIs must never turn an acknowledged
+        # commit into a second write. The caller still confirms the entire row.
+        return None
+
+
+def committed_run_frame(spark, candidate: _RunFile):
+    """Read the acknowledged AddFile through Delta only at its exact committed head.
+
+    The transaction validated every key and published a single row. Verify the
+    file against the persisted commit, never against the staged file alone.
+    Missing evidence or unavailable Delta internals require a normal lookup.
+    """
+    from pyspark.sql import DataFrame
+
+    try:
+        jvm = spark._jvm
+        log = jvm.org.apache.spark.sql.delta.DeltaLog.forTable(spark._jsparkSession, candidate.path)
+        txn = log.startTransaction()
+        if txn.readVersion() != candidate.version or txn.metadata().id() != candidate.table_id:
+            return None
+        # Delta exposes either the data-loss flag or the optional catalog table
+        # as the second argument. Only the current commit is needed.
+        second = getattr(log, "getChanges$default$2")()
+        changes = (log.getChanges(candidate.version, True) if isinstance(second, bool)
+                   else log.getChanges(candidate.version, second, True))
+        entry = changes.next()
+        if entry._1() != candidate.version:
+            return None
+        actions = entry._2()
+        adds = [action for i in range(actions.size())
+                if (action := actions.apply(i)).getClass().getSimpleName() == "AddFile"]
+        if len(adds) != 1:
+            return None
+        committed = json.loads(adds[0].json())["add"]
+        written = json.loads(candidate.added.json())["add"]
+        # Delta may decode an omitted tags map as {}. Preserve all nonempty
+        # tags and compare every other persisted action field exactly.
+        for action in (committed, written):
+            if action.get("tags") in (None, {}):
+                action.pop("tags", None)
+        if committed != written:
+            return None
+        files = jvm.scala.collection.JavaConverters.asScalaBufferConverter(adds).asScala().toSeq()
+        frame = log.createDataFrame(txn.snapshot(), files, False, jvm.scala.Option.empty())
+        return DataFrame(frame, spark)
+    except Exception:
+        # Only building this optional read plan may fall back. Collection and
+        # content verification run outside this block and keep normal recovery.
+        return None
+
+
+def replace_confirmed_run_file(spark, path, previous, expected, record, schema, on_action) -> tuple[bool, _RunFile | None]:
+    """Return (committed, next candidate). Only a pre-write miss permits MERGE.
+
+    The previous transaction established global uniqueness. Its own one-row
+    AddFile and byte-exact confirmation bind the old row to an immutable version.
+    Register the whole table for Serializable conflict detection before writing.
+    """
+    if (path != previous.path or previous.physical != expected or record["run_id"] != expected["run_id"]
+            or expected["completed_at"] is not None or expected["status"] != "incomplete"):
+        return False, None
+    delta = spark._jvm.org.apache.spark.sql.delta
+    txn = delta.DeltaLog.forTable(spark._jsparkSession, path).startTransaction()
+    if txn.readVersion() != previous.version or txn.metadata().id() != previous.table_id:
+        return False, None
+    properties = json.loads(txn.metadata().json())["metaData"].get("configuration", {})
+    if (properties.get("delta.isolationLevel") != "Serializable"
+            or properties.get("delta.appendOnly", "false").lower() != "false"):
+        return False, None
+    txn.readWholeTable()
+    validate_metadata_primary_key("METADATA_PIPELINE_RUN", [record])
+    frame = spark.createDataFrame([record], schema).coalesce(1)
+    actions = spark._jvm.java.util.ArrayList()
+    actions.add(previous.added.remove())
+    on_action("delta_attempts")
+    version, added = _commit_metadata_files(spark, txn, frame, actions, "overwrite", {}, on_action)
+    return True, _run_file(txn, path, version, added, record)
+
+
+def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, options=None, on_action=None, spark_session=None):
     """Commit canonical keys and row writes in one Serializable Delta transaction.
 
     Append reads the pinned key set and writes only new files. Upsert is used for
     the small current Steward register. Overwrite validates the full replacement.
     Only confirmed aborted transactions are retried, including a fresh key read.
+    A single encoded Pipeline Run dict is validated locally and bound to its
+    transaction ID. Its collision check shares the pinned stored-key scan.
     Arbitrary writes outside FabricOps must use the same protocol for uniqueness.
     """
     from delta.tables import DeltaTable
-    from py4j.protocol import Py4JError
     from fabricops_kit.config.metadata_schemas import METADATA_PRIMARY_KEYS
 
     options = dict(options or {})
-    spark = df.sparkSession
-    cached = df.is_cached
-    frame = df if cached else df.persist()
+    run_id = None
+    if isinstance(df, dict):
+        from fabricops_kit.config.metadata_schemas import metadata_table_schema_registry
+
+        if table != "METADATA_PIPELINE_RUN" or mode != "append" or spark_session is None:
+            raise ValueError("Only a single Pipeline Run append accepts an encoded record.")
+        record = dict(df)
+        validate_metadata_primary_key(table, [record])
+        run_id = record["run_id"]
+        if not isinstance(run_id, str) or options != {"txnAppId": "fabricops-pipeline-run:" + run_id, "txnVersion": 0}:
+            raise ValueError("Pipeline Run transaction identity must match the new Run.")
+        spark = spark_session
+        frame = spark.createDataFrame([record], metadata_table_schema_registry()[table]).coalesce(1)
+        owns_cache = False
+    else:
+        spark = df.sparkSession
+        owns_cache = not df.is_cached
+        frame = df.persist() if owns_cache else df
     try:
-        # Freeze generated IDs and values once across validation, retries and commit.
-        frame.count()
-        validate_metadata_primary_key(table, frame)
-        if mode in {"errorifexists", "ignore"} or not DeltaTable.isDeltaTable(spark, path):
+        # The grouped key check consumes every partition of a valid input,
+        # materializing the persisted rows (including generated IDs) once.
+        if run_id is None and (mode in {"errorifexists", "ignore"} or not DeltaTable.isDeltaTable(spark, path)):
+            validate_metadata_primary_key(table, frame, on_action=on_action)
             # A missing-table check cannot authorize a blind append: another
             # writer may create the same table before this write reaches Delta.
             write_delta_path(frame, path, mode="ignore" if mode == "ignore" else "errorifexists",
@@ -502,11 +676,18 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
         if ("txnAppId" in options) != ("txnVersion" in options):
             raise ValueError("Metadata transaction identity requires txnAppId and txnVersion together.")
         def attempt():
+            # Only Spark inputs can change after cache invalidation.
+            if run_id is None:
+                validate_metadata_primary_key(table, frame, on_action=on_action)
+            if on_action is not None:
+                on_action("delta_attempts")
             jvm = spark._jvm
             delta = jvm.org.apache.spark.sql.delta
             txn = delta.DeltaLog.forTable(spark._jsparkSession, path).startTransaction()
             txn.readWholeTable()
-            files = txn.filterFiles()
+            # Append already records a whole-table read for conflicts.
+            # The pinned key scan does not need a driver list of every AddFile.
+            files = txn.filterFiles() if mode != "append" else None
             properties = json.loads(txn.metadata().json())["metaData"].get("configuration", {})
             if properties.get("delta.isolationLevel") != "Serializable":
                 raise ValueError(f"{table}: run setup_metadata_tables() to enable primary key enforcement.")
@@ -516,11 +697,13 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
                 if int(txn.txnVersion(str(options["txnAppId"]))) >= int(options["txnVersion"]):
                     return
             previous = spark.read.format("delta").option("versionAsOf", int(txn.readVersion())).load(path)
-            validate_metadata_primary_key(table, previous)
-            validate_metadata_primary_key(table, frame)
+            validate_metadata_primary_key(table, previous, on_action=on_action, new_run_id=run_id)
             keys = list(METADATA_PRIMARY_KEYS[table])
-            if mode == "append" and previous.join(frame.select(*keys), keys, "left_semi").limit(1).count():
-                raise ValueError(f"{table}: primary key ({', '.join(keys)}) already exists; no rows were written.")
+            if mode == "append" and run_id is None:
+                if on_action is not None:
+                    on_action("existing_key_count")
+                if previous.join(frame.select(*keys), keys, "left_semi").limit(1).count():
+                    raise ValueError(f"{table}: primary key ({', '.join(keys)}) already exists; no rows were written.")
             from pyspark.sql import functions as F
 
             fields = {field.name: field for field in previous.schema.fields}
@@ -541,26 +724,12 @@ def write_metadata_frame(df, path, table, *, mode="append", partition_by=None, o
             if mode != "append":
                 for index in range(files.size()):
                     actions.add(files.apply(index).remove())
-            added = txn.writeFiles(proposed._jdf)
-            for index in range(added.size()):
-                actions.add(added.apply(index))
-            option = jvm.scala.Option
-            if "txnAppId" in options:
-                actions.add(delta.actions.SetTransaction(str(options["txnAppId"]), int(options["txnVersion"]),
-                    option.apply(jvm.java.lang.System.currentTimeMillis())))
-            seq = jvm.scala.collection.JavaConverters.asScalaBufferConverter(actions).asScala().toSeq()
-            args = (jvm.org.apache.spark.sql.SaveMode.Append if mode == "append" else jvm.org.apache.spark.sql.SaveMode.Overwrite,
-                    option.empty(), option.empty(), option.apply(str(options["userMetadata"])) if "userMetadata" in options else option.empty())
-            try:
-                operation = delta.DeltaOperations.Write(*args, option.empty(), option.empty(), option.empty())
-            except Py4JError as exc:
-                if "Constructor org.apache.spark.sql.delta.DeltaOperations$Write" not in str(exc) or "does not exist" not in str(exc):
-                    raise
-                operation = delta.DeltaOperations.Write(*args)
-            txn.commit(seq, operation)
+            version, added = _commit_metadata_files(spark, txn, proposed, actions, mode, options, on_action)
+            if run_id is not None and previous.columns == frame.columns:
+                return _run_file(txn, path, version, added, record)
         return retry_delta_metadata(attempt)
     finally:
-        if not cached:
+        if owns_cache:
             frame.unpersist()
 
 
@@ -594,6 +763,7 @@ class DeltaCommitMetrics:
     def read(self, spark, path):
         """Return exact WRITE output rows or None when attribution is unavailable."""
         metrics = self.read_metrics(spark, path, operation="WRITE")
+        self.native_metrics = metrics
         return metrics.get("numOutputRows") if metrics is not None else None
 
     def read_metrics(self, spark, path, *, operation):
@@ -1031,13 +1201,16 @@ END CATCH;"""
 def read_excel_file(spark_obj, lakehouse_path: str, *, sheet_name, read_excel_kwargs: dict[str, Any]):
     """Read Excel binary content from Lakehouse Files and return a Spark DataFrame."""
     bin_df = spark_obj.read.format("binaryFile").option("recursiveFileLookup", "false").load(lakehouse_path)
-    if bin_df.count() == 0:
+    # Preserve first-match selection without transferring other workbooks.
+    workbook = bin_df.select("content").first()
+    if workbook is None:
         raise FileNotFoundError(f"No file found at path: {lakehouse_path}")
-    content = bin_df.select("content").collect()[0][0]
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as temp_file:
-        temp_file.write(bytearray(content))
-        temp_file_path = temp_file.name
+    content = workbook[0]
+    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx")
+    temp_file_path = temp_file.name
     try:
+        with temp_file:
+            temp_file.write(content)
         pandas_df = _load_pandas().read_excel(temp_file_path, sheet_name=sheet_name, **read_excel_kwargs)
     finally:
         from pathlib import Path
@@ -1101,3 +1274,25 @@ def lakehouse_file_filesystem(dataframe, path, *, context=None):
     spark = get_spark_session(dataframe=dataframe, context=context)
     location = spark._jvm.org.apache.hadoop.fs.Path(path)
     return location.getFileSystem(spark._jsc.hadoopConfiguration()), location, spark._jvm.org.apache.hadoop.fs.Path
+
+
+def measure_selected_file_bytes(dataframe):
+    """Report a single selected file's logical size without serial status requests.
+
+    Multi-file footprint is unavailable without matching selection metadata.
+    This metric does not describe bytes fetched by executors.
+    """
+    try:
+        files = dataframe._jdf.inputFiles()
+        if len(files) != 1:
+            return {}
+        spark = dataframe.sparkSession
+        path = spark._jvm.org.apache.hadoop.fs.Path(files[0])
+        stat = path.getFileSystem(spark._jsc.hadoopConfiguration()).getFileStatus(path)
+        total = int(stat.getLen())
+        if not stat.isFile() or not 0 <= total < 2**63:
+            return {}
+        return {"read_bytes": total, "byte_measurement_source": "hadoop_selected_input_files_v1",
+                "byte_measurement_scope": "selected_source_files_stored_bytes"}
+    except Exception:
+        return {}

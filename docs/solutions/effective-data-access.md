@@ -38,7 +38,7 @@ The scanner is an observation tool. It does not grant, revoke, or verify effecti
 
     With the active Catalogue and a configured target, only active registered TABLE assets for the scanned physical workspace and Lakehouse are mapped. Files paths and unregistered paths remain in `unmatched`. The shared Metadata Lakehouse must already contain the Catalogue and Access tables; the runner needs Catalogue read access and scoped write access to `METADATA_DATA_ACCESS`.
 
-    Every new row has `access_verification_status = "UNVERIFIED"`. The scanner records observations, not effective-access conclusions. The original assignment, matched permission path, group mapping source, and complete OneLake role rules are retained in `permission_details_json`. A missing row or unavailable source is not evidence that access is absent. Each run appends a new snapshot; it does not replace prior history or change Fabric permissions.
+    Every new row has `access_verification_status = "UNVERIFIED"`. The scanner records observations, not effective-access conclusions. The original assignment, matched permission path, group mapping source, and complete OneLake role rules are retained in `permission_details_json`. A missing row or unavailable source is not evidence that access is absent. Each persisted scan appends a new snapshot; it does not replace prior history or change Fabric permissions.
 
 ## Example
 
@@ -56,7 +56,7 @@ The scanner is an observation tool. It does not grant, revoke, or verify effecti
     result = scan_onelake_role_members()
     ```
 
-    To include item access, pass `portal_base_url` with the HTTPS WABI origin observed in the browser Network panel for `metadata/access/artifacts`. Do not copy a bearer token. For optional Catalogue mapping and persistence, provide a specific Lakehouse ID, configured target, and Catalogue DataFrame as described in the function reference.
+    To include item access, pass `portal_base_url` with the HTTPS WABI origin observed in the browser Network panel for `metadata/access/artifacts`. Do not copy a bearer token. To save a snapshot for one Lakehouse, supply `workspace_id`, `item_id`, `target`, and `catalogue_df` and set `persist=True`.
 
 !!! warning "Preview workaround"
 
