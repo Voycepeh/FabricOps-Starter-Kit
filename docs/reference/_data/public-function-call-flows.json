@@ -10528,6 +10528,12 @@
       "public_import_path": "fabricops_kit.generate_operations_dashboard",
       "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
       "raises_documentation": "ValueError\n    Invalid split column, destination, period or runtime argument.\nRuntimeError\n    Setup, snapshot assembly, staged verification or publication failed.",
+      "release_history": [
+        {
+          "status": "preview",
+          "version": "0.5.5"
+        }
+      ],
       "returns_documentation": "dict\n    Generation ID and outputs keyed by relative folder with split values, paths and row counts.",
       "signature": "def generate_operations_dashboard(relative_path: str='dashboards/operations', *, store: str='Metadata', split_by: str | None='workspace_id', days: int=90, context: dict | None=None) -> dict",
       "source_end_line": 495,
