@@ -260,7 +260,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 383 |
+| Live-critical dependencies | 384 |
 
 ### Release history
 
@@ -531,6 +531,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._persist_profile_observation</code></li>
 <li><code>fabricops_kit.pipeline.shared._pipeline_run_publication_content</code></li>
 <li><code>fabricops_kit.pipeline.shared._pipeline_write_state_records</code></li>
+<li><code>fabricops_kit.pipeline.shared._possible_grain_keys</code></li>
 <li><code>fabricops_kit.pipeline.shared._processing_state_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._processing_state_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_column_expr</code></li>
