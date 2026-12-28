@@ -198,7 +198,7 @@ def test_full_wide_groups_freeze_one_input(spark_session):
     assert seen.value == 12 and not frame.is_cached
 
 
-@pytest.mark.parametrize("statuses", [[], [False], [True, True], [True, False], [True], [None]])
+@pytest.mark.parametrize("statuses", [[], [False], [True, True], [True, False], [True], [None], ["false"]])
 def test_single_profile_requires_current_unique_parent(spark_session, monkeypatch, statuses):
     """Verify active, absent, inactive, legacy null and conflicting parents."""
     from fabricops_kit.config import metadata_schemas as schemas
@@ -206,7 +206,8 @@ def test_single_profile_requires_current_unique_parent(spark_session, monkeypatc
     key = ("dev", "t", "TABLE")
     refs = spark_session.createDataFrame([key], ["asset_workspace_id", "table_id", "asset_type"])
     parents = spark_session.createDataFrame([("other", "t", "TABLE", True), *[(*key, v) for v in statuses]],
-        "asset_workspace_id string, table_id string, asset_type string, is_active boolean")
+        "asset_workspace_id string, table_id string, asset_type string, is_active " +
+        ("string" if statuses == ["false"] else "boolean"))
     read = Mock(return_value=parents)
     from importlib import import_module
     monkeypatch.setattr(import_module("fabricops_kit.io.read_lakehouse_table"), "read_lakehouse_table", read)

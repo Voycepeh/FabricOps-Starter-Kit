@@ -311,7 +311,7 @@ def _require_catalogue_assets(references, *, context, table_name, single_asset=N
         for name, value in key.items():
             parents = parents.where(F.col(name) == F.lit(value).cast("string"))
         matches = parents.select("is_active").limit(2).collect()
-        if len(matches) == 1 and matches[0]["is_active"] is not False:
+        if len(matches) == 1 and (matches[0]["is_active"] is True or matches[0]["is_active"] is None):
             return
         raise ValueError(
             f"{table_name} requires exactly one active Catalogue asset for {key!r}. "

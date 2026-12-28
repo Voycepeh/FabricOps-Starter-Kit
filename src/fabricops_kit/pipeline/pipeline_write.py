@@ -606,7 +606,8 @@ def pipeline_write(
             # Count the final detached input, including for a zero-row receipt.
             prepared_df = batch.materialize_caller_snapshot(prepared_df)
             output_rows = batch.snapshot_output_rows
-            if output_rows is None:
+            # Neither deduplication nor a left anti join can add rows.
+            if output_rows is None or output_rows > batch.input_rows:
                 output_rows = prepared_df.count()
             if output_rows == 0:
                 record_pipeline_publication(target_table_id, "no_unseen_hashes", context=context)
