@@ -155,9 +155,11 @@ dq_diagnostics accepts sample, none or full for explicit debugging.
 
 Full table Reads profile the returned source when due. Query and incremental
 Reads defer physical-table profiling to an explicit profile_table call.
-Custom SQL skips automatic table profiling even in full read mode. An
-exact query row count is shown when an existing action such as Data Quality
-measures the returned rows. Otherwise the count remains uncaptured.
+With profiling enabled, each custom SQL Read profiles its returned rows
+before downstream transformations. The query profile stays in the session
+and never replaces a physical table snapshot. Its complete row count is
+recorded in the Run. A configured row limit bounds the statistics and can
+leave the total unknown. Unbounded profiling caches the input for reuse.
 A restricted query never replaces full-source observations or profile snapshots.
 Disabled or not-due activities cause no separate profiling scan; configured
 Source Observation, Freshness and Source Drift checks retain their physical scope. Successful
@@ -209,7 +211,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/orchestrate_read.py:33`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L33-L308">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L33-L319">View on GitHub</a>
 </div>
 
 
@@ -225,7 +227,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 366 |
+| Live-critical dependencies | 367 |
 
 ### Release history
 
@@ -484,6 +486,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._processing_state_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._processing_state_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_column_expr</code></li>
+<li><code>fabricops_kit.pipeline.shared._profile_query_result</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_snapshot_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._progress_key</code></li>
 <li><code>fabricops_kit.pipeline.shared._publication_receipt</code></li>

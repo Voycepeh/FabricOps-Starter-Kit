@@ -59,9 +59,11 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
 
     Full table Reads profile the returned source when due. Query and incremental
     Reads defer physical-table profiling to an explicit profile_table call.
-    Custom SQL skips automatic table profiling even in full read mode. An
-    exact query row count is shown when an existing action such as Data Quality
-    measures the returned rows. Otherwise the count remains uncaptured.
+    With profiling enabled, each custom SQL Read profiles its returned rows
+    before downstream transformations. The query profile stays in the session
+    and never replaces a physical table snapshot. Its complete row count is
+    recorded in the Run. A configured row limit bounds the statistics and can
+    leave the total unknown. Unbounded profiling caches the input for reuse.
     A restricted query never replaces full-source observations or profile snapshots.
     Disabled or not-due activities cause no separate profiling scan; configured
     Source Observation, Freshness and Source Drift checks retain their physical scope. Successful
@@ -276,15 +278,24 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
         freshness = run("Freshness", lambda: check_freshness(table_id, dataframe=dataframe, read_mode=read_mode, verbose=False, context={**(context or {}), "_spark_session": spark_session})) if "freshness" in active else dict(skipped)
         schema_result = run("Schema", lambda: check_schema(dataframe, table_id=table_id, verbose=False, context={**(context or {}), "_spark_session": spark_session})) if "schema" in active else dict(skipped)
         dq_result = run("Data Quality", lambda: check_dq(dataframe, table_id=table_id, verbose=False, context={**(context or {}), "_spark_session": spark_session}, diagnostics=dq_diagnostics)) if "data_quality" in active else dict(skipped)
-        profile = run("Profile", lambda: schedule_file_profiling(dataframe, source_id=table_id, context=context, presentations=presentations)) if is_file else run("Profile", lambda: schedule_table_profiling(table_id, "read", verbose=verbose, presentations=presentations,
-            context=context if read_mode == "full" and query is None and not source.get("is_query") else {**context, "_defer_profile": True},
-            spark_session=spark_session, **({"dataframe": dataframe} if read_mode == "full" and query is None and not source.get("is_query") else {})))
+        custom_sql = query is not None or source.get("is_query", False)
+        if is_file:
+            profile = run("Profile", lambda: schedule_file_profiling(
+                dataframe, source_id=table_id, context=context, presentations=presentations))
+        else:
+            full_table = read_mode == "full" and not custom_sql
+            inputs = {"query_result": dataframe} if custom_sql else {"dataframe": dataframe} if full_table else {}
+            profile = run("Profile", lambda: schedule_table_profiling(table_id, "read",
+                verbose=verbose, presentations=presentations, spark_session=spark_session,
+                context=context if full_table else {**context, "_defer_profile": True}, **inputs))
 
         if metrics["rows_read"] is None:
             checked = (dq_result.get("summary") or {}).get("DQ_TOTAL_ROW_COUNT")
             if checked is not None:
                 metrics.update(rows_read=checked, measurement_source="data_quality")
-            elif read_mode == "full" and query is None and not source.get("is_query") and not profile.get("profile_reused"):
+            elif custom_sql and profile.get("profile_subject") == "query_result" and profile.get("row_count") is not None:
+                metrics.update(rows_read=profile["row_count"], measurement_source="query_profile")
+            elif read_mode == "full" and not custom_sql and not profile.get("profile_reused"):
                 limit = profile.get("profiling_max_rows")
                 if limit is None and profile.get("row_count") is not None:
                     metrics.update(rows_read=profile["row_count"], measurement_source="profile")

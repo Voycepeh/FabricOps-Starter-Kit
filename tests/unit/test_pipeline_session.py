@@ -776,7 +776,7 @@ def test_custom_query_records_skipped_count_and_identity(runtime, monkeypatch):
     saved = []
     monkeypatch.setattr(shared, "_merge_pipeline_run_row", lambda plan, row, **kwargs: saved.append(row))
     runtime.frame.count = Mock(side_effect=AssertionError("unexpected count"))
-    session = setup_pipeline()
+    session = setup_pipeline(profiling_mode=None)
     source = orchestrate_read(store="Bronze", schema="demo", table_name="orders", query="SELECT id FROM orders")
     finalize_pipeline(session)
     read = next(op for op in saved[-1]["operations"] if op["pipeline_role"] == "source")

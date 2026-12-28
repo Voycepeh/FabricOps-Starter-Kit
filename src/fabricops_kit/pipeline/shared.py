@@ -381,7 +381,9 @@ class ExecutionTiming:
                             phase.add_operation_details(result, kwargs, snapshot)
                         if name == "READ" and isinstance(result, dict) and (result.get("is_query") or kwargs.get("query") is not None):
                             snapshot["is_query"] = True
-                            phase.fields.append(("Custom SQL", "automatic table profiling skipped"))
+                            phase.fields.append(("Custom SQL", "query result only" if
+                                (result.get("profile_result") or {}).get("profile_subject") == "query_result"
+                                else "automatic table profiling skipped"))
                         if session is not None and hasattr(session, "plan"):
                             session.plan.evidence.setdefault("_execution_reports", []).append(snapshot)
                             if name == "Finalization" and isinstance(result, dict) and "operations" in result:
@@ -9480,7 +9482,36 @@ def _table_assessment_reference(descriptor, context, operation):
             else "physical_source" if operation == "read" else "persisted_output"}
 
 
-def schedule_table_profiling(table_id, operation, *, context, spark_session=None, dataframe=None, verbose=False, presentations=None):
+@ExecutionTiming.activity("Query result profiling", action=True)
+def _profile_query_result(dataframe, *, configuration, context, presentations):
+    """Profile one returned SQL result without publishing it as a physical table snapshot."""
+    limit = configuration["profiling_max_rows"]
+    scope = {"profiling_mode": configuration["profiling_mode"], "profiling_max_rows": limit,
+             "profile_scope": "bounded_selection" if limit is not None else "supplied_dataframe"}
+    if limit is None:
+        retain_checked_source(dataframe, context=context)
+    selected = dataframe.limit(limit) if limit is not None else dataframe
+    metrics = {"preview_rows": []}
+    profile = build_profile_dataframe(selected, profiling_mode=scope["profiling_mode"], metrics=metrics)
+    measured = metrics["row_count"]
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.workload = {"rows": measured, "columns": len(resolve_profiled_columns(selected)), "scope": scope["profile_scope"]}
+    if presentations is not None:
+        preview = capture_profile_presentation(metrics["preview_rows"], scope=scope,
+            dry_run=not persistence_permitted(context), table="SQL query result")
+        if preview:
+            preview["spark_session"] = dataframe.sparkSession
+            presentations.append(preview)
+    return {**scope, "status": "passed", "profile_subject": "query_result", "results_persisted": False,
+            "profile": profile, "profiled_row_count": measured,
+            "row_count": measured if limit is None or measured < limit else None,
+            "activities": {"standard": {"status": "passed", "results_persisted": False}},
+            "assessment_reference": {"profile_subject": "supplied_dataframe"}}
+
+
+def schedule_table_profiling(table_id, operation, *, context, spark_session=None, dataframe=None, verbose=False,
+                             presentations=None, query_result=None):
     """Profile due work using successful completion history as the schedule."""
     if operation not in {"read", "write"}:
         raise ValueError("Profiling operation must be read or write.")
@@ -9493,9 +9524,11 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
     scope_message = (f"bounded selection of at most {max_rows} rows; physical reads may exceed the limit."
         if max_rows is not None else "prepared Dry Run DataFrame; no physical target publication or complete-table coverage asserted."
         if scope == "supplied_dataframe" else "complete table from the available input when due.")
-    if configuration["profiling_mode"] is None or context.get("_defer_profile"):
+    if configuration["profiling_mode"] is None or context.get("_defer_profile") or query_result is not None:
         reason = "disabled" if configuration["profiling_mode"] is None else "deferred_to_profile_table"
         skipped = skip_table_profiling(table_id, operation, reason, context=context, spark_session=spark_session)
+        if query_result is not None and operation == "read" and configuration["profiling_mode"] is not None:
+            return _profile_query_result(query_result, configuration=configuration, context=context, presentations=presentations)
         return {**skipped, "row_count": None, "profiled_row_count": None, "profiling_mode": configuration["profiling_mode"]}
     scope_reported = False
     outcomes = {}

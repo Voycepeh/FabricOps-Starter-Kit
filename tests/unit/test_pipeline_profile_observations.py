@@ -169,3 +169,38 @@ def test_failed_standard_profile_never_reaches_assessment(runtime, monkeypatch):
         orchestrate_read(store="Bronze", schema="demo", table_name="source")
     provider.assert_not_called()
     session.close(failed=True)
+
+
+@pytest.mark.parametrize("mode,limit,rows,expected", [
+    ("essential", None, 4, 4), ("full", None, 0, 0), ("full", 2, 4, None),
+    ("essential", 8, 4, 4), (None, None, 4, None)])
+def test_custom_sql_profiles_only_returned_rows(runtime, spark_session, monkeypatch, mode, limit, rows, expected):
+    """The returned query count survives finalization without changing physical profile history."""
+    frame = spark_session.range(10).where(f"id < {rows}").selectExpr("id as query_id")
+    monkeypatch.setattr(runtime.read, "pipeline_read", lambda **kw: {
+        "dataframe": frame, "is_query": True, "table_id": "orders"})
+    monkeypatch.setattr(runtime.read, "schedule_table_profiling", shared.schedule_table_profiling)
+    monkeypatch.setattr(shared, "execute_table_profile", Mock(side_effect=AssertionError("physical profile")))
+    monkeypatch.setattr(shared, "profiling_completion_history", Mock(side_effect=AssertionError("physical history")))
+    monkeypatch.setattr(frame, "count", Mock(side_effect=AssertionError("extra count")))
+    previews = []
+    monkeypatch.setattr(runtime.read, "display_profile_presentations", previews.extend)
+    session = setup_pipeline(profiling_mode=mode, profiling_max_rows=limit)
+    result = orchestrate_read(store="Bronze", schema="demo", table_name="orders",
+        query=f"SELECT id AS query_id FROM demo.orders WHERE id < {rows}")
+    assert result["dataframe"] is frame
+    assert result["read_metrics"]["rows_read"] == expected
+    if mode:
+        assert result["profile_result"]["profile_subject"] == "query_result"
+        assert result["profile_result"]["profiled_row_count"] == (min(rows, limit) if limit else rows)
+        assert result["profile_result"]["results_persisted"] is False
+        assert "SQL query result" in previews[0]["title"]
+        assert frame.is_cached == (limit is None)
+    else:
+        assert not previews and not frame.is_cached
+    run = finalize_pipeline(session)
+    assert not frame.is_cached
+    read = next(op for op in run["operations"] if op["pipeline_role"] == "source")
+    assert read["rows_read"] == expected
+    assert read["metrics"]["measurement_source"] == ("query_profile" if expected is not None else "skipped_to_avoid_extra_scan")
+    assert all(item["status"] == "skipped" for item in run["profiling"])
