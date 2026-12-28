@@ -102,7 +102,7 @@ def test_profile_materialization_fills_all_partitions_in_one_action(spark_sessio
         frame.unpersist()
 
 
-@pytest.mark.parametrize('case,maximum_actions', [('exhaustive', 12), ('early', 2)])
+@pytest.mark.parametrize('case,maximum_actions', [('exhaustive', 1), ('early', 2)])
 def test_grain_batches_preserve_early_exit_and_bound_exhaustive_actions(spark_session, monkeypatch, case, maximum_actions):
     """Use exact full-data checks while avoiding an action per late candidate."""
     DataFrame = type(spark_session.range(1))
@@ -196,3 +196,71 @@ def test_full_wide_groups_freeze_one_input(spark_session):
     profile = shared.build_profile_dataframe(frame, profiling_mode="full")
     assert {row.COLUMN_NAME: row.DISTINCT_COUNT for row in profile.collect()} == {f"c{n}": n for n in range(1, 7)}
     assert seen.value == 12 and not frame.is_cached
+
+
+@pytest.mark.parametrize("mode", ["essential", "full"])
+def test_compact_profile_reuse(spark_session, mode):
+    """Compare local selection and pinned counts with the distributed equivalents."""
+    frame = spark_session.range(12).selectExpr(
+        "id % 3 as a", "cast(floor(id / 3) as decimal(8,2)) as b",
+        "if(id % 2 = 0, null, date '2020-01-01') as d", "1 as constant")
+    metrics = {"compact_rows": None}
+    profile = shared.build_profile_dataframe(frame, profiling_mode=mode, metrics=metrics)
+    rows = metrics["compact_rows"]
+    assert rows == tuple(row.asDict() for row in profile.collect())
+    for threshold in (None, 25.0):
+        assert shared._selected_frequency_columns(frame, rows, None, threshold) == (
+            shared._selected_frequency_columns(frame, profile, None, threshold))
+    for limit in (None, 1):
+        def frequencies(known):
+            return shared.build_frequency_distribution_dataframe(
+                frame, columns=["b", "d"], top_n=limit, pinned_rows=known)
+        native, reused = frequencies(None), frequencies(rows)
+        assert native.schema == reused.schema
+        assert native.collect() == reused.collect()
+        assert "Join" not in reused._jdf.queryExecution().optimizedPlan().toString()
+    with shared.ExecutionTiming("test") as timing:
+        result = shared._spark_profile_key_candidates(frame, profile, pinned_rows=rows)
+    assert [key["columns"] for key in result] == [["b", "a"]]
+    counts = timing.snapshot()["phases"][1]["counts"]
+    assert counts.get("statistical_aggregate_actions", 0) == int(mode == "essential")
+    assert shared._spark_profile_key_candidates(frame.limit(0), profile) == []
+
+
+def test_grain_only_needs_no_standard_profile(spark_session, monkeypatch):
+    """Persist just the candidates and exact total, even with many constants."""
+    frame = spark_session.range(4).selectExpr("id", *[f"1 as k{i}" for i in range(12)])
+    monkeypatch.setattr(shared, "resolve_catalogue_table_identity", lambda *a, **kw:
+        {"table_id": "t", "store": "s", "store_kind": "lakehouse", "table_name": "t"})
+    monkeypatch.setattr(shared, "build_profile_dataframe", Mock(side_effect=AssertionError))
+    save = Mock()
+    monkeypatch.setattr(shared, "_persist_grain_candidates", save)
+    result = shared.execute_table_profile(dataframe=frame, table_id="t", activities={"grain"},
+        context={"config": {}, "scope_workspace_id": "dev"}, spark_session=spark_session, verbose=False)
+    assert result["row_count"] == 4
+    assert result["grain_candidates"][0]["columns"] == ["id"]
+    save.assert_called_once()
+
+
+@pytest.mark.parametrize("statuses", [[], [False], [True, True], [True, False], [True], [None], ["false"]])
+def test_single_profile_requires_current_unique_parent(spark_session, monkeypatch, statuses):
+    """Verify active, absent, inactive, legacy null and conflicting parents."""
+    from fabricops_kit.config import metadata_schemas as schemas
+
+    key = ("dev", "t", "TABLE")
+    refs = spark_session.createDataFrame([key], ["asset_workspace_id", "table_id", "asset_type"])
+    parents = spark_session.createDataFrame([("other", "t", "TABLE", True), *[(*key, v) for v in statuses]],
+        "asset_workspace_id string, table_id string, asset_type string, is_active " +
+        ("string" if statuses == ["false"] else "boolean"))
+    read = Mock(return_value=parents)
+    from importlib import import_module
+    monkeypatch.setattr(import_module("fabricops_kit.io.read_lakehouse_table"), "read_lakehouse_table", read)
+    monkeypatch.setattr(schemas, "metadata_table_physical_schema", lambda *a: "engineering")
+    options = {"table_name": "test", "context": {"config": {}}}
+    schemas._require_catalogue_assets(refs.limit(0), **options)
+    read.assert_not_called()
+    if statuses in ([True], [None]):
+        schemas._require_catalogue_assets(refs, single_asset=key, **options)
+    else:
+        with pytest.raises(ValueError, match="exactly one active"):
+            schemas._require_catalogue_assets(refs, single_asset=key, **options)

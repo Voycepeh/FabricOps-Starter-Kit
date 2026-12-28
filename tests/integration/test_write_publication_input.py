@@ -267,3 +267,39 @@ def test_switch_to_append_new_only_uses_stored_row_hashes(publication_input_runt
             second.unpersist(True)
     finally:
         first.unpersist(True)
+
+
+@pytest.mark.parametrize("metric", ["valid", "missing", "too_large"])
+@pytest.mark.parametrize("unseen", [0, 1])
+def test_filtered_checkpoint_count(publication_input_runtime, monkeypatch, metric, unseen):
+    """Count only the frozen anti-join result, when metrics are absent or impossible."""
+    state, _, incoming, run = publication_input_runtime
+    state.strategy = "append_new_only"
+    if metric != "valid":
+        monkeypatch.setattr(shared, "_checkpoint_output_rows", lambda *args: None if metric == "missing" else 99)
+    snapshots, scans = [], []
+    checkpoint = shared.materialize_pipeline_write_snapshot
+
+    def capture(frame):
+        frozen = checkpoint(frame)
+        snapshots.append(frozen)
+        count = frozen.count
+
+        def measure():
+            scans.append(frozen)
+            return count()
+
+        frozen.count = measure
+        return frozen
+
+    monkeypatch.setattr(shared, "materialize_pipeline_write_snapshot", capture)
+    source = incoming.where(f"id <= {1 + unseen}")
+    result = run(source.union(source))
+    frozen = result["dataframe"]
+    try:
+        assert len(snapshots) == 1 and snapshots[0] is frozen
+        assert len(scans) == int(metric != "valid")
+        assert len(frozen.collect()) == unseen
+        assert result["published"] is bool(unseen)
+    finally:
+        frozen.unpersist(blocking=True)

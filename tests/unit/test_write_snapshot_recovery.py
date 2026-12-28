@@ -199,3 +199,12 @@ def test_checkpoint_metrics_must_be_complete_before_use():
     assert _checkpoint_hash_totals(frame, "test") is None
     frame._jdf.queryExecution.side_effect = RuntimeError("unavailable")
     assert _checkpoint_hash_totals(frame, "test") is None
+
+
+@pytest.mark.parametrize("value", [None, -1, False, "0", 1.25])
+def test_invalid_checkpoint_output_count_requires_frozen_scan(value):
+    from fabricops_kit.pipeline import shared
+
+    frame = Mock()
+    frame._jdf.queryExecution().observedMetrics().apply.return_value.getAs.return_value = value
+    assert shared._checkpoint_output_rows(frame, "filtered") is None

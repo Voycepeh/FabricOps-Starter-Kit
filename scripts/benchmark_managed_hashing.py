@@ -56,13 +56,13 @@ def benchmark(spark, size):
                 evidence.unpersist()
         observed = measure(seconds, 'complete_source_hash_snapshot_cached_read', lambda: snapshot(base))
         assert observed['rows'] == size
-        with patch.object(shared, 'read_lakehouse_table', return_value=[]), \
+        with patch.object(shared, 'read_processing_state', return_value=[]), \
              patch.object(shared, 'metadata_table_physical_schema', return_value=None), \
              patch.object(shared, '_merge_source_observation_records'), \
              patch.object(shared, '_find_applied_publication', return_value=None):
             def publication():
                 with shared.PublicationBatch(base, identity={'table_id': 'target'}, processing={'load_strategy': 'append_all'},
-                    source_table_ids=[], audit={'_activity_id': 'benchmark'}, context=context) as batch:
+                    source_table_ids=[], audit=dict.fromkeys(shared._TARGET_AUDIT_COLUMNS, 'benchmark'), context=context) as batch:
                     assert batch.input_rows == size
             measure(seconds, 'publication_hash_aggregate_and_mocked_receipt_lookup', publication)
         hashed.persist()

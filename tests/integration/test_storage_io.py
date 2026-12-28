@@ -30,7 +30,7 @@ class _Reader:
 
     def load(self, path):
         self.calls.append(("load", path))
-        return SimpleNamespace(count=lambda: 1, select=lambda *args: SimpleNamespace(collect=lambda: [[b"content"]]))
+        return SimpleNamespace(count=lambda: 1, select=lambda *args: SimpleNamespace(first=lambda: (b"content",)))
 
     def csv(self, path):
         self.calls.append(("csv", path))
