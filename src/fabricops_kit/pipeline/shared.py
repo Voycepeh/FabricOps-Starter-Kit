@@ -1211,7 +1211,7 @@ FREQUENCY_PROFILE_COLUMNS = [
 
 
 @ExecutionTiming.activity("Frequency profiling", action=True)
-def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | None = None):
+def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | None = None, pinned_rows=None):
     """Return exact value-frequency rows for selected Spark DataFrame columns."""
     from pyspark.sql import functions as F
     from pyspark.sql import types as T
@@ -1252,12 +1252,16 @@ def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | Non
     def column(name: str):
         return F.col(f"`{name.replace('`', '``')}`")
 
-    metric_exprs = [F.count(F.lit(1)).cast("long").alias("PROFILED_ROW_COUNT")]
-    for column_name in selected_columns:
-        metric_exprs.append(
-            F.count(column(column_name)).cast("long").alias(f"__{column_name}__PROFILED_NON_NULL_COUNT")
-        )
-    metrics_df = df.agg(*metric_exprs)
+    known = {row["COLUMN_NAME"]: row for row in pinned_rows or ()}
+    reuse = all(name in known and known[name]["DATA_TYPE"] == fields[name].dataType.simpleString()
+                for name in selected_columns)
+    if not reuse:
+        metric_exprs = [F.count(F.lit(1)).cast("long").alias("PROFILED_ROW_COUNT")]
+        for column_name in selected_columns:
+            metric_exprs.append(
+                F.count(column(column_name)).cast("long").alias(f"__{column_name}__PROFILED_NON_NULL_COUNT")
+            )
+        metrics_df = df.agg(*metric_exprs)
     row_count = F.col("PROFILED_ROW_COUNT")
     branches = []
     rank_window = Window.orderBy(F.col("FREQUENCY_COUNT").desc(), F.col("VALUE").asc_nulls_first())
@@ -1266,8 +1270,15 @@ def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | Non
         grouped = (
             df.groupBy(value.alias("VALUE"))
             .agg(F.count(F.lit(1)).cast("long").alias("FREQUENCY_COUNT"))
-            .crossJoin(metrics_df)
-            .withColumn(
+        )
+        if reuse:
+            row = known[column_name]
+            grouped = grouped.select("*", F.lit(row["ROW_COUNT"]).cast("long").alias("PROFILED_ROW_COUNT"),
+                F.lit(row["NON_NULL_COUNT"]).cast("long").alias(f"__{column_name}__PROFILED_NON_NULL_COUNT"))
+        else:
+            grouped = grouped.crossJoin(metrics_df)
+        grouped = (
+            grouped.withColumn(
                 "FREQUENCY_PERCENT",
                 F.when(row_count == 0, F.lit(0.0)).otherwise(
                     F.round((F.col("FREQUENCY_COUNT").cast("double") / row_count.cast("double")) * 100, 3)
@@ -1286,7 +1297,7 @@ def build_frequency_distribution_dataframe(df, *, columns=None, top_n: int | Non
                 F.col("FREQUENCY_PERCENT"),
                 F.col("FREQUENCY_RANK"),
                 F.col("PROFILED_ROW_COUNT"),
-                F.col(f"__{column_name}__PROFILED_NON_NULL_COUNT").alias("PROFILED_NON_NULL_COUNT"),
+                column(f"__{column_name}__PROFILED_NON_NULL_COUNT").alias("PROFILED_NON_NULL_COUNT"),
             ).select(*FREQUENCY_PROFILE_COLUMNS)
         )
 
@@ -9638,6 +9649,8 @@ def _compact_profile(collected, columns, *, spark_session, profiling_mode, metri
                      values.get(prefix + "MEAN"), values.get(prefix + "STDDEV"),
                      values.get(prefix + "MIN_VALUE"), values.get(prefix + "MAX_VALUE"),
                      profiling_mode, method, band))
+    if metrics is not None and "compact_rows" in metrics:
+        metrics["compact_rows"] = tuple(dict(zip(PROFILE_DATAFRAME_COLUMNS, row, strict=True)) for row in rows)
     if metrics is not None and "preview_rows" in metrics:
         metrics["preview_rows"].extend(dict(zip(PROFILE_DATAFRAME_COLUMNS, row, strict=True))
                                        for row in rows[:_PREVIEW_COLUMNS + 1])
@@ -9670,7 +9683,7 @@ def _warehouse_frequency_query(
 
 
 @ExecutionTiming.activity("Warehouse profile calculations")
-def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency_columns, threshold_percent, top_n, metrics=None, profiling_mode="minimal"):
+def _warehouse_profile_dataframes(identity, *, grain_only=False, spark_session, context, frequency_columns, threshold_percent, top_n, metrics=None, profiling_mode="minimal"):
     """Calculate compact canonical profile outputs in Fabric Warehouse."""
     from fabricops_kit.pipeline.shared import FREQUENCY_PROFILE_COLUMNS, PROFILE_DATAFRAME_COLUMNS
 
@@ -9683,6 +9696,8 @@ def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency
     ]
     if not profile_columns:
         raise ValueError("No eligible non-technical columns found for metadata profiling.")
+    if grain_only and any(col[2] not in _WAREHOUSE_NON_SCALAR_TYPES for col in all_columns):
+        return None, None, all_columns
     wide_profile = read_warehouse_query(
         _warehouse_statistical_query(identity, profile_columns, profiling_mode=profiling_mode),
         store=str(identity["store"]), context={**(io_context or {}), "_spark_session": spark_session},
@@ -9692,7 +9707,7 @@ def _warehouse_profile_dataframes(identity, *, spark_session, context, frequency
     if frequency_columns is None:
         scalar = {name for name, _canonical, sql_type in profile_columns if sql_type not in _WAREHOUSE_NON_SCALAR_TYPES}
         selected = _automatic_frequency_columns(
-            profile, scalar_columns=list(scalar), threshold_percent=threshold_percent
+            (metrics or {}).get("compact_rows") or profile, scalar_columns=list(scalar), threshold_percent=threshold_percent
         )
     else:
         selected = list(frequency_columns)
@@ -9740,9 +9755,27 @@ def _key_candidate_payload(columns: Sequence[str], *, row_count: int) -> dict[st
     }
 
 
+def _possible_grain_keys(rows, size, row_count):
+    """Yield candidates in discovery order using only exact null-free counts."""
+    # A constant cannot improve a smaller key. Singles were already checked.
+    varying = [row for row in rows if row["distinct_count"] > 1]
+    # Both backends sort by descending cardinality. If even the strongest
+    # group falls short, avoid enumerating the entire width on the driver.
+    if size > len(varying):
+        return
+    for index, group in enumerate(combinations(varying, size)):
+        upper = 1
+        for row in group:
+            upper = min(row_count, upper * row["distinct_count"])
+        if upper == row_count:
+            yield tuple(row["column_name"] for row in group)
+        elif index == 0:
+            return
+
+
 @ExecutionTiming.activity("Grain discovery", action=True)
 def _spark_profile_key_candidates(
-    dataframe: Any, statistical_profile: Any, *, metrics=None,
+    dataframe: Any, statistical_profile: Any, *, metrics=None, pinned_rows=None,
     max_columns: int = _KEY_CANDIDATE_MAX_SIZE, max_candidates: int = _KEY_CANDIDATE_MAX_RESULTS
 ) -> list[dict[str, Any]]:
     """Discover the smallest null-free unique keys from all scalar Spark columns."""
@@ -9755,19 +9788,31 @@ def _spark_profile_key_candidates(
         if not isinstance(field.dataType, ArrayType | MapType | StructType)
     ]
     if not fields:
+        if metrics is not None and metrics.get("row_count") is None:
+            metrics["row_count"] = dataframe.count()
         return []
 
-    expressions = [F.count(F.lit(1)).cast("long").alias("__ROW_COUNT")]
-    for index, field in enumerate(fields):
-        column = F.col(f"`{field.name.replace('`', '``')}`")
-        expressions.extend([
-            F.count(column).cast("long").alias(f"C{index}_NON_NULL_COUNT"),
-            F.count_distinct(column).cast("long").alias(f"C{index}_DISTINCT_COUNT"),
-        ])
     timing = ExecutionTiming.current()
-    if timing is not None:
-        timing.counts["statistical_aggregate_actions"] = 1
-    values = dataframe.agg(*expressions).first()
+    if pinned_rows and len(fields) == len(pinned_rows) and all(
+        row["PROFILING_MODE"] == "full" and row["DISTINCT_COUNT"] is not None
+        and (row["COLUMN_NAME"], row["DATA_TYPE"]) == (field.name, field.dataType.simpleString())
+        for field, row in zip(fields, pinned_rows)
+    ):
+        values = {"__ROW_COUNT": pinned_rows[0]["ROW_COUNT"]}
+        for index, row in enumerate(pinned_rows):
+            values[f"C{index}_NON_NULL_COUNT"] = row["NON_NULL_COUNT"]
+            values[f"C{index}_DISTINCT_COUNT"] = row["DISTINCT_COUNT"]
+    else:
+        expressions = [F.count(F.lit(1)).cast("long").alias("__ROW_COUNT")]
+        for index, field in enumerate(fields):
+            column = F.col(f"`{field.name.replace('`', '``')}`")
+            expressions.extend([
+                F.count(column).cast("long").alias(f"C{index}_NON_NULL_COUNT"),
+                F.count_distinct(column).cast("long").alias(f"C{index}_DISTINCT_COUNT"),
+            ])
+        if timing is not None:
+            timing.counts["statistical_aggregate_actions"] = 1
+        values = dataframe.agg(*expressions).first()
     if values is None:
         return []
     row_count = int(values["__ROW_COUNT"] or 0)
@@ -9801,10 +9846,9 @@ def _spark_profile_key_candidates(
     if singles:
         return singles[:max_candidates]
 
-    candidate_columns = [str(row["column_name"]) for row in rows]
-    for size in range(2, min(max_columns, len(candidate_columns)) + 1):
+    for size in range(2, min(max_columns, len(rows)) + 1):
         matches = []
-        candidates = iter(combinations(candidate_columns, size))
+        candidates = _possible_grain_keys(rows, size, row_count)
         # Preserve early exit for the strongest candidate. Bound later exact
         # checks to four sets per aggregate to limit distinct-state expansion.
         batch = list(islice(candidates, 1))
@@ -9841,7 +9885,7 @@ def _warehouse_profile_key_candidates(
     *,
     spark_session: Any,
     context: dict[str, Any],
-    warehouse_columns: Sequence[tuple[str, str, str]] | None = None,
+    warehouse_columns: Sequence[tuple[str, str, str]] | None = None, metrics=None,
     max_columns: int = _KEY_CANDIDATE_MAX_SIZE,
     max_candidates: int = _KEY_CANDIDATE_MAX_RESULTS,
 ) -> list[dict[str, Any]]:
@@ -9881,15 +9925,21 @@ def _warehouse_profile_key_candidates(
         store=str(identity["store"]),
         context={**(io_context or {}), "_spark_session": spark_session},
     ).collect()
-    if not values:
-        return []
+    if len(values) != 1:
+        raise RuntimeError("Warehouse Grain discovery requires exactly one aggregate row.")
     mapped = (
         values[0].asDict(recursive=True)
         if hasattr(values[0], "asDict")
         else dict(values[0])
     )
     normalized = {str(key).upper(): value for key, value in mapped.items()}
-    row_count = int(normalized.get("ROW_COUNT") or 0)
+    required = ["ROW_COUNT", *(f"C{i}_{metric}" for i in range(len(all_columns))
+                               for metric in ("NON_NULL_COUNT", "DISTINCT_COUNT"))]
+    if any(normalized.get(key) is None for key in required):
+        raise RuntimeError("Warehouse Grain discovery requires complete exact counts.")
+    row_count = int(normalized["ROW_COUNT"])
+    if metrics is not None:
+        metrics["row_count"] = row_count
     timing = ExecutionTiming.current()
     if timing is not None:
         timing.workload = {"rows": row_count, "columns": len(all_columns), "scope": "full_table"}
@@ -9919,10 +9969,9 @@ def _warehouse_profile_key_candidates(
     if singles:
         return singles[:max_candidates]
 
-    candidate_columns = [str(row["column_name"]) for row in rows]
-    for size in range(2, min(max_columns, len(candidate_columns)) + 1):
+    for size in range(2, min(max_columns, len(rows)) + 1):
         matches = []
-        for columns in combinations(candidate_columns, size):
+        for columns in _possible_grain_keys(rows, size, row_count):
             projected = ", ".join(_sql_identifier(column) for column in columns)
             query = (
                 "SELECT COUNT_BIG(*) AS DISTINCT_COUNT FROM "
@@ -9968,6 +10017,20 @@ def _automatic_frequency_columns(
 ) -> list[str]:
     """Return automatic scalar columns that pass the frequency cardinality guard."""
     from pyspark.sql import functions as F
+
+    if isinstance(profile_df, tuple):
+        scalar = set(scalar_columns)
+        selected = []
+        for row in profile_df:
+            count = row["NON_NULL_COUNT"]
+            if not count or row["COLUMN_NAME"] not in scalar:
+                continue
+            distinct = row["DISTINCT_COUNT"]
+            if distinct is None and row["DISTINCT_RANGE"]:
+                distinct = int(row["DISTINCT_RANGE"].split("–")[1].replace(",", ""))
+            if threshold_percent is None or (distinct is not None and float(distinct) / float(count) * 100 <= threshold_percent):
+                selected.append(row["COLUMN_NAME"])
+        return selected
 
     non_null_count = F.col("NON_NULL_COUNT").cast("double")
     distinct_count = F.col("DISTINCT_COUNT").cast("double")
@@ -10595,12 +10658,13 @@ def execute_table_profile(
             dataframe = dataframe.cache()
     context = {**(context or {}), "_profile_scope": scope}
     try:
-        profile_metrics = {"row_count": None}
+        profile_metrics = {"row_count": None, "compact_rows": None}
+        grain_only = selected_activities == {"grain"} and identity is not None and persistence_permitted(context)
         profile_key_candidates: list[dict[str, Any]] = []
         if warehouse_physical:
             statistical_profile, frequency_profile, warehouse_columns = _warehouse_profile_dataframes(
                 identity, spark_session=spark_session, context=context,
-                frequency_columns=selected_frequency_columns,
+                frequency_columns=selected_frequency_columns, grain_only=grain_only,
                 threshold_percent=frequency_max_distinct_percent, top_n=frequency_top_n, metrics=profile_metrics, profiling_mode=profiling_mode,
             )
             warehouse_fields = [(name, canonical) for name, canonical, _sql_type in warehouse_columns]
@@ -10610,30 +10674,40 @@ def execute_table_profile(
                     statistical_profile,
                     spark_session=spark_session,
                     context=context,
-                    warehouse_columns=warehouse_columns,
+                    warehouse_columns=warehouse_columns, metrics=profile_metrics if grain_only else None,
                     max_columns=grain_discovery_max_columns,
                     max_candidates=grain_discovery_max_candidates,
                 )
         else:
-            statistical_profile = build_profile_dataframe(dataframe, profiling_mode=profiling_mode, metrics=profile_metrics)
+            statistical_profile = None
+            if grain_only:
+                if not resolve_profiled_columns(dataframe):
+                    raise ValueError("No eligible non-technical columns found for metadata profiling.")
+            else:
+                statistical_profile = build_profile_dataframe(dataframe, profiling_mode=profiling_mode, metrics=profile_metrics)
+            compact = profile_metrics["compact_rows"]
+            # Only a complete versionAsOf read here pins the same physical input
+            # across actions. Arbitrary frames and unordered limits can change.
+            pinned = compact if delta_version is not None and delta_table_id and max_rows is None else None
             selected_columns = _selected_frequency_columns(
-                dataframe, statistical_profile, selected_frequency_columns, frequency_max_distinct_percent
+                dataframe, compact or statistical_profile, selected_frequency_columns, frequency_max_distinct_percent
             )
             frequency_profile = None
             if selected_columns:
                 frequency_profile = build_frequency_distribution_dataframe(
-                    dataframe, columns=selected_columns, top_n=frequency_top_n
+                    dataframe, columns=selected_columns, top_n=frequency_top_n, pinned_rows=pinned
                 )
             if identity is not None and grain_discovery_enabled:
                 profile_key_candidates = _spark_profile_key_candidates(
-                    dataframe, statistical_profile, metrics=profile_metrics,
+                    dataframe, statistical_profile, metrics=profile_metrics, pinned_rows=pinned,
                     max_columns=grain_discovery_max_columns, max_candidates=grain_discovery_max_candidates,
                 )
 
+        compact = profile_metrics.pop("compact_rows")
         if identity is not None:
             emit("   Grain discovery → " + ("calculated" if grain_discovery_enabled else "disabled; saved candidates preserved"))
         frequency_label = "calculated" if frequency_profile is not None else "skipped; no eligible/requested columns"
-        emit("3. Statistical profile → calculated")
+        emit("3. Statistical profile → calculated" if statistical_profile is not None else "3. Statistical profile → skipped")
         emit(f"4. Frequency profile → {frequency_label}")
 
 
@@ -10724,9 +10798,14 @@ def execute_table_profile(
             # Detach compact statistical rows while the profiling cache is owned.
             # A later explicit assessment must not replay lazy source aggregates.
             retained_profile = result["profile"]
-            detached_profile_rows = retained_profile.collect()
-            result["profile"] = spark_session.createDataFrame(detached_profile_rows, retained_profile.schema)
-            retained_profile.unpersist()
+            if retained_profile is statistical_profile and compact is not None:
+                detached_profile_rows = compact
+            else:
+                try:
+                    detached_profile_rows = retained_profile.collect()
+                    result["profile"] = spark_session.createDataFrame(detached_profile_rows, retained_profile.schema)
+                finally:
+                    retained_profile.unpersist()
         timing = ExecutionTiming.current()
         if timing is not None and selected_activities != {"grain"}:
             rows = result.get("row_count")

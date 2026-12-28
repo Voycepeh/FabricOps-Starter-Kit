@@ -81810,7 +81810,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:a16a494b50d63b2e7e65ef8f44f1175948c8fc371e417abd739e6f5ac1bb3eb7",
+      "source_digest": "sha256:6c3714a4bcc46397a6d3af5780a4b269285a3c007b10bec8fd2a2df0590e0580",
       "source_kind": "working_tree",
       "version": "working-tree"
     }

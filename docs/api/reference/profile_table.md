@@ -273,7 +273,7 @@ distinct snapshot identity.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 169 |
+| Live-critical dependencies | 170 |
 
 ### Release history
 
@@ -406,6 +406,7 @@ distinct snapshot identity.
 <li><code>fabricops_kit.pipeline.shared._key_candidate_payload</code></li>
 <li><code>fabricops_kit.pipeline.shared._persist_grain_candidates</code></li>
 <li><code>fabricops_kit.pipeline.shared._persist_profile_observation</code></li>
+<li><code>fabricops_kit.pipeline.shared._possible_grain_keys</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_column_expr</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_snapshot_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._replace_frequency_rows</code></li>
