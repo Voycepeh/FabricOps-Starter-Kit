@@ -21,7 +21,7 @@ action is the first probe of this invocation, not proof of executor coldness.
 The append case times frozen input preparation only. Use the Delta publication
 integration suite for physical Write, retry and receipt verification. For
 end-to-end acceptance, compare matched synthetic Runs on isolated targets,
-including disabled, due Minimal and unchanged scheduling. Inspect exclusive
+including disabled, due Essential and unchanged scheduling. Inspect exclusive
 ExecutionTiming phases and capacity telemetry separately from these kernels.
 
 The only pandas input is generated here, fixed-width non-null integers. No
@@ -307,7 +307,7 @@ def benchmark(spark, *, rows=1000, width=4, repeats=5, shape="none", cached=Fals
         if "profile" in cases:
             # Compare the original driver round trip with direct consumption of
             # compact results. Include the business aggregate in both timings.
-            for mode in ("minimal", "full"):
+            for mode in ("essential", "full"):
                 def profile(details, detach):
                     frame = shared.build_profile_dataframe(df, profiling_mode=mode)
                     if detach:

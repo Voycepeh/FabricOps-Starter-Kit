@@ -11932,7 +11932,7 @@
           "type": "pyspark.sql.DataFrame, optional"
         },
         {
-          "description": "Minimal returns exact counts and extrema with estimated scalar distinct ranges. Bands widen near boundaries and cannot establish uniqueness. Warehouse Minimal reports unavailable cardinality without a verified estimator. Full computes exact scalar distinct counts and percentages over all rows. Nested columns retain counts and null statistics. None skips profiling and cannot accompany optional profiling activities.",
+          "description": "Essential returns exact counts and extrema with estimated scalar distinct ranges. Bands widen near boundaries and cannot establish uniqueness. Warehouse Essential reports unavailable cardinality without a verified estimator. Full computes exact scalar distinct counts and percentages over all rows. Nested columns retain counts and null statistics. None skips profiling and cannot accompany optional profiling activities.",
           "name": "profiling_mode",
           "required": "No",
           "type": "str | None"
@@ -12022,7 +12022,7 @@
           "type": "int | None"
         },
         {
-          "description": "Maximum distinct-per-non-null percentage for automatically selected columns. Minimal uses the estimated upper endpoint when available. Select columns explicitly to bypass this filter. ``None`` disables it.",
+          "description": "Maximum distinct-per-non-null percentage for automatically selected columns. Essential uses the estimated upper endpoint when available. Select columns explicitly to bypass this filter. ``None`` disables it.",
           "name": "frequency_max_distinct_percent",
           "required": "No",
           "type": "float | None"
@@ -12094,7 +12094,7 @@
         }
       ],
       "returns_documentation": "dict\n    ``profile`` contains the canonical statistical Spark DataFrame and\n    ``frequency_profile`` contains the applicable canonical frequency\n    Spark DataFrame, or ``None`` when no columns were selected. Governed\n    ``profile`` rows additionally contain persisted snapshot identities\n    and audit fields. When a table identity or file selector is supplied, ``profile_scope``,\n    ``profiling_max_rows`` and ``assessment_reference`` identify coverage,\n    limit and subject for optional later review. When a physical\n    Lakehouse read can be pinned, ``delta_version`` identifies the version\nused to calculate the profile. ``delta_table_id`` additionally identifies\nthe Delta table when available, distinguishing a recreated table from its\npredecessor even when version numbers match.\n    With sample publication enabled, ``data_sample`` contains only its Metadata\n    reference, status and omission/failure reason; raw rows are stored separately.",
-      "signature": "def profile_table(*, dataframe=None, profiling_mode: str | None='minimal', store: str | None=None, schema: str | None=None, table_name: str | None=None, table_id: str | None=None, relative_path: str | None=None, file_format: str | None=None, read_options: dict[str, Any] | None=None, grain_discovery_enabled: bool=False, grain_discovery_max_columns: int=3, grain_discovery_max_candidates: int=8, frequency_columns=None, data_sample_enabled: bool=False, frequency_enabled: bool=False, frequency_top_n: int | None=5, frequency_max_distinct_percent: float | None=80.0, context=None, verbose: bool=True)",
+      "signature": "def profile_table(*, dataframe=None, profiling_mode: str | None='full', store: str | None=None, schema: str | None=None, table_name: str | None=None, table_id: str | None=None, relative_path: str | None=None, file_format: str | None=None, read_options: dict[str, Any] | None=None, grain_discovery_enabled: bool=False, grain_discovery_max_columns: int=3, grain_discovery_max_candidates: int=8, frequency_columns=None, data_sample_enabled: bool=False, frequency_enabled: bool=False, frequency_top_n: int | None=5, frequency_max_distinct_percent: float | None=80.0, context=None, verbose: bool=True)",
       "source_end_line": 262,
       "source_path": "src/fabricops_kit/pipeline/profile_table.py",
       "source_start_line": 12,
@@ -12230,7 +12230,7 @@
           "type": "str"
         },
         {
-          "description": "Minimal estimates distinct ranges. Full computes exact scalar distinct counts. None skips statistics. Guardrails and Catalogue observation are independent. Request Frequency, Grain discovery or samples via profile_table.",
+          "description": "Essential estimates distinct ranges. Full computes exact scalar distinct counts. None skips statistics. Guardrails and Catalogue observation are independent. Request Frequency, Grain discovery or samples via profile_table.",
           "name": "profiling_mode",
           "required": "No",
           "type": "str | None"
@@ -12318,7 +12318,7 @@
         }
       ],
       "returns_documentation": "PipelineSession\n    Context-local Read/Write execution and in-memory report. Call\n    finalize_pipeline after every Read, transformation and Write completes.",
-      "signature": "def setup_pipeline(*, pipeline_mode: str='Ungoverned', profiling_mode: str | None='minimal', profiling_interval_days: int=1, profiling_max_rows: int | None=None, sensitivity_assessment_enabled: bool=False, source_drift_enabled: bool=False, source_drift_interval_days: int=1, source_drift_block: bool=True)",
+      "signature": "def setup_pipeline(*, pipeline_mode: str='Ungoverned', profiling_mode: str | None='full', profiling_interval_days: int=1, profiling_max_rows: int | None=None, sensitivity_assessment_enabled: bool=False, source_drift_enabled: bool=False, source_drift_interval_days: int=1, source_drift_block: bool=True)",
       "source_end_line": 247,
       "source_path": "src/fabricops_kit/pipeline/setup_pipeline.py",
       "source_start_line": 126,

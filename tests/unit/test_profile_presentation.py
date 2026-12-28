@@ -82,7 +82,7 @@ def test_standalone_automatically_presents_once_at_verbose_false(spark_session, 
     assert result['frequency_profile'] is None
     calculate.assert_called_once()
     assert calculate.call_args.args[0] is source
-    assert calculate.call_args.kwargs["profiling_mode"] == result["profiling_mode"] == "minimal"
+    assert calculate.call_args.kwargs["profiling_mode"] == result["profiling_mode"] == "full"
     output = capsys.readouterr().out
     assert output.count('Statistical profile ' + chr(183)) == 1
     assert 'Supplied DataFrame' in output
@@ -127,7 +127,7 @@ def test_public_orchestration_summary_includes_current_profile_rendering(runtime
 @pytest.mark.parametrize('mode', ['Dry Run', 'Ungoverned'])
 @pytest.mark.parametrize('disabled', [False, True])
 def test_skipped_profiles_have_no_calculation_or_presentation(runtime, monkeypatch, capsys, mode, disabled):
-    session = setup_pipeline(pipeline_mode=mode, profiling_mode=None if disabled else "minimal")
+    session = setup_pipeline(pipeline_mode=mode, profiling_mode=None if disabled else "essential")
     monkeypatch.setattr(runtime.read, 'schedule_table_profiling', shared.schedule_table_profiling)
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {'standard': {'last_success': datetime.now(UTC).isoformat()}})
     calculate = Mock(side_effect=AssertionError('no physical calculation permitted'))

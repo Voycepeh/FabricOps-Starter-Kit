@@ -27,7 +27,7 @@ def benchmark(spark, root, *, name, rows, width, repeats, progress):
     tracker = spark.sparkContext.statusTracker()
     for repeat in range(repeats):
         # Alternate order to expose warm-up and filesystem-cache effects.
-        modes = ['minimal', 'full', 'minimal_plus_sample', 'frequency']
+        modes = ['essential', 'full', 'essential_plus_sample', 'frequency']
         if repeat % 2:
             modes.reverse()
         for mode in modes:
@@ -35,13 +35,13 @@ def benchmark(spark, root, *, name, rows, width, repeats, progress):
             spark.sparkContext.setJobGroup(group, group)
             began = time.perf_counter()
             source = spark.read.parquet(source_path)
-            profile = build_profile_dataframe(source, profiling_mode='full' if mode == 'full' else 'minimal')
+            profile = build_profile_dataframe(source, profiling_mode='full' if mode == 'full' else 'essential')
             profile_rows = profile.collect()
             frequency = None
             if mode == 'frequency':
                 frequency = build_frequency_distribution_dataframe(source, columns=source.columns, top_n=5)
                 frequency_rows = frequency.collect()
-            sample = capture_data_sample(source) if mode == 'minimal_plus_sample' else None
+            sample = capture_data_sample(source) if mode == 'essential_plus_sample' else None
             kernel_seconds = time.perf_counter() - began
             output = root / name / group
             spark.createDataFrame(profile_rows, profile.schema).write.parquet(str(output / 'profile'))
@@ -56,8 +56,8 @@ def benchmark(spark, root, *, name, rows, width, repeats, progress):
                 'mode': mode, 'elapsed_seconds': round(elapsed, 4), 'kernel_seconds': round(kernel_seconds, 4),
                 'spark_jobs': len(jobs), 'spark_stages': len(stages), 'stage_ids': stages,
                 'actions': (2 + (width + 3) // 4 + 1 if mode == 'full' and width > 4
-                            else 5 if mode in {'frequency', 'minimal_plus_sample'} else 3),
-                'metadata_write_proxies': 1 if mode in {'minimal', 'full'} else 2,
+                            else 5 if mode in {'frequency', 'essential_plus_sample'} else 3),
+                'metadata_write_proxies': 1 if mode in {'essential', 'full'} else 2,
                 'sample_status': sample['capture_status'] if sample else None})
             with progress.open('a') as stream:
                 stream.write(json.dumps(measurements[-1]) + '\n')

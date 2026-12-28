@@ -38,7 +38,7 @@ statistical_profile = result["profile"]
 def profile_table(
     *,
     dataframe=None,
-    profiling_mode: str | None='minimal',
+    profiling_mode: str | None='full',
     store: str | None=None,
     schema: str | None=None,
     table_name: str | None=None,
@@ -72,7 +72,7 @@ Required describes the Python signature. An optional parameter may still be need
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `dataframe` | `pyspark.sql.DataFrame` | No | `None` | Supply a Spark DataFrame, a physical table identity, or a file selection. A DataFrame supplied with a table identity replaces the physical table read. |
-| `profiling_mode` | `str \| None` | No | `'minimal'` | Minimal returns exact counts and extrema with estimated scalar distinct ranges. Bands widen near boundaries and cannot establish uniqueness. Warehouse Minimal reports unavailable cardinality without a verified estimator. Full computes exact scalar distinct counts and percentages over all rows. Nested columns retain counts and null statistics. None skips profiling and cannot accompany optional profiling activities. |
+| `profiling_mode` | `str \| None` | No | `'full'` | Essential returns exact counts and extrema with estimated scalar distinct ranges. Bands widen near boundaries and cannot establish uniqueness. Warehouse Essential reports unavailable cardinality without a verified estimator. Full computes exact scalar distinct counts and percentages over all rows. Nested columns retain counts and null statistics. None skips profiling and cannot accompany optional profiling activities. |
 | `store` | `str \| None` | No | `None` | Configured physical store key. Supply with ``table_name`` and optional ``schema``, or with ``relative_path`` and ``file_format`` for Lakehouse files. |
 | `schema` | `str \| None` | No | `None` | Physical schema when the configured store uses schemas. |
 | `table_name` | `str \| None` | No | `None` | Physical table name. Required with ``store`` when ``table_id`` is omitted. |
@@ -87,7 +87,7 @@ Required describes the Python signature. An optional parameter may still be need
 | `data_sample_enabled` | `bool` | No | `False` | Publish a bounded eight-row Metadata sample with a successful Standard profile when snapshot identity is safe. Disabled pending workload verification. Unsupported paths record an omission; no sample-size setting is exposed. Raw sensitive values may be retained in METADATA_DATA_SAMPLE. Configure scoped sample-table access before opting in. Capture failures are isolated. |
 | `frequency_enabled` | `bool` | No | `False` | Whether to calculate frequency distributions for this call. False skips all frequency columns. The caller controls when to enable frequency profiling. |
 | `frequency_top_n` | `int \| None` | No | `5` | Ranked values to retain after grouping all rows per selected column. ``None`` retains all. |
-| `frequency_max_distinct_percent` | `float \| None` | No | `80.0` | Maximum distinct-per-non-null percentage for automatically selected columns. Minimal uses the estimated upper endpoint when available. Select columns explicitly to bypass this filter. ``None`` disables it. |
+| `frequency_max_distinct_percent` | `float \| None` | No | `80.0` | Maximum distinct-per-non-null percentage for automatically selected columns. Essential uses the estimated upper endpoint when available. Select columns explicitly to bypass this filter. ``None`` disables it. |
 | `context` | `dict` | No | `None` | Explicit pipeline context; Dry Run returns profiles without persistence. |
 | `verbose` | `bool` | No | `True` | Expand the PROFILE execution summary when True. Statistical results display automatically even when False. |
 

@@ -124,7 +124,7 @@ def _inspector(row, roles, results=()):
 
 @ExecutionTiming.boundary("Setup")
 def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
-                   profiling_mode: str | None = "minimal", profiling_interval_days: int = 1,
+                   profiling_mode: str | None = "full", profiling_interval_days: int = 1,
                    profiling_max_rows: int | None = None,
                    sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False,
                    source_drift_interval_days: int = 1, source_drift_block: bool = True):
@@ -145,8 +145,8 @@ def setup_pipeline(*, pipeline_mode: str = "Ungoverned",
     pipeline_mode : {"Dry Run", "Ungoverned", "Governed"}, default="Ungoverned"
         Preview, publish without governance, or enforce activated governance.
 
-    profiling_mode : {"minimal", "full", None}, default="minimal"
-        Minimal estimates distinct ranges. Full computes exact scalar distinct
+    profiling_mode : {"essential", "full", None}, default="full"
+        Essential estimates distinct ranges. Full computes exact scalar distinct
         counts. None skips statistics. Guardrails and Catalogue observation are
         independent. Request Frequency, Grain discovery or samples via profile_table.
     profiling_interval_days : int, default=1
