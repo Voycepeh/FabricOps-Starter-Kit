@@ -436,13 +436,11 @@ def test_02_pipeline_is_a_small_reusable_scaffold():
             if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
             and isinstance(node.value.func, ast.Name) and node.value.func.id == "display"
         ]
-        assert len(previews) == 1
-        assert any(
-            isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "limit" and len(node.args) == 1
-            and isinstance(node.args[0], ast.Constant) and node.args[0].value == 10
-            for node in ast.walk(previews[0])
-        )
+        assert not previews  # setup_pipeline controls both previews.
+    settings = {kw.arg: ast.literal_eval(kw.value) for kw in calls_for("setup_pipeline")[0][1].keywords
+                if kw.arg in {"profiling_mode", "preview_rows"}}
+    assert settings == {"profiling_mode": "essential", "preview_rows": 1000}
+
 
 def test_02_pipeline_scaffold_uses_public_fabricops_boundary():
     """The standard scaffold does not depend on private FabricOps modules."""

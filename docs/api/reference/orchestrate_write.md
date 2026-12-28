@@ -194,7 +194,7 @@ Every attempted Write is recorded in METADATA_PIPELINE_RUN.operations;
 known table publication status survives later operation or notebook failure.
 A successful Write does not imply successful completion of the notebook.
 
-Dry Run profiles the prepared DataFrame in memory without publishing the target.
+In Full mode Dry Run profiles the prepared DataFrame without publishing the target.
 For Data Sensitivity Assessment, profile_result identifies the coverage and subject.
 Fresh Overwrite can profile the frozen writer input. Append, SCD and
 recovery defer physical-table profiling to an explicit profile_table call.
@@ -215,9 +215,9 @@ No additional profiling scan, assessment persistence or Contract approval is
 performed. Sample-value sharing still requires organisation permission.
 assess_data_sensitivity(profile_result) remains available for manual reassessment.
 
-Not-due profiling may show a retained snapshot, explicitly labelled as
-historical rather than current table state. Disabled profiling does not run.
-Native Fabric display has an HTML fallback; the preview shows at most 100
+Full profiles the returned DataFrame even between scheduled table profiles.
+It shows up to preview_rows actual rows in notebooks (default 1000, zero hides values).
+The separate statistical preview has an HTML fallback and shows at most 100
 columns and 120 characters per text cell. Display failures do not fail a
 successful operation. Returned profile_result identifies the profile scope
 and retained snapshot for optional explicit assessment.
@@ -260,7 +260,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 387 |
+| Live-critical dependencies | 388 |
 
 ### Release history
 
@@ -521,6 +521,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._merge_pipeline_run_row</code></li>
 <li><code>fabricops_kit.pipeline.shared._merge_source_observation_records</code></li>
 <li><code>fabricops_kit.pipeline.shared._metadata_hash</code></li>
+<li><code>fabricops_kit.pipeline.shared._native_notebook_display</code></li>
 <li><code>fabricops_kit.pipeline.shared._normalize_datatype</code></li>
 <li><code>fabricops_kit.pipeline.shared._normalize_dq_severity</code></li>
 <li><code>fabricops_kit.pipeline.shared._orchestration_status</code></li>
@@ -536,7 +537,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._processing_state_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._processing_state_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_column_expr</code></li>
-<li><code>fabricops_kit.pipeline.shared._profile_query_result</code></li>
+<li><code>fabricops_kit.pipeline.shared._profile_operation_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_snapshot_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._publication_receipt</code></li>
 <li><code>fabricops_kit.pipeline.shared._publication_value</code></li>

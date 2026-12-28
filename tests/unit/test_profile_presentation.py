@@ -305,7 +305,7 @@ def test_no_previous_snapshot_means_no_reused_profile(spark_session, monkeypatch
 
 @pytest.mark.parametrize('mode', ['Dry Run', 'Ungoverned'])
 @pytest.mark.parametrize('operation', ['read', 'write'])
-def test_skipped_table_profile_reuses_snapshot_in_all_execution_modes(runtime, monkeypatch, mode, operation):
+def test_full_profiles_current_frame_between_physical_table_intervals(runtime, monkeypatch, mode, operation):
     setup_pipeline(pipeline_mode=mode)
     for owner in (runtime.read, runtime.write):
         monkeypatch.setattr(owner, 'schedule_table_profiling', shared.schedule_table_profiling)
@@ -316,14 +316,17 @@ def test_skipped_table_profile_reuses_snapshot_in_all_execution_modes(runtime, m
     monkeypatch.setattr(shared, '_show_previous_table_profile', show_previous)
     calculate = Mock(side_effect=AssertionError('no profile calculation expected'))
     monkeypatch.setattr(shared, 'execute_table_profile', calculate)
+    batch = Mock(return_value={"profile_subject": f"{operation}_dataframe", "row_count": 3})
+    monkeypatch.setattr(shared, "_profile_operation_dataframe", batch)
     if operation == 'read':
         result = orchestrate_read(store='Bronze', schema='demo', table_name='orders')
     else:
         runtime.publication.return_value = {'dataframe': runtime.frame, 'published': True, 'table_id': 'orders', 'status': 'passed'}
         result = orchestrate_write(runtime.frame, store='Bronze', schema='demo', table_name='orders', write_mode='overwrite')
-    assert result['profile_result']['activities']['standard']['status'] == 'skipped'
-    show_previous.assert_called_once()
-    assert show_previous.call_args.args[1]['profile_snapshot_id'] == 'previous-snapshot'
+    show_previous.assert_not_called()
+    batch.assert_called_once()
+    assert batch.call_args.args[0] is result['dataframe']
+    assert batch.call_args.kwargs['subject'] == f'{operation}_dataframe'
     calculate.assert_not_called()
 
 
@@ -366,6 +369,8 @@ def test_incremental_assessment_defers_separate_physical_table_profiles(runtime,
     monkeypatch.setattr(owner, 'schedule_table_profiling', shared.schedule_table_profiling)
     profiler = Mock(side_effect=AssertionError("unexpected physical scan"))
     monkeypatch.setattr(shared, 'execute_table_profile', profiler)
+    batch = Mock(return_value={"profile_subject": f"{operation}_dataframe", "row_count": 3})
+    monkeypatch.setattr(shared, "_profile_operation_dataframe", batch)
     if operation == 'read':
         result = orchestrate_read(store='Bronze', schema='demo', table_name='orders', read_mode='incremental',
             read_parameters={'watermark_column': 'modified_dt'},
@@ -374,7 +379,12 @@ def test_incremental_assessment_defers_separate_physical_table_profiles(runtime,
         runtime.publication.return_value = {'dataframe': runtime.frame, 'published': True, 'table_id': 'orders', 'status': 'passed'}
         result = orchestrate_write(runtime.frame, store='Silver', schema='demo', table_name='orders', write_mode='append_all')
     profiler.assert_not_called()
-    assert result['profile_result']['reason'] == 'deferred_to_profile_table'
+    batch.assert_called_once()
+    assert batch.call_args.args[0] is result['dataframe']
+    if operation == "read":
+        assert result["read_metrics"]["rows_read"] == 3
+    else:
+        assert result["write_metrics"]["total_target_rows"] is None
 
 
 @pytest.mark.parametrize('change', ['none', 'snapshot', 'workspace', 'scope', 'timezone'])

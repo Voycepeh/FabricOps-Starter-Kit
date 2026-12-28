@@ -59,13 +59,13 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
 
     Full table Reads profile the returned source when due. Query and incremental
     Reads defer physical-table profiling to an explicit profile_table call.
-    With profiling enabled, each custom SQL Read profiles its returned rows
+    In Full mode each custom SQL Read profiles its returned rows
     before downstream transformations. The query profile stays in the session
     and never replaces a physical table snapshot. Its complete row count is
     recorded in the Run. A configured row limit bounds the statistics and can
     leave the total unknown. Unbounded profiling caches the input for reuse.
     A restricted query never replaces full-source observations or profile snapshots.
-    Disabled or not-due activities cause no separate profiling scan; configured
+    Essential skips optional profiling and previews. Configured
     Source Observation, Freshness and Source Drift checks retain their physical scope. Successful
     Dry Run retains calculated observations only in the session without consuming
     persisted schedules. Guardrail
@@ -82,9 +82,9 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     performed. Sample-value sharing still requires organisation permission.
     assess_data_sensitivity(profile_result) remains available for manual reassessment.
 
-    Not-due profiling may show a retained snapshot, explicitly labelled as
-    historical rather than current table state. Disabled profiling does not run.
-    Native Fabric display has an HTML fallback; the preview shows at most 100
+    Full profiles the returned DataFrame even between scheduled table profiles.
+    It shows up to preview_rows actual rows in notebooks (default 1000, zero hides values).
+    The separate statistical preview has an HTML fallback and shows at most 100
     columns and 120 characters per text cell. Display failures do not fail a
     successful operation. Returned profile_result identifies the profile scope
     and retained snapshot for optional explicit assessment.
@@ -284,7 +284,7 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
                 dataframe, source_id=table_id, context=context, presentations=presentations))
         else:
             full_table = read_mode == "full" and not custom_sql
-            inputs = {"query_result": dataframe} if custom_sql else {"dataframe": dataframe} if full_table else {}
+            inputs = {"query_result": dataframe} if custom_sql else {"dataframe": dataframe}
             profile = run("Profile", lambda: schedule_table_profiling(table_id, "read",
                 verbose=verbose, presentations=presentations, spark_session=spark_session,
                 context=context if full_table else {**context, "_defer_profile": True}, **inputs))
@@ -293,8 +293,8 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
             checked = (dq_result.get("summary") or {}).get("DQ_TOTAL_ROW_COUNT")
             if checked is not None:
                 metrics.update(rows_read=checked, measurement_source="data_quality")
-            elif custom_sql and profile.get("profile_subject") == "query_result" and profile.get("row_count") is not None:
-                metrics.update(rows_read=profile["row_count"], measurement_source="query_profile")
+            elif profile.get("profile_subject") in {"query_result", "read_dataframe"} and profile.get("row_count") is not None:
+                metrics.update(rows_read=profile["row_count"], measurement_source="query_profile" if custom_sql else "profile")
             elif read_mode == "full" and not custom_sql and not profile.get("profile_reused"):
                 limit = profile.get("profiling_max_rows")
                 if limit is None and profile.get("row_count") is not None:

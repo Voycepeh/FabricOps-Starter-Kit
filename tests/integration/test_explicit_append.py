@@ -142,7 +142,7 @@ def test_02b_notebook_runs_independent_incremental_and_full_paths(spark_session,
         bound.apply_defaults()
         assert bound.arguments == {
             'pipeline_mode': 'Ungoverned',
-            'profiling_mode': 'full', 'profiling_interval_days': 1, 'profiling_max_rows': None,
+            'profiling_mode': 'full', 'profiling_interval_days': 1, 'profiling_max_rows': None, 'preview_rows': 1000,
             'grain_discovery_enabled': False, 'frequency_enabled': False, 'data_sample_enabled': False,
             'sensitivity_assessment_enabled': True,
             'source_drift_enabled': False, 'source_drift_interval_days': 1, 'source_drift_block': True,
