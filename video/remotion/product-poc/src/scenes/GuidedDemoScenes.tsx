@@ -627,8 +627,11 @@ export const ClosingScene = ({startFrameOffset = 0}: {startFrameOffset?: number}
       }) : null}
 
       {documentationEnter > 0 || demoEnter > 0 ? <div style={{position: 'absolute', top: 680, display: 'flex', alignItems: 'center', gap: 36}}>
-        <div style={{minWidth: 495, padding: '29px 51px', borderRadius: 21, border: '3px solid #72e6ad', color: '#dfffee', fontSize: 42, fontWeight: 800, boxSizing: 'border-box', opacity: documentationEnter, translate: `0 ${(1 - documentationEnter) * 24}px`}}>Read the documentation</div>
-        <div style={{minWidth: 375, padding: '29px 51px', borderRadius: 21, border: '3px solid #c5a8ff', color: '#f0e8ff', fontSize: 42, fontWeight: 800, boxSizing: 'border-box', opacity: demoEnter, translate: `0 ${(1 - demoEnter) * 24}px`}}>Guided Demo</div>
+        <div style={{minWidth: 495, padding: '29px 51px', borderRadius: 21, border: '3px solid #72e6ad', color: '#dfffee', fontSize: 42, fontWeight: 800, boxSizing: 'border-box', opacity: documentationEnter, translate: `0 ${(1 - documentationEnter) * 24}px`}}>Explore FabricOps features</div>
+        <div style={{minWidth: 375, padding: '29px 51px', borderRadius: 21, border: '3px solid #c5a8ff', color: '#f0e8ff', fontSize: 42, fontWeight: 800, boxSizing: 'border-box', opacity: demoEnter, translate: `0 ${(1 - demoEnter) * 24}px`}}>Run the Guided Demo</div>
+      </div> : null}
+      {demoEnter > 0 ? <div style={{position: 'absolute', top: 830, color: theme.text, fontSize: 30, opacity: demoEnter}}>
+        Run the orders pipeline · Review its profiles · Preview a Data Contract
       </div> : null}
     </div>
 
