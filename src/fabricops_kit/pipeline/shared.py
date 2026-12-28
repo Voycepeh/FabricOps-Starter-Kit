@@ -1749,6 +1749,15 @@ def row_hash_totals(dataframe, *extra_aggregates):
     return dataframe.agg(*_row_hash_aggregates(*extra_aggregates)).first().asDict()
 
 
+def _checkpoint_output_rows(dataframe, name):
+    """Read only the completed post-filter observation, including exact zero."""
+    try:
+        rows = dataframe._jdf.queryExecution().observedMetrics().apply(name).getAs("rows")
+    except Exception:
+        return None
+    return rows if type(rows) is int and rows >= 0 else None
+
+
 def _checkpoint_hash_totals(dataframe, name):
     """Read completed checkpoint metrics without waiting for a listener callback."""
     from decimal import Decimal
@@ -2319,6 +2328,7 @@ class PublicationBatch:
         self.publication_snapshot = []
         self._pending_caller_snapshot = None
         self._snapshot_totals = None
+        self.snapshot_output_rows = None
         self._owns_cache = processing["load_strategy"] not in {"append_all", "overwrite"}
 
     def __enter__(self):
@@ -2470,18 +2480,25 @@ class PublicationBatch:
         fragment = capture_write_lineage(dataframe, context=self.context,
             table_id=self.identity["table_id"], write_mode=self.processing["load_strategy"])
         observation = None
-        if not self._owns_cache:
+        count_output = self.processing["load_strategy"] == "append_new_only" and not self.already_applied
+        if count_output or not self._owns_cache:
             # Capture lineage before attaching metrics to the exact writer input.
             observation = f"publication_{uuid4().hex}"
             try:
-                dataframe = dataframe.observe(observation, *_row_hash_aggregates())
+                from pyspark.sql import functions as F
+
+                aggregates = [F.count("*").alias("rows")] if count_output else _row_hash_aggregates()
+                dataframe = dataframe.observe(observation, *aggregates)
             except Exception:
                 # Registration is lazy. Never retry an actual checkpoint action.
                 observation = None
         snapshot = materialize_pipeline_write_snapshot(dataframe)
         self._pending_caller_snapshot = snapshot
         if observation is not None:
-            self._snapshot_totals = _checkpoint_hash_totals(dataframe, observation)
+            if count_output:
+                self.snapshot_output_rows = _checkpoint_output_rows(dataframe, observation)
+            else:
+                self._snapshot_totals = _checkpoint_hash_totals(dataframe, observation)
         bridge_write_snapshot(snapshot, fragment, context=self.context)
         return self._pending_caller_snapshot
 
@@ -10866,7 +10883,8 @@ def _persist_profile_observation(observation, *, context, spark_session, emit):
                 runtime_context=context,
             )
         if "standard" not in selected_activities:
-            _require_catalogue_assets(profiled_df, context=context, table_name=PROFILED_FREQUENCY_TABLE)
+            _require_catalogue_assets(profiled_df, context=context, table_name=PROFILED_FREQUENCY_TABLE,
+                                      single_asset=(physical_workspace_id, identity["table_id"], "TABLE") if profile_columns else None)
             if "grain" in selected_activities:
                 _persist_grain_candidates(identity, profile_key_candidates, max_columns=grain_discovery_max_columns,
                     config=config, active_workspace_id=active_workspace_id, context=context, spark_session=spark_session)

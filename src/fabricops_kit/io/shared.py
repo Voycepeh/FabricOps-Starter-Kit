@@ -1201,13 +1201,16 @@ END CATCH;"""
 def read_excel_file(spark_obj, lakehouse_path: str, *, sheet_name, read_excel_kwargs: dict[str, Any]):
     """Read Excel binary content from Lakehouse Files and return a Spark DataFrame."""
     bin_df = spark_obj.read.format("binaryFile").option("recursiveFileLookup", "false").load(lakehouse_path)
-    if bin_df.count() == 0:
+    # Preserve first-match selection without transferring other workbooks.
+    workbook = bin_df.select("content").first()
+    if workbook is None:
         raise FileNotFoundError(f"No file found at path: {lakehouse_path}")
-    content = bin_df.select("content").collect()[0][0]
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as temp_file:
-        temp_file.write(bytearray(content))
-        temp_file_path = temp_file.name
+    content = workbook[0]
+    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx")
+    temp_file_path = temp_file.name
     try:
+        with temp_file:
+            temp_file.write(content)
         pandas_df = _load_pandas().read_excel(temp_file_path, sheet_name=sheet_name, **read_excel_kwargs)
     finally:
         from pathlib import Path
