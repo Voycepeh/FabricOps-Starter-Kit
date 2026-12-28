@@ -14,7 +14,7 @@ Frozen source ref: `v0.5.5`
 
 [View frozen source](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/v0.5.5/src/fabricops_kit/pipeline/profile_table.py)
 
-Signature: `profile_table(*, dataframe=None, profiling_mode: 'str | None' = 'minimal', store: 'str | None' = None, schema: 'str | None' = None, table_name: 'str | None' = None, table_id: 'str | None' = None, relative_path: 'str | None' = None, file_format: 'str | None' = None, read_options: 'dict[str, Any] | None' = None, grain_discovery_enabled: 'bool' = False, grain_discovery_max_columns: 'int' = 3, grain_discovery_max_candidates: 'int' = 8, frequency_columns=None, data_sample_enabled: 'bool' = False, frequency_enabled: 'bool' = False, frequency_top_n: 'int | None' = 5, frequency_max_distinct_percent: 'float | None' = 80.0, context=None, verbose: 'bool' = True)`
+Signature: `profile_table(*, dataframe=None, profiling_mode: 'str | None' = 'full', store: 'str | None' = None, schema: 'str | None' = None, table_name: 'str | None' = None, table_id: 'str | None' = None, relative_path: 'str | None' = None, file_format: 'str | None' = None, read_options: 'dict[str, Any] | None' = None, grain_discovery_enabled: 'bool' = False, grain_discovery_max_columns: 'int' = 3, grain_discovery_max_candidates: 'int' = 8, frequency_columns=None, data_sample_enabled: 'bool' = False, frequency_enabled: 'bool' = False, frequency_top_n: 'int | None' = 5, frequency_max_distinct_percent: 'float | None' = 80.0, context=None, verbose: 'bool' = True)`
 
 ## Description
 
@@ -22,10 +22,10 @@ Profile a Spark DataFrame, a governed physical table, or Lakehouse files.
 
 ## Parameters
 
-profiling_mode : {"minimal", "full", None}, default="minimal"
-    Minimal returns exact counts and extrema with estimated scalar distinct
+profiling_mode : {"essential", "full", None}, default="full"
+    Essential returns exact counts and extrema with estimated scalar distinct
     ranges. Bands widen near boundaries and cannot establish uniqueness.
-    Warehouse Minimal reports unavailable cardinality without a verified
+    Warehouse Essential reports unavailable cardinality without a verified
     estimator. Full computes exact scalar distinct counts and percentages
     over all rows. Nested columns retain counts and null statistics.
     None skips profiling and cannot accompany optional profiling activities.
@@ -80,7 +80,7 @@ frequency_top_n : int or None, default=5
     Ranked values to retain after grouping all rows per selected column. ``None`` retains all.
 frequency_max_distinct_percent : float or None, default=80.0
     Maximum distinct-per-non-null percentage for automatically selected
-    columns. Minimal uses the estimated upper endpoint when available.
+    columns. Essential uses the estimated upper endpoint when available.
     Select columns explicitly to bypass this filter. ``None`` disables it.
 context : dict, optional
     Explicit pipeline context; Dry Run returns profiles without persistence.

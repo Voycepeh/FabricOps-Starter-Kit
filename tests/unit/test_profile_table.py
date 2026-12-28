@@ -123,6 +123,17 @@ def test_removed_profile_assessment_options_fail_before_work(monkeypatch):
         profile_table(dataframe=Mock(), sensitivity_options={})
     execute.assert_not_called()
 
+
+def test_public_profiling_modes():
+    """Both entry points default to exact counts and reject the old mode."""
+    from fabricops_kit import setup_pipeline
+
+    for entry, kwargs in ((setup_pipeline, {}), (profile_table, {"dataframe": Mock()})):
+        assert inspect.signature(entry).parameters["profiling_mode"].default == "full"
+        with pytest.raises(ValueError, match="profiling_mode"):
+            entry(profiling_mode="minimal", **kwargs)
+
+
 def test_profile_table_public_signature_and_removed_symbols():
     """Expose only the consolidated signature."""
     import fabricops_kit
@@ -130,7 +141,7 @@ def test_profile_table_public_signature_and_removed_symbols():
     assert hasattr(fabricops_kit, "assess_data_sensitivity")
 
     assert str(inspect.signature(profile_table)) == (
-        "(*, dataframe=None, profiling_mode: 'str | None' = 'minimal', store: 'str | None' = None, schema: 'str | None' = None, "
+        "(*, dataframe=None, profiling_mode: 'str | None' = 'full', store: 'str | None' = None, schema: 'str | None' = None, "
         "table_name: 'str | None' = None, table_id: 'str | None' = None, relative_path: 'str | None' = None, "
         "file_format: 'str | None' = None, read_options: 'dict[str, Any] | None' = None, "
         "grain_discovery_enabled: 'bool' = False, grain_discovery_max_columns: 'int' = 3, grain_discovery_max_candidates: 'int' = 8, frequency_columns=None, "
@@ -332,7 +343,7 @@ def test_physical_warehouse_uses_compact_sql_profilers(spark_session, monkeypatc
     assert "ORDINAL_POSITION" not in queries[0]
     assert "ORDER BY" not in queries[0].upper()
     assert "PERCENTILE_CONT" not in queries[1]
-    assert "COUNT_BIG(DISTINCT" not in queries[1]
+    assert "COUNT_BIG(DISTINCT" in queries[1]
     assert "FREQUENCY_RANK <= 2" in queries[2]
     assert "NVARCHAR" not in queries[1].upper()
     assert "NVARCHAR" not in queries[2].upper()
@@ -499,7 +510,7 @@ def test_key_candidate_evidence_distinguishes_resolved_and_unresolved():
 def test_warehouse_modes_do_not_issue_percentile_queries():
     """Only Full performs an exact SQL cardinality aggregate."""
     module = importlib.import_module("fabricops_kit.pipeline.shared")
-    for mode in ("minimal", "full"):
+    for mode in ("essential", "full"):
         query = module._warehouse_statistical_query({"schema": "demo", "table_name": "t"},
             [("x", "double", "float")], profiling_mode=mode)
         assert ("COUNT_BIG(DISTINCT" in query) == (mode == "full")
@@ -990,13 +1001,13 @@ def test_spark_discovery_respects_candidate_limit(spark_session, single_column_k
     assert candidates[0]["columns"] == (["a"] if single_column_keys else ["a", "b"])
 
 
-@pytest.mark.parametrize("max_columns,expected_queries", [(1, 1), (2, 4), (3, 5)])
+@pytest.mark.parametrize("max_columns,expected_queries", [(1, 1), (2, 1), (3, 2)])
 def test_warehouse_discovery_respects_maximum_key_width(monkeypatch, max_columns, expected_queries):
     """Do not issue SQL for combinations wider than the caller's limit."""
     module = importlib.import_module("fabricops_kit.pipeline.shared")
     summary = {"ROW_COUNT": 8, **{f"C{i}_{metric}": value for i in range(3)
                for metric, value in [("NON_NULL_COUNT", 8), ("DISTINCT_COUNT", 2)]}}
-    responses = [summary, *[{"DISTINCT_COUNT": 4}] * 3, {"DISTINCT_COUNT": 8}]
+    responses = [summary, {"DISTINCT_COUNT": 8}]
     query = Mock(side_effect=[Mock(collect=Mock(return_value=[row])) for row in responses])
     monkeypatch.setattr(module, "read_warehouse_query", query)
     candidates = module._warehouse_profile_key_candidates(
@@ -1055,7 +1066,7 @@ def test_warehouse_discovery_can_search_beyond_previous_width_limit(monkeypatch,
     module = importlib.import_module("fabricops_kit.pipeline.shared")
     summary = {"ROW_COUNT": 16, **{f"C{i}_{metric}": value for i in range(4)
                for metric, value in [("NON_NULL_COUNT", 16), ("DISTINCT_COUNT", 2)]}}
-    responses = [summary, *[{"DISTINCT_COUNT": 4}] * 6, *[{"DISTINCT_COUNT": 8}] * 4, {"DISTINCT_COUNT": 16}]
+    responses = [summary, {"DISTINCT_COUNT": 16}]
     query = Mock(side_effect=[Mock(collect=Mock(return_value=[row])) for row in responses])
     monkeypatch.setattr(module, "read_warehouse_query", query)
     candidates = module._warehouse_profile_key_candidates(
@@ -1064,7 +1075,7 @@ def test_warehouse_discovery_can_search_beyond_previous_width_limit(monkeypatch,
         max_columns=max_columns,
     )
     assert len(candidates) == expected_count
-    assert query.call_count == 11 + expected_count
+    assert query.call_count == 1 + expected_count
     if candidates:
         assert candidates[0]["columns"] == ["a", "b", "c", "d"]
 
@@ -1242,3 +1253,29 @@ def test_explicit_assessment_cannot_replay_spark_source_work(spark_session):
     assert len(assessed["columns"]) == 1
     assert evaluated.value == before
     assert "lazy_frequency_values_not_reused" in assessed["limitations"]
+
+
+def test_impossible_grain_width_stops_after_strongest_group(monkeypatch):
+    """Avoid enumerating millions of groups on the driver after the first bound fails."""
+    module = importlib.import_module("fabricops_kit.pipeline.shared")
+    rows = [{"column_name": f"c{i}", "distinct_count": 2} for i in range(64)]
+
+    def groups(columns, size):
+        yield tuple(columns[:size])
+        pytest.fail("weaker groups cannot reach the row count")
+
+    monkeypatch.setattr(module, "combinations", groups)
+    assert list(module._possible_grain_keys(rows, 8, 257)) == []
+    assert next(module._possible_grain_keys(rows, 8, 256)) == tuple(f"c{i}" for i in range(8))
+
+
+@pytest.mark.parametrize("rows", [[], [{"ROW_COUNT": 4}], [{"ROW_COUNT": None}]])
+def test_warehouse_grain_rejects_incomplete_evidence(monkeypatch, rows):
+    """Missing counts cannot justify pruning or a persisted unresolved result."""
+    module = importlib.import_module("fabricops_kit.pipeline.shared")
+    query = Mock(return_value=Mock(collect=Mock(return_value=rows)))
+    monkeypatch.setattr(module, "read_warehouse_query", query)
+    with pytest.raises(RuntimeError, match="Warehouse Grain discovery"):
+        module._warehouse_profile_key_candidates(
+            {"store": "Gold", "schema": "dbo", "table_name": "orders"}, None,
+            spark_session=object(), context={}, warehouse_columns=[("a", "long", "bigint")], metrics={})

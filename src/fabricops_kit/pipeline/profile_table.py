@@ -12,7 +12,7 @@ from fabricops_kit.pipeline.shared import (
 def profile_table(
     *,
     dataframe=None,
-    profiling_mode: str | None = "minimal",
+    profiling_mode: str | None = "full",
     store: str | None = None,
     schema: str | None = None,
     table_name: str | None = None,
@@ -51,10 +51,10 @@ def profile_table(
 
     Parameters
     ----------
-    profiling_mode : {"minimal", "full", None}, default="minimal"
-        Minimal returns exact counts and extrema with estimated scalar distinct
+    profiling_mode : {"essential", "full", None}, default="full"
+        Essential returns exact counts and extrema with estimated scalar distinct
         ranges. Bands widen near boundaries and cannot establish uniqueness.
-        Warehouse Minimal reports unavailable cardinality without a verified
+        Warehouse Essential reports unavailable cardinality without a verified
         estimator. Full computes exact scalar distinct counts and percentages
         over all rows. Nested columns retain counts and null statistics.
         None skips profiling and cannot accompany optional profiling activities.
@@ -109,7 +109,7 @@ def profile_table(
         Ranked values to retain after grouping all rows per selected column. ``None`` retains all.
     frequency_max_distinct_percent : float or None, default=80.0
         Maximum distinct-per-non-null percentage for automatically selected
-        columns. Minimal uses the estimated upper endpoint when available.
+        columns. Essential uses the estimated upper endpoint when available.
         Select columns explicitly to bypass this filter. ``None`` disables it.
     context : dict, optional
         Explicit pipeline context; Dry Run returns profiles without persistence.

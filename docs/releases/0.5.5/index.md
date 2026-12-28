@@ -77,7 +77,8 @@
 - Append All and Overwrite now calculate the row count and hash totals needed for retries while Spark freezes the Write input. If Spark cannot return complete totals, FabricOps reads the frozen input again.
 - Lakehouse Writes can reuse a previous Run’s `_row_hash` format check when the Delta table, version and committed Processing State receipt match. If verification fails, FabricOps checks the historical hashes again. Both Overwrite and Append All keep the same `_row_hash` format, so you can switch to Append New Only without rebuilding hashes. Append New Only still compares incoming rows with the target.
 - Metadata appends skip unnecessary file listings, SCD2 checks effective dates in the existing join, and Source Drift reuses comparison results for sampling.
-- Standard profiling defaults to `profiling_mode="minimal"` in `setup_pipeline()` and `profile_table()`. Minimal estimates distinct ranges when supported. Warehouse profiles can show an unavailable range. Choose `"full"` for exact scalar distinct counts. Query and incremental Reads defer physical-table profiling to an explicit `profile_table()` call.
+- Standard profiling in `setup_pipeline()` and `profile_table()` defaults to `profiling_mode="full"`. Full computes exact scalar distinct counts and can take longer on wide tables. Choose `"essential"` for estimated Spark distinct ranges. Warehouse Essential leaves unsupported estimates unavailable. Query and incremental Reads defer physical-table profiling to an explicit `profile_table()` call.
+- Grain discovery skips candidates that cannot uniquely identify rows and reuses compatible counts. Append New Only counts unseen hashes during checkpointing when supported.
 
 ### Fixed
 
@@ -94,7 +95,8 @@
 
 ### Breaking changes
 
-- `setup_pipeline()` no longer accepts `profiling_enabled`. Replace `False` with `profiling_mode=None`. For `True`, choose `"minimal"` or `"full"` according to the distinct counts you need.
+- `setup_pipeline()` no longer accepts `profiling_enabled`. Replace `False` with `profiling_mode=None`. For `True`, omit the argument for Full or choose `profiling_mode="essential"` for lower-cost estimates.
+- If you used `profiling_mode="minimal"` in a development build, replace it with `"essential"` before running the notebook.
 - Move `grain_discovery_enabled`, `frequency_enabled` and `data_sample_enabled` from `setup_pipeline()` to explicit `profile_table()` calls. Guardrails remain independent of profiling.
 
 ### Upgrade instructions

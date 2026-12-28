@@ -57,13 +57,13 @@ def test_file_profiles_use_common_ids_and_commit_only_after_success(profile_runt
     assert all(row["table_id"] == source and row["asset_type"] == "FILE" and row["run_id"] == "run"
                and row["pipeline_role"] == ("source" if operation == "read" else "target")
                and row["column_id"] is not None and "source_id" not in row for row in [*profiles, *frequency])
-    assert all(row["profiling_mode"] == "minimal" for row in profiles)
+    assert all(row["profiling_mode"] == "full" for row in profiles)
     assert not summary["grain_candidates"] and result["results_persisted"] is True
     marker = r.catalogue.call_args.args[0][0]
     assert marker["first_profiled_at"] == marker["last_profiled_at"]
     assert marker["asset_type"] == "FILE" and marker["table_id"] == source
     events = [event for event in r.plan.evidence["profiling"] if event["status"] == "passed"]
-    assert len(events) == 1 and events[0]["profiling_mode"] == "minimal"
+    assert len(events) == 1 and events[0]["profiling_mode"] == "full"
     assert all(event["executed_at"] and event["completed_at"] and "empty_result" in event for event in events)
     assert all(event["physical"]["item_id"] == "lakehouse" and event["asset_workspace_id"] == "physical" for event in events)
     original_ids = {row["profile_id"] for row in profiles}
@@ -177,7 +177,7 @@ def test_real_delta_file_profiles_commit_idempotently(catalogue_delta, profile_r
     assert len(profiles) == 2 and not frequency
     assert all(row.table_id == r.identity['table_id'] and row.asset_type == 'FILE'
                and row.column_id is not None for row in [*profiles, *frequency])
-    assert {row.profiling_mode for row in profiles} == {"minimal"}
+    assert {row.profiling_mode for row in profiles} == {"full"}
     assert result['results_persisted'] is True
 
 

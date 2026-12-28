@@ -14,7 +14,7 @@ Frozen source ref: `v0.5.5`
 
 [View frozen source](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/v0.5.5/src/fabricops_kit/pipeline/shared.py)
 
-Signature: `setup_pipeline(*, pipeline_mode: 'str' = 'Ungoverned', profiling_mode: 'str | None' = 'minimal', profiling_interval_days: 'int' = 1, profiling_max_rows: 'int | None' = None, sensitivity_assessment_enabled: 'bool' = False, source_drift_enabled: 'bool' = False, source_drift_interval_days: 'int' = 1, source_drift_block: 'bool' = True)`
+Signature: `setup_pipeline(*, pipeline_mode: 'str' = 'Ungoverned', profiling_mode: 'str | None' = 'full', profiling_interval_days: 'int' = 1, profiling_max_rows: 'int | None' = None, sensitivity_assessment_enabled: 'bool' = False, source_drift_enabled: 'bool' = False, source_drift_interval_days: 'int' = 1, source_drift_block: 'bool' = True)`
 
 ## Description
 
@@ -25,8 +25,8 @@ Start a pipeline using the current Fabric notebook identity and one execution mo
 pipeline_mode : {"Dry Run", "Ungoverned", "Governed"}, default="Ungoverned"
     Preview, publish without governance, or enforce activated governance.
 
-profiling_mode : {"minimal", "full", None}, default="minimal"
-    Minimal estimates distinct ranges. Full computes exact scalar distinct
+profiling_mode : {"essential", "full", None}, default="full"
+    Essential estimates distinct ranges. Full computes exact scalar distinct
     counts. None skips statistics. Guardrails and Catalogue observation are
     independent. Request Frequency, Grain discovery or samples via profile_table.
 profiling_interval_days : int, default=1

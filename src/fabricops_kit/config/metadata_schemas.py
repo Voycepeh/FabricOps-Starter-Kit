@@ -288,21 +288,35 @@ def metadata_table_physical_schema(config: Any, table_name: str) -> str:
         raise ValueError(f"FrameworkConfig.{attribute} must be a non-empty schema name.")
     return schema_name
 
-def _require_catalogue_assets(references, *, context, table_name):
+def _require_catalogue_assets(references, *, context, table_name, single_asset=None):
     """Reject new child rows without exactly one active physical Catalogue parent."""
     from pyspark.sql import functions as F
 
     from fabricops_kit.io.read_lakehouse_table import read_lakehouse_table
 
     fields = ["asset_workspace_id", "table_id", "asset_type"]
-    keys = references.select(*fields).distinct()
-    if keys.isEmpty():
-        return
+    if single_asset is None:
+        keys = references.select(*fields).distinct()
+        if keys.isEmpty():
+            return
     catalogue = "METADATA_DATA_CATALOGUE"
     parents = read_lakehouse_table(
         catalogue, store="Metadata", schema=metadata_table_physical_schema(context["config"], catalogue),
         context={**context, "_spark_session": references.sparkSession, "_fabricops_suppress_io_log": True},
     )
+    if single_asset is not None:
+        # The nonempty canonical profile projects the same three literals on
+        # every row. Check the current parent directly, including duplicates.
+        key = dict(zip(fields, single_asset, strict=True))
+        for name, value in key.items():
+            parents = parents.where(F.col(name) == F.lit(value).cast("string"))
+        matches = parents.select("is_active").limit(2).collect()
+        if len(matches) == 1 and (matches[0]["is_active"] is True or matches[0]["is_active"] is None):
+            return
+        raise ValueError(
+            f"{table_name} requires exactly one active Catalogue asset for {key!r}. "
+            "Register the physical asset or repair the conflicting Catalogue records before retrying."
+        )
     counts = (parents.join(keys, fields, "left_semi").groupBy(*fields)
               .agg(F.count("*").alias("total"),
                    F.count(F.when(F.coalesce(F.col("is_active"), F.lit(True)), 1)).alias("active")))
