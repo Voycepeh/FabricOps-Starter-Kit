@@ -112,7 +112,9 @@ dict
     ``read_metrics.rows_read`` and the notebook summary describe the exact
     returned scope. For incremental reads this is the target-specific batch,
     never the complete physical Source Observation count. The value is
-    None when no required action measured that scope. Lazy evaluation can
+    None with measurement_source="skipped_to_avoid_extra_scan" when no
+    existing action measured the complete result. A fresh bounded profile
+    below its limit covers the entire returned input. Lazy evaluation can
     defer connector errors until a downstream action. No diagnostic count
     or cache warm-up is performed.
 
@@ -205,9 +207,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/orchestrate_read.py:32`
+`fabricops_kit/pipeline/orchestrate_read.py:33`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L32-L297">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L33-L308">View on GitHub</a>
 </div>
 
 

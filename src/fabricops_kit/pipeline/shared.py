@@ -29,6 +29,10 @@ _EXECUTION_TIMING = ContextVar("fabricops_execution_timing", default=None)
 _PIPELINE_OPERATION = ContextVar("fabricops_pipeline_operation", default=None)
 
 
+_SKIPPED_COUNT = "skipped_to_avoid_extra_scan"
+_SKIPPED_COUNT_LABEL = "Skipped to avoid an extra scan"
+
+
 class ExecutionTiming:
     """Measure notebook phases and capture optional versioned operation summaries."""
 
@@ -373,11 +377,11 @@ class ExecutionTiming:
                     try:
                         phase.progress(phase.status.title(), finished=True)
                         snapshot = phase.snapshot()
+                        if name in {"READ", "WRITE"} and isinstance(result, dict):
+                            phase.add_operation_details(result, kwargs, snapshot)
                         if name == "READ" and isinstance(result, dict) and (result.get("is_query") or kwargs.get("query") is not None):
                             snapshot["is_query"] = True
                             phase.fields.append(("Custom SQL", "automatic table profiling skipped"))
-                            if (result.get("read_metrics") or {}).get("rows_read") is None:
-                                phase.fields.append(("Query rows", "not captured (no separate count)"))
                         if session is not None and hasattr(session, "plan"):
                             session.plan.evidence.setdefault("_execution_reports", []).append(snapshot)
                             if name == "Finalization" and isinstance(result, dict) and "operations" in result:
@@ -405,9 +409,55 @@ class ExecutionTiming:
             return measured
         return decorate
 
+    def add_operation_details(self, result, options, snapshot):
+        """Project only recorded scalar facts. Keep DataFrames and raw SQL out of the display."""
+        read = self.name == "READ"
+        metrics = result.get("read_metrics" if read else "write_metrics") or {}
+        if read and metrics.get("measurement_source") == _SKIPPED_COUNT:
+            self.fields.append(("Row count", _SKIPPED_COUNT_LABEL))
+        if read:
+            scope = result.get("scope") or {}
+            for key, label in (("column", "Watermark"), ("after", "After"), ("through", "Through")):
+                if scope.get(key) is not None:
+                    self.detail_fields.append((label, scope[key]))
+        else:
+            strategy = result.get("strategy") or options.get("write_mode")
+            if strategy and not any(key == "Strategy" for key, _ in self.fields):
+                self.fields.append(("Strategy", strategy.replace("_", " ").title()))
+            if options.get("partition_by"):
+                keys = options["partition_by"]
+                self.fields.append(("Partition by", keys if isinstance(keys, str) else ", ".join(keys)))
+            if result.get("publication_status"):
+                snapshot["publication_status"] = result["publication_status"]
+                if not any(key == "Load status" for key, _ in self.fields):
+                    self.fields.append(("Load status", result["publication_status"].replace("_", " ")))
+        for key, label in (("measurement_source", "Count source"), ("total_target_rows", "Total target rows"),
+                           ("read_bytes", "Selected file bytes"), ("write_bytes", "Write bytes"),
+                           ("output_bytes", "Output bytes"), ("file_count", "Files")):
+            value = metrics.get(key)
+            if value is not None and value != _SKIPPED_COUNT:
+                self.detail_fields.append((label, value.replace("_", " ") if isinstance(value, str) else value))
+        profile = result.get("profile_result") or {}
+        activities = profile.get("activities")
+        standard = activities.get("standard", profile) if isinstance(activities, dict) else profile
+        status = standard.get("reason") or standard.get("status")
+        if status:
+            self.fields.append(("Standard profiling", str(status).replace("_", " ")))
+        if isinstance(activities, dict):
+            for key, label in (("grain", "Grain discovery"), ("frequency", "Frequency profiling")):
+                activity = activities.get(key) or {}
+                outcome = activity.get("reason") or activity.get("status")
+                if outcome:
+                    self.detail_fields.append((label, outcome.replace("_", " ")))
+        for key, label in (("freshness_result", "Freshness"), ("schema_result", "Schema"),
+                           ("dq_result", "Data Quality"), ("sensitive_result", "Sensitive Data")):
+            status = (result.get(key) or {}).get("status")
+            if status:
+                self.detail_fields.append((label, str(status).replace("_", " ")))
+
     @staticmethod
     def render_operation(phase, snapshot, *, verbose):
-        """Display a high-level stage table; retain diagnostics only in returned data."""
+        """Display recorded operation facts and high-level stages without evaluating the input."""
         from html import escape
 
         inactive = {"reused", "not_due", "disabled", "skipped", "unavailable", "not_applicable"}
@@ -441,8 +491,12 @@ class ExecutionTiming:
         duration_label = "Finalization elapsed" if phase.name == "Finalization" else "Total duration"
         title = f"FabricOps {display_name} Summary · {state(snapshot['status']).upper() if phase.name == 'Finalization' else state(snapshot['status'])} · {duration_label}: {ExecutionTiming.format(total)}"
         summary = " · ".join(f"{key}: {_summary_value(value)}" for key, value in fields
-                             if key.lower() in {"mode", "source", "target", "dataset", "table", "execution mode", "pipeline duration", "run id", "pipeline id", "custom sql", "query rows"})
+                             if key.lower() in {"mode", "source", "target", "dataset", "table", "execution mode", "pipeline duration", "run id", "pipeline id", "custom sql", "row count",
+                                                "read mode", "strategy", "load status", "partition by", "standard profiling"})
         details_fields = [f"{key}: {_summary_value(value)}" for key, value in fields]
+        extra_fields = [line for line in details_fields if line not in summary]
+        if ("Row count", _SKIPPED_COUNT_LABEL) in fields:
+            extra_fields = [line for line in extra_fields if line != "Rows read: Not captured"]
         notices = [row["name"] + ": " + state(row["status"]) for row in snapshot["phases"]
                    if row["status"] in {"failed", "blocked", "incomplete", "warning", "warn"}]
         summary += (" · " + "; ".join(notices)) if notices else ""
@@ -456,7 +510,7 @@ class ExecutionTiming:
             parts = [f"{work[key]:,} {work.get(key[:-1] + '_label', key)}" for key in ("rows", "columns")
                      if isinstance(work.get(key), int) and not isinstance(work[key], bool) and work[key] >= 0]
             if (isinstance(work.get("input_rows"), int) and not isinstance(work["input_rows"], bool)
-                    and work["input_rows"] >= 0 and work["input_rows"] != work.get("rows")):
+                    and work["input_rows"] >= 0 and work.get("row_label") != "input rows"):
                 parts.insert(0, f"{work['input_rows']:,} input rows")
             scope = {"bounded_selection": "bounded selection", "full_table": "full table",
                      "supplied_dataframe": "input data", "file_selection": "file selection"}.get(work.get("scope"))
@@ -492,13 +546,14 @@ class ExecutionTiming:
                     + "<thead><tr>" + "".join(f"<th scope='col' style='{number_style if label == 'Duration' else cell_style}'>{label}</th>"
                                                           for label in (("Stage", "Work done", "Duration") if has_work else ("Stage", "Duration")))
                     + "</tr></thead><tbody>" + "".join(group_rows) + "</tbody></table>"
+                    + ("<details><summary>Operation details</summary><p>" + escape(" · ".join(extra_fields))
+                       + "</p></details>" if extra_fields and phase.name in {"READ", "WRITE"} else "")
                     + "</section>"))
                 return
         except Exception:
             pass
         ExecutionTiming.emit(title)
         ExecutionTiming.emit(summary)
-        extra_fields = [line for line in details_fields if line not in summary]
         if extra_fields:
             ExecutionTiming.emit(" · ".join(extra_fields))
         ExecutionTiming.emit("Execution breakdown (exclusive groups)")

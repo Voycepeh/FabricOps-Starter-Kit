@@ -35,8 +35,8 @@ Use the finder below to search 29 public functions. Config classes stay out of t
     Maintainer inventory metrics:
 
     - Source Python files count: 54
-    - Total callables: 1032
-    - Supporting functions: 604
+    - Total callables: 1033
+    - Supporting functions: 605
     - Private helpers to review: 392
 
     - [Function Call Graph](../function-call-graph.md): explanatory page for the v4 normalized public-function call-flow architecture contract.

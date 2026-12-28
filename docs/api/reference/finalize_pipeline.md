@@ -141,7 +141,9 @@ and are never reported as successful finalization. Each target has one owning
 pipeline; schedules must prevent overlapping writes to the same target.
 
 The default operation table appears above finalization timing and shows Operation, Dataset, Mode, Rows, Status
-and Duration; detailed metrics and stage records remain in the returned Run.
+and Duration. Write rows distinguish input from committed changes. Reads
+identify counts skipped to avoid another scan. Detailed metrics and stage
+records remain in the returned Run.
 ``execution_timing`` is an in-memory reconciliation of the historical Run
 clock: plan creation through Run completed_at. Setup before that boundary
 and subsequent metadata publication/cleanup are labelled separately.
@@ -160,9 +162,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/finalize_pipeline.py:214`
+`fabricops_kit/pipeline/finalize_pipeline.py:222`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L214-L378">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/finalize_pipeline.py#L222-L388">View on GitHub</a>
 </div>
 
 

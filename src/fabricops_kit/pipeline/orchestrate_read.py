@@ -8,6 +8,7 @@ from fabricops_kit.pipeline.check_schema import check_schema
 from fabricops_kit.pipeline.pipeline_read import pipeline_read
 from fabricops_kit.pipeline.shared import (
     ExecutionTiming,
+    _SKIPPED_COUNT,
     ExecutionSummary,
     resolve_file_participant,
     read_file_participant,
@@ -154,7 +155,9 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
         ``read_metrics.rows_read`` and the notebook summary describe the exact
         returned scope. For incremental reads this is the target-specific batch,
         never the complete physical Source Observation count. The value is
-        None when no required action measured that scope. Lazy evaluation can
+        None with measurement_source="skipped_to_avoid_extra_scan" when no
+        existing action measured the complete result. A fresh bounded profile
+        below its limit covers the entire returned input. Lazy evaluation can
         defer connector errors until a downstream action. No diagnostic count
         or cache warm-up is performed.
 
@@ -281,9 +284,17 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
             checked = (dq_result.get("summary") or {}).get("DQ_TOTAL_ROW_COUNT")
             if checked is not None:
                 metrics.update(rows_read=checked, measurement_source="data_quality")
-            elif (read_mode == "full" and query is None and not source.get("is_query")
-                  and profile.get("profiling_max_rows") is None and profile.get("row_count") is not None):
-                metrics.update(rows_read=profile["row_count"], measurement_source="profile")
+            elif read_mode == "full" and query is None and not source.get("is_query") and not profile.get("profile_reused"):
+                limit = profile.get("profiling_max_rows")
+                if limit is None and profile.get("row_count") is not None:
+                    metrics.update(rows_read=profile["row_count"], measurement_source="profile")
+                elif limit is not None and profile.get("profile_scope") == "bounded_selection":
+                    # A limit that did not fill exhausted this exact Spark input.
+                    measured = profile.get("row_count") if is_file else profile.get("profiled_row_count")
+                    if measured is not None and measured < limit:
+                        metrics.update(rows_read=measured, measurement_source="profile")
+        if metrics["rows_read"] is None:
+            metrics["measurement_source"] = _SKIPPED_COUNT
         operation.complete(stages, rows_read=metrics.get("rows_read"), metrics=metrics)
         assess_pipeline_profile(profile, context=context, presentations=presentations, spark_session=spark_session)
         duration = summary.finish([
