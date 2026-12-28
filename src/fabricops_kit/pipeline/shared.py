@@ -373,6 +373,11 @@ class ExecutionTiming:
                     try:
                         phase.progress(phase.status.title(), finished=True)
                         snapshot = phase.snapshot()
+                        if name == "READ" and isinstance(result, dict) and (result.get("is_query") or kwargs.get("query") is not None):
+                            snapshot["is_query"] = True
+                            phase.fields.append(("Custom SQL", "automatic table profiling skipped"))
+                            if (result.get("read_metrics") or {}).get("rows_read") is None:
+                                phase.fields.append(("Query rows", "not captured (no separate count)"))
                         if session is not None and hasattr(session, "plan"):
                             session.plan.evidence.setdefault("_execution_reports", []).append(snapshot)
                             if name == "Finalization" and isinstance(result, dict) and "operations" in result:
@@ -436,7 +441,7 @@ class ExecutionTiming:
         duration_label = "Finalization elapsed" if phase.name == "Finalization" else "Total duration"
         title = f"FabricOps {display_name} Summary · {state(snapshot['status']).upper() if phase.name == 'Finalization' else state(snapshot['status'])} · {duration_label}: {ExecutionTiming.format(total)}"
         summary = " · ".join(f"{key}: {_summary_value(value)}" for key, value in fields
-                             if key.lower() in {"mode", "source", "target", "dataset", "table", "execution mode", "pipeline duration", "run id", "pipeline id"})
+                             if key.lower() in {"mode", "source", "target", "dataset", "table", "execution mode", "pipeline duration", "run id", "pipeline id", "custom sql", "query rows"})
         details_fields = [f"{key}: {_summary_value(value)}" for key, value in fields]
         notices = [row["name"] + ": " + state(row["status"]) for row in snapshot["phases"]
                    if row["status"] in {"failed", "blocked", "incomplete", "warning", "warn"}]
@@ -6811,18 +6816,33 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
         metrics = {"preview_rows": []}
         profile = build_profile_dataframe(selected, profiling_mode=settings["profiling_mode"], metrics=metrics)
         row_count = metrics["row_count"]
-        presentation = capture_profile_presentation(metrics["preview_rows"], scope=scope, dry_run=not plan.permits_persistence)
-        if presentation:
-            presentation["spark_session"] = profile.sparkSession
-            presentation["title"] += " · File selection"
-            presentations.append(presentation)
+        candidates = (_spark_profile_key_candidates(selected, profile, max_columns=3, max_candidates=8)
+                      if "grain" in due else [])
+        columns = (_selected_frequency_columns(selected, metrics.get("compact_rows") or profile, None, 80.0)
+                   if "frequency" in due else [])
+        frequency = build_frequency_distribution_dataframe(selected, columns=columns, top_n=5) if columns else None
+        if "standard" in due:
+            presentation = capture_profile_presentation(metrics["preview_rows"], scope=scope, dry_run=not plan.permits_persistence)
+            if presentation:
+                presentation["spark_session"] = profile.sparkSession
+                presentation["title"] += " · File selection"
+                presentations.append(presentation)
+        sample = None
+        if "standard" in due and settings["data_sample_enabled"] and plan.permits_persistence:
+            safe_write = operation == "write" and context.get("_sample_file_write_mode") in {"overwrite", "error", "errorifexists"}
+            sample = (capture_data_sample(selected) if safe_write else
+                      {"capture_status": "omitted", "reason": "unversioned_file_selection",
+                       "candidate_count": 0, "sample_count": 0, "rows_json": None, "columns_json": None})
         if plan.permits_persistence:
+            if frequency is not None:
+                # Detach bounded top-five aggregates before deferred file publication.
+                frequency = dataframe.sparkSession.createDataFrame(frequency.collect(), frequency.schema)
             plan.evidence.setdefault("pending_file_profiles", {})[(source_id, operation)] = {
-                "profile": profile, "activities": sorted(due), "grain_candidates": [],
-                "scope": scope, "executed_at": executed_at,
+                "profile": profile, "activities": sorted(due), "grain_candidates": candidates,
+                "frequency": frequency, "data_sample": sample, "scope": scope, "executed_at": executed_at,
             }
         result = {"status": "completed", "table_id": source_id, "profile": profile, "row_count": row_count,
-                  "results_persisted": False, **scope, "grain_candidates": [], "frequency_profile": None,
+                  "results_persisted": False, **scope, "grain_candidates": candidates, "frequency_profile": frequency,
                   "assessment_reference": _file_assessment_reference(plan, source_id, operation),
                   "activities": sorted(due)}
         if plan.permits_persistence:
@@ -6833,7 +6853,7 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
                 journal.append(_file_profiling_event(plan, source_id, operation, activity,
                     executed_at=executed_at, status="passed", results_persisted=False,
                     reason="read_only_diagnostic", completed_at=completed_at,
-                    empty_result=False,
+                    empty_result=activity == "frequency" and frequency is None,
                     row_count=row_count, **scope))
         return result
     except BaseException as exc:
@@ -6866,6 +6886,14 @@ def _persist_file_profile(identity, *, operation, context):
         if "standard" in pending["activities"]:
             _replace_snapshot_rows(dataframe=profiled, table_name=PROFILED_TABLE, row_id="profile_id",
                 config=context["config"], active_workspace_id=plan.workspace_id, spark_session=spark)
+        if "frequency" in pending["activities"]:
+            frequency = (_frequency_metadata_dataframe(pending["frequency"], profiled_df=profiled, table_id=identity["table_id"], config=context["config"], active_workspace_id=plan.workspace_id,
+                runtime_context=runtime) if pending["frequency"] is not None else None)
+            if frequency is not None and "standard" not in pending["activities"]:
+                from pyspark.sql import functions as F
+                frequency = frequency.withColumn("profile_id", F.lit(None).cast("string"))
+            _replace_frequency_rows(frequency_df=frequency, profiled_df=profiled, config=context["config"],
+                active_workspace_id=plan.workspace_id, spark_session=spark)
         completed_at = datetime.now(UTC).isoformat()
         if "standard" in pending["activities"]:
             audit = build_pipeline_audit_fields(config=context["config"], active_workspace_id=plan.workspace_id,
@@ -6873,13 +6901,22 @@ def _persist_file_profile(identity, *, operation, context):
             merge_catalogue_assets([{"asset_type": "FILE", "asset_workspace_id": identity["asset_workspace_id"],
                 "table_id": identity["table_id"], "first_profiled_at": audit["_committed_at"],
                 "last_profiled_at": audit["_committed_at"], **audit}], context=context, spark_session=spark)
+        if pending.get("data_sample") is not None:
+            pending["result"]["data_sample"] = publish_profile_sample(
+                None, identity=identity, profile_snapshot_id=snapshot, context={**runtime, "_spark_session": spark},
+                provenance={"profile_subject": "published_write_batch" if operation == "write" else "file_selection"},
+                captured=pending["data_sample"])
         pending["profile_snapshot_id"] = snapshot
         pending["result"].update(results_persisted=True, profile_snapshot_id=snapshot)
         history = plan.evidence.setdefault("file_profiles", {}).setdefault(identity["table_id"], {}).setdefault(operation, {})
         for activity in pending["activities"]:
+            empty = activity == "frequency" and pending["frequency"] is None
             event = _file_profiling_event(plan, identity["table_id"], operation, activity,
                 executed_at=pending["executed_at"], status="passed", results_persisted=True,
-                profile_snapshot_id=snapshot, completed_at=completed_at, empty_result=False,
+                profile_snapshot_id=snapshot if activity != "grain" and not empty else None,
+                completed_at=completed_at, empty_result=empty,
+                **({"data_sample": pending["result"]["data_sample"]}
+                   if activity == "standard" and pending["result"].get("data_sample") else {}),
                 row_count=pending["result"]["row_count"], **pending["scope"])
             plan.evidence.setdefault("profiling", []).append(event)
             history[activity] = {"last_success": completed_at}
@@ -8627,6 +8664,7 @@ PROFILING_ACTIVITIES = ("standard", "grain", "frequency")
 def validate_pipeline_profiling(configuration=None):
     """Validate Engineering-owned profiling settings without bool-as-int coercion."""
     result = {"profiling_mode": "full", "profiling_interval_days": 1, "profiling_max_rows": None,
+              "grain_discovery_enabled": False, "frequency_enabled": False, "data_sample_enabled": False,
               "sensitivity_assessment_enabled": False}
     if configuration is not None:
         if not isinstance(configuration, dict) or set(configuration) - set(result):
@@ -8634,10 +8672,11 @@ def validate_pipeline_profiling(configuration=None):
         result.update(configuration)
     if result["profiling_mode"] not in ("essential", "full", None):
         raise ValueError("profiling_mode must be 'essential', 'full' or None.")
-    if not isinstance(result["sensitivity_assessment_enabled"], bool):
-        raise ValueError("sensitivity_assessment_enabled must be a boolean.")
-    if result["sensitivity_assessment_enabled"] and result["profiling_mode"] is None:
-        raise ValueError("sensitivity_assessment_enabled=True requires profiling_mode='essential' or 'full'.")
+    for name in ("grain_discovery_enabled", "frequency_enabled", "data_sample_enabled", "sensitivity_assessment_enabled"):
+        if not isinstance(result[name], bool):
+            raise ValueError(f"{name} must be a boolean.")
+        if result[name] and result["profiling_mode"] is None:
+            raise ValueError(f"{name}=True requires profiling_mode='essential' or 'full'.")
     for name in ("profiling_interval_days", "profiling_max_rows"):
         value = result[name]
         if name == "profiling_max_rows" and value is None:
@@ -8653,8 +8692,8 @@ def pipeline_profiling_policy(*, context):
     return {
         "standard": {"enabled": configuration["profiling_mode"] is not None, "frequency": "interval",
                      "trigger": "read_or_write", "days": configuration["profiling_interval_days"]},
-        "grain": {"enabled": False, "frequency": "first", "trigger": "read_or_write"},
-        "frequency": {"enabled": False, "frequency": "first", "trigger": "read_or_write"},
+        "grain": {"enabled": configuration["grain_discovery_enabled"], "frequency": "first", "trigger": "read_or_write"},
+        "frequency": {"enabled": configuration["frequency_enabled"], "frequency": "first", "trigger": "read_or_write"},
     }
 
 
@@ -9410,7 +9449,9 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
     if not persistence_permitted(context):
         # Dry Run can inspect due work, but never consumes successful intervals.
         policy = pipeline_profiling_policy(context=context)
-        history = profiling_completion_history(table_id, context=context, spark_session=spark_session, activity="standard")
+        enabled = tuple(name for name in PROFILING_ACTIVITIES if policy[name]["enabled"])
+        history = profiling_completion_history(table_id, context=context, spark_session=spark_session,
+            activity=enabled[0] if len(enabled) == 1 else enabled)
         key, descriptor = profiling_context_key(table_id, context=context, spark_session=spark_session)
         due = {activity for activity in PROFILING_ACTIVITIES
                if profiling_due(policy[activity], history.get(activity, {}), operation, datetime.now(UTC))}
@@ -9490,7 +9531,8 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
             profile_context = {**context, "activity_id": profile_snapshot_id,
                                "_profile_snapshot_id": profile_snapshot_id, "_profile_scope": profile_scope}
             outcome = execute_table_profile(table_id=table_id, dataframe=dataframe, context=profile_context,
-                spark_session=spark_session, verbose=False, activities={activity}, presentations=presentations)
+                spark_session=spark_session, verbose=False, activities={activity}, presentations=presentations,
+                data_sample_enabled=activity == "standard" and configuration["data_sample_enabled"])
             if activity == "standard":
                 standard_profile = outcome.get("profile")
             completed_at = datetime.now(UTC).isoformat()
@@ -9517,10 +9559,14 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
             if profile is not None and hasattr(profile, "unpersist"):
                 profile.unpersist()
     counts = [outcome.get("row_count") for outcome in outcomes.values() if outcome.get("row_count") is not None]
+    # An independently pinned sample may observe a newer commit than the caller's frame.
+    input_count = next((item["row_count"] for item in outcomes.values()
+                        if item.get("row_count") is not None
+                        and (dataframe is None or item.get("delta_version") is None)), None)
     return {"status": "passed", "activities": outcomes,
             **({"assessment_profile": retained_profile} if retained_profile is not None else {}),
             **({"profile": standard_profile} if configuration["sensitivity_assessment_enabled"] and standard_profile is not None else {}),
-            "row_count": counts[0] if counts and scope == "full_table" else None, **profile_scope,
+            "row_count": input_count if scope == "full_table" else None, **profile_scope,
             "profiled_row_count": counts[0] if counts else None,
             "assessment_reference": _table_assessment_reference(descriptor, context, operation)}
 
@@ -10670,7 +10716,11 @@ def execute_table_profile(
             for value in (identity.get("store"), identity.get("schema"), identity.get("table_name"))
             if value
         )
-        if dataframe is None:
+        # A scheduled sample and its statistics must share one verified Delta snapshot.
+        pin_sample = (activities is not None and data_sample_enabled and "standard" in selected_activities
+                      and store_kind == "lakehouse" and persistence_permitted(context)
+                      and (context.get("_profile_scope") or {}).get("profile_scope") == "full_table")
+        if dataframe is None or pin_sample:
             if store_kind == "lakehouse":
                 options = {}
                 if (activities is None or ("standard" in selected_activities
@@ -10690,9 +10740,12 @@ def execute_table_profile(
                     except Exception:
                         # Profiling remains available when exact Delta provenance cannot be read.
                         pass
-                dataframe = read_lakehouse_table(table_id=str(identity["table_id"]),
-                    context={**(context or {}), "_spark_session": spark_session}, **options)
-                profile_input_label = "complete persisted Lakehouse table"
+                if dataframe is None or options:
+                    dataframe = read_lakehouse_table(table_id=str(identity["table_id"]),
+                        context={**(context or {}), "_spark_session": spark_session}, **options)
+                    profile_input_label = "complete persisted Lakehouse table"
+                else:
+                    profile_input_label = "supplied DataFrame"
             else:
                 warehouse_physical = True
                 backend_label = "Warehouse SQL pushdown"

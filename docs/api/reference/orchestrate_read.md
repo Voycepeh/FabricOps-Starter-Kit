@@ -153,6 +153,9 @@ dq_diagnostics accepts sample, none or full for explicit debugging.
 
 Full table Reads profile the returned source when due. Query and incremental
 Reads defer physical-table profiling to an explicit profile_table call.
+Custom SQL skips automatic table profiling even in full read mode. An
+exact query row count is shown when an existing action such as Data Quality
+measures the returned rows. Otherwise the count remains uncaptured.
 A restricted query never replaces full-source observations or profile snapshots.
 Disabled or not-due activities cause no separate profiling scan; configured
 Source Observation, Freshness and Source Drift checks retain their physical scope. Successful
@@ -204,7 +207,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/orchestrate_read.py:32`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L32-L294">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L32-L297">View on GitHub</a>
 </div>
 
 

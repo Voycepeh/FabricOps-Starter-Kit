@@ -220,7 +220,11 @@ def test_read_summary_reuses_profile_only_for_full_scope(incremental, rows, is_q
         "columns": 1,
         "measurement_source": None if is_query or incremental else "profile",
     }
-    assert "FabricOps READ Summary" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "FabricOps READ Summary" in output
+    assert ("Custom SQL: automatic table profiling skipped" in output) is is_query
+    missing = result["read_metrics"]["rows_read"] is None
+    assert ("Query rows: not captured (no separate count)" in output) is (is_query and missing)
     assert profile.call_count == 1
 
 

@@ -216,12 +216,9 @@ def test_pinned_table_profile_uses_exact_dataframe_and_snapshot(monkeypatch, spa
         context['execution_plan'] = plan
     result = shared.execute_table_profile(table_id='orders', context=context, spark_session=spark_session,
         activities={'standard'} if operation != 'standalone' else None,
-        data_sample_enabled=operation == 'standalone', include_presentation=False, verbose=False)
+        dataframe=None if operation == 'standalone' else spark_session.range(8),
+        data_sample_enabled=True, include_presentation=False, verbose=False)
     assert read.call_args.kwargs['versionAsOf'] == 7
-    if operation != 'standalone':
-        publisher.assert_not_called()
-        assert 'data_sample' not in result
-        return
     assert publisher.call_args.args[0] is frame
     assert publisher.call_args.kwargs['profile_snapshot_id'] == 'exact-snapshot'
     assert publisher.call_args.kwargs['provenance']['delta_version'] == 7
@@ -235,7 +232,7 @@ def test_pinned_table_profile_uses_exact_dataframe_and_snapshot(monkeypatch, spa
 def test_file_sampling_obeys_publication_snapshot_boundary(monkeypatch, spark_session, operation, mode, expected):
     frame = spark_session.range(3)
     plan = SimpleNamespace(plan_id='run', workspace_id='execution', permits_persistence=True,
-        runtime_context={}, evidence={'profiling_configuration': {}})
+        runtime_context={}, evidence={'profiling_configuration': {'data_sample_enabled': True}})
     context = {'execution_plan': plan, 'config': {}, 'scope_workspace_id': 'execution',
                '_sample_file_write_mode': mode}
     monkeypatch.setattr(shared, 'pipeline_profiling_policy', lambda **k: {
@@ -246,7 +243,7 @@ def test_file_sampling_obeys_publication_snapshot_boundary(monkeypatch, spark_se
     result = shared.schedule_file_profiling(frame, source_id='file:orders', operation=operation,
                                             context=context, presentations=[])
     sample = plan.evidence['pending_file_profiles'][('file:orders', operation)].get('data_sample')
-    assert sample is None
+    assert sample['capture_status'] == expected
     assert result['results_persisted'] is False
     assert all('rows_json' not in json.dumps(event) for event in plan.evidence['profiling'])
 

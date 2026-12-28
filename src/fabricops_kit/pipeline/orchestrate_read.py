@@ -58,6 +58,9 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
 
     Full table Reads profile the returned source when due. Query and incremental
     Reads defer physical-table profiling to an explicit profile_table call.
+    Custom SQL skips automatic table profiling even in full read mode. An
+    exact query row count is shown when an existing action such as Data Quality
+    measures the returned rows. Otherwise the count remains uncaptured.
     A restricted query never replaces full-source observations or profile snapshots.
     Disabled or not-due activities cause no separate profiling scan; configured
     Source Observation, Freshness and Source Drift checks retain their physical scope. Successful

@@ -256,3 +256,19 @@ def test_live_stage_display_is_replaceable_and_escapes_dataset(monkeypatch):
     assert len(updates) == 2
     assert "&lt;orders&gt;" in updates[0] and "Physical Write" in updates[0]
     assert "Failed" in updates[-1]
+
+
+def test_custom_query_explains_missing_count_and_keeps_measured_zero():
+    """Label custom queries while keeping an exact zero distinct from an unknown count."""
+    pipeline = _pipeline(None)
+    result = _result()
+    source = result["operations"][0]
+    pipeline.plan.evidence["_execution_reports"] = [
+        {"operation_key": source["operation_key"], "name": "READ", "is_query": True, "duration_seconds": 12}]
+    pipeline.plan.evidence["operations"][source["operation_key"]]["rows_read"] = None
+    source.pop("metrics")
+    source.pop("rows_read")
+    row = finalize_module._operation_summary_rows(result, pipeline=pipeline)[0]
+    assert row[2:4] == ("Full (Custom Query)", "Not captured (no separate count)")
+    source["rows_read"] = 0
+    assert finalize_module._operation_summary_rows(result, pipeline=pipeline)[0][3] == "0"

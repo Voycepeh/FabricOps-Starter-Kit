@@ -77,6 +77,10 @@ def _operation_summary_rows(result, *, pipeline=None):
         report = reports.get(operation.get("operation_key"))
         duration = report["duration_seconds"] if report else _elapsed_seconds(operation.get("started_at"), operation.get("completed_at"))
         mode = str(operation.get("read_mode") if is_read else operation.get("write_mode") or "Not captured")
+        if is_read and report and report.get("is_query"):
+            mode += " (custom query)"
+            if count is None:
+                count_text = "Not captured (no separate count)"
         rows.append(("Read" if is_read else "Write", dataset, mode.replace("_", " ").title(), count_text,
                      str(operation.get("status") or "Not captured").replace("_", " ").title(), _format_duration(duration)))
     return rows
