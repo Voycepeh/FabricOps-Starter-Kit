@@ -6700,7 +6700,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
         },
         {
@@ -13071,7 +13071,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
         },
         {
@@ -19646,7 +19646,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
         },
         {
@@ -23658,7 +23658,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
         },
         {
@@ -27406,7 +27406,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
         },
         {
@@ -30946,7 +30946,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
         },
         {
@@ -34446,7 +34446,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
         },
         {
@@ -37813,7 +37813,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "signature_before": null
         },
         {
@@ -40955,6 +40955,23 @@
       "baseline": "v0.5.1",
       "changes": [
         {
+          "change_type": "modified",
+          "classification": "review_required",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
+          "reasons": [
+            "Parameter became optional: item_id.",
+            "Annotation changed for item_id: str to str | None.",
+            "Parameter became optional: portal_base_url.",
+            "Annotation changed for portal_base_url: str to str | None.",
+            "Parameter became optional: workspace_id.",
+            "Annotation changed for workspace_id: str to str | None."
+          ],
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -41038,12 +41055,12 @@
       ],
       "summary": {
         "added": 3,
-        "modified": 3,
+        "modified": 4,
         "nonbreaking": 4,
         "potentially_breaking": 1,
         "removed": 0,
-        "review_required": 1,
-        "total": 6
+        "review_required": 2,
+        "total": 7
       },
       "target": "working-tree"
     },
@@ -44103,6 +44120,23 @@
       "baseline": "v0.5.2",
       "changes": [
         {
+          "change_type": "modified",
+          "classification": "review_required",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
+          "reasons": [
+            "Parameter became optional: item_id.",
+            "Annotation changed for item_id: str to str | None.",
+            "Parameter became optional: portal_base_url.",
+            "Annotation changed for portal_base_url: str to str | None.",
+            "Parameter became optional: workspace_id.",
+            "Annotation changed for workspace_id: str to str | None."
+          ],
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -44170,12 +44204,12 @@
       ],
       "summary": {
         "added": 2,
-        "modified": 3,
+        "modified": 4,
         "nonbreaking": 3,
         "potentially_breaking": 1,
         "removed": 0,
-        "review_required": 1,
-        "total": 5
+        "review_required": 2,
+        "total": 6
       },
       "target": "working-tree"
     },
@@ -47235,6 +47269,23 @@
       "baseline": "v0.5.3",
       "changes": [
         {
+          "change_type": "modified",
+          "classification": "review_required",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
+          "reasons": [
+            "Parameter became optional: item_id.",
+            "Annotation changed for item_id: str to str | None.",
+            "Parameter became optional: portal_base_url.",
+            "Annotation changed for portal_base_url: str to str | None.",
+            "Parameter became optional: workspace_id.",
+            "Annotation changed for workspace_id: str to str | None."
+          ],
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -47302,12 +47353,12 @@
       ],
       "summary": {
         "added": 2,
-        "modified": 3,
+        "modified": 4,
         "nonbreaking": 3,
         "potentially_breaking": 1,
         "removed": 0,
-        "review_required": 1,
-        "total": 5
+        "review_required": 2,
+        "total": 6
       },
       "target": "working-tree"
     },
@@ -50502,6 +50553,23 @@
       "changes": [
         {
           "change_type": "modified",
+          "classification": "review_required",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
+          "reasons": [
+            "Parameter became optional: item_id.",
+            "Annotation changed for item_id: str to str | None.",
+            "Parameter became optional: portal_base_url.",
+            "Annotation changed for portal_base_url: str to str | None.",
+            "Parameter became optional: workspace_id.",
+            "Annotation changed for workspace_id: str to str | None."
+          ],
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
+          "change_type": "modified",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
           "lifecycle_before": "Preview",
@@ -50568,12 +50636,12 @@
       ],
       "summary": {
         "added": 1,
-        "modified": 4,
+        "modified": 5,
         "nonbreaking": 3,
         "potentially_breaking": 1,
         "removed": 0,
-        "review_required": 1,
-        "total": 5
+        "review_required": 2,
+        "total": 6
       },
       "target": "working-tree"
     },
@@ -53633,6 +53701,23 @@
       "baseline": "main",
       "changes": [
         {
+          "change_type": "modified",
+          "classification": "review_required",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
+          "reasons": [
+            "Parameter became optional: item_id.",
+            "Annotation changed for item_id: str to str | None.",
+            "Parameter became optional: portal_base_url.",
+            "Annotation changed for portal_base_url: str to str | None.",
+            "Parameter became optional: workspace_id.",
+            "Annotation changed for workspace_id: str to str | None."
+          ],
+          "signature_after": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "added",
           "classification": "nonbreaking",
           "lifecycle_after": "Live",
@@ -53700,12 +53785,12 @@
       ],
       "summary": {
         "added": 2,
-        "modified": 3,
+        "modified": 4,
         "nonbreaking": 3,
         "potentially_breaking": 1,
         "removed": 0,
-        "review_required": 1,
-        "total": 5
+        "review_required": 2,
+        "total": 6
       },
       "target": "working-tree"
     },
@@ -53722,7 +53807,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "removed",
@@ -54317,7 +54402,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "removed",
@@ -54876,7 +54961,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -55477,7 +55562,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -55814,7 +55899,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -56151,7 +56236,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -56448,7 +56533,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -56745,7 +56830,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
         },
         {
           "change_type": "added",
@@ -56868,6 +56953,23 @@
       "baseline": "working-tree",
       "changes": [
         {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
+          "reasons": [
+            "Parameter became required: item_id.",
+            "Annotation changed for item_id: str | None to str.",
+            "Parameter became required: portal_base_url.",
+            "Annotation changed for portal_base_url: str | None to str.",
+            "Parameter became required: workspace_id.",
+            "Annotation changed for workspace_id: str | None to str."
+          ],
+          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "removed",
           "classification": "potentially_breaking",
           "lifecycle_after": null,
@@ -56951,12 +57053,12 @@
       ],
       "summary": {
         "added": 0,
-        "modified": 3,
+        "modified": 4,
         "nonbreaking": 0,
-        "potentially_breaking": 4,
+        "potentially_breaking": 5,
         "removed": 3,
         "review_required": 2,
-        "total": 6
+        "total": 7
       },
       "target": "v0.5.1"
     },
@@ -56964,6 +57066,23 @@
       "baseline": "working-tree",
       "changes": [
         {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
+          "reasons": [
+            "Parameter became required: item_id.",
+            "Annotation changed for item_id: str | None to str.",
+            "Parameter became required: portal_base_url.",
+            "Annotation changed for portal_base_url: str | None to str.",
+            "Parameter became required: workspace_id.",
+            "Annotation changed for workspace_id: str | None to str."
+          ],
+          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "removed",
           "classification": "potentially_breaking",
           "lifecycle_after": null,
@@ -57031,12 +57150,12 @@
       ],
       "summary": {
         "added": 0,
-        "modified": 3,
+        "modified": 4,
         "nonbreaking": 0,
-        "potentially_breaking": 4,
+        "potentially_breaking": 5,
         "removed": 2,
         "review_required": 1,
-        "total": 5
+        "total": 6
       },
       "target": "v0.5.2"
     },
@@ -57044,6 +57163,23 @@
       "baseline": "working-tree",
       "changes": [
         {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
+          "reasons": [
+            "Parameter became required: item_id.",
+            "Annotation changed for item_id: str | None to str.",
+            "Parameter became required: portal_base_url.",
+            "Annotation changed for portal_base_url: str | None to str.",
+            "Parameter became required: workspace_id.",
+            "Annotation changed for workspace_id: str | None to str."
+          ],
+          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
           "change_type": "removed",
           "classification": "potentially_breaking",
           "lifecycle_after": null,
@@ -57111,18 +57247,35 @@
       ],
       "summary": {
         "added": 0,
-        "modified": 3,
+        "modified": 4,
         "nonbreaking": 0,
-        "potentially_breaking": 4,
+        "potentially_breaking": 5,
         "removed": 2,
         "review_required": 1,
-        "total": 5
+        "total": 6
       },
       "target": "v0.5.3"
     },
     {
       "baseline": "working-tree",
       "changes": [
+        {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
+          "reasons": [
+            "Parameter became required: item_id.",
+            "Annotation changed for item_id: str | None to str.",
+            "Parameter became required: portal_base_url.",
+            "Annotation changed for portal_base_url: str | None to str.",
+            "Parameter became required: workspace_id.",
+            "Annotation changed for workspace_id: str | None to str."
+          ],
+          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
         {
           "change_type": "modified",
           "classification": "potentially_breaking",
@@ -57191,18 +57344,35 @@
       ],
       "summary": {
         "added": 0,
-        "modified": 4,
+        "modified": 5,
         "nonbreaking": 0,
-        "potentially_breaking": 4,
+        "potentially_breaking": 5,
         "removed": 1,
         "review_required": 1,
-        "total": 5
+        "total": 6
       },
       "target": "v0.5.4"
     },
     {
       "baseline": "working-tree",
       "changes": [
+        {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
+          "reasons": [
+            "Parameter became required: item_id.",
+            "Annotation changed for item_id: str | None to str.",
+            "Parameter became required: portal_base_url.",
+            "Annotation changed for portal_base_url: str | None to str.",
+            "Parameter became required: workspace_id.",
+            "Annotation changed for workspace_id: str | None to str."
+          ],
+          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
         {
           "change_type": "removed",
           "classification": "potentially_breaking",
@@ -57271,12 +57441,12 @@
       ],
       "summary": {
         "added": 0,
-        "modified": 3,
+        "modified": 4,
         "nonbreaking": 0,
-        "potentially_breaking": 4,
+        "potentially_breaking": 5,
         "removed": 2,
         "review_required": 1,
-        "total": 5
+        "total": 6
       },
       "target": "main"
     }
@@ -79933,28 +80103,28 @@
           "lifecycle": "Preview",
           "parameters": [
             {
-              "annotation": "str",
-              "default": null,
-              "has_default": false,
+              "annotation": "str | None",
+              "default": "None",
+              "has_default": true,
               "kind": "positional_or_keyword",
               "name": "workspace_id",
-              "required": true
+              "required": false
             },
             {
-              "annotation": "str",
-              "default": null,
-              "has_default": false,
+              "annotation": "str | None",
+              "default": "None",
+              "has_default": true,
               "kind": "positional_or_keyword",
               "name": "item_id",
-              "required": true
+              "required": false
             },
             {
-              "annotation": "str",
-              "default": null,
-              "has_default": false,
+              "annotation": "str | None",
+              "default": "None",
+              "has_default": true,
               "kind": "keyword_only",
               "name": "portal_base_url",
-              "required": true
+              "required": false
             },
             {
               "annotation": "dict[str, list[str]] | None",
@@ -80015,7 +80185,7 @@
           ],
           "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
           "return_annotation": "dict[str, Any]",
-          "signature": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
           "source_path": "src/fabricops_kit/access_scanner/scan_onelake_role_members.py",
           "source_qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members"
         },
@@ -81810,7 +81980,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:6c3714a4bcc46397a6d3af5780a4b269285a3c007b10bec8fd2a2df0590e0580",
+      "source_digest": "sha256:5972ff1cb1a95b388fc94c3352d47785da2c90926690a2d5380534319e00d6a9",
       "source_kind": "working_tree",
       "version": "working-tree"
     }
