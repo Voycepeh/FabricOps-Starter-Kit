@@ -9742,12 +9742,18 @@ def _possible_grain_keys(rows, size, row_count):
     """Yield candidates in discovery order using only exact null-free counts."""
     # A constant cannot improve a smaller key. Singles were already checked.
     varying = [row for row in rows if row["distinct_count"] > 1]
-    for group in combinations(varying, size):
+    # Both backends sort by descending cardinality. If even the strongest
+    # group falls short, avoid enumerating the entire width on the driver.
+    if size > len(varying):
+        return
+    for index, group in enumerate(combinations(varying, size)):
         upper = 1
         for row in group:
             upper = min(row_count, upper * row["distinct_count"])
         if upper == row_count:
             yield tuple(row["column_name"] for row in group)
+        elif index == 0:
+            return
 
 
 @ExecutionTiming.activity("Grain discovery", action=True)
@@ -9902,15 +9908,19 @@ def _warehouse_profile_key_candidates(
         store=str(identity["store"]),
         context={**(io_context or {}), "_spark_session": spark_session},
     ).collect()
-    if not values:
-        return []
+    if len(values) != 1:
+        raise RuntimeError("Warehouse Grain discovery requires exactly one aggregate row.")
     mapped = (
         values[0].asDict(recursive=True)
         if hasattr(values[0], "asDict")
         else dict(values[0])
     )
     normalized = {str(key).upper(): value for key, value in mapped.items()}
-    row_count = int(normalized.get("ROW_COUNT") or 0)
+    required = ["ROW_COUNT", *(f"C{i}_{metric}" for i in range(len(all_columns))
+                               for metric in ("NON_NULL_COUNT", "DISTINCT_COUNT"))]
+    if any(normalized.get(key) is None for key in required):
+        raise RuntimeError("Warehouse Grain discovery requires complete exact counts.")
+    row_count = int(normalized["ROW_COUNT"])
     if metrics is not None:
         metrics["row_count"] = row_count
     timing = ExecutionTiming.current()

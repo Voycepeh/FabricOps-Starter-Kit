@@ -1242,3 +1242,29 @@ def test_explicit_assessment_cannot_replay_spark_source_work(spark_session):
     assert len(assessed["columns"]) == 1
     assert evaluated.value == before
     assert "lazy_frequency_values_not_reused" in assessed["limitations"]
+
+
+def test_impossible_grain_width_stops_after_strongest_group(monkeypatch):
+    """Avoid enumerating millions of groups on the driver after the first bound fails."""
+    module = importlib.import_module("fabricops_kit.pipeline.shared")
+    rows = [{"column_name": f"c{i}", "distinct_count": 2} for i in range(64)]
+
+    def groups(columns, size):
+        yield tuple(columns[:size])
+        pytest.fail("weaker groups cannot reach the row count")
+
+    monkeypatch.setattr(module, "combinations", groups)
+    assert list(module._possible_grain_keys(rows, 8, 257)) == []
+    assert next(module._possible_grain_keys(rows, 8, 256)) == tuple(f"c{i}" for i in range(8))
+
+
+@pytest.mark.parametrize("rows", [[], [{"ROW_COUNT": 4}], [{"ROW_COUNT": None}]])
+def test_warehouse_grain_rejects_incomplete_evidence(monkeypatch, rows):
+    """Missing counts cannot justify pruning or a persisted unresolved result."""
+    module = importlib.import_module("fabricops_kit.pipeline.shared")
+    query = Mock(return_value=Mock(collect=Mock(return_value=rows)))
+    monkeypatch.setattr(module, "read_warehouse_query", query)
+    with pytest.raises(RuntimeError, match="Warehouse Grain discovery"):
+        module._warehouse_profile_key_candidates(
+            {"store": "Gold", "schema": "dbo", "table_name": "orders"}, None,
+            spark_session=object(), context={}, warehouse_columns=[("a", "long", "bigint")], metrics={})
