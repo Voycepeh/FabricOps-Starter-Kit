@@ -163,6 +163,9 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
         Physical Delta columns for Lakehouse overwrite, append_all or append_new_only.
         Names must exist and match the existing layout in order. Files, Warehouse
         and SCD writes reject this option. DATE columns retain their type.
+        For append_new_only, FabricOps limits hash comparison to up to 64 incoming
+        partition combinations when managed Delta history proves the partition
+        keys are covered by the hash. Otherwise it compares against all hashes.
     repartition_by : int or str or list or tuple, optional
         Spark shuffle count or columns for simple table writes. A leading count
         is optional, for example (64, "event_date"). File exports accept a positive integer count only

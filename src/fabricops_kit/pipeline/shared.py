@@ -1595,12 +1595,16 @@ def _managed_write_head(spark, current):
     return None
 
 
-def _hash_validation_payload(current, receipt):
+def _hash_validation_payload(current, receipt, partitions=()):
     """Bind the validation rule, physical Delta snapshot and winning receipt."""
-    return json.dumps({"row_hash_format_v1": _processing_state_id(current, json.dumps(receipt, sort_keys=True))})
+    binding = _processing_state_id(current, json.dumps(receipt, sort_keys=True))
+    proof = {"row_hash_format_v1": binding}
+    if partitions:
+        proof["partition_hash_v1"] = _processing_state_id(binding, partitions)
+    return json.dumps(proof)
 
 
-def _has_committed_hash_validation(identity, context, current, spark):
+def _has_committed_hash_validation(identity, context, current, spark, partitions=()):
     """Reuse validation only when trusted Processing State corroborates this exact head."""
     from pyspark.sql import functions as F
 
@@ -1621,10 +1625,15 @@ def _has_committed_hash_validation(identity, context, current, spark):
         if len(rows) != 1:
             return False
         row = rows[0].asDict()
-        return (row.get("record_type") == "publication_receipt" and row.get("status") == "committed"
+        if not (row.get("record_type") == "publication_receipt" and row.get("status") == "committed"
                 and row.get("publication_id") == publication and row.get("accepted_at") is not None
-                and row.get("snapshot_payload_json") == _hash_validation_payload(current, receipt)
-                and json.dumps(_publication_receipt(row), sort_keys=True) == metadata)
+                and json.dumps(_publication_receipt(row), sort_keys=True) == metadata):
+            return False
+        payload = row.get("snapshot_payload_json")
+        if partitions and payload == _hash_validation_payload(current, receipt, partitions):
+            context["execution_plan"].evidence.setdefault("_partition_hash_versions", {})[current] = partitions
+            return True
+        return payload == _hash_validation_payload(current, receipt)
     except Exception:
         # Missing provenance never relaxes validation. Publication independently
         # requires a successful Processing State read before staging.
@@ -1650,6 +1659,14 @@ def record_confirmed_hash_version(batch):
         if (_managed_write_head(batch.dataframe.sparkSession, current) == json.dumps(batch.receipt, sort_keys=True)
                 and _target_hash_version(batch.identity, batch.context) == current):
             plan.evidence.setdefault("_verified_hash_versions", {})[key] = version
+            # Format validation alone cannot prove that a hash belongs to its partition.
+            # Start only at creation/full replacement and extend an unbroken managed chain.
+            partitions = getattr(batch, "hash_partitions", ())
+            if partitions:
+                proven = plan.evidence.setdefault("_partition_hash_versions", {})
+                if strategy == "overwrite" or version == 0 or proven.get((key, version - 1)) == partitions:
+                    proven[current] = partitions
+                    return _hash_validation_payload(current, batch.receipt, partitions)
             return _hash_validation_payload(current, batch.receipt)
     except Exception:
         # This optional proof must never change a confirmed publication outcome.
@@ -1657,8 +1674,49 @@ def record_confirmed_hash_version(batch):
     return None
 
 
+def partition_hash_signature(frame, columns):
+    """Only certify lossless partition types included in the canonical business hash."""
+    excluded = {*_TARGET_AUDIT_COLUMNS, *_SCD2_LIFECYCLE_COLUMNS, "_row_hash"}
+    result = []
+    for name in columns:
+        if (name in excluded or name.startswith(_DEFAULT_PROFILE_EXCLUDE_PREFIXES)
+                or name not in frame.columns or sum(c.lower() == name.lower() for c in frame.columns) != 1):
+            return ()
+        kind = frame.schema[name].dataType.simpleString()
+        if kind not in {"date", "boolean", "tinyint", "smallint", "int", "bigint", "string"}:
+            return ()
+        result.append((name, kind))
+    return tuple(result)
+
+
+def _partition_hashes(target, incoming, partitions):
+    """Build a bounded static Delta partition predicate from cached incoming keys."""
+    from pyspark.sql import functions as F
+
+    columns = [name for name, _ in partitions]
+    if partition_hash_signature(target, columns) != partitions:
+        return target.select("_row_hash")
+    keys = [F.col("`" + name.replace("`", "``") + "`") for name in columns]
+    # Bound both driver materialization and predicate size. Avoid collecting long strings.
+    projection = [F.substring(key, 1, 257) if kind == "string" else key
+                  for key, (_, kind) in zip(keys, partitions)]
+    rows = incoming.select(*projection).distinct().limit(65).collect()
+    if not rows or len(rows) > 64:
+        return target.select("_row_hash")
+    predicate = F.lit(False)
+    for row in rows:
+        match = F.lit(True)
+        for key, value in zip(keys, row):
+            # Empty strings may be encoded as null by partitioned writers.
+            if isinstance(value, str) and (not value or len(value) > 256 or value == "__HIVE_DEFAULT_PARTITION__"):
+                return target.select("_row_hash")
+            match = match & key.eqNullSafe(F.lit(value))
+        predicate = predicate | match
+    return target.where(predicate).select("_row_hash")
+
+
 @ExecutionTiming.activity("Historical hash validation", action="Write preparation")
-def validate_target_row_hash(identity, *, context, cache_hashes=False):
+def validate_target_row_hash(identity, *, context, cache_hashes=False, partitions=(), incoming=None):
     """Fail explicitly on legacy targets; overwrite is the complete replacement boundary."""
     from fabricops_kit.io import read_warehouse_table
 
@@ -1687,10 +1745,13 @@ def validate_target_row_hash(identity, *, context, cache_hashes=False):
         raise ValueError("Existing target _row_hash must use the canonical SHA256 string type; reconcile before publication.")
     hashes = target.select("_row_hash")
     if current and (verified.get(key) == version
-                    or _has_committed_hash_validation(identity, context, current, target.sparkSession)):
+                    or _has_committed_hash_validation(identity, context, current, target.sparkSession, partitions)):
         if _target_hash_version(identity, context) != current:
             raise RuntimeError("Target changed during hash validation. Retry against a stable table.")
         verified[key] = version
+        if (incoming is not None and partitions
+                and context["execution_plan"].evidence.get("_partition_hash_versions", {}).get(current) == partitions):
+            return _partition_hashes(target, incoming, partitions)
         # Append New Only still consumes the pinned hashes in its anti-join.
         return hashes
     if cache_hashes:
