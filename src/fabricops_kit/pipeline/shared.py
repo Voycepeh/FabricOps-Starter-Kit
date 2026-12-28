@@ -546,7 +546,7 @@ class ExecutionTiming:
         activities = result.get("activities")
         if not isinstance(activities, dict):
             settings = getattr(getattr(parent.root, "plan", None), "evidence", {}).get("profiling_configuration") or {}
-            enabled = {"standard": settings.get("profiling_mode", "minimal") is not None,
+            enabled = {"standard": settings.get("profiling_mode", "full") is not None,
                        "grain": settings.get("grain_discovery_enabled", False), "frequency": settings.get("frequency_enabled", False)}
             activities = {key: {"status": "passed" if key in (activities or []) else "skipped",
                                 "reason": "not_due" if enabled[key] else "disabled"} for key in enabled}
@@ -1344,7 +1344,7 @@ def _distinct_band(estimate, count, *, different):
 
 
 @ExecutionTiming.activity("Shared profile plan")
-def build_profile_dataframe(df, *, exclude_columns=None, profiling_mode="minimal", metrics=None):
+def build_profile_dataframe(df, *, exclude_columns=None, profiling_mode="full", metrics=None):
     """Aggregate one source snapshot and detach the compact results before reshaping."""
     from pyspark.sql import functions as F
     from pyspark.sql.types import ArrayType, DateType, MapType, NumericType, StringType, StructType, TimestampNTZType, TimestampType
@@ -1376,7 +1376,7 @@ def build_profile_dataframe(df, *, exclude_columns=None, profiling_mode="minimal
         if isinstance(dtype, (NumericType, DateType, TimestampType, TimestampNTZType, StringType)):
             expressions.extend([F.min(col).cast("string").alias(f"C{i}_MIN_VALUE"),
                                 F.max(col).cast("string").alias(f"C{i}_MAX_VALUE")])
-            if profiling_mode == "minimal":
+            if profiling_mode == "essential":
                 expressions.append((F.min(col) == F.max(col)).alias(f"C{i}_CONSTANT"))
     groups.append(expressions)
     if len(groups) == 1:
@@ -6682,7 +6682,7 @@ def _file_profiling_event(plan, source_id, operation, activity, *, executed_at, 
                  "kind": "lakehouse", "schema": None, "table_name": binding["relative_path"]}
                 if binding else None)
     return {"context_key": source_id, "table_id": source_id, "asset_type": "FILE",
-            "profiling_mode": (plan.evidence.get("profiling_configuration") or {}).get("profiling_mode", "minimal"),
+            "profiling_mode": (plan.evidence.get("profiling_configuration") or {}).get("profiling_mode", "full"),
             "asset_workspace_id": binding["asset_workspace_id"] if binding else None,
             "workspace_id": plan.workspace_id, "physical": physical,
             "activity": activity, "trigger": operation, "pipeline_run_id": plan.plan_id,
@@ -8557,18 +8557,18 @@ PROFILING_ACTIVITIES = ("standard", "grain", "frequency")
 
 def validate_pipeline_profiling(configuration=None):
     """Validate Engineering-owned profiling settings without bool-as-int coercion."""
-    result = {"profiling_mode": "minimal", "profiling_interval_days": 1, "profiling_max_rows": None,
+    result = {"profiling_mode": "full", "profiling_interval_days": 1, "profiling_max_rows": None,
               "sensitivity_assessment_enabled": False}
     if configuration is not None:
         if not isinstance(configuration, dict) or set(configuration) - set(result):
             raise ValueError("Invalid pipeline profiling configuration.")
         result.update(configuration)
-    if result["profiling_mode"] not in ("minimal", "full", None):
-        raise ValueError("profiling_mode must be 'minimal', 'full' or None.")
+    if result["profiling_mode"] not in ("essential", "full", None):
+        raise ValueError("profiling_mode must be 'essential', 'full' or None.")
     if not isinstance(result["sensitivity_assessment_enabled"], bool):
         raise ValueError("sensitivity_assessment_enabled must be a boolean.")
     if result["sensitivity_assessment_enabled"] and result["profiling_mode"] is None:
-        raise ValueError("sensitivity_assessment_enabled=True requires profiling_mode='minimal' or 'full'.")
+        raise ValueError("sensitivity_assessment_enabled=True requires profiling_mode='essential' or 'full'.")
     for name in ("profiling_interval_days", "profiling_max_rows"):
         value = result[name]
         if name == "profiling_max_rows" and value is None:
@@ -8644,7 +8644,7 @@ def profiling_completion_history(table_id, *, context, spark_session=None, activ
                 & F.col("results_persisted") & F.col("completed_at").isNotNull()))
     settings = validate_pipeline_profiling(context["execution_plan"].evidence.get("profiling_configuration"))
     requested_limit = settings["profiling_max_rows"]
-    # Released Standard completions predate Minimal and contain exact counts.
+    # Released Standard completions predate Essential and contain exact counts.
     if settings["profiling_mode"] == "full":
         events = events.filter(F.col("profiling_mode").isNull() | (F.col("profiling_mode") == "full"))
     # Historical scheduler completions predate bounded profiling and covered full
@@ -9575,7 +9575,7 @@ def _warehouse_columns(identity: Mapping[str, Any], *, spark_session: Any, conte
     return rows
 
 
-def _warehouse_statistical_query(identity: Mapping[str, Any], columns: Sequence[tuple[str, str, str]], *, profiling_mode="minimal") -> str:
+def _warehouse_statistical_query(identity: Mapping[str, Any], columns: Sequence[tuple[str, str, str]], *, profiling_mode="full") -> str:
     """Push supported aggregates down without assuming sketch support in Fabric SQL."""
     source = f"{_sql_identifier(str(identity['schema']))}.{_sql_identifier(str(identity['table_name']))}"
     expressions = ["COUNT_BIG(*) AS ROW_COUNT"]
@@ -9683,7 +9683,7 @@ def _warehouse_frequency_query(
 
 
 @ExecutionTiming.activity("Warehouse profile calculations")
-def _warehouse_profile_dataframes(identity, *, grain_only=False, spark_session, context, frequency_columns, threshold_percent, top_n, metrics=None, profiling_mode="minimal"):
+def _warehouse_profile_dataframes(identity, *, grain_only=False, spark_session, context, frequency_columns, threshold_percent, top_n, metrics=None, profiling_mode="full"):
     """Calculate compact canonical profile outputs in Fabric Warehouse."""
     from fabricops_kit.pipeline.shared import FREQUENCY_PROFILE_COLUMNS, PROFILE_DATAFRAME_COLUMNS
 
@@ -10514,7 +10514,7 @@ def execute_table_profile(
     presentations=None,
     include_presentation: bool = True,
     data_sample_enabled: bool = False,
-    profiling_mode: str | None = "minimal",
+    profiling_mode: str | None = "full",
 ):
     """Profile a Spark DataFrame, a physical table, or a Lakehouse file selection."""
     for name, value in (

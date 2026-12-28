@@ -1,6 +1,6 @@
 # Dataset sample performance verification
 
-The original measurements below predate Minimal and Full. Repeat the comparison on the current build before making a capacity estimate. Standalone `profile_table(data_sample_enabled=True, ...)` requests samples. Pipeline sample publication has been removed. Sample publication remains **disabled by default**. Enable it only for a measured workload after checking the separately protected `METADATA_DATA_SAMPLE` permissions.
+The original measurements below predate Essential and Full. Repeat the comparison on the current build before making a capacity estimate. Standalone `profile_table(data_sample_enabled=True, ...)` requests samples. Pipeline sample publication has been removed. Sample publication remains **disabled by default**. Enable it only for a measured workload after checking the separately protected `METADATA_DATA_SAMPLE` permissions.
 
 ## Reproduction and measurement scope
 
@@ -8,7 +8,7 @@ The original measurements below predate Minimal and Full. Repeat the comparison 
 PYTHONPATH=src PYSPARK_PYTHON="$(pwd)/.venv/bin/python" .venv/bin/python scripts/benchmark_data_samples.py --output work/data-sample-benchmark.json --repeats 3
 ```
 
-The current harness compares Minimal, Full, bounded sampling and frequency requests on uncached synthetic Parquet sources: 1,000 × 8 (small), 1,000,000 × 8 (large), and 10,000 × 64 (wide). It alternates execution order across three repetitions and records elapsed time, explicit actions, Spark jobs/stages, actual task input metrics and Metadata write proxies. OS cache and JIT warm-up remain visible; this is exploratory local evidence rather than a Fabric capacity claim.
+The current harness compares Essential, Full, bounded sampling and frequency requests on uncached synthetic Parquet sources: 1,000 × 8 (small), 1,000,000 × 8 (large), and 10,000 × 64 (wide). It alternates execution order across three repetitions and records elapsed time, explicit actions, Spark jobs/stages, actual task input metrics and Metadata write proxies. OS cache and JIT warm-up remain visible; this is exploratory local evidence rather than a Fabric capacity claim.
 
 One Parquet write represents a profile Metadata publication; a second represents sample or frequency Metadata. Actual Fabric Delta publication also enforces canonical keys, checks the active Catalogue parent and retries aborted Metadata conflicts. Those service costs and effective permissions require a signed-in Fabric run before enabling the feature. The local proxy does not establish a latency bound for them.
 
@@ -66,7 +66,7 @@ import fabricops_kit as kit
 
 
 def measure_append(*, warehouse, lakehouse, fixture, case):
-    if case not in ("native", "disabled", "minimal", "full"):
+    if case not in ("native", "disabled", "essential", "full"):
         raise ValueError("Choose a benchmark case")
     if not fixture.startswith("perf_") or not fixture.replace("_", "").isalnum():
         raise ValueError("Use a synthetic perf_ table")

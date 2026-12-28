@@ -12,7 +12,7 @@ from tests.unit.test_pipeline_session import runtime  # noqa: F401
 @pytest.mark.parametrize("max_rows", [None, 1])
 @pytest.mark.parametrize("assessment_state", ["disabled", "completed", "failed"])
 def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(runtime, spark_session, monkeypatch, max_rows, assessment_state):
-    """Use real Minimal aggregates without optional distributions. Only runtime and metadata transport are mocked."""
+    """Use real Full aggregates without optional distributions. Only runtime and metadata transport are mocked."""
     rendered = []
     monkeypatch.setattr("IPython.display.display", lambda view: rendered.append(view.data))
     from fabricops_kit.data_contract import shared as assessment
@@ -66,7 +66,7 @@ def test_read_and_prepared_write_profile_once_then_finalize_without_rescanning(r
         assert {'profile', 'frequency_profile', 'activities', 'row_count'} <= profile.keys()
         assert profile['row_count'] == (count if max_rows is None else None)
         assert profile['profiled_row_count'] == (count if max_rows is None else 1)
-        assert profile["profiling_mode"] == "minimal"
+        assert profile["profiling_mode"] == "full"
         assert profile["frequency_profile"] is None
         assert all(profile["activities"][name]["status"] == "skipped" for name in ("grain", "frequency"))
     stats = {row.COLUMN_NAME: row for row in write['profile_result']['profile'].collect()}

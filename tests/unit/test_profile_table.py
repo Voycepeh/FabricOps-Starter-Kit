@@ -123,6 +123,17 @@ def test_removed_profile_assessment_options_fail_before_work(monkeypatch):
         profile_table(dataframe=Mock(), sensitivity_options={})
     execute.assert_not_called()
 
+
+def test_public_profiling_modes():
+    """Both entry points default to exact counts and reject the old mode."""
+    from fabricops_kit import setup_pipeline
+
+    for entry, kwargs in ((setup_pipeline, {}), (profile_table, {"dataframe": Mock()})):
+        assert inspect.signature(entry).parameters["profiling_mode"].default == "full"
+        with pytest.raises(ValueError, match="profiling_mode"):
+            entry(profiling_mode="minimal", **kwargs)
+
+
 def test_profile_table_public_signature_and_removed_symbols():
     """Expose only the consolidated signature."""
     import fabricops_kit
@@ -130,7 +141,7 @@ def test_profile_table_public_signature_and_removed_symbols():
     assert hasattr(fabricops_kit, "assess_data_sensitivity")
 
     assert str(inspect.signature(profile_table)) == (
-        "(*, dataframe=None, profiling_mode: 'str | None' = 'minimal', store: 'str | None' = None, schema: 'str | None' = None, "
+        "(*, dataframe=None, profiling_mode: 'str | None' = 'full', store: 'str | None' = None, schema: 'str | None' = None, "
         "table_name: 'str | None' = None, table_id: 'str | None' = None, relative_path: 'str | None' = None, "
         "file_format: 'str | None' = None, read_options: 'dict[str, Any] | None' = None, "
         "grain_discovery_enabled: 'bool' = False, grain_discovery_max_columns: 'int' = 3, grain_discovery_max_candidates: 'int' = 8, frequency_columns=None, "
@@ -332,7 +343,7 @@ def test_physical_warehouse_uses_compact_sql_profilers(spark_session, monkeypatc
     assert "ORDINAL_POSITION" not in queries[0]
     assert "ORDER BY" not in queries[0].upper()
     assert "PERCENTILE_CONT" not in queries[1]
-    assert "COUNT_BIG(DISTINCT" not in queries[1]
+    assert "COUNT_BIG(DISTINCT" in queries[1]
     assert "FREQUENCY_RANK <= 2" in queries[2]
     assert "NVARCHAR" not in queries[1].upper()
     assert "NVARCHAR" not in queries[2].upper()
@@ -499,7 +510,7 @@ def test_key_candidate_evidence_distinguishes_resolved_and_unresolved():
 def test_warehouse_modes_do_not_issue_percentile_queries():
     """Only Full performs an exact SQL cardinality aggregate."""
     module = importlib.import_module("fabricops_kit.pipeline.shared")
-    for mode in ("minimal", "full"):
+    for mode in ("essential", "full"):
         query = module._warehouse_statistical_query({"schema": "demo", "table_name": "t"},
             [("x", "double", "float")], profiling_mode=mode)
         assert ("COUNT_BIG(DISTINCT" in query) == (mode == "full")

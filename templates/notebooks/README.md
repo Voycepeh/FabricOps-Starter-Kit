@@ -209,15 +209,15 @@ Engineering configures profiling once in `setup_pipeline()`. All Read and Write 
 ```python
 pipeline = setup_pipeline(
     pipeline_mode="Ungoverned",
-    profiling_mode="minimal",
+    profiling_mode="full",
     profiling_interval_days=1,
     profiling_max_rows=None,
 )
 ```
 
-`setup_pipeline(profiling_mode="minimal", profiling_interval_days=1, profiling_max_rows=None)` configures statistics for the session. Set `profiling_mode="full"` for exact scalar distinct counts or `profiling_mode=None` for Catalogue observation without statistics. Guardrails and Source Observation use their required scope independently. Request Frequency, candidate Grain discovery and protected samples explicitly with `profile_table()`.
+`setup_pipeline(profiling_mode="full", profiling_interval_days=1, profiling_max_rows=None)` configures statistics for the session. Both `setup_pipeline()` and `profile_table()` default to exact scalar distinct counts. Choose `profiling_mode="essential"` for estimated ranges on expensive Spark pipelines or `profiling_mode=None` for Catalogue observation without statistics. Guardrails and Source Observation use their required scope independently. Request Frequency, candidate Grain discovery and protected samples explicitly with `profile_table()`.
 
-Full Reads and fresh Overwrites can profile the available complete input when due. Query and incremental Reads, append, SCD and recovered Writes defer separate table scans to `profile_table()`. File statistics describe the supplied selection. A positive row limit describes only that bounded selection. It can still require more physical I/O. A bounded completion cannot satisfy an unrestricted request, and Minimal cannot satisfy Full. Changed settings require a new validated promotion.
+Full Reads and fresh Overwrites can profile the available complete input when due. Query and incremental Reads, append, SCD and recovered Writes defer separate table scans to `profile_table()`. File statistics describe the supplied selection. A positive row limit describes only that bounded selection. It can still require more physical I/O. A bounded completion cannot satisfy an unrestricted request, and Essential cannot satisfy Full. Changed settings require a new validated promotion.
 
 `METADATA_DATA_PROFILED` and `METADATA_DATA_PROFILED_FREQUENCY` add nullable `profile_scope` and `profiling_max_rows` columns through normal additive metadata setup. New snapshots use `full_table`, `bounded_selection` or `supplied_dataframe`; historical null scope remains unchanged. Pipeline activity JSON and Catalogue `profile_key_candidates_json` also retain scope. Full snapshots remain stored separately; bounded snapshots never become indistinguishable full-table statistics. Data Contract Authoring labels sampled profiles and Grain candidates. Read/Write full-table totals remain unavailable when only bounded counts exist. Sampled results never drive Guardrails, Source Observation, checkpoints or publication decisions. No new metadata tables are introduced.
 

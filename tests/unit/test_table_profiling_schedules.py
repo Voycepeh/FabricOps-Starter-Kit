@@ -83,7 +83,7 @@ def metadata(monkeypatch):
 
 def test_independent_defaults_and_validation():
     configuration = shared.validate_pipeline_profiling()
-    assert configuration == {"profiling_mode": "minimal", "profiling_interval_days": 1,
+    assert configuration == {"profiling_mode": "full", "profiling_interval_days": 1,
         "profiling_max_rows": None, "sensitivity_assessment_enabled": False}
     for name in ('profiling_interval_days', 'profiling_max_rows'):
         for value in (0, -1, True, 1.2, '1'):
@@ -436,7 +436,7 @@ def test_not_due_profiling_does_not_scan_source(metadata):
     assert all(activity['status'] == 'skipped' for activity in result['activities'].values())
 
 
-@pytest.mark.parametrize('mode', ['minimal', 'full', None])
+@pytest.mark.parametrize('mode', ['essential', 'full', None])
 def test_pipeline_profiles_only_statistics(metadata, mode):
     metadata.context['execution_plan'].evidence['profiling_configuration'] = {'profiling_mode': mode}
     result = shared.schedule_table_profiling('orders', 'read', context=metadata.context)
@@ -472,7 +472,7 @@ def test_bounded_counts_cannot_be_reported_as_physical_totals(metadata, persiste
     assert result['profile_scope'] == 'bounded_selection'
     for call in metadata.profiler.call_args_list:
         assert call.kwargs['context']['_profile_scope'] == {
-            'profile_scope': 'bounded_selection', 'profiling_max_rows': 100, 'profiling_mode': 'minimal'}
+            'profile_scope': 'bounded_selection', 'profiling_max_rows': 100, 'profiling_mode': 'full'}
     if persistent:
         passed = [event for event in metadata.rows['METADATA_PIPELINE_RUN']['A']['profiling'] if event['status'] == 'passed']
         assert all(event['profile_scope'] == 'bounded_selection' and event['profiling_max_rows'] == 100 for event in passed)
@@ -543,10 +543,10 @@ def test_scope_switching_does_not_suppress_stronger_requests(metadata, first_lim
 
 
 @pytest.mark.parametrize('requested_limit,eligible', [(None, False), (101, False), (100, True), (50, True)])
-@pytest.mark.parametrize('mode', ['minimal', 'full'])
+@pytest.mark.parametrize('mode', ['essential', 'full'])
 def test_real_history_filters_bounded_completion_scope_in_spark(metadata, spark_session, monkeypatch, requested_limit, eligible, mode):
     """Filter before MAX so a newer sample cannot hide an older complete snapshot."""
-    metadata.context['execution_plan'].evidence['profiling_configuration']['profiling_max_rows'] = 100
+    metadata.context['execution_plan'].evidence['profiling_configuration'].update(profiling_max_rows=100, profiling_mode='essential')
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
     tables = {table: spark_session.createDataFrame(
         [encode_metadata_row(table, row) for row in rows.values()] if isinstance(rows, dict) else rows,
@@ -558,7 +558,7 @@ def test_real_history_filters_bounded_completion_scope_in_spark(metadata, spark_
     monkeypatch.setattr(shared, 'metadata_table_physical_schema', lambda *a: 'engineering')
     metadata.context['execution_plan'].evidence['profiling_configuration']['profiling_mode'] = mode
     history = REAL_HISTORY('orders', context=metadata.context, spark_session=spark_session, activity='standard')
-    assert bool(history) is (eligible and mode == "minimal")
+    assert bool(history) is (eligible and mode == "essential")
 
 
 def test_newer_sample_does_not_replace_latest_full_completion_for_history(metadata, spark_session, monkeypatch):
@@ -648,7 +648,7 @@ def test_skipped_profile_supplies_saved_aggregates_only_for_opt_in_assessment(me
 def test_enabled_sampling_does_not_force_not_due_standard_profile(metadata, monkeypatch):
     """Sampling opt-in follows an exact new Standard snapshot rather than a separate scan."""
     metadata.context['execution_plan'].evidence['profiling_configuration'] = {
-        'profiling_mode': 'minimal'}
+        'profiling_mode': 'essential'}
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {
         'standard': {'last_success': datetime.now(UTC).isoformat()}})
     capture, publish = Mock(), Mock()

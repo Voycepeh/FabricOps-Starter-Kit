@@ -44,7 +44,7 @@ preview = setup_pipeline(pipeline_mode="Dry Run")
 def setup_pipeline(
     *,
     pipeline_mode: str='Ungoverned',
-    profiling_mode: str | None='minimal',
+    profiling_mode: str | None='full',
     profiling_interval_days: int=1,
     profiling_max_rows: int | None=None,
     sensitivity_assessment_enabled: bool=False,
@@ -67,7 +67,7 @@ Required describes the Python signature. An optional parameter may still be need
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `pipeline_mode` | `str` | No | `'Ungoverned'` | Preview, publish without governance, or enforce activated governance. |
-| `profiling_mode` | `str \| None` | No | `'minimal'` | Minimal estimates distinct ranges. Full computes exact scalar distinct counts. None skips statistics. Guardrails and Catalogue observation are independent. Request Frequency, Grain discovery or samples via profile_table. |
+| `profiling_mode` | `str \| None` | No | `'full'` | Essential estimates distinct ranges. Full computes exact scalar distinct counts. None skips statistics. Guardrails and Catalogue observation are independent. Request Frequency, Grain discovery or samples via profile_table. |
 | `profiling_interval_days` | `int` | No | `1` | Positive integer interval since the latest confirmed physical-table Standard completion with sufficient scope, shared across pipelines. Full-table requests ignore bounded completions; bounded requests may reuse full completions or completions with an equal or larger requested bound. |
 | `profiling_max_rows` | `int \| None` | No | `None` | None profiles the complete physical table (the prepared DataFrame for Dry Run Writes). A positive integer bounds each enabled activity using an arbitrary row selection; statistics describe only that selection. This does not guarantee a physical read of only that many rows. Saved results carry their scope. Guardrails and Source Observation always use their own required input, independently of this limit. |
 | `sensitivity_assessment_enabled` | `bool` | No | `False` | True automatically assesses Standard profiles using embedded AI. Reuses the confirmed saved snapshot when profiling is not due, without a new source scan. Saved profiles are labelled as historical; unavailable profiles leave the assessment incomplete. Requires an active profiling_mode. Recommendations and AI usage remain in-session and never approve or update a Data Contract. Sample-value sharing requires organisation permission independently of sample capture. AI failure does not fail Read/Write. |
