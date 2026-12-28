@@ -439,7 +439,8 @@ def test_02_pipeline_is_a_small_reusable_scaffold():
         assert not previews  # setup_pipeline controls both previews.
     settings = {kw.arg: ast.literal_eval(kw.value) for kw in calls_for("setup_pipeline")[0][1].keywords
                 if kw.arg in {"profiling_mode", "preview_rows"}}
-    assert settings == {"profiling_mode": "essential", "preview_rows": 1000}
+    assert settings == {"profiling_mode": "essential"}
+    assert "# preview_rows=1000," in calls_for("setup_pipeline")[0][0].source
 
 
 def test_02_pipeline_scaffold_uses_public_fabricops_boundary():
