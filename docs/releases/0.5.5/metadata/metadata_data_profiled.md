@@ -8,9 +8,9 @@ Package version: `0.5.5`
 
 Live since: `0.2.0`
 
-Schema since: `0.5.1`
+Schema since: `0.5.5`
 
-Schema fingerprint: `b15abbb34ee14db99fd207b6e10a439c2c1593f8272b48ccd900ffa9131e31cc`
+Schema fingerprint: `fa84ca36f92ba2303f08d77a2b549612ff8e08c35e646a8bc5644c81f9b2e7c3`
 
 Source path: `src/fabricops_kit/config/metadata_schemas.py`
 
@@ -41,6 +41,9 @@ Description: Supported FabricOps metadata table for data profiled.
 | `non_null_count` | `long` | Yes | FabricOps metadata schema registry | `non_null_count` field in `METADATA_DATA_PROFILED`. |
 | `null_count` | `long` | Yes | FabricOps metadata schema registry | `null_count` field in `METADATA_DATA_PROFILED`. |
 | `null_percent` | `double` | Yes | FabricOps metadata schema registry | `null_percent` field in `METADATA_DATA_PROFILED`. |
+| `profiling_mode` | `string` | Yes | FabricOps metadata schema registry | `profiling_mode` field in `METADATA_DATA_PROFILED`. |
+| `distinct_method` | `string` | Yes | FabricOps metadata schema registry | `distinct_method` field in `METADATA_DATA_PROFILED`. |
+| `distinct_range` | `string` | Yes | FabricOps metadata schema registry | `distinct_range` field in `METADATA_DATA_PROFILED`. |
 | `distinct_count` | `long` | Yes | FabricOps metadata schema registry | `distinct_count` field in `METADATA_DATA_PROFILED`. |
 | `distinct_percent` | `double` | Yes | FabricOps metadata schema registry | `distinct_percent` field in `METADATA_DATA_PROFILED`. |
 | `mean_value` | `double` | Yes | FabricOps metadata schema registry | `mean_value` field in `METADATA_DATA_PROFILED`. |
