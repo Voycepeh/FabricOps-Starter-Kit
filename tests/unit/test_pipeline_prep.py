@@ -247,6 +247,7 @@ class BatchDouble:
         self.publication_snapshot = []
         self.input_rows = None
         self.snapshot_output_rows = None
+        self.anti_first = False
         self.dataframe = dataframe
         self.audit = kwargs["audit"]
         self.receipt = {"batch_id": "batch", "activity_id": "activity", "committed_at": "2026-08-22T00:00:00Z"}

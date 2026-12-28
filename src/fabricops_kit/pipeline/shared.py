@@ -1712,26 +1712,28 @@ def validate_target_row_hash(identity, *, context, cache_hashes=False):
     return hashes
 
 
-def filter_unpublished_rows(dataframe, identity, *, context, target_hashes=None):
-    """Compare only hash projections in Spark for the exclusively owned pipeline target."""
+def filter_unpublished_rows(dataframe, identity, *, context, target_hashes=None, anti_first=False):
+    """Compare exact hashes, reducing the input before the join for duplicate-heavy batches."""
     from fabricops_kit.io import read_warehouse_table
-    distinct = dataframe.dropDuplicates(["_row_hash"])
-    if target_hashes is not None:
-        return distinct.join(target_hashes, on="_row_hash", how="left_anti").select(
-            *["`" + name.replace("`", "``") + "`" for name in dataframe.columns])
-    try:
-        if identity.get("store_type") == "lakehouse":
-            target = read_lakehouse_table(identity["table_name"], store=identity["store"],
-                                          schema=identity.get("schema"), context=context)
-        else:
-            target = read_warehouse_table(identity["schema"], identity["table_name"],
-                                          store=identity["store"], context=context)
-    except Exception as exc:
-        if is_table_not_found_error(exc):
-            return distinct
-        raise
-    return distinct.join(target.select("_row_hash"), on="_row_hash", how="left_anti").select(
-        *["`" + name.replace("`", "``") + "`" for name in dataframe.columns])
+
+    if target_hashes is None:
+        try:
+            if identity.get("store_type") == "lakehouse":
+                target = read_lakehouse_table(identity["table_name"], store=identity["store"],
+                                              schema=identity.get("schema"), context=context)
+            else:
+                target = read_warehouse_table(identity["schema"], identity["table_name"],
+                                              store=identity["store"], context=context)
+        except Exception as exc:
+            if is_table_not_found_error(exc):
+                return dataframe.dropDuplicates(["_row_hash"])
+            raise
+        target_hashes = target.select("_row_hash")
+    candidates = dataframe if anti_first else dataframe.dropDuplicates(["_row_hash"])
+    unseen = candidates.join(target_hashes, on="_row_hash", how="left_anti")
+    if anti_first:
+        unseen = unseen.dropDuplicates(["_row_hash"])
+    return unseen.select(*["`" + name.replace("`", "``") + "`" for name in dataframe.columns])
 
 
 def _row_hash_aggregates(*extra_aggregates):
@@ -2350,7 +2352,13 @@ class PublicationBatch:
             if not names:
                 raise ValueError("A publication batch must contain business columns.")
             totals = self._snapshot_totals
-            if totals is None:
+            if self.processing["load_strategy"] == "append_new_only":
+                # Estimate in the existing reduction. Never include a probabilistic
+                # statistic in batch identity, retry evidence or output counts.
+                totals = row_hash_totals(self.dataframe, F.approx_count_distinct("_row_hash").alias("estimated_keys"))
+                estimate = totals.pop("estimated_keys")
+                self.anti_first = totals["rows"] > 0 and estimate >= 0.9 * totals["rows"]
+            elif totals is None:
                 totals = row_hash_totals(self.dataframe)
             self.input_rows = totals["rows"]
             boundary = {

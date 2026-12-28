@@ -10,27 +10,30 @@ pytestmark = pytest.mark.spark
 
 
 @pytest.mark.parametrize('store_type', ['lakehouse', 'warehouse'])
-def test_append_new_only_is_distributed_and_preserves_changed_rows(spark_session, monkeypatch, store_type):
+@pytest.mark.parametrize('anti_first', [False, True])
+def test_append_new_only_is_distributed_and_preserves_changed_rows(spark_session, monkeypatch, store_type, anti_first):
     import fabricops_kit.io as io
-    incoming = shared.add_row_hash(spark_session.createDataFrame([(1, 'old'), (1, 'old'), (1, 'new'), (2, 'new')], 'id int, value string'))
+    incoming = shared.add_row_hash(spark_session.createDataFrame([(1, 'old'), (1, 'old'), (1, 'new'), (2, 'new'), (2, 'new')], 'id int, value string'))
     target = incoming.where("value = 'old'").limit(1)
     monkeypatch.setattr(shared, 'read_lakehouse_table', lambda *a, **kw: target)
     monkeypatch.setattr(io, 'read_warehouse_table', lambda *a, **kw: target)
     identity = dict(store_type=store_type, store='Silver', schema='dbo', table_name='target')
-    result = shared.filter_unpublished_rows(incoming, identity, context={})
+    result = shared.filter_unpublished_rows(incoming, identity, context={}, anti_first=anti_first)
     assert sorted((r.id, r.value) for r in result.collect()) == [(1, 'new'), (2, 'new')]
     assert result.columns == incoming.columns
-    assert 'LeftAnti' in result._jdf.queryExecution().optimizedPlan().toString()
+    # Catalyst can push a broadcastable anti join below an aggregate. Check the requested order.
+    plan = result._jdf.queryExecution().analyzed().toString()
+    assert (plan.index("Deduplicate") < plan.index("LeftAnti")) is anti_first
     snapshot = shared.validate_target_row_hash(identity, context={}, cache_hashes=True)
     try:
         assert snapshot.is_cached
-        assert shared.filter_unpublished_rows(incoming, identity, context={}, target_hashes=snapshot).count() == 2
+        assert shared.filter_unpublished_rows(incoming, identity, context={}, anti_first=anti_first, target_hashes=snapshot).count() == 2
     finally:
         snapshot.unpersist()
     target = incoming.limit(0)
-    assert shared.filter_unpublished_rows(incoming, identity, context={}).count() == 3
+    assert shared.filter_unpublished_rows(incoming, identity, context={}, anti_first=anti_first).count() == 3
     target = incoming
-    assert shared.filter_unpublished_rows(incoming, identity, context={}).count() == 0
+    assert shared.filter_unpublished_rows(incoming, identity, context={}, anti_first=anti_first).count() == 0
 
 
 @pytest.mark.parametrize('strategy', ['overwrite', 'append_all', 'append_new_only', 'scd1', 'scd2'])
@@ -170,3 +173,27 @@ def test_02b_notebook_runs_independent_incremental_and_full_paths(spark_session,
         assert targets['inventory_movements_append_all'].count() == expected_total
         assert targets['inventory_movements_append_new_only'].count() == expected_total
     assert len(reads) == 6 and len(submitted) == 6 and len(finalized) == 6
+
+
+def test_append_cost_estimate_does_not_change_retry_identity(spark_session, monkeypatch):
+    monkeypatch.setattr(shared, "read_processing_state", lambda **kw: [])
+    monkeypatch.setattr(shared, "_find_applied_publication", lambda *a, **kw: None)
+    incoming = spark_session.range(1000)
+    def prepare(frame):
+        with shared.PublicationBatch(frame, identity={"table_id": "target"},
+                processing={"load_strategy": "append_new_only"}, source_table_ids=[],
+                audit={"_activity_id": "activity"}, context={"scope_workspace_id": "dev"}) as batch:
+            return batch.anti_first, batch.receipt["batch_id"], batch.input_rows
+
+    fast, identity, count = prepare(incoming)
+    assert fast and count == 1000
+    assert not prepare(incoming.selectExpr("id % 10 AS id"))[0]
+    assert not prepare(incoming.limit(0))[0]
+    aggregate = shared.row_hash_totals
+    calls = []
+    def underestimate(frame, *extras):
+        calls.append(len(extras))
+        return {**aggregate(frame), "estimated_keys": 1}
+    monkeypatch.setattr(shared, "row_hash_totals", underestimate)
+    assert prepare(incoming) == (False, identity, count)
+    assert calls == [1]
