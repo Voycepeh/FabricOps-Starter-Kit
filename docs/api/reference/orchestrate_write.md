@@ -77,7 +77,7 @@ Required describes the Python signature. An optional parameter may still be need
 | `table_name` | `str \| None` | No | `None` | Physical target table name; omit for file destinations. |
 | `write_mode` | `str` | Yes | `—` | Table strategies: overwrite, append_all, append_new_only, scd1, scd2, captured exactly by Pipeline Activation. File modes: overwrite, append_all. |
 | `write_parameters` | `dict[str, Any] \| None` | No | `None` | Strategy parameters including SCD key_columns and SCD2 effective_column. |
-| `partition_by` | `str \| list[str] \| tuple[str, ...] \| None` | No | `None` | Physical Delta columns for Lakehouse overwrite, append_all or append_new_only. Names must exist and match the existing layout in order. Files, Warehouse and SCD writes reject this option. DATE columns retain their type. |
+| `partition_by` | `str \| list[str] \| tuple[str, ...] \| None` | No | `None` | Physical Delta columns for Lakehouse overwrite, append_all or append_new_only. Names must exist and match the existing layout in order. Files, Warehouse and SCD writes reject this option. DATE columns retain their type. For append_new_only, FabricOps limits hash comparison to up to 64 incoming partition combinations when managed Delta history proves the partition keys are covered by the hash. Otherwise it compares against all hashes. |
 | `repartition_by` | `int \| str \| list[int \| str] \| tuple[int \| str, ...] \| None` | No | `None` | Spark shuffle count or columns for simple table writes. A leading count is optional, for example (64, "event_date"). File exports accept a positive integer count only and apply this before staging: small output coalesces to one file; distributed overflow and append_all preserve the requested partition count. |
 | `existing_mapping` | `object` | No | `None` | Caller-managed Sensitive Data mapping; incompatible with a configured vault. Existing assignments are reused. The returned sensitive_result.support_mapping remains caller-owned; persist it only in persistent workflows, then unpersist() its cache after consumption. A configured restricted mapping store is read-only during Dry Run and reused/updated during persistent writes. Failures release the cache. |
 | `verbose` | `bool` | No | `False` | Print concise stages outside rich notebooks when True; rich output avoids duplicate console progress. |
@@ -244,7 +244,7 @@ No related guides documented.
 
 `fabricops_kit/pipeline/orchestrate_write.py:45`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L45-L435">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_write.py#L45-L438">View on GitHub</a>
 </div>
 
 
@@ -260,7 +260,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 384 |
+| Live-critical dependencies | 386 |
 
 ### Release history
 
@@ -527,6 +527,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._parameters</code></li>
 <li><code>fabricops_kit.pipeline.shared._parse_parameters</code></li>
 <li><code>fabricops_kit.pipeline.shared._parse_rule_parameters</code></li>
+<li><code>fabricops_kit.pipeline.shared._partition_hashes</code></li>
 <li><code>fabricops_kit.pipeline.shared._persist_grain_candidates</code></li>
 <li><code>fabricops_kit.pipeline.shared._persist_profile_observation</code></li>
 <li><code>fabricops_kit.pipeline.shared._pipeline_run_publication_content</code></li>
@@ -605,6 +606,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared.merge_catalogue_assets</code></li>
 <li><code>fabricops_kit.pipeline.shared.observation_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared.participant_id</code></li>
+<li><code>fabricops_kit.pipeline.shared.partition_hash_signature</code></li>
 <li><code>fabricops_kit.pipeline.shared.persist_file_catalogue</code></li>
 <li><code>fabricops_kit.pipeline.shared.persist_pipeline_run</code></li>
 <li><code>fabricops_kit.pipeline.shared.persistence_permitted</code></li>
