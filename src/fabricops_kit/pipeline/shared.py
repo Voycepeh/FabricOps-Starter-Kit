@@ -373,6 +373,11 @@ class ExecutionTiming:
                     try:
                         phase.progress(phase.status.title(), finished=True)
                         snapshot = phase.snapshot()
+                        if name == "READ" and isinstance(result, dict) and (result.get("is_query") or kwargs.get("query") is not None):
+                            snapshot["is_query"] = True
+                            phase.fields.append(("Custom SQL", "automatic table profiling skipped"))
+                            if (result.get("read_metrics") or {}).get("rows_read") is None:
+                                phase.fields.append(("Query rows", "not captured (no separate count)"))
                         if session is not None and hasattr(session, "plan"):
                             session.plan.evidence.setdefault("_execution_reports", []).append(snapshot)
                             if name == "Finalization" and isinstance(result, dict) and "operations" in result:
@@ -436,7 +441,7 @@ class ExecutionTiming:
         duration_label = "Finalization elapsed" if phase.name == "Finalization" else "Total duration"
         title = f"FabricOps {display_name} Summary · {state(snapshot['status']).upper() if phase.name == 'Finalization' else state(snapshot['status'])} · {duration_label}: {ExecutionTiming.format(total)}"
         summary = " · ".join(f"{key}: {_summary_value(value)}" for key, value in fields
-                             if key.lower() in {"mode", "source", "target", "dataset", "table", "execution mode", "pipeline duration", "run id", "pipeline id"})
+                             if key.lower() in {"mode", "source", "target", "dataset", "table", "execution mode", "pipeline duration", "run id", "pipeline id", "custom sql", "query rows"})
         details_fields = [f"{key}: {_summary_value(value)}" for key, value in fields]
         notices = [row["name"] + ": " + state(row["status"]) for row in snapshot["phases"]
                    if row["status"] in {"failed", "blocked", "incomplete", "warning", "warn"}]
