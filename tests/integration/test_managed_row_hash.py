@@ -219,3 +219,97 @@ def _publication_audit():
     return {"_committed_at": datetime.now(UTC), "_committed_by": "tester", "_workspace_id": "dev",
             "_workspace_name": "dev", "_notebook_id": "id", "_notebook_name": "notebook",
             "_activity_id": "activity", "_metadata_lakehouse_name": "Metadata"}
+
+
+def test_partition_hash_pruning_on_pinned_delta_snapshot(spark_session, tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from fabricops_kit.pipeline import shared
+
+    if "DeltaSparkSessionExtension" not in spark_session.conf.get("spark.sql.extensions", ""):
+        pytest.skip("requires Delta Spark extensions")
+    spark = spark_session
+    path = str(tmp_path / "partitioned")
+    identity = dict(table_id="target", table_name="target", store_type="lakehouse", store="Silver")
+    def context():
+        return dict(scope_workspace_id="dev", execution_plan=SimpleNamespace(evidence={}), _spark_session=spark)
+    def resolve(*args, **kwargs):
+        return None, "target", None, path
+    monkeypatch.setattr(shared, "resolve_configured_lakehouse_table", resolve)
+    monkeypatch.setitem(shared.read_lakehouse_table.__globals__, "resolve_configured_lakehouse_table", resolve)
+    receipt = dict(batch_id="batch", activity_id="activity", committed_at="2026-12-01T00:00:00+00:00",
+                   strategy="append_all", input_rows=4, run_id="run")
+    def frame(rows):
+        return add_row_hash(spark.createDataFrame(rows, "id int, day string, region int")
+                            .withColumn("day", F.to_date("day")))
+    a, b = "2026-01-01", "2026-01-02"
+    target = frame([(1, a, 1), (2, a, 2), (3, b, 1), (4, None, 2)])
+    target.write.format("delta").mode("append").partitionBy("day", "region").option(
+        "userMetadata", json.dumps(receipt, sort_keys=True)).save(path)
+    incoming = frame([(1, a, 1), (5, a, 1), (5, a, 1), (4, None, 2)])
+    partitions = shared.partition_hash_signature(incoming, ["day", "region"])
+    batch = SimpleNamespace(context=context(), identity=identity, dataframe=target, receipt=receipt,
+                            processing={"load_strategy": "append_all"}, already_applied=False,
+                            hash_partitions=partitions)
+    proof = shared.record_confirmed_hash_version(batch)
+    assert "partition_hash_v1" in json.loads(proof)
+    success = dict(target_table_id="target", publication=receipt, hash_validation=proof)
+    committed = shared._pipeline_write_state_records(success, audit=_publication_audit(),
+        active_workspace_id="dev", status="committed")[0]
+    state = spark.createDataFrame([committed], shared.processing_state_schema())
+    monkeypatch.setattr(shared, "read_processing_state", lambda **kw: state)
+    hashes = shared.validate_target_row_hash(identity, context=context(), partitions=partitions, incoming=incoming)
+    assert hashes.count() == 2
+    plan = hashes._jdf.queryExecution().executedPlan().toString()
+    assert "PartitionFilters: [" in plan and "PartitionFilters: []" not in plan
+    result = shared.filter_unpublished_rows(incoming, identity, context={}, target_hashes=hashes)
+    assert [r.id for r in result.collect()] == [5]
+    # A format-only receipt must never authorize pruning.
+    committed["snapshot_payload_json"] = shared._hash_validation_payload(
+        shared._target_hash_version(identity, context()), receipt)
+    state = spark.createDataFrame([committed], shared.processing_state_schema())
+    full = shared.validate_target_row_hash(identity, context=context(), partitions=partitions, incoming=incoming)
+    assert full.count() == 4
+    assert shared.filter_unpublished_rows(incoming, identity, context={}, target_hashes=full).collect() == result.collect()
+    # A valid-looking hash moved by an external writer must still block a duplicate.
+    incoming.where("id = 5").limit(1).withColumn("region", F.lit(3)).write.format("delta").mode("append").save(path)
+    hashes = shared.validate_target_row_hash(identity, context=context(), partitions=partitions, incoming=incoming)
+    assert shared.filter_unpublished_rows(incoming, identity, context={}, target_hashes=hashes).count() == 0
+
+
+def test_partition_hash_fallbacks(spark_session):
+    from fabricops_kit.pipeline import shared
+
+    target = add_row_hash(spark_session.range(70))
+    signature = shared.partition_hash_signature(target, ["id"])
+    assert not shared.partition_hash_signature(target, ["_row_hash"])
+    assert not shared.partition_hash_signature(target.withColumn("event", F.current_timestamp()), ["event"])
+    assert not shared.partition_hash_signature(target.withColumn("_activity_id", F.lit(1)), ["_activity_id"])
+    assert shared._partition_hashes(target, target.limit(65), signature).count() == 70
+    assert shared._partition_hashes(target, target.limit(1), (("id", "int"),)).count() == 70
+    strings = target.withColumn("name", F.col("id").cast("string"))
+    signature = shared.partition_hash_signature(strings, ["name"])
+    assert shared._partition_hashes(strings, strings.withColumn("name", F.lit("")), signature).count() == 70
+
+
+def test_partition_proof_requires_unbroken_managed_history(monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from fabricops_kit.pipeline import shared
+
+    key = ("/path", "table")
+    signature = (("day", "date"),)
+    evidence = {"_verified_hash_versions": {key: 3}}
+    batch = SimpleNamespace(context={"execution_plan": SimpleNamespace(evidence=evidence)}, identity={},
+                            dataframe=SimpleNamespace(sparkSession=None), receipt={"batch_id": "batch"},
+                            processing={"load_strategy": "append_new_only"}, already_applied=False,
+                            hash_partitions=signature)
+    monkeypatch.setattr(shared, "_managed_write_head", lambda *_: json.dumps(batch.receipt))
+    monkeypatch.setattr(shared, "_target_hash_version", lambda *_: (key, 4))
+    assert "partition_hash_v1" not in json.loads(shared.record_confirmed_hash_version(batch))
+    evidence["_verified_hash_versions"][key] = 3
+    evidence["_partition_hash_versions"][(key, 3)] = signature
+    assert "partition_hash_v1" in json.loads(shared.record_confirmed_hash_version(batch))
+    monkeypatch.setattr(shared, "_target_hash_version", lambda *_: (key, 5))
+    batch.hash_partitions = (("other", "date"),)
+    assert "partition_hash_v1" not in json.loads(shared.record_confirmed_hash_version(batch))

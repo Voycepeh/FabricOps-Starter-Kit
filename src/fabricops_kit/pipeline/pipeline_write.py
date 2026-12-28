@@ -13,6 +13,7 @@ from fabricops_kit.pipeline.shared import (
     ExecutionTiming,
     add_target_audit_fields,
     add_row_hash,
+    partition_hash_signature,
     filter_unpublished_rows,
     validate_target_row_hash,
     catalogue_authored_processing,
@@ -547,14 +548,18 @@ def pipeline_write(
                 "not_verified": ["destination permissions", "target transaction", "concurrent target writes",
                                  "metadata finalization after publication"]},
         }
+    partitions = partition_hash_signature(df, columns) if partition_by is not None and not options else ()
     if strategy not in {"overwrite", "append_new_only"}:
-        validate_target_row_hash(identity, context=context)
+        validate_target_row_hash(identity, context=context, partitions=partitions)
     with PublicationBatch(
         df, identity=identity, processing=processing,
         source_table_ids=publication_source_ids, audit=audit, context=context,
     ) as batch:
         if strategy == "append_new_only":
-            batch.target_hashes = validate_target_row_hash(identity, context=context, cache_hashes=True)
+            batch.target_hashes = validate_target_row_hash(
+                identity, context=context, cache_hashes=True, partitions=partitions,
+                incoming=None if batch.already_applied else batch.dataframe)
+        batch.hash_partitions = partitions
         audit = batch.audit
         prepared_df = (batch.dataframe if strategy in {"append_all", "overwrite"}
                        else add_target_audit_fields(batch.dataframe, audit))
