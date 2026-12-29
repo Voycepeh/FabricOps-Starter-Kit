@@ -1,4 +1,4 @@
-"""Generate a single, immutable Operations Dashboard snapshot in Lakehouse Files."""
+"""Generate a dated FabricOps Dashboard snapshot in Lakehouse Files."""
 
 import csv
 import json
@@ -423,8 +423,8 @@ def _publish(spark, root, metadata, rows, split_by, export_csv, export_json):
             artifacts = _artifacts(template, scope, selected, export_csv, export_json)
             paths = {}
             for name, content in artifacts.items():
-                stem, ext = name.split(".")
-                filename = f"{stem}_{window}.{ext}"
+                _, ext = name.split(".")
+                filename = f"fabricops_dashboard_{window}.{ext}"
                 suffix = f"{relative}/{filename}" if column else filename
                 source, target = path(stage, suffix), path(root, suffix)
                 _write_verified(jvm, fs, source, content)
@@ -446,7 +446,7 @@ def _publish(spark, root, metadata, rows, split_by, export_csv, export_json):
 
 
 def generate_operations_dashboard(
-    relative_path: str = "dashboards/operations",
+    relative_path: str = "dashboards",
     *,
     store: str = "Metadata",
     split_by: str | None = None,
@@ -455,11 +455,11 @@ def generate_operations_dashboard(
     days: int = 90,
     context: dict | None = None,
 ) -> dict:
-    """Publish a combined Operations Dashboard and optional single-column splits.
+    """Publish a combined FabricOps Dashboard and optional single-column splits.
 
     Parameters
     ----------
-    relative_path : str, default="dashboards/operations"
+    relative_path : str, default="dashboards"
         Dedicated output directory relative to the selected Lakehouse Files area.
     store : str, default="Metadata"
         Configured private Lakehouse key for all outputs, including the combined

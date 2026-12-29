@@ -1,4 +1,4 @@
-"""Verify standalone Operations Dashboard publication at the configured Metadata boundary."""
+"""Verify standalone FabricOps Dashboard publication at the configured Metadata boundary."""
 
 import csv
 import hashlib
@@ -128,7 +128,7 @@ def test_default_store_and_invalid_destinations(monkeypatch):
     monkeypatch.setattr(dashboard, "_publish", publish)
     args = {"context": context}
     assert set(generate_operations_dashboard(**args)) == {"generation_id", "outputs"}
-    assert len(roots) == 1 and roots[0].endswith("/lake/Files/dashboards/operations")
+    assert len(roots) == 1 and roots[0].endswith("/lake/Files/dashboards")
     for key in ("", " ", None, "Unknown", "Warehouse"):
         with pytest.raises(ValueError):
             generate_operations_dashboard(store=key, **args)
@@ -203,8 +203,8 @@ def test_nested_ownership_and_measurement_gaps():
 
 
 def _file(folder, name):
-    stem, ext = name.split(".")
-    (file,) = folder.glob(f"{stem}_*.{ext}")
+    _, ext = name.split(".")
+    (file,) = folder.glob(f"fabricops_dashboard_*.{ext}")
     return file
 
 
@@ -579,7 +579,7 @@ def test_empty_snapshot_overwrite_and_staging_failure(spark_session, tmp_path, m
     metadata["generation_id"] = "updated"
     publish()
     _check_bundle(tmp_path, "updated", set())
-    assert (tmp_path / "dashboard_2026-01-01_2026-01-01.html").exists()
+    assert (tmp_path / "fabricops_dashboard_2026-01-01_2026-01-01.html").exists()
     write = dashboard._write_verified
 
     def fail(jvm, fs, path, content):
@@ -747,8 +747,8 @@ def test_dated_files_and_replacement_rollback(spark_session, tmp_path, monkeypat
     assert set(first["outputs"]) == {"all"}
     assert set(first["outputs"]["all"]["paths"]) == {"dashboard.html"}
     html = _file(tmp_path, "dashboard.html")
-    assert re.fullmatch(r"dashboard_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.html", html.name)
-    assert not list(tmp_path.glob("data_*"))
+    assert re.fullmatch(r"fabricops_dashboard_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.html", html.name)
+    assert not list(tmp_path.glob("*.csv")) and not list(tmp_path.glob("*.json"))
     generate_operations_dashboard(context=runtime, export_csv=True)
     assert not list(tmp_path.glob("*.json"))
     generate_operations_dashboard(context=runtime, days=7, export_json=True)

@@ -10582,11 +10582,11 @@
         }
       ],
       "returns_documentation": "dict\n    Generation ID and outputs keyed by \"all\" or split folder with split values,\n    paths and row counts. Use outputs[\"all\"][\"paths\"][\"dashboard.html\"] for the combined file.",
-      "signature": "def generate_operations_dashboard(relative_path: str='dashboards/operations', *, store: str='Metadata', split_by: str | None=None, export_csv: bool=False, export_json: bool=False, days: int=90, context: dict | None=None) -> dict",
+      "signature": "def generate_operations_dashboard(relative_path: str='dashboards', *, store: str='Metadata', split_by: str | None=None, export_csv: bool=False, export_json: bool=False, days: int=90, context: dict | None=None) -> dict",
       "source_end_line": 547,
       "source_path": "src/fabricops_kit/operations/generate_operations_dashboard.py",
       "source_start_line": 448,
-      "summary": "Publish a combined Operations Dashboard and optional single-column splits.",
+      "summary": "Publish a combined FabricOps Dashboard and optional single-column splits.",
       "usage": "public_flow_reachable",
       "usage_notes": "Preview. Requires an existing Spark session. Files use the inclusive date suffix\n_YYYY-MM-DD_YYYY-MM-DD. Reruns replace only requested files for that range.\nPublication is file by file. Avoid concurrent readers during replacement.\nAll Runs enter the combined dashboard. Only verified single-workspace\nRuns with a nonempty group value enter splits. Other columns can group several\nworkspaces together. Keep the root private. The snapshot must fit in driver memory."
     },

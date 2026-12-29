@@ -6,7 +6,7 @@
 
 > This function is available for evaluation but is not part of the supported Live release contract. It may change without backward-compatibility guarantees.
 
-Publish standalone Operations Dashboard snapshots to a configured Lakehouse.
+Publish standalone FabricOps Dashboard snapshots to a configured Lakehouse.
 
 <p class="reference-catalogue-item-meta reference-catalogue-item-badges">
 <span class="reference-chip">01_governance</span>
@@ -37,7 +37,7 @@ reports = generate_operations_dashboard(split_by="workspace_id", export_csv=True
 
 ```python
 def generate_operations_dashboard(
-    relative_path: str='dashboards/operations',
+    relative_path: str='dashboards',
     *,
     store: str='Metadata',
     split_by: str | None=None,
@@ -60,7 +60,7 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `relative_path` | `str` | No | `'dashboards/operations'` | Dedicated output directory relative to the selected Lakehouse Files area. |
+| `relative_path` | `str` | No | `'dashboards'` | Dedicated output directory relative to the selected Lakehouse Files area. |
 | `store` | `str` | No | `'Metadata'` | Configured private Lakehouse key for all outputs, including the combined snapshot. Source tables always come from the configured Metadata store. |
 | `split_by` | `str \| None` | No | `None` | Add one subfolder per eligible scalar value, e.g. "workspace" for recorded names or "workspace_id" for distinct IDs. By default only publish combined HTML. |
 | `export_csv` | `bool` | No | `False` | Also write CSV to the Lakehouse. CSV is always downloadable from HTML. |
@@ -98,7 +98,7 @@ workspaces together. Keep the root private. The snapshot must fit in driver memo
 
 ## See also
 
-- [FabricOps Metadata Dashboard Architecture](../../metadata-dashboard-architecture.md)
+- [FabricOps Dashboard Architecture](../../metadata-dashboard-architecture.md)
 
 <div class="reference-source-card" markdown="1">
 **Source**

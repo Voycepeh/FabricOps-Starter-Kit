@@ -1,4 +1,4 @@
-# FabricOps Metadata Dashboard Architecture
+# FabricOps Dashboard Architecture
 
 Call `generate_operations_dashboard()` to save one standalone HTML file. Open it offline to explore Operations and Pipeline views or download the complete embedded snapshot as CSV or JSON. Dashboard filters change the view only.
 
@@ -36,20 +36,20 @@ For example, if the workspace names are Faculty A through Faculty E, splitting b
 
 Choose a single scalar column in the exported Run dataset. Nested `operations` and `source_drift`, lists of columns and expressions are unsupported. Choose a column with few distinct values, since each group writes its own files. For a composite or hierarchy, prepare a single grouping column upstream. The current generator uses a fixed Run projection. A custom field such as `faculty` would need to be included in that projection before it can be selected. The generator does not consult a role or membership table.
 
-The default destination is `dashboards/operations` under the private Metadata Lakehouse’s `Files` area. Override `store` with a configured Lakehouse key, `relative_path` with a dedicated directory, and `days` with 1–90 calendar days including today (default 90). The optional `context` takes a runtime dictionary. Normal calls use the mapping registered by setup. Passing the setup result itself is invalid.
+The default destination is `dashboards` under the private Metadata Lakehouse’s `Files` area. Override `store` with a configured Lakehouse key, `relative_path` with a dedicated directory, and `days` with 1–90 calendar days including today (default 90). The optional `context` takes a runtime dictionary. Normal calls use the mapping registered by setup. Passing the setup result itself is invalid.
 
 Invalid arguments raise `ValueError`. Setup, metadata and publication failures raise `RuntimeError` and stop the notebook. The returned `outputs` maps `all` and each split folder to `split_value`, `row_count` and `paths`. The path keys are `dashboard.html` and, when requested, `data.csv` and `data.json`. The generation ID identifies matching files in metadata.
 
 For example, a seven-day export ending on 7 January with `split_by="workspace_id"` creates this layout for one eligible workspace.
 
 ```text
-Files/dashboards/operations/
-    dashboard_2026-01-01_2026-01-07.html
+Files/dashboards/
+    fabricops_dashboard_2026-01-01_2026-01-07.html
     workspace_id-workspace-a/
-        dashboard_2026-01-01_2026-01-07.html
+        fabricops_dashboard_2026-01-01_2026-01-07.html
 ```
 
-Optional files use the same date suffix, for example `data_2026-01-01_2026-01-07.csv`. Split folders include the column and a safe value. Unsupported characters trigger a deterministic suffix. Case-insensitive collisions within a split stop publication.
+Optional files use the same date suffix, for example `fabricops_dashboard_2026-01-01_2026-01-07.csv`. Split folders include the column and a safe value. Unsupported characters trigger a deterministic suffix. Case-insensitive collisions within a split stop publication.
 
 A rerun replaces only the requested files for that inclusive date range. Other dates, omitted formats and groups absent from this run remain on disk. Only distribute paths returned by this invocation. The publisher needs Metadata read access and create, read, rename and delete permissions in the output directory.
 
@@ -121,7 +121,7 @@ for workspace_id, destination in destinations.items():
     folder = f"workspace_id-{workspace_id}"
     path = result["outputs"][folder]["paths"]["dashboard.html"]
     deliveries.append({
-        "folder": f"dashboards/operations/{folder}",
+        "folder": f"dashboards/{folder}",
         "filename": path.rsplit("/", 1)[-1],
         "destination": destination,
     })

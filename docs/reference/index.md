@@ -94,7 +94,7 @@ Expand a group to browse its public functions. Engineering Functions is open by 
 
 <details class="reference-function-group" data-callable-group="governance" data-default-open="false">
 <summary><span class="reference-function-group-title">Governance Functions</span><span class="reference-function-group-meta">8 functions · Author and review governed context</span></summary>
-<p class="reference-function-group-description">Initialize metadata tables, review Governance decisions, assess sensitivity and export the Operations Dashboard. Each function retains its own lifecycle status.</p>
+<p class="reference-function-group-description">Initialize metadata tables, review Governance decisions, assess sensitivity and export the FabricOps Dashboard. Each function retains its own lifecycle status.</p>
 <div class="reference-catalogue-list">
 <article id="config.setup_metadata_tables-setup_metadata_tables" class="reference-catalogue-item" data-callable-row="true" data-callable-name="setup_metadata_tables" data-callable-module="config" data-function-type="public-starter-kit" data-callable-purpose="Create missing FabricOps metadata tables, add compatible missing columns, and safely remove explicitly retired columns.">
   <h3 class="reference-catalogue-item-name"><a class="reference-catalogue-item-title" href="../api/reference/setup_metadata_tables/"><code>setup_metadata_tables</code></a></h3>
@@ -131,9 +131,9 @@ Expand a group to browse its public functions. Engineering Functions is open by 
   <p class="reference-catalogue-item-purpose">Select saved Engineering submissions and independently approve, reject or revoke them.</p>
   <p class="reference-catalogue-item-meta reference-catalogue-item-badges"><span class="reference-chip reference-lifecycle-chip reference-lifecycle-preview reference-lifecycle-chip-prominent">Preview</span><span class="reference-chip">01_governance</span></p>
 </article>
-<article id="operations.generate_operations_dashboard-generate_operations_dashboard" class="reference-catalogue-item" data-callable-row="true" data-callable-name="generate_operations_dashboard" data-callable-module="operations.generate_operations_dashboard" data-callable-starter-path="01_governance" data-callable-usage-source="01_governance" data-function-type="public-starter-kit" data-callable-purpose="Publish standalone Operations Dashboard snapshots to a configured Lakehouse.">
+<article id="operations.generate_operations_dashboard-generate_operations_dashboard" class="reference-catalogue-item" data-callable-row="true" data-callable-name="generate_operations_dashboard" data-callable-module="operations.generate_operations_dashboard" data-callable-starter-path="01_governance" data-callable-usage-source="01_governance" data-function-type="public-starter-kit" data-callable-purpose="Publish standalone FabricOps Dashboard snapshots to a configured Lakehouse.">
   <h3 class="reference-catalogue-item-name"><a class="reference-catalogue-item-title" href="../api/reference/generate_operations_dashboard/"><code>generate_operations_dashboard</code></a></h3>
-  <p class="reference-catalogue-item-purpose">Publish standalone Operations Dashboard snapshots to a configured Lakehouse.</p>
+  <p class="reference-catalogue-item-purpose">Publish standalone FabricOps Dashboard snapshots to a configured Lakehouse.</p>
   <p class="reference-catalogue-item-meta reference-catalogue-item-badges"><span class="reference-chip reference-lifecycle-chip reference-lifecycle-preview reference-lifecycle-chip-prominent">Preview</span><span class="reference-chip">01_governance</span></p>
 </article>
 </div>

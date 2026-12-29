@@ -1,4 +1,4 @@
-"""Exercise the portable Operations Dashboard in offline Chromium."""
+"""Exercise the portable FabricOps Dashboard in offline Chromium."""
 
 import csv
 import json
@@ -292,12 +292,14 @@ def test_offline_downloads_and_partial_bytes():
         browser = driver.chromium.launch(executable_path=executable)
         page = browser.new_page(offline=True)
         page.set_content(files["dashboard.html"])
+        assert page.title() == "FabricOps Dashboard · FabricOps Starter Kit"
+        assert page.locator(".brand").inner_text() == "FabricOps Dashboard"
         assert page.locator(".stats b").all_text_contents() == ["1", "Unavailable", "12.5 KB"]
         for ext in ("csv", "json"):
             with page.expect_download(timeout=5000) as event:
                 page.get_by_role("button", name="Download " + ext.upper()).click()
             download = event.value
-            assert download.suggested_filename == f"data_2026-12-05_2026-12-11.{ext}"
+            assert download.suggested_filename == f"fabricops_dashboard_2026-12-05_2026-12-11.{ext}"
             with download.path().open(newline="") as stream:
                 if ext == "csv":
                     (row,) = csv.DictReader(stream)

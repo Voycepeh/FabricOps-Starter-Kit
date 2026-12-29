@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Operations Dashboard · FabricOps Starter Kit</title>
+<title>FabricOps Dashboard · FabricOps Starter Kit</title>
 <style>
 :root {
   --ink:#19243a; --muted:#52627a; --line:#dde3f3; --soft:#f6f8ff;
@@ -150,7 +150,7 @@ function download(format) {
   const blob=new Blob(parts,{type:csv?"text/csv;charset=utf-8":"application/json"});
   const link=document.createElement("a");
   link.href=URL.createObjectURL(blob);
-  link.download="data_"+firstDay+"_"+lastDay+"."+format;
+  link.download="fabricops_dashboard_"+firstDay+"_"+lastDay+"."+format;
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
@@ -795,7 +795,7 @@ function render(top=false) {
   if (!overviewActive) nav.append(button("Pipeline",inTable?back:()=>{},""));
   if (inTable) nav.append(button("Table details",()=>{},""));
   nav.lastChild.setAttribute("aria-current","page");
-  const chrome=el("header","",row(div("start",el("b","brand","FabricOps"),el("span","muted","Engineering overview · Offline snapshot")),overviewActive?quickJump():null),nav);
+  const chrome=el("header","",row(div("start",el("b","brand","FabricOps Dashboard"),el("span","muted","Offline snapshot")),overviewActive?quickJump():null),nav);
   const page=el("section");
   if (overviewActive) overview(page);
   else if (inTable) tableDetails(page);
