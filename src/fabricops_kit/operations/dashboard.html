@@ -127,7 +127,33 @@ summary button {margin-left:14px}
 <script>
 (() => {
 "use strict";
-const snapshot = JSON.parse(document.getElementById("snapshot").textContent);
+const rawSnapshot = document.getElementById("snapshot").textContent;
+const snapshot = JSON.parse(rawSnapshot);
+const columns = __COLUMNS__;
+function csvCell(value) {
+  let text;
+  if (value == null) return "";
+  if (typeof value==="object") text=JSON.stringify(value);
+  else if (typeof value==="boolean") text=value?"True":"False";
+  else if (typeof value==="string" && /^\s*[=+@-]/.test(value)) text="'"+value;
+  else text=String(value);
+  return /[",\r\n]/.test(text) ? '"'+text.replaceAll('"','""')+'"' : text;
+}
+function download(format) {
+  const csv=format==="csv";
+  const parts=csv?[columns.join(",")+"\r\n"]:[rawSnapshot];
+  if (csv) {
+    for (const run of rows) {
+      parts.push(columns.map(k=>csvCell(Object.hasOwn(snapshot,k)?snapshot[k]:run[k])).join(",")+"\r\n");
+    }
+  }
+  const blob=new Blob(parts,{type:csv?"text/csv;charset=utf-8":"application/json"});
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(blob);
+  link.download="data_"+firstDay+"_"+lastDay+"."+format;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
 const app = document.getElementById("app"), popup = document.getElementById("popup");
 const {rows, first_day:firstDay, last_day:lastDay, timezone} = snapshot;
 const limited = snapshot.split_by != null;
@@ -396,16 +422,21 @@ window.addEventListener("resize",dismiss);
 
 function overview(page) {
   const list=rows.filter(scoped), unique=latestPerPipeline(list);
-  const successes=latestPerPipeline(list.filter(passing)), sized=successes.filter(measured);
-  const coverage=sized.length+" of "+successes.length+" latest successful runs have both byte measurements. "+unique.length+" unique pipelines in scope.";
+  const successes=latestPerPipeline(list.filter(passing));
   const single=workspaces.size===1;
   const heading=state.workspace!==null ? workspaces.get(state.workspace)
     : single ? [...workspaces.values()][0] || "Workspace overview" : "Across your workspaces";
   const scope=limited ? human(snapshot.split_by)+" = "+snapshot.split_value : "All recorded runs in this period";
   page.append(row(div("",el("h1","",heading),el("p","",period()+" · "+scope)),controls(true)));
+  page.append(row(small("Download full snapshot · "+dateLabel(firstDay,true)+" – "+dateLabel(lastDay,true)),
+    row(button("Download CSV",()=>download("csv")),button("Download JSON",()=>download("json")))));
   const stats=div("stats",div("","Unique pipelines",bold(num(unique.length))));
   for (const [k,label] of [["read_bytes","Read"],["write_bytes","Write"]]) {
-    const card=div("",label+" · latest success",bold(sized.length ? bytes(sized.reduce((v,r)=>v+r[k],0)) : "—"));
+    const sized=successes.filter(r=>r[k]!=null);
+    const total=sized.reduce((v,r)=>v+r[k],0);
+    const coverage=sized.length+" of "+successes.length+" latest successful runs measured";
+    const card=div("",label+" bytes · latest success",bold(sized.length ? bytes(total) : "Unavailable"),small(coverage));
+
     card.tabIndex=0;
     card.setAttribute("role","button");
     card.onkeydown=e=>{
@@ -415,7 +446,7 @@ function overview(page) {
       }
     };
     card.setAttribute("aria-description",coverage);
-    hint(card,()=>div("",coverage),true);
+    hint(card,()=>div("",sized.length ? num(total)+" bytes · "+coverage : "No complete measurement for this direction."),true);
     stats.append(card);
   }
   page.append(stats);
