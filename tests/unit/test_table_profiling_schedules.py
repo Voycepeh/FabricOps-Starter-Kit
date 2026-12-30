@@ -84,7 +84,7 @@ def metadata(monkeypatch):
 def test_independent_defaults_and_validation():
     configuration = shared.validate_pipeline_profiling()
     assert configuration == {"profiling_mode": "full", "profiling_interval_days": 1,
-        "profiling_max_rows": None, "grain_discovery_enabled": False, "frequency_enabled": False,
+        "profiling_max_rows": None, "preview_rows": 1000, "grain_discovery_enabled": False, "frequency_enabled": False,
         "data_sample_enabled": False, "sensitivity_assessment_enabled": False}
     for name in ('profiling_interval_days', 'profiling_max_rows'):
         for value in (0, -1, True, 1.2, '1'):
@@ -453,7 +453,7 @@ def test_not_due_profiling_does_not_scan_source(metadata):
 def test_pipeline_profiles_only_statistics(metadata, mode):
     metadata.context['execution_plan'].evidence['profiling_configuration'] = {'profiling_mode': mode}
     result = shared.schedule_table_profiling('orders', 'read', context=metadata.context)
-    expected = {'standard'} if mode else set()
+    expected = {'standard'} if mode == 'full' else set()
     assert {next(iter(call.kwargs['activities'])) for call in metadata.profiler.call_args_list} == expected
     assert {kind for kind, outcome in result['activities'].items() if outcome['status'] == 'passed'} == expected
 
@@ -559,8 +559,10 @@ def test_scope_switching_does_not_suppress_stronger_requests(metadata, first_lim
 @pytest.mark.parametrize('mode', ['essential', 'full'])
 def test_real_history_filters_bounded_completion_scope_in_spark(metadata, spark_session, monkeypatch, requested_limit, eligible, mode):
     """Filter before MAX so a newer sample cannot hide an older complete snapshot."""
-    metadata.context['execution_plan'].evidence['profiling_configuration'].update(profiling_max_rows=100, profiling_mode='essential')
+    metadata.context['execution_plan'].evidence['profiling_configuration'].update(profiling_max_rows=100, profiling_mode='full')
     shared.schedule_table_profiling('orders', 'read', context=metadata.context)
+    for event in metadata.rows['METADATA_PIPELINE_RUN']['A']['profiling']:
+        event['profiling_mode'] = 'essential'  # Historical completion from an earlier pipeline.
     tables = {table: spark_session.createDataFrame(
         [encode_metadata_row(table, row) for row in rows.values()] if isinstance(rows, dict) else rows,
         'run_id string, execution_mode string, workspace_id string, profiling string' if table == 'METADATA_PIPELINE_RUN'
@@ -661,7 +663,7 @@ def test_skipped_profile_supplies_saved_aggregates_only_for_opt_in_assessment(me
 def test_enabled_sampling_does_not_force_not_due_standard_profile(metadata, monkeypatch):
     """Sampling opt-in follows an exact new Standard snapshot rather than a separate scan."""
     metadata.context['execution_plan'].evidence['profiling_configuration'] = {
-        'profiling_mode': 'essential', 'data_sample_enabled': True}
+        'profiling_mode': 'full', 'data_sample_enabled': True}
     monkeypatch.setattr(shared, 'profiling_completion_history', lambda *a, **kw: {
         'standard': {'last_success': datetime.now(UTC).isoformat()}})
     capture, publish = Mock(), Mock()
@@ -690,9 +692,24 @@ def test_dry_run_previews_opt_ins_without_sampling_or_consuming_history(metadata
     plan = metadata.context["execution_plan"]
     plan.permits_persistence = False
     plan.evidence["profiling_configuration"] = dict(
-        profiling_mode="essential", grain_discovery_enabled=True, frequency_enabled=True, data_sample_enabled=True)
+        profiling_mode="full", grain_discovery_enabled=True, frequency_enabled=True, data_sample_enabled=True)
     shared.schedule_table_profiling("orders", "read", context=metadata.context)
     metadata.profiler.assert_called_once()
     assert metadata.profiler.call_args.kwargs["activities"] == {"standard", "grain", "frequency"}
     assert not metadata.profiler.call_args.kwargs.get("data_sample_enabled")
     assert not metadata.rows["METADATA_PIPELINE_RUN"]
+
+
+@pytest.mark.parametrize("operation,deferred", [("write", True), ("read", True), ("read", False)])
+def test_full_profiles_current_batch_separately_from_physical_history(metadata, spark_session, operation, deferred):
+    shared.schedule_table_profiling("orders", "read", context=metadata.context)
+    frame = spark_session.range(3)
+    try:
+        result = shared.schedule_table_profiling("orders", operation, dataframe=frame,
+            context={**metadata.context, "_defer_profile": deferred})
+        assert result["row_count"] == 3
+        assert result["profile_subject"] == f"{operation}_dataframe"
+        assert not result["results_persisted"]
+        assert metadata.profiler.call_count == 1
+    finally:
+        frame.unpersist()

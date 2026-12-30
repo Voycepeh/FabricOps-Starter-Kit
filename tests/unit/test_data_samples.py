@@ -248,17 +248,25 @@ def test_file_sampling_obeys_publication_snapshot_boundary(monkeypatch, spark_se
     assert all('rows_json' not in json.dumps(event) for event in plan.evidence['profiling'])
 
 
-def test_skipped_file_profiling_has_no_sample_action(monkeypatch):
+@pytest.mark.parametrize("mode", ["essential", "full"])
+def test_skipped_file_profiling_has_no_sample_action(monkeypatch, mode):
     frame = Mock()
+    settings = {"profiling_mode": mode, "data_sample_enabled": mode == "full"}
     plan = SimpleNamespace(plan_id='run', workspace_id='execution', permits_persistence=True,
-        runtime_context={}, evidence={'profiling_configuration': {}})
-    monkeypatch.setattr(shared, 'pipeline_profiling_policy', lambda **k: {
-        activity: {'enabled': True, 'trigger': 'read_or_write'} for activity in shared.PROFILING_ACTIVITIES})
+        runtime_context={}, evidence={'profiling_configuration': settings})
     monkeypatch.setattr(shared, 'profiling_due', lambda *a: False)
+    batch = Mock(return_value={"status": "passed", "results_persisted": False})
+    monkeypatch.setattr(shared, "_profile_operation_dataframe", batch)
     capture = Mock(side_effect=AssertionError('sample must not run'))
     monkeypatch.setattr(shared, 'capture_data_sample', capture)
     result = shared.schedule_file_profiling(frame, source_id='file:orders', context={'execution_plan': plan}, presentations=[])
-    assert result['status'] == 'not_due'
+    if mode == "full":
+        batch.assert_called_once()
+        assert batch.call_args.args[0] is frame
+        assert result is batch.return_value
+    else:
+        batch.assert_not_called()
+        assert result["status"] == "disabled"
     capture.assert_not_called()
     frame.limit.assert_not_called()
 

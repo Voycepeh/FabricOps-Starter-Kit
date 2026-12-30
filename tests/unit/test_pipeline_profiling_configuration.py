@@ -31,6 +31,7 @@ def test_setup_stores_pipeline_configuration(monkeypatch, overrides):
     ('data_sample_enabled', [None, 0, 1, 'true']),
     ('sensitivity_assessment_enabled', [None, 0, 1, 'true']),
     ('profiling_interval_days', [None, True, False, 0, -1, 1.5, '1']),
+    ('preview_rows', [True, False, None, -1, 1.5, '1']),
     ('profiling_max_rows', [True, False, 0, -1, 1.5, '1']),
 ])
 def test_invalid_setup_rejected_before_start(monkeypatch, name, values):

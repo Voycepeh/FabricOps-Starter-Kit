@@ -29,6 +29,10 @@ _EXECUTION_TIMING = ContextVar("fabricops_execution_timing", default=None)
 _PIPELINE_OPERATION = ContextVar("fabricops_pipeline_operation", default=None)
 
 
+_SKIPPED_COUNT = "skipped_to_avoid_extra_scan"
+_SKIPPED_COUNT_LABEL = "Skipped to avoid an extra scan"
+
+
 class ExecutionTiming:
     """Measure notebook phases and capture optional versioned operation summaries."""
 
@@ -366,6 +370,8 @@ class ExecutionTiming:
                             point.status = ExecutionTiming.status_for(result["profile_result"])
                         if name in {"READ", "WRITE"} and isinstance(result, dict) and (result.get("validation_passed") is False or any(s.get("status") in {"failed", "blocked"} for s in (result.get("orchestration_stages") or []) if isinstance(s, dict))):
                             phase.status = "blocked"
+                        elif name in {"READ", "WRITE"} and isinstance(result, dict) and result.get("status") not in {"failed", "blocked"}:
+                            _display_operation_dataframe(phase, result.get("dataframe"))
                     return result
                 finally:
                     if name == "Setup" and hasattr(result, "plan"):
@@ -373,11 +379,13 @@ class ExecutionTiming:
                     try:
                         phase.progress(phase.status.title(), finished=True)
                         snapshot = phase.snapshot()
+                        if name in {"READ", "WRITE"} and isinstance(result, dict):
+                            phase.add_operation_details(result, kwargs, snapshot)
                         if name == "READ" and isinstance(result, dict) and (result.get("is_query") or kwargs.get("query") is not None):
                             snapshot["is_query"] = True
-                            phase.fields.append(("Custom SQL", "automatic table profiling skipped"))
-                            if (result.get("read_metrics") or {}).get("rows_read") is None:
-                                phase.fields.append(("Query rows", "not captured (no separate count)"))
+                            phase.fields.append(("Custom SQL", "query result only" if
+                                (result.get("profile_result") or {}).get("profile_subject") == "query_result"
+                                else "automatic table profiling skipped"))
                         if session is not None and hasattr(session, "plan"):
                             session.plan.evidence.setdefault("_execution_reports", []).append(snapshot)
                             if name == "Finalization" and isinstance(result, dict) and "operations" in result:
@@ -405,9 +413,55 @@ class ExecutionTiming:
             return measured
         return decorate
 
+    def add_operation_details(self, result, options, snapshot):
+        """Project only recorded scalar facts. Keep DataFrames and raw SQL out of the display."""
+        read = self.name == "READ"
+        metrics = result.get("read_metrics" if read else "write_metrics") or {}
+        if read and metrics.get("measurement_source") == _SKIPPED_COUNT:
+            self.fields.append(("Row count", _SKIPPED_COUNT_LABEL))
+        if read:
+            scope = result.get("scope") or {}
+            for key, label in (("column", "Watermark"), ("after", "After"), ("through", "Through")):
+                if scope.get(key) is not None:
+                    self.detail_fields.append((label, scope[key]))
+        else:
+            strategy = result.get("strategy") or options.get("write_mode")
+            if strategy and not any(key == "Strategy" for key, _ in self.fields):
+                self.fields.append(("Strategy", strategy.replace("_", " ").title()))
+            if options.get("partition_by"):
+                keys = options["partition_by"]
+                self.fields.append(("Partition by", keys if isinstance(keys, str) else ", ".join(keys)))
+            if result.get("publication_status"):
+                snapshot["publication_status"] = result["publication_status"]
+                if not any(key == "Load status" for key, _ in self.fields):
+                    self.fields.append(("Load status", result["publication_status"].replace("_", " ")))
+        for key, label in (("measurement_source", "Count source"), ("total_target_rows", "Total target rows"),
+                           ("read_bytes", "Selected file bytes"), ("write_bytes", "Write bytes"),
+                           ("output_bytes", "Output bytes"), ("file_count", "Files")):
+            value = metrics.get(key)
+            if value is not None and value != _SKIPPED_COUNT:
+                self.detail_fields.append((label, value.replace("_", " ") if isinstance(value, str) else value))
+        profile = result.get("profile_result") or {}
+        activities = profile.get("activities")
+        standard = activities.get("standard", profile) if isinstance(activities, dict) else profile
+        status = standard.get("reason") or standard.get("status")
+        if status:
+            self.fields.append(("Standard profiling", str(status).replace("_", " ")))
+        if isinstance(activities, dict):
+            for key, label in (("grain", "Grain discovery"), ("frequency", "Frequency profiling")):
+                activity = activities.get(key) or {}
+                outcome = activity.get("reason") or activity.get("status")
+                if outcome:
+                    self.detail_fields.append((label, outcome.replace("_", " ")))
+        for key, label in (("freshness_result", "Freshness"), ("schema_result", "Schema"),
+                           ("dq_result", "Data Quality"), ("sensitive_result", "Sensitive Data")):
+            status = (result.get(key) or {}).get("status")
+            if status:
+                self.detail_fields.append((label, str(status).replace("_", " ")))
+
     @staticmethod
     def render_operation(phase, snapshot, *, verbose):
-        """Display a high-level stage table; retain diagnostics only in returned data."""
+        """Display recorded operation facts and high-level stages without evaluating the input."""
         from html import escape
 
         inactive = {"reused", "not_due", "disabled", "skipped", "unavailable", "not_applicable"}
@@ -441,8 +495,12 @@ class ExecutionTiming:
         duration_label = "Finalization elapsed" if phase.name == "Finalization" else "Total duration"
         title = f"FabricOps {display_name} Summary · {state(snapshot['status']).upper() if phase.name == 'Finalization' else state(snapshot['status'])} · {duration_label}: {ExecutionTiming.format(total)}"
         summary = " · ".join(f"{key}: {_summary_value(value)}" for key, value in fields
-                             if key.lower() in {"mode", "source", "target", "dataset", "table", "execution mode", "pipeline duration", "run id", "pipeline id", "custom sql", "query rows"})
+                             if key.lower() in {"mode", "source", "target", "dataset", "table", "execution mode", "pipeline duration", "run id", "pipeline id", "custom sql", "row count",
+                                                "read mode", "strategy", "load status", "partition by", "standard profiling", "dataframe schema", "dataframe preview"})
         details_fields = [f"{key}: {_summary_value(value)}" for key, value in fields]
+        extra_fields = [line for line in details_fields if line not in summary]
+        if ("Row count", _SKIPPED_COUNT_LABEL) in fields:
+            extra_fields = [line for line in extra_fields if line != "Rows read: Not captured"]
         notices = [row["name"] + ": " + state(row["status"]) for row in snapshot["phases"]
                    if row["status"] in {"failed", "blocked", "incomplete", "warning", "warn"}]
         summary += (" · " + "; ".join(notices)) if notices else ""
@@ -456,7 +514,7 @@ class ExecutionTiming:
             parts = [f"{work[key]:,} {work.get(key[:-1] + '_label', key)}" for key in ("rows", "columns")
                      if isinstance(work.get(key), int) and not isinstance(work[key], bool) and work[key] >= 0]
             if (isinstance(work.get("input_rows"), int) and not isinstance(work["input_rows"], bool)
-                    and work["input_rows"] >= 0 and work["input_rows"] != work.get("rows")):
+                    and work["input_rows"] >= 0 and work.get("row_label") != "input rows"):
                 parts.insert(0, f"{work['input_rows']:,} input rows")
             scope = {"bounded_selection": "bounded selection", "full_table": "full table",
                      "supplied_dataframe": "input data", "file_selection": "file selection"}.get(work.get("scope"))
@@ -492,13 +550,14 @@ class ExecutionTiming:
                     + "<thead><tr>" + "".join(f"<th scope='col' style='{number_style if label == 'Duration' else cell_style}'>{label}</th>"
                                                           for label in (("Stage", "Work done", "Duration") if has_work else ("Stage", "Duration")))
                     + "</tr></thead><tbody>" + "".join(group_rows) + "</tbody></table>"
+                    + ("<details><summary>Operation details</summary><p>" + escape(" · ".join(extra_fields))
+                       + "</p></details>" if extra_fields and phase.name in {"READ", "WRITE"} else "")
                     + "</section>"))
                 return
         except Exception:
             pass
         ExecutionTiming.emit(title)
         ExecutionTiming.emit(summary)
-        extra_fields = [line for line in details_fields if line not in summary]
         if extra_fields:
             ExecutionTiming.emit(" · ".join(extra_fields))
         ExecutionTiming.emit("Execution breakdown (exclusive groups)")
@@ -551,7 +610,7 @@ class ExecutionTiming:
         activities = result.get("activities")
         if not isinstance(activities, dict):
             settings = getattr(getattr(parent.root, "plan", None), "evidence", {}).get("profiling_configuration") or {}
-            enabled = {"standard": settings.get("profiling_mode", "full") is not None,
+            enabled = {"standard": settings.get("profiling_mode", "full") == "full",
                        "grain": settings.get("grain_discovery_enabled", False), "frequency": settings.get("frequency_enabled", False)}
             activities = {key: {"status": "passed" if key in (activities or []) else "skipped",
                                 "reason": "not_due" if enabled[key] else "disabled"} for key in enabled}
@@ -6803,6 +6862,9 @@ def schedule_file_profiling(dataframe, *, source_id, context, presentations, ope
             **({"results_persisted": False} if activity in due else
                {"reason": "Not due for this operation" if enabled else "disabled"})))
     if not due:
+        if settings["profiling_mode"] == "full":
+            return _profile_operation_dataframe(dataframe, subject=f"{operation}_dataframe",
+                configuration=settings, context=context, presentations=presentations)
         return {"status": "not_due" if any(policy[name]["enabled"] for name in policy) else "disabled",
                 "profiling_mode": settings["profiling_mode"],
                 "table_id": source_id, "results_persisted": False,
@@ -8663,20 +8725,22 @@ PROFILING_ACTIVITIES = ("standard", "grain", "frequency")
 
 def validate_pipeline_profiling(configuration=None):
     """Validate Engineering-owned profiling settings without bool-as-int coercion."""
-    result = {"profiling_mode": "full", "profiling_interval_days": 1, "profiling_max_rows": None,
+    result = {"profiling_mode": "full", "profiling_interval_days": 1, "profiling_max_rows": None, "preview_rows": 1000,
               "grain_discovery_enabled": False, "frequency_enabled": False, "data_sample_enabled": False,
               "sensitivity_assessment_enabled": False}
     if configuration is not None:
         if not isinstance(configuration, dict) or set(configuration) - set(result):
             raise ValueError("Invalid pipeline profiling configuration.")
         result.update(configuration)
+    if type(result["preview_rows"]) is not int or result["preview_rows"] < 0:
+        raise ValueError("preview_rows must be a non-negative integer.")
     if result["profiling_mode"] not in ("essential", "full", None):
         raise ValueError("profiling_mode must be 'essential', 'full' or None.")
     for name in ("grain_discovery_enabled", "frequency_enabled", "data_sample_enabled", "sensitivity_assessment_enabled"):
         if not isinstance(result[name], bool):
             raise ValueError(f"{name} must be a boolean.")
-        if result[name] and result["profiling_mode"] is None:
-            raise ValueError(f"{name}=True requires profiling_mode='essential' or 'full'.")
+        if result[name] and result["profiling_mode"] != "full":
+            raise ValueError(f"{name}=True requires profiling_mode='full'.")
     for name in ("profiling_interval_days", "profiling_max_rows"):
         value = result[name]
         if name == "profiling_max_rows" and value is None:
@@ -8690,7 +8754,7 @@ def pipeline_profiling_policy(*, context):
     """Read only the active pipeline session's independent activity configuration."""
     configuration = validate_pipeline_profiling(context["execution_plan"].evidence.get("profiling_configuration"))
     return {
-        "standard": {"enabled": configuration["profiling_mode"] is not None, "frequency": "interval",
+        "standard": {"enabled": configuration["profiling_mode"] == "full", "frequency": "interval",
                      "trigger": "read_or_write", "days": configuration["profiling_interval_days"]},
         "grain": {"enabled": configuration["grain_discovery_enabled"], "frequency": "first", "trigger": "read_or_write"},
         "frequency": {"enabled": configuration["frequency_enabled"], "frequency": "first", "trigger": "read_or_write"},
@@ -9185,12 +9249,68 @@ def profile_presentation_html(presentation):
     )
 
 
-@ExecutionTiming.activity("Profile and AI rendering")
-def display_profile_presentations(presentations):
-    """Display profile previews as Fabric-native Spark tables, not ASCII tables."""
+def _native_notebook_display():
+    """Find Fabric's Spark renderer without mistaking IPython display for it."""
     import builtins
     import inspect
 
+    native_display = None
+    try:
+        from IPython import get_ipython
+        from IPython.display import display as generic_display
+
+        shell = get_ipython()
+        candidates = []
+        if shell is not None:
+            candidates.append((getattr(shell, "user_ns", None) or {}).get("display"))
+            candidates.append((getattr(shell, "user_global_ns", None) or {}).get("display"))
+        candidates.append(getattr(builtins, "display", None))
+        # The notebook may inject display only into its calling frame.
+        frame = inspect.currentframe()
+        try:
+            while frame is not None:
+                candidates.append(frame.f_globals.get("display"))
+                frame = frame.f_back
+        finally:
+            del frame
+        native_display = next(
+            (fn for fn in candidates if callable(fn) and fn is not generic_display),
+            None,
+        )
+    except ImportError:
+        pass
+
+    return native_display
+
+
+def _display_operation_dataframe(phase, dataframe):
+    """Render schema from metadata and optionally show bounded notebook values."""
+    if dataframe is None:
+        return
+    try:
+        columns = dataframe.dtypes
+        phase.fields.append(("DataFrame schema", ", ".join(f"{name} ({kind})" for name, kind in columns)))
+        settings = phase.plan.evidence.get("profiling_configuration") or {}
+        limit = settings.get("preview_rows", 1000)
+        if settings.get("profiling_mode") != "full" or not limit or not ExecutionTiming.notebook_display():
+            return
+        with ExecutionTiming("DataFrame preview", parent=phase, action=True):
+            preview = dataframe.limit(limit)
+            native = _native_notebook_display()
+            if native is not None:
+                native(preview)
+            else:
+                from IPython import display as ip
+                html = profile_presentation_html({"headers": [name for name, _ in columns], "rows": preview.collect()})
+                ip.display(ip.HTML(f'<div style="max-height:400px;overflow:auto">{html}</div>'))
+    except Exception:
+        # A renderer failure must never invalidate or retry a completed publication.
+        phase.fields.append(("DataFrame preview", "Unavailable"))
+
+
+@ExecutionTiming.activity("Profile and AI rendering")
+def display_profile_presentations(presentations):
+    """Display profile previews as Fabric-native Spark tables, not ASCII tables."""
     for presentation in presentations:
         if presentation is None:
             continue
@@ -9217,32 +9337,7 @@ def display_profile_presentations(presentations):
             preview = presentation["spark_session"].createDataFrame(
                 presentation["rows"], schema
             )
-            native_display = None
-            try:
-                from IPython import get_ipython
-                from IPython.display import display as generic_display
-
-                shell = get_ipython()
-                candidates = []
-                if shell is not None:
-                    candidates.append((getattr(shell, "user_ns", None) or {}).get("display"))
-                    candidates.append((getattr(shell, "user_global_ns", None) or {}).get("display"))
-                candidates.append(getattr(builtins, "display", None))
-                # The notebook may inject display only into its calling frame.
-                frame = inspect.currentframe()
-                try:
-                    while frame is not None:
-                        candidates.append(frame.f_globals.get("display"))
-                        frame = frame.f_back
-                finally:
-                    del frame
-                native_display = next(
-                    (fn for fn in candidates if callable(fn) and fn is not generic_display),
-                    None,
-                )
-            except ImportError:
-                pass
-
+            native_display = _native_notebook_display()
             if native_display is not None:
                 try:
                     native_display(preview)
@@ -9425,7 +9520,36 @@ def _table_assessment_reference(descriptor, context, operation):
             else "physical_source" if operation == "read" else "persisted_output"}
 
 
-def schedule_table_profiling(table_id, operation, *, context, spark_session=None, dataframe=None, verbose=False, presentations=None):
+@ExecutionTiming.activity("DataFrame profiling", action=True)
+def _profile_operation_dataframe(dataframe, *, subject, configuration, context, presentations):
+    """Profile one operation result without publishing it as a physical table snapshot."""
+    limit = configuration["profiling_max_rows"]
+    scope = {"profiling_mode": configuration["profiling_mode"], "profiling_max_rows": limit,
+             "profile_scope": "bounded_selection" if limit is not None else "supplied_dataframe"}
+    if limit is None and subject != "write_dataframe":
+        retain_checked_source(dataframe, context=context)
+    selected = dataframe.limit(limit) if limit is not None else dataframe
+    metrics = {"preview_rows": []}
+    profile = build_profile_dataframe(selected, profiling_mode=scope["profiling_mode"], metrics=metrics)
+    measured = metrics["row_count"]
+    timing = ExecutionTiming.current()
+    if timing is not None:
+        timing.workload = {"rows": measured, "columns": len(resolve_profiled_columns(selected)), "scope": scope["profile_scope"]}
+    if presentations is not None:
+        preview = capture_profile_presentation(metrics["preview_rows"], scope=scope,
+            dry_run=not persistence_permitted(context), table="SQL query result" if subject == "query_result" else subject.split("_")[0].title() + " DataFrame")
+        if preview:
+            preview["spark_session"] = dataframe.sparkSession
+            presentations.append(preview)
+    return {**scope, "status": "passed", "profile_subject": subject, "results_persisted": False,
+            "profile": profile, "profiled_row_count": measured,
+            "row_count": measured if limit is None or measured < limit else None,
+            "activities": {"standard": {"status": "passed", "results_persisted": False}},
+            "assessment_reference": {"profile_subject": "supplied_dataframe"}}
+
+
+def schedule_table_profiling(table_id, operation, *, context, spark_session=None, dataframe=None, verbose=False,
+                             presentations=None, query_result=None):
     """Profile due work using successful completion history as the schedule."""
     if operation not in {"read", "write"}:
         raise ValueError("Profiling operation must be read or write.")
@@ -9438,9 +9562,16 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
     scope_message = (f"bounded selection of at most {max_rows} rows; physical reads may exceed the limit."
         if max_rows is not None else "prepared Dry Run DataFrame; no physical target publication or complete-table coverage asserted."
         if scope == "supplied_dataframe" else "complete table from the available input when due.")
-    if configuration["profiling_mode"] is None or context.get("_defer_profile"):
-        reason = "disabled" if configuration["profiling_mode"] is None else "deferred_to_profile_table"
+    def operation_profile():
+        return _profile_operation_dataframe(query_result if query_result is not None else dataframe,
+            subject="query_result" if query_result is not None else f"{operation}_dataframe",
+            configuration=configuration, context=context, presentations=presentations)
+
+    if configuration["profiling_mode"] != "full" or context.get("_defer_profile") or query_result is not None:
+        reason = "disabled" if configuration["profiling_mode"] != "full" else "deferred_to_profile_table"
         skipped = skip_table_profiling(table_id, operation, reason, context=context, spark_session=spark_session)
+        if configuration["profiling_mode"] == "full" and (query_result is not None or dataframe is not None):
+            return operation_profile()
         return {**skipped, "row_count": None, "profiled_row_count": None, "profiling_mode": configuration["profiling_mode"]}
     scope_reported = False
     outcomes = {}
@@ -9472,7 +9603,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
             else:
                 outcomes[activity] = {"status": "skipped", "reason": "Not due for this operation"}
                 diagnostic = outcomes[activity]
-                if activity == "standard" and policy[activity].get("enabled", True) and policy[activity]["trigger"] in {operation, "read_or_write"}:
+                if dataframe is None and activity == "standard" and policy[activity].get("enabled", True) and policy[activity]["trigger"] in {operation, "read_or_write"}:
                     retained_profile = _show_previous_table_profile(
                         table_id, history.get(activity, {}), context=context,
                         spark_session=spark_session, presentations=presentations,
@@ -9481,6 +9612,8 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
             record_profiling_outcome({**descriptor, **diagnostic, "context_key": key, "activity": activity,
                 "trigger": operation, "pipeline_run_id": context["execution_plan"].plan_id,
                 "executed_at": datetime.now(UTC).isoformat()}, context=context, spark_session=spark_session)
+        if dataframe is not None and "standard" not in due:
+            return operation_profile()
         return {**profile, "status": "passed", "activities": outcomes, "persistence_status": "disabled",
                 **({"assessment_profile": retained_profile} if retained_profile is not None else {}),
                 "row_count": profile.get("row_count") if scope != "bounded_selection" else None, **profile_scope,
@@ -9511,7 +9644,7 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
             skipped = {"status": "skipped", "reason": (
                 "already_completed" if settings["frequency"] == "first" else "interval_not_elapsed")}
             outcomes[activity] = skipped
-            if activity == "standard":
+            if dataframe is None and activity == "standard":
                 retained_profile = _show_previous_table_profile(
                     table_id, history.get(activity, {}), context=context,
                     spark_session=spark_session, presentations=presentations,
@@ -9559,6 +9692,8 @@ def schedule_table_profiling(table_id, operation, *, context, spark_session=None
             if profile is not None and hasattr(profile, "unpersist"):
                 profile.unpersist()
     counts = [outcome.get("row_count") for outcome in outcomes.values() if outcome.get("row_count") is not None]
+    if dataframe is not None and outcomes["standard"]["status"] == "skipped":
+        return operation_profile()
     # An independently pinned sample may observe a newer commit than the caller's frame.
     input_count = next((item["row_count"] for item in outcomes.values()
                         if item.get("row_count") is not None

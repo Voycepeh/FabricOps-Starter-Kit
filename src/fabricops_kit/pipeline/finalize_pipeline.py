@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 
 from fabricops_kit.pipeline.shared import (
     ExecutionTiming,
+    _SKIPPED_COUNT,
+    _SKIPPED_COUNT_LABEL,
     PipelineSession,
     current_pipeline_session,
     _ACTIVE_PIPELINE,
@@ -68,6 +70,8 @@ def _operation_summary_rows(result, *, pipeline=None):
         if not is_read and result.get("execution_mode") == "dry_run":
             processed = metrics.get("input_rows")
             count_text = f"{processed:,} processed (not published)" if processed is not None else "Not published"
+        elif not is_read and count is not None and metrics.get("input_rows") is not None:
+            count_text = f"{metrics['input_rows']:,} input · {count:,} committed"
         elif count is not None:
             count_text = f"{count:,}"
         elif not is_read and metrics.get("input_rows") is not None:
@@ -77,12 +81,16 @@ def _operation_summary_rows(result, *, pipeline=None):
         report = reports.get(operation.get("operation_key"))
         duration = report["duration_seconds"] if report else _elapsed_seconds(operation.get("started_at"), operation.get("completed_at"))
         mode = str(operation.get("read_mode") if is_read else operation.get("write_mode") or "Not captured")
-        if is_read and report and report.get("is_query"):
+        if is_read and (operation.get("query_sha256") or (report or {}).get("is_query")):
             mode += " (custom query)"
-            if count is None:
-                count_text = "Not captured (no separate count)"
+        if is_read and count is None and metrics.get("measurement_source") == _SKIPPED_COUNT:
+            count_text = _SKIPPED_COUNT_LABEL
+        status = str(operation.get("status") or "Not captured").replace("_", " ").title()
+        publication = operation.get("publication_status") or (report or {}).get("publication_status")
+        if not is_read and publication:
+            status += " · " + publication.replace("_", " ")
         rows.append(("Read" if is_read else "Write", dataset, mode.replace("_", " ").title(), count_text,
-                     str(operation.get("status") or "Not captured").replace("_", " ").title(), _format_duration(duration)))
+                     status, _format_duration(duration)))
     return rows
 
 
@@ -250,7 +258,9 @@ def finalize_pipeline(pipeline=None, *, failed=False):
     pipeline; schedules must prevent overlapping writes to the same target.
 
     The default operation table appears above finalization timing and shows Operation, Dataset, Mode, Rows, Status
-    and Duration; detailed metrics and stage records remain in the returned Run.
+    and Duration. Write rows distinguish input from committed changes. Reads
+    identify counts skipped to avoid another scan. Detailed metrics and stage
+    records remain in the returned Run.
     ``execution_timing`` is an in-memory reconciliation of the historical Run
     clock: plan creation through Run completed_at. Setup before that boundary
     and subsequent metadata publication/cleanup are labelled separately.

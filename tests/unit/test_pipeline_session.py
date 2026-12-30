@@ -118,7 +118,7 @@ def test_exact_mode_validation(runtime, mode):
 
 def test_setup_arguments_remove_registration_and_rebind(runtime):
     import inspect
-    assert list(inspect.signature(setup_pipeline).parameters) == ["pipeline_mode", "profiling_mode", "profiling_interval_days", "profiling_max_rows",
+    assert list(inspect.signature(setup_pipeline).parameters) == ["pipeline_mode", "profiling_mode", "profiling_interval_days", "profiling_max_rows", "preview_rows",
         "grain_discovery_enabled", "frequency_enabled", "data_sample_enabled", "sensitivity_assessment_enabled", "source_drift_enabled", "source_drift_interval_days", "source_drift_block"]
     for removed in ("pipeline_id", "new_pipeline", "previous_workspace_id", "previous_notebook_id"):
         with pytest.raises(TypeError):
@@ -748,3 +748,40 @@ def test_broken_report_cannot_fail_completed_operation_or_cell(runtime, monkeypa
     result = finalize_pipeline(session)
     assert result['status'] == 'ungoverned_completed'
     assert 'Execution outcome is unchanged' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("measured,expected", [(0, 0), (6, 6), (10, None)])
+def test_read_records_exact_counts_or_skip_reason_without_scanning(runtime, monkeypatch, measured, expected):
+    """A filled limit is inconclusive. Preserve the decision in the persisted Run."""
+    from fabricops_kit import finalize_pipeline
+
+    saved = []
+    monkeypatch.setattr(shared, "_merge_pipeline_run_row", lambda plan, row, **kwargs: saved.append(row))
+    runtime.frame.count = Mock(side_effect=AssertionError("unexpected count"))
+    monkeypatch.setattr(runtime.read, "schedule_table_profiling", lambda *a, **kw: {
+        "profile_scope": "bounded_selection", "profiling_max_rows": 10, "profiled_row_count": measured})
+    session = setup_pipeline(profiling_max_rows=10)
+    source = orchestrate_read(store="Bronze", schema="demo", table_name="orders")
+    finalize_pipeline(session)
+    read = next(op for op in saved[-1]["operations"] if op["pipeline_role"] == "source")
+    assert read["rows_read"] == source["read_metrics"]["rows_read"] == expected
+    assert read["metrics"]["measurement_source"] == ("profile" if expected is not None else "skipped_to_avoid_extra_scan")
+    runtime.frame.count.assert_not_called()
+
+
+def test_custom_query_records_skipped_count_and_identity(runtime, monkeypatch):
+    """Retain the Read metadata without exposing query text or counting the result."""
+    from fabricops_kit import finalize_pipeline
+
+    saved = []
+    monkeypatch.setattr(shared, "_merge_pipeline_run_row", lambda plan, row, **kwargs: saved.append(row))
+    runtime.frame.count = Mock(side_effect=AssertionError("unexpected count"))
+    session = setup_pipeline(profiling_mode=None)
+    source = orchestrate_read(store="Bronze", schema="demo", table_name="orders", query="SELECT id FROM orders")
+    finalize_pipeline(session)
+    read = next(op for op in saved[-1]["operations"] if op["pipeline_role"] == "source")
+    assert read["status"] == "succeeded" and read["query_sha256"] and read["completed_at"]
+    assert read["rows_read"] is None and read["metrics"]["columns"] == 1
+    assert read["metrics"]["measurement_source"] == "skipped_to_avoid_extra_scan"
+    assert source["read_metrics"]["rows_read"] is None
+    runtime.frame.count.assert_not_called()

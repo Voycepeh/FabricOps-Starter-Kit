@@ -6932,7 +6932,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -7052,7 +7052,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": null
         },
         {
@@ -13257,7 +13257,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -13449,7 +13449,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": null
         },
         {
@@ -19856,7 +19856,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -20078,7 +20078,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": null
         },
         {
@@ -23742,7 +23742,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -23853,6 +23853,7 @@
             "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_interval_days.",
             "Optional parameter added: profiling_max_rows.",
             "Optional parameter added: profiling_mode.",
@@ -23861,7 +23862,7 @@
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)"
         },
         {
@@ -27493,7 +27494,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -27604,6 +27605,7 @@
             "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_interval_days.",
             "Optional parameter added: profiling_max_rows.",
             "Optional parameter added: profiling_mode.",
@@ -27612,7 +27614,7 @@
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)"
         },
         {
@@ -31036,7 +31038,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -31145,6 +31147,7 @@
             "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_interval_days.",
             "Optional parameter added: profiling_max_rows.",
             "Optional parameter added: profiling_mode.",
@@ -31153,7 +31156,7 @@
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)"
         },
         {
@@ -34539,7 +34542,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -34648,6 +34651,7 @@
             "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_interval_days.",
             "Optional parameter added: profiling_max_rows.",
             "Optional parameter added: profiling_mode.",
@@ -34656,7 +34660,7 @@
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)"
         },
         {
@@ -37873,7 +37877,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -37926,10 +37930,11 @@
           "reasons": [
             "Parameter removed: profiling_enabled.",
             "Optional parameter added: data_sample_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_mode.",
             "Optional parameter added: sensitivity_assessment_enabled."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
@@ -41003,7 +41008,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -41056,10 +41061,11 @@
           "reasons": [
             "Parameter removed: profiling_enabled.",
             "Optional parameter added: data_sample_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_mode.",
             "Optional parameter added: sensitivity_assessment_enabled."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
@@ -44167,7 +44173,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -44203,9 +44209,10 @@
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
             "Parameter removed: profiling_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_mode."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
@@ -47313,7 +47320,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -47349,9 +47356,10 @@
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
             "Parameter removed: profiling_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_mode."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
@@ -50593,7 +50601,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -50629,9 +50637,10 @@
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
             "Parameter removed: profiling_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_mode."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
@@ -53739,7 +53748,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -53775,9 +53784,10 @@
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
             "Parameter removed: profiling_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_mode."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
@@ -54037,7 +54047,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -54157,7 +54167,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "added",
@@ -54586,7 +54596,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -54778,7 +54788,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "modified",
@@ -55169,7 +55179,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -55391,7 +55401,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "modified",
@@ -55644,7 +55654,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -55750,6 +55760,7 @@
             "Parameter removed: data_sample_enabled.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_interval_days.",
             "Parameter removed: profiling_max_rows.",
             "Parameter removed: profiling_mode.",
@@ -55763,7 +55774,7 @@
             "Optional parameter added: previous_workspace_id."
           ],
           "signature_after": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -55984,7 +55995,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56090,6 +56101,7 @@
             "Parameter removed: data_sample_enabled.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_interval_days.",
             "Parameter removed: profiling_max_rows.",
             "Parameter removed: profiling_mode.",
@@ -56103,7 +56115,7 @@
             "Optional parameter added: previous_workspace_id."
           ],
           "signature_after": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -56324,7 +56336,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56430,6 +56442,7 @@
             "Parameter removed: data_sample_enabled.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_interval_days.",
             "Parameter removed: profiling_max_rows.",
             "Parameter removed: profiling_mode.",
@@ -56441,7 +56454,7 @@
             "Optional parameter added: source_observation_days."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -56624,7 +56637,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56730,6 +56743,7 @@
             "Parameter removed: data_sample_enabled.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_interval_days.",
             "Parameter removed: profiling_max_rows.",
             "Parameter removed: profiling_mode.",
@@ -56741,7 +56755,7 @@
             "Optional parameter added: source_observation_days."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -56888,7 +56902,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56939,12 +56953,13 @@
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
             "Parameter removed: data_sample_enabled.",
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_mode.",
             "Parameter removed: sensitivity_assessment_enabled.",
             "Optional parameter added: profiling_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -57000,7 +57015,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -57051,12 +57066,13 @@
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
             "Parameter removed: data_sample_enabled.",
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_mode.",
             "Parameter removed: sensitivity_assessment_enabled.",
             "Optional parameter added: profiling_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -57112,7 +57128,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -57146,11 +57162,12 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_mode.",
             "Optional parameter added: profiling_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -57206,7 +57223,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -57240,11 +57257,12 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_mode.",
             "Optional parameter added: profiling_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -57300,7 +57318,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -57334,11 +57352,12 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_mode.",
             "Optional parameter added: profiling_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -57394,7 +57413,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -57428,11 +57447,12 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_mode.",
             "Optional parameter added: profiling_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -81136,7 +81156,7 @@
           "parameters": [
             {
               "annotation": "str",
-              "default": "'dashboards/operations'",
+              "default": "'dashboards'",
               "has_default": true,
               "kind": "positional_or_keyword",
               "name": "relative_path",
@@ -81152,10 +81172,26 @@
             },
             {
               "annotation": "str | None",
-              "default": "'workspace_id'",
+              "default": "None",
               "has_default": true,
               "kind": "keyword_only",
               "name": "split_by",
+              "required": false
+            },
+            {
+              "annotation": "bool",
+              "default": "False",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "export_csv",
+              "required": false
+            },
+            {
+              "annotation": "bool",
+              "default": "False",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "export_json",
               "required": false
             },
             {
@@ -81177,7 +81213,7 @@
           ],
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "return_annotation": "dict",
-          "signature": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "source_path": "src/fabricops_kit/operations/generate_operations_dashboard.py",
           "source_qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard"
         },
@@ -81751,6 +81787,14 @@
               "required": false
             },
             {
+              "annotation": "int",
+              "default": "1000",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "preview_rows",
+              "required": false
+            },
+            {
               "annotation": "bool",
               "default": "False",
               "has_default": true,
@@ -81809,7 +81853,7 @@
           ],
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "return_annotation": null,
-          "signature": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "source_path": "src/fabricops_kit/pipeline/setup_pipeline.py",
           "source_qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline"
         },
@@ -82000,7 +82044,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:1d979e47fbd226102def00c3b7d3b152d07e576e7e782ee12f6a8ca23cfecb11",
+      "source_digest": "sha256:d5308eed11bf4b691d97b841bba4ef481b7d158dc760dfde762d0f2993086501",
       "source_kind": "working_tree",
       "version": "working-tree"
     }

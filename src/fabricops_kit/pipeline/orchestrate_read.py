@@ -8,6 +8,7 @@ from fabricops_kit.pipeline.check_schema import check_schema
 from fabricops_kit.pipeline.pipeline_read import pipeline_read
 from fabricops_kit.pipeline.shared import (
     ExecutionTiming,
+    _SKIPPED_COUNT,
     ExecutionSummary,
     resolve_file_participant,
     read_file_participant,
@@ -58,11 +59,13 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
 
     Full table Reads profile the returned source when due. Query and incremental
     Reads defer physical-table profiling to an explicit profile_table call.
-    Custom SQL skips automatic table profiling even in full read mode. An
-    exact query row count is shown when an existing action such as Data Quality
-    measures the returned rows. Otherwise the count remains uncaptured.
+    In Full mode each custom SQL Read profiles its returned rows
+    before downstream transformations. The query profile stays in the session
+    and never replaces a physical table snapshot. Its complete row count is
+    recorded in the Run. A configured row limit bounds the statistics and can
+    leave the total unknown. Unbounded profiling caches the input for reuse.
     A restricted query never replaces full-source observations or profile snapshots.
-    Disabled or not-due activities cause no separate profiling scan; configured
+    Essential skips optional profiling and previews. Configured
     Source Observation, Freshness and Source Drift checks retain their physical scope. Successful
     Dry Run retains calculated observations only in the session without consuming
     persisted schedules. Guardrail
@@ -79,9 +82,9 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
     performed. Sample-value sharing still requires organisation permission.
     assess_data_sensitivity(profile_result) remains available for manual reassessment.
 
-    Not-due profiling may show a retained snapshot, explicitly labelled as
-    historical rather than current table state. Disabled profiling does not run.
-    Native Fabric display has an HTML fallback; the preview shows at most 100
+    Full profiles the returned DataFrame even between scheduled table profiles.
+    It shows up to preview_rows actual rows in notebooks (default 1000, zero hides values).
+    The separate statistical preview has an HTML fallback and shows at most 100
     columns and 120 characters per text cell. Display failures do not fail a
     successful operation. Returned profile_result identifies the profile scope
     and retained snapshot for optional explicit assessment.
@@ -154,7 +157,9 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
         ``read_metrics.rows_read`` and the notebook summary describe the exact
         returned scope. For incremental reads this is the target-specific batch,
         never the complete physical Source Observation count. The value is
-        None when no required action measured that scope. Lazy evaluation can
+        None with measurement_source="skipped_to_avoid_extra_scan" when no
+        existing action measured the complete result. A fresh bounded profile
+        below its limit covers the entire returned input. Lazy evaluation can
         defer connector errors until a downstream action. No diagnostic count
         or cache warm-up is performed.
 
@@ -273,17 +278,34 @@ def orchestrate_read(*, store: str, schema: str | None = None, table_name: str |
         freshness = run("Freshness", lambda: check_freshness(table_id, dataframe=dataframe, read_mode=read_mode, verbose=False, context={**(context or {}), "_spark_session": spark_session})) if "freshness" in active else dict(skipped)
         schema_result = run("Schema", lambda: check_schema(dataframe, table_id=table_id, verbose=False, context={**(context or {}), "_spark_session": spark_session})) if "schema" in active else dict(skipped)
         dq_result = run("Data Quality", lambda: check_dq(dataframe, table_id=table_id, verbose=False, context={**(context or {}), "_spark_session": spark_session}, diagnostics=dq_diagnostics)) if "data_quality" in active else dict(skipped)
-        profile = run("Profile", lambda: schedule_file_profiling(dataframe, source_id=table_id, context=context, presentations=presentations)) if is_file else run("Profile", lambda: schedule_table_profiling(table_id, "read", verbose=verbose, presentations=presentations,
-            context=context if read_mode == "full" and query is None and not source.get("is_query") else {**context, "_defer_profile": True},
-            spark_session=spark_session, **({"dataframe": dataframe} if read_mode == "full" and query is None and not source.get("is_query") else {})))
+        custom_sql = query is not None or source.get("is_query", False)
+        if is_file:
+            profile = run("Profile", lambda: schedule_file_profiling(
+                dataframe, source_id=table_id, context=context, presentations=presentations))
+        else:
+            full_table = read_mode == "full" and not custom_sql
+            inputs = {"query_result": dataframe} if custom_sql else {"dataframe": dataframe}
+            profile = run("Profile", lambda: schedule_table_profiling(table_id, "read",
+                verbose=verbose, presentations=presentations, spark_session=spark_session,
+                context=context if full_table else {**context, "_defer_profile": True}, **inputs))
 
         if metrics["rows_read"] is None:
             checked = (dq_result.get("summary") or {}).get("DQ_TOTAL_ROW_COUNT")
             if checked is not None:
                 metrics.update(rows_read=checked, measurement_source="data_quality")
-            elif (read_mode == "full" and query is None and not source.get("is_query")
-                  and profile.get("profiling_max_rows") is None and profile.get("row_count") is not None):
-                metrics.update(rows_read=profile["row_count"], measurement_source="profile")
+            elif profile.get("profile_subject") in {"query_result", "read_dataframe"} and profile.get("row_count") is not None:
+                metrics.update(rows_read=profile["row_count"], measurement_source="query_profile" if custom_sql else "profile")
+            elif read_mode == "full" and not custom_sql and not profile.get("profile_reused"):
+                limit = profile.get("profiling_max_rows")
+                if limit is None and profile.get("row_count") is not None:
+                    metrics.update(rows_read=profile["row_count"], measurement_source="profile")
+                elif limit is not None and profile.get("profile_scope") == "bounded_selection":
+                    # A limit that did not fill exhausted this exact Spark input.
+                    measured = profile.get("row_count") if is_file else profile.get("profiled_row_count")
+                    if measured is not None and measured < limit:
+                        metrics.update(rows_read=measured, measurement_source="profile")
+        if metrics["rows_read"] is None:
+            metrics["measurement_source"] = _SKIPPED_COUNT
         operation.complete(stages, rows_read=metrics.get("rows_read"), metrics=metrics)
         assess_pipeline_profile(profile, context=context, presentations=presentations, spark_session=spark_session)
         duration = summary.finish([
