@@ -10581,7 +10581,7 @@
           "version": "0.5.5"
         }
       ],
-      "returns_documentation": "dict\n    Generation ID and outputs keyed by \"all\" or split folder with split values,\n    paths and row counts. Use outputs[\"all\"][\"paths\"][\"dashboard.html\"] for the combined file.",
+      "returns_documentation": "dict\n    Generation ID and outputs keyed by \"all\" or split folder with split values,\n    paths and row counts. Use `outputs[\"all\"][\"paths\"][\"dashboard.html\"]` for the combined file.",
       "signature": "def generate_operations_dashboard(relative_path: str='dashboards', *, store: str='Metadata', split_by: str | None=None, export_csv: bool=False, export_json: bool=False, days: int=90, context: dict | None=None) -> dict",
       "source_end_line": 547,
       "source_path": "src/fabricops_kit/operations/generate_operations_dashboard.py",

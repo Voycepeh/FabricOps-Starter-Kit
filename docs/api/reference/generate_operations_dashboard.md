@@ -74,7 +74,7 @@ Required describes the Python signature. An optional parameter may still be need
 
 dict
     Generation ID and outputs keyed by "all" or split folder with split values,
-    paths and row counts. Use outputs["all"]["paths"]["dashboard.html"] for the combined file.
+    paths and row counts. Use `outputs["all"]["paths"]["dashboard.html"]` for the combined file.
 
 ## Raises / Errors
 
