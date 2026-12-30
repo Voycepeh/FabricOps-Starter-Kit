@@ -1,5 +1,7 @@
-"""Exercise the portable Operations Dashboard in offline Chromium."""
+"""Exercise the portable FabricOps Dashboard in offline Chromium."""
 
+import csv
+import json
 import os
 import shutil
 from copy import deepcopy
@@ -112,7 +114,7 @@ def _bundle(rows, split_by=None, value=None):
     template = Path("src/fabricops_kit/operations/dashboard.html").read_text()
     meta = dict(
         generation_id="test",
-        scope=f"by/{split_by}/{value}" if split_by else "all",
+        scope=f"{split_by}-{value}" if split_by else "all",
         split_by=split_by,
         split_value=value,
         first_day="2026-12-05",
@@ -120,7 +122,7 @@ def _bundle(rows, split_by=None, value=None):
         generated_at="2026-12-11T10:00:00Z",
         timezone="Asia/Singapore",
     )
-    return dashboard._artifacts(template, meta, rows)
+    return dashboard._artifacts(template, meta, rows, False, False)
 
 
 def test_dashboard_offline():
@@ -275,4 +277,34 @@ def test_dashboard_offline():
             check("empty")
             assert "No eligible runs" in page.locator("section").inner_text()
             page.close()
+        browser.close()
+
+def test_offline_downloads_and_partial_bytes():
+    """Download both formats from standalone HTML and show independently measured bytes."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    executable = shutil.which("chromium") or shutil.which("google-chrome")
+    if not executable:
+        pytest.skip("Chromium required")
+    run = dict(_fixture()[0], pipeline='=SUM(1,2)', read_bytes=None, write_bytes=12500)
+    files = _bundle([run])
+    assert list(files) == ["dashboard.html"]
+    with playwright.sync_playwright() as driver:
+        browser = driver.chromium.launch(executable_path=executable)
+        page = browser.new_page(offline=True)
+        page.set_content(files["dashboard.html"])
+        assert page.title() == "FabricOps Dashboard · FabricOps Starter Kit"
+        assert page.locator(".brand").inner_text() == "FabricOps Dashboard"
+        assert page.locator(".stats b").all_text_contents() == ["1", "Unavailable", "12.5 KB"]
+        for ext in ("csv", "json"):
+            with page.expect_download(timeout=5000) as event:
+                page.get_by_role("button", name="Download " + ext.upper()).click()
+            download = event.value
+            assert download.suggested_filename == f"fabricops_dashboard_2026-12-05_2026-12-11.{ext}"
+            with download.path().open(newline="") as stream:
+                if ext == "csv":
+                    (row,) = csv.DictReader(stream)
+                    assert row["pipeline"] == "'=SUM(1,2)"
+                    assert row["read_bytes"] == "" and row["write_bytes"] == "12500"
+                else:
+                    assert json.load(stream)["rows"] == [run]
         browser.close()

@@ -6,7 +6,7 @@
 
 > This function is available for evaluation but is not part of the supported Live release contract. It may change without backward-compatibility guarantees.
 
-Publish standalone Operations Dashboard snapshots to a configured Lakehouse.
+Publish standalone FabricOps Dashboard snapshots to a configured Lakehouse.
 
 <p class="reference-catalogue-item-meta reference-catalogue-item-badges">
 <span class="reference-chip">01_governance</span>
@@ -14,7 +14,7 @@ Publish standalone Operations Dashboard snapshots to a configured Lakehouse.
 
 ## Usage notes
 
-Export one combined snapshot and one per workspace ID by default. Use split_by=None for the combined snapshot alone.
+Export a dated HTML dashboard with offline CSV and JSON downloads. Optionally save separate files or split by workspace.
 
 
 ## Example usage
@@ -23,7 +23,7 @@ Export one combined snapshot and one per workspace ID by default. Use split_by=N
 
 ```python
 result = generate_operations_dashboard()
-combined_only = generate_operations_dashboard(split_by=None)
+reports = generate_operations_dashboard(split_by="workspace_id", export_csv=True)
 ```
 
 </div>
@@ -37,10 +37,12 @@ combined_only = generate_operations_dashboard(split_by=None)
 
 ```python
 def generate_operations_dashboard(
-    relative_path: str='dashboards/operations',
+    relative_path: str='dashboards',
     *,
     store: str='Metadata',
-    split_by: str | None='workspace_id',
+    split_by: str | None=None,
+    export_csv: bool=False,
+    export_json: bool=False,
     days: int=90,
     context: dict | None=None,
 ) -> dict:
@@ -58,9 +60,11 @@ Required describes the Python signature. An optional parameter may still be need
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `relative_path` | `str` | No | `'dashboards/operations'` | Dedicated output directory relative to the selected Lakehouse Files area. |
+| `relative_path` | `str` | No | `'dashboards'` | Dedicated output directory relative to the selected Lakehouse Files area. |
 | `store` | `str` | No | `'Metadata'` | Configured private Lakehouse key for all outputs, including the combined snapshot. Source tables always come from the configured Metadata store. |
-| `split_by` | `str \| None` | No | `'workspace_id'` | One scalar Run column from the dashboard dataset. The default adds one bundle per eligible execution workspace ID. Use "workspace" for the recorded name or None for the combined dashboard only. |
+| `split_by` | `str \| None` | No | `None` | Add one subfolder per eligible scalar value, e.g. "workspace" for recorded names or "workspace_id" for distinct IDs. By default only publish combined HTML. |
+| `export_csv` | `bool` | No | `False` | Also write CSV to the Lakehouse. CSV is always downloadable from HTML. |
+| `export_json` | `bool` | No | `False` | Also write JSON to the Lakehouse. JSON is always downloadable from HTML. |
 | `days` | `int` | No | `90` | Recent calendar days including today in the audit timezone, from 1 to 90. |
 | `context` | `dict \| None` | No | `None` | Explicit runtime mapping. Defaults to the active mapping registered by setup_notebook(). |
 
@@ -69,7 +73,8 @@ Required describes the Python signature. An optional parameter may still be need
 ## Returns
 
 dict
-    Generation ID and outputs keyed by relative folder with split values, paths and row counts.
+    Generation ID and outputs keyed by "all" or split folder with split values,
+    paths and row counts. Use `outputs["all"]["paths"]["dashboard.html"]` for the combined file.
 
 ## Raises / Errors
 
@@ -82,8 +87,10 @@ RuntimeError
 
 <div class="reference-docstring-notes" markdown="1">
 
-Preview. Requires an existing Spark session. Each invocation creates a new
-generation. All Runs enter the combined dashboard. Only verified single-workspace
+Preview. Requires an existing Spark session. Files use the inclusive date suffix
+_YYYY-MM-DD_YYYY-MM-DD. Reruns replace only requested files for that range.
+Publication is file by file. Avoid concurrent readers during replacement.
+All Runs enter the combined dashboard. Only verified single-workspace
 Runs with a nonempty group value enter splits. Other columns can group several
 workspaces together. Keep the root private. The snapshot must fit in driver memory.
 
@@ -91,14 +98,14 @@ workspaces together. Keep the root private. The snapshot must fit in driver memo
 
 ## See also
 
-- [FabricOps Metadata Dashboard Architecture](../../metadata-dashboard-architecture.md)
+- [FabricOps Dashboard Architecture](../../metadata-dashboard-architecture.md)
 
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/operations/generate_operations_dashboard.py:406`
+`fabricops_kit/operations/generate_operations_dashboard.py:448`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_operations_dashboard.py#L406-L495">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_operations_dashboard.py#L448-L547">View on GitHub</a>
 </div>
 
 

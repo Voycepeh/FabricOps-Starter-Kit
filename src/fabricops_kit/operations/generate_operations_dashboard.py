@@ -1,4 +1,4 @@
-"""Generate a single, immutable Operations Dashboard snapshot in Lakehouse Files."""
+"""Generate a dated FabricOps Dashboard snapshot in Lakehouse Files."""
 
 import csv
 import json
@@ -307,19 +307,22 @@ def _cell(value):
     return value
 
 
-def _artifacts(template, metadata, rows):
+def _artifacts(template, metadata, rows, export_csv, export_json):
     data = _json({**metadata, "rows": rows}).replace("<", r"\u003c")
-    csv_data = StringIO(newline="")
-    writer = csv.writer(csv_data)
-    writer.writerow([*metadata, *_FIELDS])
-    prefix = tuple(map(_cell, metadata.values()))
-    for row in rows:
-        writer.writerow([*prefix, *(_cell(row[k]) for k in _FIELDS)])
-    return {
-        "data.json": data,
-        "data.csv": csv_data.getvalue(),
-        "dashboard.html": template.replace("__SNAPSHOT__", data),
-    }
+    columns = [*metadata, *_FIELDS]
+    html = template.replace("__COLUMNS__", _json(columns)).replace("__SNAPSHOT__", data)
+    artifacts = {"dashboard.html": html}
+    if export_json:
+        artifacts["data.json"] = data
+    if export_csv:
+        csv_data = StringIO(newline="")
+        writer = csv.writer(csv_data)
+        writer.writerow(columns)
+        prefix = tuple(map(_cell, metadata.values()))
+        for row in rows:
+            writer.writerow([*prefix, *(_cell(row[k]) for k in _FIELDS)])
+        artifacts["data.csv"] = csv_data.getvalue()
+    return artifacts
 
 
 def _write_verified(jvm, fs, path, content):
@@ -364,66 +367,110 @@ def _groups(rows, split_by):
         if folder.lower() in seen:
             raise ValueError("Distinct split values resolve to the same folder. Choose a unique grouping column.")
         seen.add(folder.lower())
-        groups[f"by/{split_by}/{folder}"] = selected
+        groups[f"{split_by}-{folder}"] = selected
     return groups
 
 
-def _publish(spark, root, metadata, rows, split_by):
+def _replace_files(fs, path, root, stage, staged, window):
+    """Serialize same-window writers and retain backups if rollback itself fails."""
+    lock = path(root, ".publishing-" + window)
+    backups = []
+    installed = []
+    fs.create(lock, False).close()
+    try:
+        for index, (source, target) in enumerate(staged):
+            if not fs.mkdirs(target.getParent()):
+                raise OSError("Could not create dashboard directory.")
+            if fs.exists(target):
+                backup = path(stage, f"previous-{index}")
+                if not fs.getFileStatus(target).isFile() or not fs.rename(target, backup):
+                    raise OSError("Could not back up dashboard file.")
+                backups.append((backup, target))
+            if not fs.rename(source, target):
+                raise OSError("Could not publish dashboard file.")
+            installed.append(target)
+    except Exception:
+        for target in reversed(installed):
+            if not fs.delete(target, False):
+                raise OSError("Dashboard rollback failed. Inspect staging backups.") from None
+        for backup, target in reversed(backups):
+            if not fs.rename(backup, target):
+                raise OSError("Dashboard restore failed. Inspect staging backups.") from None
+        raise
+    finally:
+        with suppress(Exception):
+            fs.delete(lock, False)
+
+
+def _publish(spark, root, metadata, rows, split_by, export_csv, export_json):
     jvm = spark._jvm
     fs, _, path = lakehouse_file_filesystem(None, root, context={"_spark_session": spark})
-    generation = metadata["generation_id"]
-    stage = path(root, ".staging-" + generation)
-    target = path(root, generation)
-    if fs.exists(target) or fs.exists(stage):
-        raise FileExistsError("Generation already exists.")
+    stage = path(root, ".staging-" + metadata["generation_id"])
+    window = f"{metadata['first_day']}_{metadata['last_day']}"
+    if fs.exists(stage):
+        raise FileExistsError("Staging directory already exists.")
     template = files(__package__).joinpath("dashboard.html").read_text(encoding="utf-8")
-    if template.count("__SNAPSHOT__") != 1:
+    if template.count("__SNAPSHOT__") != 1 or template.count("__COLUMNS__") != 1:
         raise ValueError("Invalid packaged dashboard template.")
     bundles = {"all": rows, **_groups(rows, split_by)}
     outputs = {}
+    staged = []
     try:
         for relative, selected in bundles.items():
             column = None if relative == "all" else split_by
             value = selected[0][column] if column else None
             scope = {**metadata, "scope": relative, "split_by": column, "split_value": value}
-            artifacts = _artifacts(template, scope, selected)
+            artifacts = _artifacts(template, scope, selected, export_csv, export_json)
+            paths = {}
             for name, content in artifacts.items():
-                _write_verified(jvm, fs, path(stage, f"{relative}/{name}"), content)
-            outputs[relative] = {
-                "split_value": value,
-                "row_count": len(selected),
-                "paths": {name: f"{target.toString()}/{relative}/{name}" for name in artifacts},
-            }
-        if fs.exists(target) or not fs.rename(stage, target):
-            raise OSError("Could not publish generation.")
+                _, ext = name.split(".")
+                filename = f"fabricops_dashboard_{window}.{ext}"
+                suffix = f"{relative}/{filename}" if column else filename
+                source, target = path(stage, suffix), path(root, suffix)
+                _write_verified(jvm, fs, source, content)
+                staged.append((source, target))
+                paths[name] = target.toString()
+            outputs[relative] = {"split_value": value, "row_count": len(selected), "paths": paths}
+        _replace_files(fs, path, root, stage, staged, window)
     except Exception:
+        # Never discard the only remaining copy of a previous export.
         with suppress(Exception):
-            fs.delete(stage, True)
+            if not any(
+                fs.exists(path(stage, f"previous-{i}")) for i in range(len(staged))
+            ):
+                fs.delete(stage, True)
         raise
+    with suppress(Exception):
+        fs.delete(stage, True)
     return outputs
 
 
 def generate_operations_dashboard(
-    relative_path: str = "dashboards/operations",
+    relative_path: str = "dashboards",
     *,
     store: str = "Metadata",
-    split_by: str | None = "workspace_id",
+    split_by: str | None = None,
+    export_csv: bool = False,
+    export_json: bool = False,
     days: int = 90,
     context: dict | None = None,
 ) -> dict:
-    """Publish a combined Operations Dashboard and optional single-column splits.
+    """Publish a combined FabricOps Dashboard and optional single-column splits.
 
     Parameters
     ----------
-    relative_path : str, default="dashboards/operations"
+    relative_path : str, default="dashboards"
         Dedicated output directory relative to the selected Lakehouse Files area.
     store : str, default="Metadata"
         Configured private Lakehouse key for all outputs, including the combined
         snapshot. Source tables always come from the configured Metadata store.
-    split_by : str or None, default="workspace_id"
-        One scalar Run column from the dashboard dataset. The default adds one
-        bundle per eligible execution workspace ID. Use "workspace" for the
-        recorded name or None for the combined dashboard only.
+    split_by : str or None, default=None
+        Add one subfolder per eligible scalar value, e.g. "workspace" for recorded
+        names or "workspace_id" for distinct IDs. By default only publish combined HTML.
+    export_csv : bool, default=False
+        Also write CSV to the Lakehouse. CSV is always downloadable from HTML.
+    export_json : bool, default=False
+        Also write JSON to the Lakehouse. JSON is always downloadable from HTML.
     days : int, default=90
         Recent calendar days including today in the audit timezone, from 1 to 90.
     context : dict | None, optional
@@ -432,7 +479,8 @@ def generate_operations_dashboard(
     Returns
     -------
     dict
-        Generation ID and outputs keyed by relative folder with split values, paths and row counts.
+        Generation ID and outputs keyed by "all" or split folder with split values,
+        paths and row counts. Use `outputs["all"]["paths"]["dashboard.html"]` for the combined file.
 
     Raises
     ------
@@ -443,19 +491,23 @@ def generate_operations_dashboard(
 
     Notes
     -----
-    Preview. Requires an existing Spark session. Each invocation creates a new
-    generation. All Runs enter the combined dashboard. Only verified single-workspace
+    Preview. Requires an existing Spark session. Files use the inclusive date suffix
+    _YYYY-MM-DD_YYYY-MM-DD. Reruns replace only requested files for that range.
+    Publication is file by file. Avoid concurrent readers during replacement.
+    All Runs enter the combined dashboard. Only verified single-workspace
     Runs with a nonempty group value enter splits. Other columns can group several
     workspaces together. Keep the root private. The snapshot must fit in driver memory.
 
     Examples
     --------
     >>> result = generate_operations_dashboard()
-    >>> combined_only = generate_operations_dashboard(split_by=None)
+    >>> reports = generate_operations_dashboard(split_by="workspace_id", export_csv=True)
 
     """
     if context is not None and not isinstance(context, dict):
         raise ValueError("Omit context after setup_notebook() or provide a runtime mapping.")
+    if type(export_csv) is not bool or type(export_json) is not bool:
+        raise ValueError("Use booleans for export_csv and export_json.")
     _validate(split_by, relative_path, store, days)
     generation = uuid4().hex
     try:
@@ -487,9 +539,9 @@ def generate_operations_dashboard(
             "Dashboard snapshot assembly failed. Check Metadata access, journal sizes and Run identities."
         ) from None
     try:
-        outputs = _publish(spark, root, metadata, rows, split_by)
+        outputs = _publish(spark, root, metadata, rows, split_by, export_csv, export_json)
     except Exception:
         raise RuntimeError(
-            "Dashboard verification or publication failed. Check Files permissions, staging and generation collisions."
+            "Dashboard verification or publication failed. Check Files permissions, staging and same-range publication locks."
         ) from None
     return {"generation_id": generation, "outputs": outputs}

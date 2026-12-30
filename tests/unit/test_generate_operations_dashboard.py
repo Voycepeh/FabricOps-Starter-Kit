@@ -1,4 +1,4 @@
-"""Verify standalone Operations Dashboard publication at the configured Metadata boundary."""
+"""Verify standalone FabricOps Dashboard publication at the configured Metadata boundary."""
 
 import csv
 import hashlib
@@ -95,7 +95,7 @@ def test_group_values_are_safe_and_distinct():
     groups = dashboard._groups(rows, "workspace")
     assert len(groups) == len(labels) - 2
     for path, group in groups.items():
-        assert re.fullmatch(r"by/workspace/[A-Za-z0-9_-]{1,128}", path)
+        assert re.fullmatch(r"workspace-[A-Za-z0-9_-]{1,128}", path)
         assert len(group) == 1
     with pytest.raises(ValueError, match="same folder"):
         dashboard._groups(
@@ -120,15 +120,15 @@ def test_default_store_and_invalid_destinations(monkeypatch):
     roots = []
     monkeypatch.setattr(dashboard, "_snapshot", lambda *args: [])
 
-    def publish(spark, root, metadata, rows, split_by):
-        assert split_by == "workspace_id"
+    def publish(spark, root, metadata, rows, split_by, export_csv, export_json):
+        assert split_by is None and not export_csv and not export_json
         roots.append(root)
         return {}
 
     monkeypatch.setattr(dashboard, "_publish", publish)
     args = {"context": context}
     assert set(generate_operations_dashboard(**args)) == {"generation_id", "outputs"}
-    assert len(roots) == 1 and roots[0].endswith("/lake/Files/dashboards/operations")
+    assert len(roots) == 1 and roots[0].endswith("/lake/Files/dashboards")
     for key in ("", " ", None, "Unknown", "Warehouse"):
         with pytest.raises(ValueError):
             generate_operations_dashboard(store=key, **args)
@@ -202,15 +202,21 @@ def test_nested_ownership_and_measurement_gaps():
     )
 
 
+def _file(folder, name):
+    _, ext = name.split(".")
+    (file,) = folder.glob(f"fabricops_dashboard_*.{ext}")
+    return file
+
+
 def _check_bundle(folder, generation, expected):
-    data = json.loads((folder / "data.json").read_text())
-    html = (folder / "dashboard.html").read_text()
+    data = json.loads(_file(folder, "data.json").read_text())
+    html = _file(folder, "dashboard.html").read_text()
     embedded = re.search(r'<script type="application/json" id="snapshot">(.*?)</script>', html, re.S)
     assert json.loads(embedded[1]) == data
     assert data["generation_id"] == generation
     assert {r["run_id"] for r in data["rows"]} == expected
     assert len(data["rows"]) == len(expected)
-    with (folder / "data.csv").open(newline="") as f:
+    with _file(folder, "data.csv").open(newline="") as f:
         reader = csv.DictReader(f)
         assert "generation_id" in reader.fieldnames
         for row, flat in zip(data["rows"], reader, strict=True):
@@ -463,6 +469,7 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
     monkeypatch.setattr(dashboard, "read_lakehouse_table", read)
     monkeypatch.setattr(dashboard, "resolve_configured_file_path", resolve)
     result = generate_operations_dashboard(
+        split_by="workspace_id", export_csv=True, export_json=True,
         store="PrivateReports",
         relative_path="reports/ops",
         context={
@@ -477,21 +484,22 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
     assert set(result) == {"generation_id", "outputs"}
     assert reads == [dashboard._RUN, dashboard._CONTRACT, dashboard._RESULTS, dashboard._PROFILE]
     generation = result["generation_id"]
-    root = tmp_path / generation
+    root = tmp_path
     expected_runs = {
         "all": {r["run_id"] for r in records},
-        "by/workspace_id/north": {"local"},
-        "by/workspace_id/secret-other": {"secret-run"},
-        "by/workspace_id/missing": {"unmapped"},
+        "workspace_id-north": {"local"},
+        "workspace_id-secret-other": {"secret-run"},
+        "workspace_id-missing": {"unmapped"},
     }
     assert result["outputs"].keys() == expected_runs.keys()
     for folder, expected in expected_runs.items():
-        rows = _check_bundle(root / folder, generation, expected)
+        rows = _check_bundle(root if folder == "all" else root / folder, generation, expected)
         output = result["outputs"][folder]
         assert output["row_count"] == len(expected)
         assert set(output["paths"]) == {"dashboard.html", "data.json", "data.csv"}
-        assert output["paths"]["dashboard.html"].endswith(f"/{generation}/{folder}/dashboard.html")
-        if folder == "by/workspace_id/north":
+        directory = root if folder == "all" else root / folder
+        assert output["paths"]["dashboard.html"].endswith(str(_file(directory, "dashboard.html")))
+        if folder == "workspace_id-north":
             (row,) = rows
             assert (row["guardrail_results"], row["blocking_results"]) == (2, 1)
             assert (row["read_bytes"], row["write_bytes"], row["duration_seconds"]) == (20, 0, 61)
@@ -504,12 +512,12 @@ def test_generate_from_metadata_and_publish_once(spark_session, tmp_path, monkey
             assert len(target["profile"]) == 1 and target["profile"][0]["null_count"] == 22
             assert target["sample_status"] == "saved"
             for name in output["paths"]:
-                text = (root / folder / name).read_text()
+                text = _file(root / folder, name).read_text()
                 assert "private-evidence-canary-1961" not in text and "private@example" not in text
                 assert "foreign-profile-binding" not in text
                 assert "secret-other" not in text and "secret-run" not in text and "mixed" not in text
-            assert "<script>alert" not in (root / folder / "dashboard.html").read_text()
-            assert "'=Orders" in (root / folder / "data.csv").read_text()
+            assert "<script>alert" not in _file(root / folder, "dashboard.html").read_text()
+            assert "'=Orders" in _file(root / folder, "data.csv").read_text()
 
 
 @pytest.mark.spark
@@ -530,11 +538,11 @@ def test_single_column_splits_and_combined_only(spark_session, tmp_path, monkeyp
     )
     context = {"config": {}, "scope_workspace_id": "publisher", "_spark_session": spark_session}
     for column in ("workspace", None):
-        result = generate_operations_dashboard(split_by=column, context=context)
+        result = generate_operations_dashboard(split_by=column, context=context, export_csv=True, export_json=True)
         generation = result["generation_id"]
-        root = tmp_path / generation
+        root = tmp_path
         outputs = result["outputs"]
-        _check_bundle(root / "all", generation, {r["run_id"] for r in rows})
+        _check_bundle(root, generation, {r["run_id"] for r in rows})
         assert outputs["all"]["split_value"] is None
         if column is None:
             assert set(outputs) == {"all"} and not (root / "by").exists()
@@ -547,14 +555,14 @@ def test_single_column_splits_and_combined_only(spark_session, tmp_path, monkeyp
             value = info["split_value"]
             expected = {r["run_id"] for r in rows if r["workspace"] == value and r["single_workspace"]}
             _check_bundle(root / path, generation, expected)
-            data = json.loads((root / path / "data.json").read_text())
+            data = json.loads(_file(root / path, "data.json").read_text())
             assert data["split_by"] == column and data["split_value"] == value
             assert info["row_count"] == len(expected)
 
 
 @pytest.mark.spark
-def test_empty_snapshot_collision_and_staging_failure(spark_session, tmp_path, monkeypatch):
-    """Never overwrite a prior generation or expose a partly written new one."""
+def test_empty_snapshot_overwrite_and_staging_failure(spark_session, tmp_path, monkeypatch):
+    """Only replace requested files after successful verification."""
     metadata = {
         "generation_id": "first",
         "timezone": "UTC",
@@ -564,16 +572,18 @@ def test_empty_snapshot_collision_and_staging_failure(spark_session, tmp_path, m
     }
 
     def publish():
-        return dashboard._publish(spark_session, tmp_path.as_uri(), metadata, [], "workspace_id")
+        return dashboard._publish(spark_session, tmp_path.as_uri(), metadata, [], "workspace_id", True, True)
 
     assert set(publish()) == {"all"}
-    _check_bundle(tmp_path / "first/all", "first", set())
-    with pytest.raises(FileExistsError):
-        publish()
+    _check_bundle(tmp_path, "first", set())
+    metadata["generation_id"] = "updated"
+    publish()
+    _check_bundle(tmp_path, "updated", set())
+    assert (tmp_path / "fabricops_dashboard_2026-01-01_2026-01-01.html").exists()
     write = dashboard._write_verified
 
     def fail(jvm, fs, path, content):
-        if "data.csv" in path.toString():
+        if path.toString().endswith(".csv"):
             raise OSError("simulated failure")
         write(jvm, fs, path, content)
 
@@ -581,8 +591,8 @@ def test_empty_snapshot_collision_and_staging_failure(spark_session, tmp_path, m
     metadata["generation_id"] = "second"
     with pytest.raises(OSError, match="simulated failure"):
         publish()
-    assert list(tmp_path.iterdir()) == [tmp_path / "first"]
-    _check_bundle(tmp_path / "first/all", "first", set())
+    assert not list(tmp_path.glob(".staging-*"))
+    _check_bundle(tmp_path, "updated", set())
 
 
 @pytest.mark.usefixtures("configuration_runtime")
@@ -610,7 +620,7 @@ def test_governance_cells(monkeypatch):
         return []
 
     monkeypatch.setattr(dashboard, "_snapshot", snapshot)
-    monkeypatch.setattr(dashboard, "_publish", lambda *args: {})
+    monkeypatch.setattr(dashboard, "_publish", lambda *args: {"all": {"paths": {"dashboard.html": "report"}}})
     exec(export, env)
     assert set(env["result"]) == {"generation_id", "outputs"}
     generate_operations_dashboard(days=7)
@@ -704,7 +714,7 @@ def test_verification_and_cleanup_preserve_failure(monkeypatch):
         dashboard, "lakehouse_file_filesystem", lambda *a, **kw: (fs, None, lambda base, part: base + "/" + part)
     )
     with pytest.raises(OSError, match="verification"):
-        dashboard._publish(Mock(_jvm=jvm), "root", {"generation_id": "safe"}, [], None)
+        dashboard._publish(Mock(_jvm=jvm), "root", {"generation_id": "safe", "first_day": "a", "last_day": "b"}, [], None, False, False)
     fs.rename.assert_not_called()
     fs.delete.assert_called_once()
 
@@ -719,5 +729,44 @@ def test_midnight_and_hidden_values():
         row = dashboard._project(run, zone)
         assert row["day"] == expected and row["committed_at"] is None
     row["pipeline"] = "=</script><script>alert('unsafe')</script>"
-    files = dashboard._artifacts("__SNAPSHOT__", {"scope": "all"}, [row])
+    files = dashboard._artifacts("__SNAPSHOT__", {"scope": "all"}, [row], True, True)
     assert "<script>" not in files["dashboard.html"] and "'=</script>" in files["data.csv"]
+
+
+@pytest.mark.spark
+def test_dated_files_and_replacement_rollback(spark_session, tmp_path, monkeypatch):
+    """Preserve prior files after a mid-publication failure and isolate other windows."""
+    from unittest.mock import Mock
+
+    runtime = {"config": {}, "scope_workspace_id": "publisher", "_spark_session": spark_session}
+    monkeypatch.setattr(dashboard, "_snapshot", lambda *args: [])
+    monkeypatch.setattr(
+        dashboard, "resolve_configured_file_path", lambda *args, **kwargs: (None, None, tmp_path.as_uri())
+    )
+    first = generate_operations_dashboard(context=runtime)
+    assert set(first["outputs"]) == {"all"}
+    assert set(first["outputs"]["all"]["paths"]) == {"dashboard.html"}
+    html = _file(tmp_path, "dashboard.html")
+    assert re.fullmatch(r"fabricops_dashboard_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.html", html.name)
+    assert not list(tmp_path.glob("*.csv")) and not list(tmp_path.glob("*.json"))
+    generate_operations_dashboard(context=runtime, export_csv=True)
+    assert not list(tmp_path.glob("*.json"))
+    generate_operations_dashboard(context=runtime, days=7, export_json=True)
+    assert len(list(tmp_path.glob("*.html"))) == 2
+    assert len(list(tmp_path.glob("*.json"))) == len(list(tmp_path.glob("*.csv"))) == 1
+    before = {p: p.read_bytes() for p in tmp_path.glob("*.*") if not p.name.startswith(".")}
+
+    fs, location, path = dashboard.lakehouse_file_filesystem(None, tmp_path.as_uri(), context=runtime)
+    faulty = Mock(wraps=fs)
+
+    def rename(source, target):
+        if source.getName().endswith(".csv") and ".staging-" in source.toString():
+            return False
+        return fs.rename(source, target)
+
+    faulty.rename.side_effect = rename
+    monkeypatch.setattr(dashboard, "lakehouse_file_filesystem", lambda *args, **kw: (faulty, location, path))
+    with pytest.raises(RuntimeError, match="publication"):
+        generate_operations_dashboard(context=runtime, export_csv=True)
+    assert {p: p.read_bytes() for p in tmp_path.glob("*.*") if not p.name.startswith(".")} == before
+    assert not list(tmp_path.glob(".staging-*")) and not list(tmp_path.glob(".publishing-*"))

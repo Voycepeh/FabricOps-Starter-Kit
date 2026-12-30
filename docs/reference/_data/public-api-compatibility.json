@@ -6932,7 +6932,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -13257,7 +13257,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -19856,7 +19856,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -23742,7 +23742,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -27494,7 +27494,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -31038,7 +31038,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -34542,7 +34542,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -37877,7 +37877,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -41008,7 +41008,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -44173,7 +44173,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -47320,7 +47320,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -50601,7 +50601,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -53748,7 +53748,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature_after": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "signature_before": null
         },
         {
@@ -54047,7 +54047,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -54596,7 +54596,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -55179,7 +55179,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -55654,7 +55654,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -55995,7 +55995,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56336,7 +56336,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56637,7 +56637,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -56902,7 +56902,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -57015,7 +57015,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "removed",
@@ -57128,7 +57128,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -57223,7 +57223,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -57318,7 +57318,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -57413,7 +57413,7 @@
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict"
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
         },
         {
           "change_type": "modified",
@@ -81156,7 +81156,7 @@
           "parameters": [
             {
               "annotation": "str",
-              "default": "'dashboards/operations'",
+              "default": "'dashboards'",
               "has_default": true,
               "kind": "positional_or_keyword",
               "name": "relative_path",
@@ -81172,10 +81172,26 @@
             },
             {
               "annotation": "str | None",
-              "default": "'workspace_id'",
+              "default": "None",
               "has_default": true,
               "kind": "keyword_only",
               "name": "split_by",
+              "required": false
+            },
+            {
+              "annotation": "bool",
+              "default": "False",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "export_csv",
+              "required": false
+            },
+            {
+              "annotation": "bool",
+              "default": "False",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "export_json",
               "required": false
             },
             {
@@ -81197,7 +81213,7 @@
           ],
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "return_annotation": "dict",
-          "signature": "generate_operations_dashboard(relative_path: str = 'dashboards/operations', *, store: str = 'Metadata', split_by: str | None = 'workspace_id', days: int = 90, context: dict | None = None) -> dict",
+          "signature": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict",
           "source_path": "src/fabricops_kit/operations/generate_operations_dashboard.py",
           "source_qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard"
         },
@@ -82028,7 +82044,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:a1033ddcdce76e06aa8d7596d49914f07778ec52d854e81c536c9b8645375d58",
+      "source_digest": "sha256:9f1cdcb013d987f2cea57a7f26add2d60bc6223b4d83837968f33bd601a56eb2",
       "source_kind": "working_tree",
       "version": "working-tree"
     }
