@@ -93,7 +93,7 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
     known table publication status survives later operation or notebook failure.
     A successful Write does not imply successful completion of the notebook.
 
-    Dry Run profiles the prepared DataFrame in memory without publishing the target.
+    In Full mode Dry Run profiles the prepared DataFrame without publishing the target.
     For Data Sensitivity Assessment, profile_result identifies the coverage and subject.
     Fresh Overwrite can profile the frozen writer input. Append, SCD and
     recovery defer physical-table profiling to an explicit profile_table call.
@@ -114,9 +114,9 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
     performed. Sample-value sharing still requires organisation permission.
     assess_data_sensitivity(profile_result) remains available for manual reassessment.
 
-    Not-due profiling may show a retained snapshot, explicitly labelled as
-    historical rather than current table state. Disabled profiling does not run.
-    Native Fabric display has an HTML fallback; the preview shows at most 100
+    Full profiles the returned DataFrame even between scheduled table profiles.
+    It shows up to preview_rows actual rows in notebooks (default 1000, zero hides values).
+    The separate statistical preview has an HTML fallback and shows at most 100
     columns and 120 characters per text cell. Display failures do not fail a
     successful operation. Returned profile_result identifies the profile scope
     and retained snapshot for optional explicit assessment.
@@ -377,7 +377,7 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
                     profile = (run("Profile", lambda: schedule_table_profiling(write_result["table_id"], "write",
                                verbose=verbose, presentations=presentations, dataframe=write_result.get("dataframe"),
                                context=context if complete else {**context, "_defer_profile": True}, spark_session=spark_session))
-                               if published else skip_table_profiling(target_id, "write", "No successful publication", context=context, spark_session=spark_session))
+                               if published or write_result.get("dataframe") is not None else skip_table_profiling(target_id, "write", "No successful publication", context=context, spark_session=spark_session))
                 except RuntimeError as exc:
                     exc.published = published
                     exc.table_id = write_result["table_id"]
@@ -389,7 +389,7 @@ def orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, 
                     if verbose:
                         ExecutionTiming.emit(message)
                     raise
-                if profile.get("row_count") is not None:
+                if profile.get("row_count") is not None and profile.get("profile_subject") != "write_dataframe":
                     metrics["total_target_rows"] = profile["row_count"]
                 load_status = (
                     "Already loaded"

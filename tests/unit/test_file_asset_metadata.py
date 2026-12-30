@@ -278,7 +278,7 @@ def test_file_profile_skips_and_failures_use_shared_event_fields(monkeypatch, di
     plan = SimpleNamespace(plan_id="run", workspace_id="execution", permits_persistence=True,
         runtime_context={"_pipeline_bindings": {source_id: {
             "asset_workspace_id": "physical", "item_id": "item", "relative_path": "a.csv"}}},
-        evidence={"profiling_configuration": {"profiling_mode": None if disabled else "essential"}})
+        evidence={"profiling_configuration": {"profiling_mode": None if disabled else "full"}})
     build = Mock(side_effect=RuntimeError("calculation failed"))
     monkeypatch.setattr(shared, "build_profile_dataframe", build)
     arguments = dict(source_id=source_id, context={"execution_plan": plan}, presentations=[])
@@ -340,4 +340,8 @@ def test_optional_file_activities_publish_once(monkeypatch, spark_session):
     shared._persist_file_profile(identity, operation="write", context=context)
     shared._replace_frequency_rows.assert_called_once()
     assert shared.publish_profile_sample.call_args.kwargs["profile_snapshot_id"] == result["profile_snapshot_id"]
-    assert shared.schedule_file_profiling(frame, **arguments)["status"] == "not_due"
+    current = shared.schedule_file_profiling(frame.limit(3), **arguments)
+    assert current["profile_subject"] == "write_dataframe"
+    assert current["row_count"] == 3 and not current["results_persisted"]
+    shared._replace_frequency_rows.assert_called_once()
+    shared.publish_profile_sample.assert_called_once()

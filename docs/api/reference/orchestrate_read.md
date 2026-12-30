@@ -112,7 +112,9 @@ dict
     ``read_metrics.rows_read`` and the notebook summary describe the exact
     returned scope. For incremental reads this is the target-specific batch,
     never the complete physical Source Observation count. The value is
-    None when no required action measured that scope. Lazy evaluation can
+    None with measurement_source="skipped_to_avoid_extra_scan" when no
+    existing action measured the complete result. A fresh bounded profile
+    below its limit covers the entire returned input. Lazy evaluation can
     defer connector errors until a downstream action. No diagnostic count
     or cache warm-up is performed.
 
@@ -153,11 +155,13 @@ dq_diagnostics accepts sample, none or full for explicit debugging.
 
 Full table Reads profile the returned source when due. Query and incremental
 Reads defer physical-table profiling to an explicit profile_table call.
-Custom SQL skips automatic table profiling even in full read mode. An
-exact query row count is shown when an existing action such as Data Quality
-measures the returned rows. Otherwise the count remains uncaptured.
+In Full mode each custom SQL Read profiles its returned rows
+before downstream transformations. The query profile stays in the session
+and never replaces a physical table snapshot. Its complete row count is
+recorded in the Run. A configured row limit bounds the statistics and can
+leave the total unknown. Unbounded profiling caches the input for reuse.
 A restricted query never replaces full-source observations or profile snapshots.
-Disabled or not-due activities cause no separate profiling scan; configured
+Essential skips optional profiling and previews. Configured
 Source Observation, Freshness and Source Drift checks retain their physical scope. Successful
 Dry Run retains calculated observations only in the session without consuming
 persisted schedules. Guardrail
@@ -174,9 +178,9 @@ No additional profiling scan, assessment persistence or Contract approval is
 performed. Sample-value sharing still requires organisation permission.
 assess_data_sensitivity(profile_result) remains available for manual reassessment.
 
-Not-due profiling may show a retained snapshot, explicitly labelled as
-historical rather than current table state. Disabled profiling does not run.
-Native Fabric display has an HTML fallback; the preview shows at most 100
+Full profiles the returned DataFrame even between scheduled table profiles.
+It shows up to preview_rows actual rows in notebooks (default 1000, zero hides values).
+The separate statistical preview has an HTML fallback and shows at most 100
 columns and 120 characters per text cell. Display failures do not fail a
 successful operation. Returned profile_result identifies the profile scope
 and retained snapshot for optional explicit assessment.
@@ -205,9 +209,9 @@ No related guides documented.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/pipeline/orchestrate_read.py:32`
+`fabricops_kit/pipeline/orchestrate_read.py:33`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L32-L297">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/orchestrate_read.py#L33-L319">View on GitHub</a>
 </div>
 
 
@@ -223,7 +227,7 @@ No related guides documented.
 | Discontinued in | — |
 | Contract classification | Live public function |
 | Contract risk | Live |
-| Live-critical dependencies | 366 |
+| Live-critical dependencies | 368 |
 
 ### Release history
 
@@ -465,6 +469,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._merge_pipeline_run_row</code></li>
 <li><code>fabricops_kit.pipeline.shared._merge_source_observation_records</code></li>
 <li><code>fabricops_kit.pipeline.shared._metadata_hash</code></li>
+<li><code>fabricops_kit.pipeline.shared._native_notebook_display</code></li>
 <li><code>fabricops_kit.pipeline.shared._normalize_datatype</code></li>
 <li><code>fabricops_kit.pipeline.shared._normalize_dq_severity</code></li>
 <li><code>fabricops_kit.pipeline.shared._observe_dataframe</code></li>
@@ -482,6 +487,7 @@ No related guides documented.
 <li><code>fabricops_kit.pipeline.shared._processing_state_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._processing_state_rows</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_column_expr</code></li>
+<li><code>fabricops_kit.pipeline.shared._profile_operation_dataframe</code></li>
 <li><code>fabricops_kit.pipeline.shared._profile_snapshot_id</code></li>
 <li><code>fabricops_kit.pipeline.shared._progress_key</code></li>
 <li><code>fabricops_kit.pipeline.shared._publication_receipt</code></li>

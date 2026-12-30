@@ -7052,7 +7052,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": null
         },
         {
@@ -13449,7 +13449,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": null
         },
         {
@@ -20078,7 +20078,7 @@
           "reasons": [
             "Public API added."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": null
         },
         {
@@ -23853,6 +23853,7 @@
             "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_interval_days.",
             "Optional parameter added: profiling_max_rows.",
             "Optional parameter added: profiling_mode.",
@@ -23861,7 +23862,7 @@
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)"
         },
         {
@@ -27604,6 +27605,7 @@
             "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_interval_days.",
             "Optional parameter added: profiling_max_rows.",
             "Optional parameter added: profiling_mode.",
@@ -27612,7 +27614,7 @@
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)"
         },
         {
@@ -31145,6 +31147,7 @@
             "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_interval_days.",
             "Optional parameter added: profiling_max_rows.",
             "Optional parameter added: profiling_mode.",
@@ -31153,7 +31156,7 @@
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)"
         },
         {
@@ -34648,6 +34651,7 @@
             "Optional parameter added: data_sample_enabled.",
             "Optional parameter added: frequency_enabled.",
             "Optional parameter added: grain_discovery_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_interval_days.",
             "Optional parameter added: profiling_max_rows.",
             "Optional parameter added: profiling_mode.",
@@ -34656,7 +34660,7 @@
             "Optional parameter added: source_drift_enabled.",
             "Optional parameter added: source_drift_interval_days."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)"
         },
         {
@@ -37926,10 +37930,11 @@
           "reasons": [
             "Parameter removed: profiling_enabled.",
             "Optional parameter added: data_sample_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_mode.",
             "Optional parameter added: sensitivity_assessment_enabled."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
@@ -41056,10 +41061,11 @@
           "reasons": [
             "Parameter removed: profiling_enabled.",
             "Optional parameter added: data_sample_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_mode.",
             "Optional parameter added: sensitivity_assessment_enabled."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
@@ -44203,9 +44209,10 @@
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
             "Parameter removed: profiling_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_mode."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
@@ -47349,9 +47356,10 @@
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
             "Parameter removed: profiling_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_mode."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
@@ -50629,9 +50637,10 @@
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
             "Parameter removed: profiling_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_mode."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
@@ -53775,9 +53784,10 @@
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
             "Parameter removed: profiling_enabled.",
+            "Optional parameter added: preview_rows.",
             "Optional parameter added: profiling_mode."
           ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
@@ -54157,7 +54167,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "added",
@@ -54778,7 +54788,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "modified",
@@ -55391,7 +55401,7 @@
             "Live public API removed."
           ],
           "signature_after": null,
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "modified",
@@ -55750,6 +55760,7 @@
             "Parameter removed: data_sample_enabled.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_interval_days.",
             "Parameter removed: profiling_max_rows.",
             "Parameter removed: profiling_mode.",
@@ -55763,7 +55774,7 @@
             "Optional parameter added: previous_workspace_id."
           ],
           "signature_after": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -56090,6 +56101,7 @@
             "Parameter removed: data_sample_enabled.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_interval_days.",
             "Parameter removed: profiling_max_rows.",
             "Parameter removed: profiling_mode.",
@@ -56103,7 +56115,7 @@
             "Optional parameter added: previous_workspace_id."
           ],
           "signature_after": "setup_pipeline(*, pipeline_id: str | None = None, pipeline_mode: str = 'Ungoverned', new_pipeline: bool = False, previous_workspace_id: str | None = None, previous_notebook_id: str | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -56430,6 +56442,7 @@
             "Parameter removed: data_sample_enabled.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_interval_days.",
             "Parameter removed: profiling_max_rows.",
             "Parameter removed: profiling_mode.",
@@ -56441,7 +56454,7 @@
             "Optional parameter added: source_observation_days."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -56730,6 +56743,7 @@
             "Parameter removed: data_sample_enabled.",
             "Parameter removed: frequency_enabled.",
             "Parameter removed: grain_discovery_enabled.",
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_interval_days.",
             "Parameter removed: profiling_max_rows.",
             "Parameter removed: profiling_mode.",
@@ -56741,7 +56755,7 @@
             "Optional parameter added: source_observation_days."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', observe_source: bool = False, source_observation_days: int | None = None)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         },
         {
           "change_type": "removed",
@@ -56939,12 +56953,13 @@
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
             "Parameter removed: data_sample_enabled.",
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_mode.",
             "Parameter removed: sensitivity_assessment_enabled.",
             "Optional parameter added: profiling_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -57051,12 +57066,13 @@
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
             "Parameter removed: data_sample_enabled.",
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_mode.",
             "Parameter removed: sensitivity_assessment_enabled.",
             "Optional parameter added: profiling_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -57146,11 +57162,12 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_mode.",
             "Optional parameter added: profiling_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -57240,11 +57257,12 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_mode.",
             "Optional parameter added: profiling_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -57334,11 +57352,12 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_mode.",
             "Optional parameter added: profiling_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -57428,11 +57447,12 @@
           "lifecycle_before": "Live",
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "reasons": [
+            "Parameter removed: preview_rows.",
             "Parameter removed: profiling_mode.",
             "Optional parameter added: profiling_enabled."
           ],
           "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
         }
       ],
       "summary": {
@@ -81751,6 +81771,14 @@
               "required": false
             },
             {
+              "annotation": "int",
+              "default": "1000",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "preview_rows",
+              "required": false
+            },
+            {
               "annotation": "bool",
               "default": "False",
               "has_default": true,
@@ -81809,7 +81837,7 @@
           ],
           "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
           "return_annotation": null,
-          "signature": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
           "source_path": "src/fabricops_kit/pipeline/setup_pipeline.py",
           "source_qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline"
         },
@@ -82000,7 +82028,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:1d979e47fbd226102def00c3b7d3b152d07e576e7e782ee12f6a8ca23cfecb11",
+      "source_digest": "sha256:a1033ddcdce76e06aa8d7596d49914f07778ec52d854e81c536c9b8645375d58",
       "source_kind": "working_tree",
       "version": "working-tree"
     }

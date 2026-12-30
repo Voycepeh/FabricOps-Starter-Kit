@@ -116,10 +116,11 @@ def test_query_profile_does_not_receive_physical_table_identity(read_runtime, qu
     assert result["table_id"] == "source"
     assert profile.call_args.args[:2] == ("source", "read")
     assert "dataframe" not in profile.call_args.kwargs
+    assert profile.call_args.kwargs["query_result"] is result["dataframe"]
     assert reader.call_args.kwargs["query"] == query
 
 
-def test_query_schedules_whole_table_instead_of_query_output(read_runtime):
+def test_query_passes_projected_frame_separately_from_physical_table(read_runtime):
     """A filtered or aggregated query remains separate from persisted-table profiling."""
     reader, _grain, profile = read_runtime
     result = run_pipeline_operation(read.orchestrate_read, plan=PLAN, store="Gold", schema="demo",
@@ -127,6 +128,7 @@ def test_query_schedules_whole_table_instead_of_query_output(read_runtime):
     assert result["is_query"]
     assert profile.call_args.args[:2] == ("source", "read")
     assert "dataframe" not in profile.call_args.kwargs
+    assert profile.call_args.kwargs["query_result"] is result["dataframe"]
 
 
 

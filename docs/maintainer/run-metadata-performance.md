@@ -234,9 +234,7 @@ READ, WRITE, setup and finalization use HTML stage tables in a notebook kernel,
 with a terminal fallback. The default view shows total time and a compact table
 of relevant actions, ordered by their first execution. Repeated actions are
 combined; each configured job and Contract guardrail stage can appear separately. These durations are not a performance benchmark.
-The notebook and terminal show only high-level stage totals. Nested phase timings,
-statuses and counters remain available in returned `execution_timing` data, without
-a diagnostic expansion in the notebook. Action labels come from actual execution
+The notebook shows the strategy, load status and Standard profiling decision when available. Expand **Operation details** for recorded counts, measurement sources, watermark bounds and Guardrail outcomes. Nested phase timings and counters remain in the returned `execution_timing` data. Action labels come from actual execution
 boundaries: each configured Contract
 stage (Freshness, Schema, Data Quality, Sensitive Data), Standard profiling,
 Frequency profiling, Grain discovery, Source Observation/Source Drift and
@@ -503,7 +501,7 @@ transaction counts, not Fabric latency.
 ## Workload alongside duration
 
 Read/Write timing tables include available rows and columns beside duration.
-Write input rows are shown separately when they differ from committed rows, so
+Write input and committed rows are shown separately when available, so
 SCD, filtered append and replay do not imply all input rows were published.
 Fresh profiling shows its actual profiled rows/columns and full-table or bounded
 scope. Profile column counts use the complete detached statistics, independently

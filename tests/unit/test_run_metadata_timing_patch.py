@@ -597,3 +597,28 @@ def test_lineage_append_replay_keeps_whole_table_fence_without_file_listing(monk
     transaction.readWholeTable.assert_called_once()
     transaction.txnVersion.assert_called_once_with("lineage")
     transaction.filterFiles.assert_not_called()
+
+
+def test_write_summary_shows_existing_evidence_without_replaying_data(monkeypatch):
+    """Surface load outcome, counts and protected diagnostics using recorded facts."""
+    from IPython import display as ip
+    displayed = []
+    monkeypatch.setattr(ExecutionTiming, "notebook_display", lambda: True)
+    monkeypatch.setattr(ip, "display", lambda value: displayed.append(value.data))
+
+    @ExecutionTiming.boundary("WRITE")
+    def write(**kwargs):
+        root = ExecutionTiming.current()
+        root.fields = [("Load status", "Skipped — no new data"), ("Rows inserted", 0)]
+        with ExecutionTiming("Write", parent=root, action=True):
+            pass
+        return {"publication_status": "no_unseen_hashes", "dq_result": {"status": "passed"},
+                "write_metrics": {"input_rows": 1000, "rows_committed": 0, "measurement_source": "no_unseen_hashes"},
+                "profile_result": {"activities": {"standard": {"reason": "deferred_to_profile_table"}}}}
+
+    write(write_mode="append_new_only", partition_by=["day", "<region>"])
+    html = displayed[-1]
+    for value in ("Append New Only", "Skipped — no new data", "1,000 input rows", "0 rows committed",
+                  "day, &lt;region&gt;", "Operation details", "Rows inserted: 0", "Count source: no unseen hashes",
+                  "Data Quality: passed", "Standard profiling: deferred to profile table"):
+        assert value in html

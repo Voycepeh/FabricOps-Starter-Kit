@@ -91,7 +91,7 @@ def test_operation_summary_rows_use_native_operation_metadata():
     rows = finalize_module._operation_summary_rows(result, pipeline=_pipeline(None))
     assert rows == [
         ("Read", "wh_Bronze.dbo.orders", "Full", "125", "Succeeded", "12s"),
-        ("Write", "Lakehouse_Silver.dbo.orders", "Scd2", "170", "Succeeded", "45s")]
+        ("Write", "Lakehouse_Silver.dbo.orders", "Scd2", "100 input · 170 committed", "Succeeded", "45s")]
     assert result == before
     assert result["operations"][1]["metrics"]["versions_expired"] == 70
     assert result["operations"][1]["stages"][0]["stage"] == "Write"
@@ -124,7 +124,7 @@ def test_pipeline_summary_uses_python_rows_and_reconciled_totals(monkeypatch, ca
     assert "Concurrent operations" in output
     assert "Pipeline ID: pipeline-456" in output
     assert "Read · wh_Bronze.dbo.orders · Full · 125 · Succeeded · 12s" in output
-    assert "Write · Lakehouse_Silver.dbo.orders · Scd2 · 170 · Succeeded · 45s" in output
+    assert "Write · Lakehouse_Silver.dbo.orders · Scd2 · 100 input · 170 committed · Succeeded · 45s" in output
     spark.createDataFrame.assert_not_called()
 
 
@@ -266,9 +266,9 @@ def test_custom_query_explains_missing_count_and_keeps_measured_zero():
     pipeline.plan.evidence["_execution_reports"] = [
         {"operation_key": source["operation_key"], "name": "READ", "is_query": True, "duration_seconds": 12}]
     pipeline.plan.evidence["operations"][source["operation_key"]]["rows_read"] = None
-    source.pop("metrics")
+    source["metrics"] = {"measurement_source": "skipped_to_avoid_extra_scan"}
     source.pop("rows_read")
     row = finalize_module._operation_summary_rows(result, pipeline=pipeline)[0]
-    assert row[2:4] == ("Full (Custom Query)", "Not captured (no separate count)")
+    assert row[2:4] == ("Full (Custom Query)", "Skipped to avoid an extra scan")
     source["rows_read"] = 0
     assert finalize_module._operation_summary_rows(result, pipeline=pipeline)[0][3] == "0"
