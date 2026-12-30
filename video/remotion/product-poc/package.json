@@ -8,12 +8,20 @@
     "studio": "remotion studio src/index.ts",
     "prerender": "npm run assets:sync",
     "render": "remotion render src/index.ts FabricOpsFullVideo out/fabricops-full-video.mp4 --codec=h264 --audio-codec=aac --pixel-format=yuv420p --crf=18 --gop=60",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "motions": "node scripts/motions.mjs",
+    "prerender:trusted": "npm run assets:sync",
+    "render:trusted": "remotion render src/index.ts FabricOpsTrustedData out/fabricops-trusted.mp4 --codec=h264 --audio-codec=aac --pixel-format=yuv420p",
+    "prerender:trusted-opus": "npm run assets:sync",
+    "render:trusted-opus": "remotion render src/index.ts FabricOpsTrustedDataOpus out/fabricops-trusted-opus.mp4 --codec=h264 --audio-codec=aac --pixel-format=yuv420p",
+    "preview:opus": "remotion still src/index.ts FabricOpsOpusAgreement out/opus-agreement.png --frame=230 --image-format=png",
+    "check:trusted": "node scripts/check-trusted.mjs"
   },
   "dependencies": {
     "@fabric-msft/svg-icons": "6.1.0",
     "@remotion/cli": "4.0.479",
     "@remotion/media": "4.0.479",
+    "@remotion/noise": "4.0.479",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "remotion": "4.0.479"

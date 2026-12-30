@@ -41,9 +41,28 @@ jobs:
         working-directory: video/remotion/product-poc
         run: npm run typecheck
 
+      - name: Check trusted-data frame generator and Opus catalogue
+        working-directory: video/remotion/product-poc
+        run: npm run check:trusted
+
       - name: Discover Remotion compositions
         working-directory: video/remotion/product-poc
         run: npx remotion compositions src/index.ts
+
+      - name: Render motion review stills
+        working-directory: video/remotion/product-poc
+        run: |
+          mkdir -p out/motion-review
+          npx remotion still src/index.ts FabricOpsOpusAgreement out/motion-review/agreement.png --frame=230 --image-format=png
+          npx remotion still src/index.ts FabricOpsOpusBrand out/motion-review/brand.png --frame=85 --image-format=png
+          npx remotion still src/index.ts FabricOpsTrustedData out/motion-review/trusted-loop.png --frame=2000 --image-format=png
+
+      - name: Upload motion review stills
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabricops-motion-review
+          path: video/remotion/product-poc/out/motion-review/
+          if-no-files-found: error
 
       - name: Render authoritative full video
         working-directory: video/remotion/product-poc
@@ -116,3 +135,4 @@ jobs:
           name: fabricops-full-video
           path: video/remotion/product-poc/out/fabricops-full-video.mp4
           if-no-files-found: error
+

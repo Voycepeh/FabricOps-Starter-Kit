@@ -1,0 +1,55 @@
+00:00  TRUST AND INNOVATION
+
+With the rapid advancement of AI, organizations have more opportunities than ever to make use of their data. But realizing these opportunities depends on our ability to access, understand and combine data across different parts of the organization.
+
+Whether that data comes from HR, Finance, Operations or other departments, the people responsible for it need confidence in how it will be used and handled. Establishing that trust lays the foundation for data access, AI adoption and innovation.
+
+00:35  ESTABLISHING ACCOUNTABILITY
+
+Within an organization, data may originate from multiple sources and be shared across multiple teams. Each source may have its own data stewards, while delegated data stewards take responsibility for particular uses of that data.
+
+FabricOps provides a way to register these stewards and establish data agreements between the parties involved. These agreements document the purpose, responsibilities and agreed conditions of use. As data moves across the organization, we can maintain a connection to the people we are accountable to.
+
+01:12  THE FABRICOPS LOOP
+
+FabricOps is an open source data engineering and governance framework built for Microsoft Fabric. At its core is a continuous partnership between governance and engineering. Governance establishes the expectations for data. Engineering implements those expectations through data pipelines.
+
+Connecting both is the Data Contract. It provides a common understanding of the dataset, its expected characteristics and the guardrails that should be applied. Through pipeline execution, engineering returns evidence to governance, allowing both teams to continuously validate and improve how data is handled.
+
+01:50  WORKSPACE ARCHITECTURE
+
+FabricOps supports a centralized governance model with distributed engineering. One governance workspace maintains the shared metadata Lakehouse, including data stewards, agreements and contracts. Multiple engineering workspaces connect to this governance foundation.
+
+Each engineering team retains control over its own configuration, code, data processing and storage, while sharing the common governance metadata. This enables organizations to scale their engineering capabilities while maintaining consistent governance practices and appropriate Fabric permissions.
+
+02:22  DATA ENGINEERING
+
+FabricOps provides a reusable Python package and notebook templates that standardize the data engineering lifecycle. Setup. Read. Transform. Write. Finalize.
+
+Consider a pipeline that reads data from a Warehouse, applies custom PySpark transformations and writes the resulting dataset to a Lakehouse. FabricOps handles the common engineering operations, while engineers retain flexibility over their transformation logic and processing strategies.
+
+Engineers can configure full or incremental reads and choose appropriate write strategies. Throughout pipeline execution, FabricOps collects operational evidence, including profiling statistics, dataset samples where configured, lineage and execution metadata. This information is made available through the shared metadata Lakehouse, forming the connection between engineering and governance.
+
+03:10  DATA CONTRACT AUTHORING
+
+Within the governance workspace, teams can explore the data catalogue, inspect dataset profiles and understand the structure of the data produced by engineering. FabricOps supports optional AI-assisted Data Contract authoring.
+
+AI can suggest table and column descriptions, assess data sensitivity and translate natural-language data quality requirements into supported executable rules. These suggestions are reviewed by people before being accepted into the contract.
+
+Together with schema, grain, freshness and sensitive data treatment requirements, these form a versioned definition of the dataset and its governance expectations.
+
+03:49  GOVERNANCE AS CODE
+
+Once the Data Contract is ready, governance can freeze a version for engineering to validate. We return to the same pipeline. FabricOps supports three execution modes. Ungoverned mode enables development and publication to unprotected destinations.
+
+Dry Run executes the real pipeline and validates selected frozen contracts without publishing the output. Governed mode is designed to enforce activated contracts and approved pipeline definitions. Governed execution remains gated while validation in Microsoft Fabric is in progress.
+
+During validation, approved data quality rules and guardrails are evaluated deterministically. FabricOps records the results, allowing governance and engineering teams to understand where expectations are met and where further action is required.
+
+The teams can refine their work and repeat the process before proceeding with activation and approval. This completes the governance and engineering loop.
+
+04:48  THE GAINS
+
+For engineering teams, FabricOps provides reusable capabilities, consistent pipeline execution and greater operational visibility. For governance teams, it provides a structured way to translate expectations into executable controls.
+
+For data stewards, it provides evidence of how the data they are responsible for has been handled. And for the organization, it establishes a foundation of trusted data that can support analytics, AI applications and future innovation. FabricOps. Enabling innovation through trusted data.

@@ -27,6 +27,9 @@ const targetNarration = path.join(targetAudioDirectory, narrationFilename);
 const workspaceNarrationFilename = 'workspace-architecture-narration.m4a';
 const sourceWorkspaceNarration = path.join(projectRoot, workspaceNarrationFilename);
 const targetWorkspaceNarration = path.join(targetAudioDirectory, workspaceNarrationFilename);
+const trustedNarrationFilename = 'trusted-narration.m4a';
+const sourceTrustedNarration = path.join(projectRoot, trustedNarrationFilename);
+const targetTrustedNarration = path.join(targetAudioDirectory, trustedNarrationFilename);
 const checkOnly = process.argv.includes('--check');
 
 const readTargetEntries = async () => {
@@ -46,6 +49,7 @@ for (const filename of mascotFiles) {
 }
 const narration = await readFile(sourceNarration);
 const workspaceNarration = await readFile(sourceWorkspaceNarration);
+const trustedNarration = await readFile(sourceTrustedNarration);
 
 if (sourceAssets.get('robot-masking.png').equals(sourceAssets.get('robot-validate.png'))) {
   throw new Error('robot-masking.png and robot-validate.png must remain distinct assets.');
@@ -94,6 +98,18 @@ if (checkOnly) {
       throw error;
     }
   }
+  try {
+    const target = await readFile(targetTrustedNarration);
+    if (!trustedNarration.equals(target)) {
+      problems.push(`out-of-sync target: public/audio/${trustedNarrationFilename}`);
+    }
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      problems.push(`missing target: public/audio/${trustedNarrationFilename}`);
+    } else {
+      throw error;
+    }
+  }
   if (problems.length > 0) {
     throw new Error(`Remotion asset check failed:\n${problems.join('\n')}`);
   }
@@ -107,6 +123,8 @@ if (checkOnly) {
   )));
   await copyFile(sourceNarration, targetNarration);
   await copyFile(sourceWorkspaceNarration, targetWorkspaceNarration);
+  await copyFile(sourceTrustedNarration, targetTrustedNarration);
   await Promise.all(obsoleteTargets.map((filename) => unlink(path.join(targetMascotDirectory, filename))));
   console.log(`Synchronized narration files and ${mascotFiles.length} mascot assets.`);
 }
+
