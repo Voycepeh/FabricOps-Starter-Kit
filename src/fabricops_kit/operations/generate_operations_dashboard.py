@@ -1,4 +1,4 @@
-"""Generate a dated FabricOps Dashboard snapshot in Lakehouse Files."""
+"""Generate a dated FabricOps Engineering Dashboard snapshot in Lakehouse Files."""
 
 import csv
 import json
@@ -455,7 +455,7 @@ def generate_operations_dashboard(
     days: int = 90,
     context: dict | None = None,
 ) -> dict:
-    """Publish a combined FabricOps Dashboard and optional single-column splits.
+    """Publish a combined FabricOps Engineering Dashboard and optional single-column splits.
 
     Parameters
     ----------

@@ -5825,7 +5825,7 @@ def main() -> None:
             "key": "governance",
             "title": "Governance Functions",
             "note": "Author and review governed context",
-            "description": "Initialize metadata tables, review Governance decisions, assess sensitivity and export the FabricOps Dashboard. Each function retains its own lifecycle status.",
+            "description": "Initialize metadata tables, review Governance decisions, assess sensitivity and export the FabricOps Engineering Dashboard. Each function retains its own lifecycle status.",
             "functions": (
                 "setup_metadata_tables", "widget_data_steward", "widget_data_agreement",
                 "widget_data_contract", "assess_data_sensitivity",

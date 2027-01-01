@@ -6,7 +6,7 @@
 
 > This function is available for evaluation but is not part of the supported Live release contract. It may change without backward-compatibility guarantees.
 
-Publish standalone FabricOps Dashboard snapshots to a configured Lakehouse.
+Publish standalone FabricOps Engineering Dashboard snapshots to a configured Lakehouse.
 
 <p class="reference-catalogue-item-meta reference-catalogue-item-badges">
 <span class="reference-chip">01_governance</span>
@@ -98,7 +98,7 @@ workspaces together. Keep the root private. The snapshot must fit in driver memo
 
 ## See also
 
-- [FabricOps Dashboard Architecture](../../metadata-dashboard-architecture.md)
+- [FabricOps Engineering Dashboard Architecture](../../metadata-dashboard-architecture.md)
 
 <div class="reference-source-card" markdown="1">
 **Source**

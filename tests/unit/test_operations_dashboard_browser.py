@@ -142,7 +142,7 @@ def test_dashboard_offline():
     )
     with playwright.sync_playwright() as driver:
         browser = driver.chromium.launch(executable_path=executable)
-        for width in [1366, 1550, 320]:
+        for width in [1440, 1024, 768, 390, 320]:
             page = browser.new_page(viewport={"width": width, "height": 768}, offline=True)
             page.set_default_timeout(3000)
             issues = []
@@ -199,6 +199,9 @@ def test_dashboard_offline():
             page.locator(".history").wait_for()
             print(width, "investigate (ms)", round((perf_counter() - start) * 1000))
             check("pipeline")
+            assert not page.locator(".chart").is_visible()
+            click("Run performance")
+            check("expanded")
             assert page.locator(".history tbody tr").count() == 100
             assert "Publication published" in page.locator(".notice").inner_text()
             assert "40%" in page.locator(".elapsed").nth(2).inner_text()
@@ -210,7 +213,14 @@ def test_dashboard_offline():
             page.keyboard.press("Escape")
             assert page.locator("#popup").is_hidden()
             elapsed.click()
+            check("timing")
             click("Close")
+            click("source.invoices")
+            check("read")
+            click("Operation evidence")
+            check("read-expanded")
+            click("Operation evidence")
+            click("Back to pipeline")
             page.locator("#attempt-0").scroll_into_view_if_needed()
             page.locator("#operation-2").scroll_into_view_if_needed()
             scroll = page.evaluate("scrollY")
@@ -224,11 +234,13 @@ def test_dashboard_offline():
             assert "1,500" in page.locator("section").inner_text()
             click("Sample")
             assert "withheld" in page.locator("section").inner_text()
+            check("unavailable")
             click("Back to pipeline")
             assert page.locator("#attempt-0").get_attribute("aria-pressed") == "true"
             assert abs(page.evaluate("scrollY") - scroll) < 3
             assert "earlier successful runs" not in page.locator("body").inner_text()
             page.locator("#attempt-89").click()
+            check("historical")
             assert "3 s shorter · Median 2 min 32 s across 5 earlier successful runs" in page.locator("body").inner_text()
             for chart in ["Volume", "Stage time", "Duration"]:
                 click(chart)
