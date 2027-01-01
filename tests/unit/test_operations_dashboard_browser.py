@@ -320,3 +320,32 @@ def test_offline_downloads_and_partial_bytes():
                 else:
                     assert json.load(stream)["rows"] == [run]
         browser.close()
+
+
+def test_daily_recovery_is_scoped_to_comparable_attempts():
+    """Recovery annotates a pass without changing the exported Run outcome."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    executable = shutil.which("chromium") or shutil.which("google-chrome")
+    if not executable:
+        pytest.skip("Chromium required")
+    latest = _fixture()[0]
+    failed = dict(latest, run_id="earlier", status="failed", outcome="Failing", committed_at="2026-12-11T06:00:00+08:00")
+    with playwright.sync_playwright() as driver:
+        browser = driver.chromium.launch(executable_path=executable)
+        for prior, expected in [
+            ([failed], 1),
+            ([], 0),
+            ([dict(failed, day="2026-12-10")], 0),
+            ([dict(failed, workspace_id="south")], 0),
+            ([dict(failed, pipeline_id="other")], 0),
+            ([dict(failed, execution_mode="other")], 0),
+            ([dict(failed, status="incomplete")], 0),
+            ([dict(failed, committed_at=latest["committed_at"])], 0),
+            ([dict(failed, status="succeeded", outcome="Passing"), dict(failed, run_id="older", committed_at="2026-12-11T05:00:00+08:00")], 0),
+        ]:
+            page = browser.new_page(offline=True)
+            page.set_content(_bundle([latest, *prior])["dashboard.html"])
+            assert page.locator("details tbody tr").count() >= 1
+            assert page.get_by_text("Recovered", exact=True).count() == expected, prior
+            page.close()
+        browser.close()

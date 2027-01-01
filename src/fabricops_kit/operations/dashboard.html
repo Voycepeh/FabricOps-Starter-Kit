@@ -311,6 +311,19 @@ function status(r) {
     return recorded==="incomplete" ? "Incomplete" : "Incomplete · "+recorded;
   return recorded;
 }
+function dailyResult(r) {
+  const icon=result(passing(r),status(r));
+  if (!passing(r)) return icon;
+  // The daily table already selects the newest committed Run for this identity.
+  const attempts=histories.get(identity(r)).filter(item=>item.day===r.day);
+  const prior=attempts[1];
+  if (!prior || prior.status!=="failed" || prior.execution_mode!==r.execution_mode ||
+      !(Date.parse(prior.committed_at)<Date.parse(r.committed_at)) ||
+      attempts[2]?.committed_at===prior.committed_at) return icon;
+  const label=el("span","Passing","Recovered");
+  label.title="Passed after a failed run in the same mode on this day";
+  return div("",icon," ",label);
+}
 function latestPerPipeline(list) {
   // Python sends metadata commits newest first, including the deterministic tie break.
   const seen=new Map();
@@ -514,7 +527,7 @@ function overview(page) {
     toggle.title=sorted?"Restore commit order":"Show failing pipelines first";
     summary.append(el("span","Passing"," · "+(group.length-fail)+" pass"),toggle);
     block.append(table(["Pipeline","Result",order,"Elapsed","Bytes in","Bytes out"],group.map(r=>[[
-      button(nameOf(r),()=>openRun(r)),result(passing(r),status(r)),stamp(r.committed_at),duration(r.duration_seconds),bytes(r.read_bytes),bytes(r.write_bytes)
+      button(nameOf(r),()=>openRun(r)),dailyResult(r),stamp(r.committed_at),duration(r.duration_seconds),bytes(r.read_bytes),bytes(r.write_bytes)
     ]])));
     page.append(block);
   }
