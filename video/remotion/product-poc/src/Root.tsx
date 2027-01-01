@@ -1,7 +1,7 @@
 import {Composition, Folder} from 'remotion';
-import {FabricOpsFullVideo} from './compositions/FabricOpsFullVideo';
+import {FabricOpsFullVideo, OVERVIEW_FPS, OVERVIEW_FRAMES} from './compositions/FabricOpsFullVideo';
 import {WorkspaceArchitecture} from './scenes/WorkspaceArchitecture';
-import {FULL_VIDEO_DURATION, VIDEO_FPS, WORKSPACE_ARCHITECTURE_DURATION_SECONDS} from './videoConfig';
+import {VIDEO_FPS, WORKSPACE_ARCHITECTURE_DURATION_SECONDS} from './videoConfig';
 
 export const Root = () => (
   <>
@@ -18,10 +18,10 @@ export const Root = () => (
     <Composition
       id="FabricOpsFullVideo"
       component={FabricOpsFullVideo}
-      durationInFrames={FULL_VIDEO_DURATION}
-      fps={VIDEO_FPS}
-      width={1920}
-      height={1080}
+      durationInFrames={OVERVIEW_FRAMES}
+      fps={OVERVIEW_FPS}
+      width={1280}
+      height={720}
     />
   </>
 );

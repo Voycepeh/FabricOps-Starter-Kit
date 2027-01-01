@@ -6,9 +6,9 @@
 
 [Download FabricOps](releases/index.md) · [Notebook templates](https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks) · [Guided Demo](guided-demo.md) · [Pipeline Builder](pipeline-builder.md) · [Function Reference](reference/index.md)
 
-<video class="fabricops-page-video" controls preload="metadata" aria-label="FabricOps Starter Kit overview video">
-  <source src="assets/FabricOps_Overview_Video_web.mp4" type="video/mp4">
-  Your browser does not support embedded video. <a href="assets/FabricOps_Overview_Video_web.mp4">Open the FabricOps overview video</a>.
+<video class="fabricops-page-video" controls playsinline preload="metadata" aria-label="FabricOps Starter Kit overview video">
+  <source src="assets/FabricOps_Overview_Video_web.mp4?v=33" type="video/mp4">
+  Your browser does not support embedded video. <a href="assets/FabricOps_Overview_Video_web.mp4?v=33">Open the FabricOps overview video</a>.
 </video>
 
 ![Governance and Engineering working in a continuous FabricOps cycle](assets/fabricops-roles.png){ .fabricops-home-loop }
