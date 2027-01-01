@@ -79,6 +79,7 @@ Inspect and reuse current implementations before creating parallel paths. Avoid 
 | Widget UI, form layout, visual styling, or interaction polish | `.agents/skills/fabricops-widget-ui/SKILL.md` (uses `.agents/skills/frontend-design/SKILL.md`) |
 | Notebook templates under `templates/notebooks/` | `.agents/skills/fabricops-notebook-template/SKILL.md` |
 | Documentation cleanup, structure, or presentation | `.agents/skills/fabricops-docs-maintenance/SKILL.md` |
+| Motion graphics, video storyboards, Remotion, narration or render QA | `video/remotion/product-poc/AGENTS.md` (Opus motion library and iart skills) |
 | Release preparation, versioning, tagging, or publishing | `.agents/skills/fabricops-release/SKILL.md` |
 
 Use a secondary skill only when the requested change genuinely crosses that boundary. For example, a package change that directly requires a notebook-template update uses the public-API skill as the primary workflow and the notebook skill for the affected template work.
