@@ -10,38 +10,6 @@ Classify data by **meaning and disclosure risk**, not just column names.
 
 Governance can configure additional classification levels.
 
-## Policy basis
-
-FabricOps defaults use the **National University of Singapore (NUS) Data Management Policy v4.0**, effective 23 September 2024, as their design basis. Your organisation's configured policy takes precedence.
-
-### Business contact information and personal contact details
-
-The NUS policy includes work contact details in business contact information (BCI) when they were “not provided by the individual solely for his personal purposes”. The same email or phone format can appear in a work directory and a private contact record. *Source: Appendix 1, p. 12.*
-
-| What the assessment can establish | FabricOps recommendation under the NUS-based defaults |
-| --- | --- |
-| Name, organisation, job title, work email, office number or business address supplied as professional contact information | **Restricted**. *Appendix 3, p. 28.* |
-| A home address, private email, personal emergency number or other contact detail supplied for personal use | **Confidential**. *Appendix 3, pp. 24–25.* |
-| The field looks like an email or phone number and its purpose is unclear | **Unknown** pending review. Ask how the contact information was supplied and what interim handling applies. |
-| A business directory also contains private contact details or other Confidential information | **Confidential** for the combined dataset. Assess the business contact columns on their own merits. *Appendix 3, p. 23.* |
-
-The policy classifies compilations by “the highest classification of the data included.” It also calls for escalation when the disclosure impact or sensitive identification meets its criteria. BCI's treatment under the PDPA and its classification under the NUS policy are separate. The policy lists BCI as NUS Restricted and applies its authorisation rules for sharing Restricted data. *Sources: §4.4 and Appendix 3, pp. 23–24, 28.*
-
-### Highly sensitive business categories
-
-The calculator prompt and the FabricOps assessment use the following business categories to explain what a column contains. Confirmed records in these categories ordinarily warrant **Confidential** handling under the NUS-based defaults. The categories support the assessment alongside the classification levels.
-
-| Category | Definition | Examples |
-| --- | --- | --- |
-| Payroll Data | Staff compensation information | Salaries, bonuses, tax and CPF contributions, payslips |
-| Performance Management | Staff performance information from appraisals | Performance ratings, appraisal comments and recommendations |
-| Donation Data | Donor information and contributions to the University | Donor details, donation amounts, payment methods, funding purposes and donor agreements |
-| Health & Wellbeing Data | Student physical, mental or emotional health information | Hearing or visual impairments, dyslexia, ADHD, OCD and support requirements |
-| Disciplinary Action Data | Student misconduct investigations and outcomes | Investigation reports, disciplinary hearing outcomes, sanctions and academic misconduct records |
-| Not Applicable | The available evidence shows that the field falls outside these five categories | An official work email. Other data in this category may still be Confidential for a different reason. |
-
-These categories describe FabricOps assessment guidance. The NUS policy places related payroll, donor, medical, appraisal, special-needs and student offence records under NUS Confidential. When the available context is insufficient, the assessment leaves the category unknown for review. *Sources: Appendix 3, pp. 26–27, and Appendix 5, p. 33.*
-
 ## How the review works
 
 ![FabricOps Sensitivity Assessment Review Loop](../assets/FabricOps%20Sensitivity%20Assessment%20Loop.png)
@@ -124,19 +92,57 @@ The browser calculates a Full profile. Distinct counts exclude nulls. Null and d
 
 There are two routes, depending on what you are doing:
 
-| Where | What to run | When to use it |
-| --- | --- | --- |
-| **01 Governance notebook** | `widget_data_contract()` | The primary route. Open **Data Sensitivity Assessment** from **Table** or **Columns**, review suggestions, accept or override with a reason, then save and freeze the Data Contract. The owning Data Steward (Lead) approves the frozen Contract. |
-| **02 Pipeline notebook** | `setup_pipeline(sensitivity_assessment_enabled=True)` or `assess_data_sensitivity(profile_result)` | Opt in to assess fresh Standard profiles and reuse the confirmed saved profile when profiling is not due, or manually reassess an existing profile. Pass the existing `profile_result` from `orchestrate_read()` or `orchestrate_write()`. It reuses the profile and returns provisional AI recommendations; it does not save or approve a Data Contract. |
+??? info "Assessment inputs and returned results"
 
-FabricOps attempts embedded Fabric AI automatically. If AI Functions are unavailable in the current Fabric runtime, the assessment reports the failure and remains incomplete. No fallback classification is generated. Sample-value sharing still requires `ai_allow_value_samples`; description sharing retains its own Governance permission. Existing saved `enabled` and `ai_endpoint_approved` preferences are ignored.
+    | Where | What to run | When to use it |
+    | --- | --- | --- |
+    | **01 Governance notebook** | `widget_data_contract()` | The primary route. Open **Data Sensitivity Assessment** from **Table** or **Columns**, review suggestions, accept or override with a reason, then save and freeze the Data Contract. The owning Data Steward (Lead) approves the frozen Contract. |
+    | **02 Pipeline notebook** | `setup_pipeline(sensitivity_assessment_enabled=True)` or `assess_data_sensitivity(profile_result)` | Opt in to assess fresh Standard profiles and reuse the confirmed saved profile when profiling is not due, or manually reassess an existing profile. Pass the existing `profile_result` from `orchestrate_read()` or `orchestrate_write()`. It reuses the profile and returns provisional AI recommendations; it does not save or approve a Data Contract. |
 
-For the Governance walkthrough, see [Step 3 — Author the Data Contracts](../guided-demo/03-author-and-freeze-data-contract.md#assess-sensitivity-of-the-02a-outputs). For exact function behaviour, see [`assess_data_sensitivity()`](../api/reference/assess_data_sensitivity.md) and [`widget_data_contract()`](../api/reference/widget_data_contract.md).
+    FabricOps attempts embedded Fabric AI automatically. If AI Functions are unavailable in the current Fabric runtime, the assessment reports the failure and remains incomplete. No fallback classification is generated. Sample-value sharing still requires `ai_allow_value_samples`; description sharing retains its own Governance permission. Existing saved `enabled` and `ai_endpoint_approved` preferences are ignored.
 
-Automatic assessment uses the newly completed Standard profile, or the confirmed saved snapshot from `METADATA_DATA_PROFILED` when profiling is skipped because its interval has not elapsed.
+    For the Governance walkthrough, see [Step 3 — Author the Data Contracts](../guided-demo/03-author-and-freeze-data-contract.md#assess-sensitivity-of-the-02a-outputs). For exact function behaviour, see [`assess_data_sensitivity()`](../api/reference/assess_data_sensitivity.md) and [`widget_data_contract()`](../api/reference/widget_data_contract.md).
 
-By default, table profiles cover the complete physical source on Read and the complete persisted target after Write, including incremental operations. The incremental input batch is never substituted for the table profile. An explicit `profiling_max_rows` remains a bounded selection and is labelled accordingly.
+    Automatic assessment uses the newly completed Standard profile, or the confirmed saved snapshot from `METADATA_DATA_PROFILED` when profiling is skipped because its interval has not elapsed.
 
-Standalone `assess_data_sensitivity(profile_result)` displays the dataset recommendation, justification and steward review disclaimer, followed by the always-visible **AI Suggested Sensitivity Assessment** table with **Column**, **Suggested classification** and **Assessment reason**. All column reasons remain complete and wrap naturally. Dataset and standalone column recommendations remain separate and provisional; the Data Steward (Lead) accepts or overrides them. The returned structured assessment retains full reasoning and diagnostics.
+    By default, table profiles cover the complete physical source on Read and the complete persisted target after Write, including incremental operations. The incremental input batch is never substituted for the table profile. An explicit `profiling_max_rows` remains a bounded selection and is labelled accordingly.
 
-Opt-in `orchestrate_read()` and `orchestrate_write()` retain the statistical profile alongside the AI assessment. Standalone assessment does not repeat the statistical table. Reused statistics retain their original snapshot and run identity and are labelled as historical, including for incremental Reads and Writes; they do not establish the current dataset state. Missing saved profiles leave assessment incomplete without triggering another source scan or changing the profiling schedule. The guided-demo variants opt in for teaching; the standard template keeps the feature off. Data Contract review and approval remain separate.
+    Standalone `assess_data_sensitivity(profile_result)` displays the dataset recommendation, justification and steward review disclaimer, followed by the always-visible **AI Suggested Sensitivity Assessment** table with **Column**, **Suggested classification** and **Assessment reason**. All column reasons remain complete and wrap naturally. Dataset and standalone column recommendations remain separate and provisional; the Data Steward (Lead) accepts or overrides them. The returned structured assessment retains full reasoning and diagnostics.
+
+    Opt-in `orchestrate_read()` and `orchestrate_write()` retain the statistical profile alongside the AI assessment. Standalone assessment does not repeat the statistical table. Reused statistics retain their original snapshot and run identity and are labelled as historical, including for incremental Reads and Writes; they do not establish the current dataset state. Missing saved profiles leave assessment incomplete without triggering another source scan or changing the profiling schedule. The guided-demo variants opt in for teaching; the standard template keeps the feature off. Data Contract review and approval remain separate.
+
+## Policy basis
+
+FabricOps defaults use the **National University of Singapore (NUS) Data Management Policy v4.0**, effective 23 September 2024, as their design basis. Your organisation's configured policy takes precedence.
+
+### Business contact information and personal contact details
+
+??? info "Distinguish work and personal contact details"
+
+    The NUS policy includes work contact details in business contact information (BCI) when they were “not provided by the individual solely for his personal purposes”. The same email or phone format can appear in a work directory and a private contact record. *Source: Appendix 1, p. 12.*
+
+    | What the assessment can establish | FabricOps recommendation under the NUS-based defaults |
+    | --- | --- |
+    | Name, organisation, job title, work email, office number or business address supplied as professional contact information | **Restricted**. *Appendix 3, p. 28.* |
+    | A home address, private email, personal emergency number or other contact detail supplied for personal use | **Confidential**. *Appendix 3, pp. 24–25.* |
+    | The field looks like an email or phone number and its purpose is unclear | **Unknown** pending review. Ask how the contact information was supplied and what interim handling applies. |
+    | A business directory also contains private contact details or other Confidential information | **Confidential** for the combined dataset. Assess the business contact columns on their own merits. *Appendix 3, p. 23.* |
+
+    The policy classifies compilations by “the highest classification of the data included.” It also calls for escalation when the disclosure impact or sensitive identification meets its criteria. BCI's treatment under the PDPA and its classification under the NUS policy are separate. The policy lists BCI as NUS Restricted and applies its authorisation rules for sharing Restricted data. *Sources: §4.4 and Appendix 3, pp. 23–24, 28.*
+
+### Highly sensitive business categories
+
+??? info "Review sensitive categories and examples"
+
+    The calculator prompt and the FabricOps assessment use the following business categories to explain what a column contains. Confirmed records in these categories ordinarily warrant **Confidential** handling under the NUS-based defaults. The categories support the assessment alongside the classification levels.
+
+    | Category | Definition | Examples |
+    | --- | --- | --- |
+    | Payroll Data | Staff compensation information | Salaries, bonuses, tax and CPF contributions, payslips |
+    | Performance Management | Staff performance information from appraisals | Performance ratings, appraisal comments and recommendations |
+    | Donation Data | Donor information and contributions to the University | Donor details, donation amounts, payment methods, funding purposes and donor agreements |
+    | Health & Wellbeing Data | Student physical, mental or emotional health information | Hearing or visual impairments, dyslexia, ADHD, OCD and support requirements |
+    | Disciplinary Action Data | Student misconduct investigations and outcomes | Investigation reports, disciplinary hearing outcomes, sanctions and academic misconduct records |
+    | Not Applicable | The available evidence shows that the field falls outside these five categories | An official work email. Other data in this category may still be Confidential for a different reason. |
+
+    These categories describe FabricOps assessment guidance. The NUS policy places related payroll, donor, medical, appraisal, special-needs and student offence records under NUS Confidential. When the available context is insufficient, the assessment leaves the category unknown for review. *Sources: Appendix 3, pp. 26–27, and Appendix 5, p. 33.*

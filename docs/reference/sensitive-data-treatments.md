@@ -1,18 +1,6 @@
 # Sensitive Data Treatments
 
-Sensitive Data Guardrails can **prepare the DataFrame before Data Quality checks and before a governed write**.
-
-The treatment is part of the frozen Data Contract for a column. During [`orchestrate_write()`](../api/reference/orchestrate_write.md), FabricOps applies the configured treatment and passes the prepared DataFrame to the remaining Write-side stages.
-
-```text
-Input DataFrame
-→ Schema
-→ Sensitive Data treatment
-→ Source Drift
-→ Data Quality
-→ Write
-→ Profile
-```
+Choose a treatment for each sensitive column in the Data Contract. During [Write](../api/reference/orchestrate_write.md), FabricOps checks the schema first, applies the treatment and evaluates Data Quality on the resulting values.
 
 ## Available treatments
 
@@ -188,26 +176,6 @@ Assessment recommendations are checked against the same datatype rules before st
 
     Frozen v1 remains the historical contract recording why the incoming column was removed. A later contract version can govern the shorter schema when that becomes the intended boundary definition.
 
-## Configure managed token reuse
-
-**Engineering owns the mapping store; Governance only chooses Tokenize.**
-
-Configure an existing Lakehouse store in `00_env_config` and give it a separate access boundary from consumer data and general Metadata. Provision an empty Delta table with five string columns: `table_id`, `column_id`, `original_value`, `token_value`, and `original_data_type`. Only authorized pipeline/service identities should read or write it. FabricOps does not create permissions or silently create this table.
-
-Set this project-level option when constructing `GovernanceConfig`:
-
-```python
-sensitive_data_token_mapping={
-    "store": "Sensitive",
-    "schema": "vault",
-    "table_name": "token_mappings",
-}
-```
-
-The store must resolve to a Lakehouse. The `Metadata` store key is rejected. Missing tables, invalid schemas, and conflicting original/token assignments block treatment. Token allocation merges new assignments only, then rereads the authoritative current-batch assignments. An unchanged batch does not merge. Conflict checks cover current assignments and reverse collisions with historical identities for the tokens being used, without grouping or caching the entire history. Physical lookups can still scan Delta files depending on table layout. Use either the configured store or `existing_mapping`, not both. Serialize allocation for the same table/column; a Delta merge is not a uniqueness constraint for competing writers. Existing conflicting mappings are rejected, never silently selected.
-
-Mappings may reserve tokens before a later Guardrail or publication fails. Retaining those reservations makes retries stable. Validate never writes to the mapping store. The result's `sensitive_result["mapping_persisted"]` reports whether Enforce persisted the mapping. Returned mappings still contain original values, even when storage is managed.
-
 ## Decide and validate treatment
 
 | Responsibility | Owner |
@@ -239,6 +207,26 @@ After consuming the prepared DataFrame and persisting a returned token mapping, 
 Every active Sensitive Data treatment must succeed. FabricOps records a failed treatment in `METADATA_GUARDRAIL_RESULTS` and stops `orchestrate_write()` before publication. There is no Warn/Block selector for Sensitive Data.
 
 A successfully applied treatment produces a passing result. Classification Enrichment alone does not activate a treatment.
+
+## Configure managed token reuse
+
+**Engineering owns the mapping store; Governance only chooses Tokenize.**
+
+Configure an existing Lakehouse store in `00_env_config` and give it a separate access boundary from consumer data and general Metadata. Provision an empty Delta table with five string columns: `table_id`, `column_id`, `original_value`, `token_value`, and `original_data_type`. Only authorized pipeline/service identities should read or write it. FabricOps does not create permissions or silently create this table.
+
+Set this project-level option when constructing `GovernanceConfig`:
+
+```python
+sensitive_data_token_mapping={
+    "store": "Sensitive",
+    "schema": "vault",
+    "table_name": "token_mappings",
+}
+```
+
+The store must resolve to a Lakehouse. The `Metadata` store key is rejected. Missing tables, invalid schemas, and conflicting original/token assignments block treatment. Token allocation merges new assignments only, then rereads the authoritative current-batch assignments. An unchanged batch does not merge. Conflict checks cover current assignments and reverse collisions with historical identities for the tokens being used, without grouping or caching the entire history. Physical lookups can still scan Delta files depending on table layout. Use either the configured store or `existing_mapping`, not both. Serialize allocation for the same table/column; a Delta merge is not a uniqueness constraint for competing writers. Existing conflicting mappings are rejected, never silently selected.
+
+Mappings may reserve tokens before a later Guardrail or publication fails. Retaining those reservations makes retries stable. Validate never writes to the mapping store. The result's `sensitive_result["mapping_persisted"]` reports whether Enforce persisted the mapping. Returned mappings still contain original values, even when storage is managed.
 
 ## Downstream implications
 

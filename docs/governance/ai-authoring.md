@@ -2,9 +2,13 @@
 
 # AI-Assisted Authoring
 
-Use [Guardrails and Data Quality](guardrails.md) to review how proposed rules and sensitive data decisions are enforced.
+Open a Data Contract and choose **Generate**, **Suggest** or **Re-run** to request a suggestion. Review the result before saving.
 
-## Follow one column
+[![Table tab showing an example grain suggestion for sales orders](../assets/product/grain.png)](../assets/product/grain.png){ .fo-screenshot }
+
+In this notebook example, select **Use grain wording** to apply the sample suggestion to the draft.
+
+## Follow one column { #follow-one-column }
 
 Suppose the HR table contains `employee_id`. Each action uses its own FabricOps prompt. The steward decides what to keep in the Data Contract.
 
@@ -16,13 +20,7 @@ Suppose the HR table contains `employee_id`. Each action uses its own FabricOps 
 
 The code in the overview illustrates the check. FabricOps validates a structured rule proposal before the deterministic checks run. [Review the Contract lifecycle](data-contracts.md#data-contract-lifecycle) for approval and activation.
 
-## Optional AI authoring and consumption
-
-| Party | Responsibility |
-| --- | --- |
-| Human Governance | Makes and approves governance decisions |
-| Fabric AI Functions | Suggests descriptions, assessments and Data Quality rules |
-| FabricOps | Validates suggestions, stages changes and deterministically enforces approved Guardrails |
+## Control AI requests and cost { #optional-ai-authoring-and-consumption }
 
 AI is optional. **Open Data Contract** opens a manual-first editor without AI requests
 or AI Functions initialization. Sidebar navigation, column changes, Save, Discard,
@@ -75,14 +73,19 @@ and Guardrail controls remain available. Use **Settings** in the Data Contract w
     configuration and billing pages. The MicrosoftDocs source was inspected; local mocked
     tests do not establish actual Fabric service compatibility.
 
-## Shared dataset sample
+
+## Check which sample is used { #shared-dataset-sample }
 
 The Data Contract widget reads `METADATA_DATA_SAMPLE` from the configured Metadata Lakehouse. Engineering publishes it alongside Standard profiling; Governance does not query Bronze, Silver, Gold, Warehouse or Lakehouse Files to populate sample previews. Expand the existing dataset profile context for the row preview; column previews and Data Quality authoring reuse those same rows.
 
-A sample must match the latest profile's physical asset, snapshot, Run and observed schema. Failed, partial, stale, mismatched or inaccessible captures show as unavailable. There is no fallback to an older sample or to an Engineering source. An eight-row preview cannot establish frequency, uniqueness, population coverage or the absence of sensitive information.
+??? info "Sample selection and fallback"
 
-FabricOps attempts embedded Fabric AI automatically. If AI Functions are unavailable in the current Fabric runtime, the assessment reports the failure and remains incomplete. No fallback classification is generated. Sample-value sharing still requires `ai_allow_value_samples`; description sharing retains its own Governance permission. Existing saved `enabled` and `ai_endpoint_approved` preferences are ignored.
+    A sample must match the latest profile's physical asset, snapshot, Run and observed schema. Failed, partial, stale, mismatched or inaccessible captures show as unavailable. There is no fallback to an older sample or to an Engineering source. An eight-row preview cannot establish frequency, uniqueness, population coverage or the absence of sensitive information.
 
-Engineering profiling remains deterministic. `setup_pipeline(sensitivity_assessment_enabled=True)` optionally adds provisional AI recommendations after newly completed Standard profiles, using existing statistics and a combined display; not-due or historical profiles are not reassessed. Approved Contract validation and sensitive-data treatments remain active. Use `assess_data_sensitivity(profile_result)` explicitly, or assess and approve through the Data Contract widget. There is no deterministic assessment fallback. AI sensitivity assessment and business-category suggestions reuse the matching Metadata sample when the value-use policy permits it. AI output remains provisional; the Data Steward approves classification through the existing Contract lifecycle. Sample access does not grant access to Engineering sources.
+    FabricOps attempts embedded Fabric AI automatically. If AI Functions are unavailable in the current Fabric runtime, the assessment reports the failure and remains incomplete. No fallback classification is generated. Sample-value sharing still requires `ai_allow_value_samples`; description sharing retains its own Governance permission. Existing saved `enabled` and `ai_endpoint_approved` preferences are ignored.
+
+    Engineering profiling remains deterministic. `setup_pipeline(sensitivity_assessment_enabled=True)` optionally adds provisional AI recommendations after newly completed Standard profiles, using existing statistics and a combined display; not-due or historical profiles are not reassessed. Approved Contract validation and sensitive-data treatments remain active. Use `assess_data_sensitivity(profile_result)` explicitly, or assess and approve through the Data Contract widget. There is no deterministic assessment fallback. AI sensitivity assessment and business-category suggestions reuse the matching Metadata sample when the value-use policy permits it. AI output remains provisional; the Data Steward approves classification through the existing Contract lifecycle. Sample access does not grant access to Engineering sources.
+
+[Review Guardrails and Data Quality](guardrails.md)
 
 </div>

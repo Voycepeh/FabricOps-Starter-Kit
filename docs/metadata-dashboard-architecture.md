@@ -1,14 +1,10 @@
 # Engineering Dashboard
 
-Call `generate_operations_dashboard()` to save one standalone HTML file. Open it offline to explore Workspace overview, Pipeline and Table details or download the complete embedded snapshot as CSV or JSON. Dashboard filters change the view only.
+Use the offline Engineering Dashboard to investigate a pipeline run and trace its effects on tables. This feature is in Preview. Anyone with the HTML file can access the entire embedded snapshot.
 
-This Preview illustrates a reporting pattern specific to FabricOps. The Python package owns the Run metrics, workspace checks and HTML layout. It provides no general dashboard framework or runtime access control.
+[![Billing merge pipeline with a failed run and earlier attempts](assets/product/pipeline.png)](assets/product/pipeline.png){ .fo-screenshot }
 
-| Part | Responsibility | Result |
-| --- | --- | --- |
-| Assemble metadata | Spark reads the configured Metadata Lakehouse and combines records at Run level. | One combined dataset with execution workspace IDs |
-| Generate the dashboard | Python renders an embedded snapshot with inline styles and JavaScript. | A locally openable dashboard with matching JSON and CSV |
-| Split by one column | Python groups eligible Runs **before** rendering the files. | One set of files per distinct eligible value |
+In this example, the latest Billing merge run failed. Open **Run history** to compare attempts.
 
 ## Investigate a pipeline
 
@@ -44,45 +40,51 @@ For example, if the workspace names are Faculty A through Faculty E, splitting b
 
 Choose a single scalar column in the exported Run dataset. Nested `operations` and `source_drift`, lists of columns and expressions are unsupported. Choose a column with few distinct values, since each group writes its own files. For a composite or hierarchy, prepare a single grouping column upstream. The current generator uses a fixed Run projection. A custom field such as `faculty` would need to be included in that projection before it can be selected. The generator does not consult a role or membership table.
 
-The default destination is `dashboards` under the private Metadata Lakehouse’s `Files` area. Override `store` with a configured Lakehouse key, `relative_path` with a dedicated directory, and `days` with 1–90 calendar days including today (default 90). The optional `context` takes a runtime dictionary. Normal calls use the mapping registered by setup. Passing the setup result itself is invalid.
+??? info "Output paths, reruns and verification"
 
-Invalid arguments raise `ValueError`. Setup, metadata and publication failures raise `RuntimeError` and stop the notebook. The returned `outputs` maps `all` and each split folder to `split_value`, `row_count` and `paths`. The path keys are `dashboard.html` and, when requested, `data.csv` and `data.json`. The generation ID identifies matching files in metadata.
+    The default destination is `dashboards` under the private Metadata Lakehouse’s `Files` area. Override `store` with a configured Lakehouse key, `relative_path` with a dedicated directory, and `days` with 1–90 calendar days including today (default 90). The optional `context` takes a runtime dictionary. Normal calls use the mapping registered by setup. Passing the setup result itself is invalid.
 
-For example, a seven-day export ending on 7 January with `split_by="workspace_id"` creates this layout for one eligible workspace.
+    Invalid arguments raise `ValueError`. Setup, metadata and publication failures raise `RuntimeError` and stop the notebook. The returned `outputs` maps `all` and each split folder to `split_value`, `row_count` and `paths`. The path keys are `dashboard.html` and, when requested, `data.csv` and `data.json`. The generation ID identifies matching files in metadata.
 
-```text
-Files/dashboards/
-    fabricops_dashboard_2026-01-01_2026-01-07.html
-    workspace_id-workspace-a/
+    For example, a seven-day export ending on 7 January with `split_by="workspace_id"` creates this layout for one eligible workspace.
+
+    ```text
+    Files/dashboards/
         fabricops_dashboard_2026-01-01_2026-01-07.html
-```
+        workspace_id-workspace-a/
+            fabricops_dashboard_2026-01-01_2026-01-07.html
+    ```
 
-Optional files use the same date suffix, for example `fabricops_dashboard_2026-01-01_2026-01-07.csv`. Split folders include the column and a safe value. Unsupported characters trigger a deterministic suffix. Case-insensitive collisions within a split stop publication.
+    Optional files use the same date suffix, for example `fabricops_dashboard_2026-01-01_2026-01-07.csv`. Split folders include the column and a safe value. Unsupported characters trigger a deterministic suffix. Case-insensitive collisions within a split stop publication.
 
-A rerun replaces only the requested files for that inclusive date range. Other dates, omitted formats and groups absent from this run remain on disk. Only distribute paths returned by this invocation. The publisher needs Metadata read access and create, read, rename and delete permissions in the output directory.
+    A rerun replaces only the requested files for that inclusive date range. Other dates, omitted formats and groups absent from this run remain on disk. Only distribute paths returned by this invocation. The publisher needs Metadata read access and create, read, rename and delete permissions in the output directory.
 
-The generator verifies staged files by SHA-256 in the Spark JVM before replacing files individually under a date-range lock. It attempts to restore previous files after failure. Schedule readers after successful publication. If a job stops abruptly, check for active writers and recover any backups in `.staging-*` before clearing abandoned staging directories or `.publishing-*` locks.
-
-## Assemble one row per Run
-
-Spark reads only the configured Metadata Lakehouse through FabricOps I/O. The output store can be different. The generator never reads business data.
-
-- [METADATA_PIPELINE_RUN](reference/metadata.md) supplies governed and ungoverned Runs. The window uses Run start in the audit timezone. Metadata commit time descending, nulls last, then Run ID descending determines latest. Duplicate Run IDs stop generation.
-- `METADATA_GUARDRAIL_RESULTS` is restricted to selected Run IDs. A bound result can have a null execution workspace. Its audit workspace and any recorded execution workspace must agree with the Run. Physical asset identity and operation key resolve the role. Older results without keys require an unambiguous match. The latest commit and then result ID win for each verified rule revision. The consolidated Source Drift decision is separate from Contract checks. Per-source diagnostics never add to counts.
-- `METADATA_DATA_CONTRACT` supplies the exact frozen version identified by the operation, asset and payload digest. Only matching rule revisions and approved descriptions and classifications can appear. Missing evidence never counts as a pass. A check can allow continuation with violations. Counts across checks can describe the same rows.
-- `METADATA_DATA_PROFILED` supplies selected column metrics for the same Run, physical asset, role and persisted standard profiling snapshot, committed by the Run metadata timestamp. Missing or future measurements stay unavailable. Sample capture status comes from the journal. Portable exports omit sample rows, AI assessments, frequency values, minimums and maximums.
+    The generator verifies staged files by SHA-256 in the Spark JVM before replacing files individually under a date-range lock. It attempts to restore previous files after failure. Schedule readers after successful publication. If a job stops abruptly, check for active writers and recover any backups in `.staging-*` before clearing abandoned staging directories or `.publishing-*` locks.
 
 ## Explore the files offline
 
-Open the dated HTML file locally with JavaScript enabled. It needs no network connection or Fabric session. The overview counts unique workspace and pipeline pairs. Read and write totals independently count each pipeline’s latest successful Run with a complete measurement for that direction. Select a card for the exact byte count. Daily size buckets require both measurements. A measured zero counts. An older measurement never substitutes for a missing one. Selecting a day shows health for the latest eligible attempt, including incomplete Runs. Split results describe only the eligible history in the file.
+Open the dated HTML file with JavaScript enabled. You can work offline.
 
-Use Quick jump or select a pipeline. Expand Run performance to compare attempts. Select a date in Run history to investigate that attempt. Open a Read or Write for its evidence. Back to pipeline restores the selected Run, filters and scroll position. Latest resets the timeframe and Run selection. Duration shows actual Run elapsed time. Volume separates Read rows, Write inputs, committed changes and measured bytes by operation and mode. Stage time groups exclusive phases within the operation boundary. Supporting work includes recorded parent self time. Operation timing describes recorded activity, not Spark engine utilisation. Operations can overlap or omit time. A failed Run can have a published target. Inspect publication status and stages before deciding how to recover.
+| To check | Select |
+| --- | --- |
+| Daily status | A date. Only the latest eligible attempt for each pipeline determines its status, including incomplete runs. |
+| Publication | A Read or Write in **Run history**. Check whether the target changed before retrying. |
+| Counts and timing | **Run performance**. Compare operations with the same mode. |
+| A previous run | **Back to pipeline** keeps your selection. **Latest** resets it. |
 
-Choose a historical Run and open a table or file for Guardrails, Classification, Data profile and Sample. Back to pipeline keeps the selected Run. Latest returns to the latest available Run.
+??? info "Interpret elapsed time, stage time and volume"
 
-The HTML embeds the same JSON as the optional JSON file. CSV repeats the generation details on each Run row, uses blank cells for nulls and stores the nested operation and Source Drift evidence as compact JSON with sorted keys. Formula-like text gets a leading apostrophe for spreadsheet safety. Empty scopes produce an empty dashboard, an empty JSON row list and a header-only CSV.
+    The overview counts unique workspace and pipeline pairs. Each direction uses the latest successful Run and requires a complete measurement. Daily size buckets require both measurements. Zero counts as measured. Missing values stay missing. Split files show only their own history.
 
-The snapshot fits in driver and browser memory only for modest volumes. Select a shorter period for larger estates. Each export reuses one materialized result, but the source tables have no shared transaction. Schedule after Run finalization for a consistent reporting boundary. Each journal, Contract or result JSON field is limited to 2 MiB before collection. Allow driver memory for selected Runs, matching records and serialized files. The generator sorts Run IDs on the driver and releases decoded journals as it builds the output rows. The browser holds the full scoped snapshot in memory.
+    Duration shows actual Run elapsed time. Volume separates Read rows, Write inputs, committed changes and measured bytes by operation and mode. Stage time groups exclusive phases within the operation boundary. Supporting work includes recorded parent self time. Operation timing describes recorded activity, not Spark engine utilisation. Operations can overlap or omit time. A failed Run can have a published target. Inspect publication status and stages before deciding how to recover.
+
+??? info "HTML, CSV and JSON contents"
+
+    The HTML embeds the same JSON as the optional JSON file. CSV repeats the generation details on each Run row, uses blank cells for nulls and stores the nested operation and Source Drift evidence as compact JSON with sorted keys. Formula-like text gets a leading apostrophe for spreadsheet safety. Empty scopes produce an empty dashboard, an empty JSON row list and a header-only CSV.
+
+??? info "Plan for snapshot size and export timing"
+
+    The snapshot fits in driver and browser memory only for modest volumes. Select a shorter period for larger estates. Each export reuses one materialized result, but the source tables have no shared transaction. Schedule after Run finalization for a consistent reporting boundary. Each journal, Contract or result JSON field is limited to 2 MiB before collection. Allow driver memory for selected Runs, matching records and serialized files. The generator sorts Run IDs on the driver and releases decoded journals as it builds the output rows. The browser holds the full scoped snapshot in memory.
 
 ## Review split files before distribution
 
@@ -101,6 +103,17 @@ The snapshot fits in driver and browser memory only for modest volumes. Select a
 3. Enable both optional formats and check counts, generation IDs and Run IDs across all three files. Inspect the embedded HTML data for foreign workspace markers. Open a downloaded copy offline and exercise search, day selection and Run history.
 4. Repeat with a denied write or rename in a test root. Verify the call raises, previous files are restored and other dates remain intact. Confirm OneLake file rename behavior and cleanup under the intended identity.
 5. Test access with separate publisher and recipient accounts. Verify recipients cannot browse the private root or other groups’ files.
+
+## Assemble one row per Run
+
+??? info "Metadata sources and joins"
+
+    Spark reads only the configured Metadata Lakehouse through FabricOps I/O. The output store can be different. The generator never reads business data.
+
+    - [METADATA_PIPELINE_RUN](reference/metadata.md) supplies governed and ungoverned Runs. The window uses Run start in the audit timezone. Metadata commit time descending, nulls last, then Run ID descending determines latest. Duplicate Run IDs stop generation.
+    - `METADATA_GUARDRAIL_RESULTS` is restricted to selected Run IDs. A bound result can have a null execution workspace. Its audit workspace and any recorded execution workspace must agree with the Run. Physical asset identity and operation key resolve the role. Older results without keys require an unambiguous match. The latest commit and then result ID win for each verified rule revision. The consolidated Source Drift decision is separate from Contract checks. Per-source diagnostics never add to counts.
+    - `METADATA_DATA_CONTRACT` supplies the exact frozen version identified by the operation, asset and payload digest. Only matching rule revisions and approved descriptions and classifications can appear. Missing evidence never counts as a pass. A check can allow continuation with violations. Counts across checks can describe the same rows.
+    - `METADATA_DATA_PROFILED` supplies selected column metrics for the same Run, physical asset, role and persisted standard profiling snapshot, committed by the Run metadata timestamp. Missing or future measurements stay unavailable. Sample capture status comes from the journal. Portable exports omit sample rows, AI assessments, frequency values, minimums and maximums.
 
 ## Optional SharePoint delivery in Fabric
 

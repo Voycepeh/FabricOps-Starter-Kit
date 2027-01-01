@@ -1,10 +1,10 @@
 # Governance and Source Evaluation
 
-Freshness, Source Drift, Data Contracts and execution-mode enforcement.
+Check when the physical source changed, then decide whether you also need to compare its contents.
 
-## How does metadata-driven Freshness detect changes?
+## Check source freshness { #how-does-metadata-driven-freshness-detect-changes }
 
-**Freshness asks when the physical source was last updated, without inspecting business timestamp columns.** A frozen Data Contract supplies a positive maximum age (minutes, hours or days), an Enabled/Disabled decision and Warn/Block enforcement. The evidence method is always `metadata`, and the evaluation scope is the **complete physical source**, not a filtered SQL result or incremental batch. An event-date or record-age requirement belongs in a separately authored Data Quality rule.
+Set a maximum age and choose **Warn** or **Block** in the Data Contract. Freshness checks the entire physical source, even for a filtered Read. Use a separate Data Quality rule to check business dates.
 
 | Source | Physical evidence | How the age is determined |
 | --- | --- | --- |
@@ -22,15 +22,21 @@ The table check reads Delta history fields `operation`, `version` and `timestamp
 
     File selection options that can change which members the reader consumes (such as `pathGlobFilter`, `modifiedBefore`, `modifiedAfter`, `recursiveFileLookup`, `ignoreMissingFiles` or `ignoreCorruptFiles`) make reliable membership-based Freshness unavailable rather than risking a mismatch. File content may change without a meaningful business-data update, and a table's write time is not the same as a record's event time.
 
-## How does FabricOps detect Source Drift?
+## Detect Source Drift { #how-does-fabricops-detect-source-drift }
 
 Engineering opts in through `setup_pipeline(source_drift_enabled=True, source_drift_interval_days=1, source_drift_block=True)`. Source Drift is independent of Standard profiling, Grain discovery, Frequency and the profiling row limit. An enabled due Read observes its **complete physical source**, including rows outside a SQL query or incremental watermark scope.
 
-Read all sources before any Write. The first Write consolidates every source observation and closes the Read set; later Reads require a new pipeline execution. Additions alone never block publication, so normal upstream growth can continue through incremental ETL. Blocking stops confirmed removals, modifications, typed-schema changes or unavailable observations. `source_drift_block=False` permits warnings, while baseline acceptance still waits for successful finalization and every required verified publication.
+1. Read every source before the first Write. Later Reads require a new run.
+2. Review changes. Additions alone can proceed. Removals, modifications, typed schema changes or missing evidence block publication unless you set `source_drift_block=False`.
+3. Verify each required publication and finalize the run to accept the baseline.
 
-The first successful exact snapshot establishes history; changes before it are unknown. Distributed SHA256 identity/content hashes preserve row multiplicities without storing historical business values. Validated authored unique keys support exact modified-row counts. Without trustworthy keys, added/missing content is measurable but modifications remain unknown; unrelated rows are never paired. Diagnostics retain at most ten hash-only examples per category.
+??? info "Compare snapshots with and without unique keys"
 
-Processing State stores immutable snapshot manifests, distributed hash rows and acceptance history, plus one current head per physical source context. Different pipelines share confirmed acceptance history and apply their own configured intervals. Serializable conditional acceptance rejects stale parents across all candidates atomically. Failed, incomplete, blocked and nonpublishing executions do not consume eligibility. Dry Run never persists source baselines or publication state. Data Contracts retain Schema, Grain, Data Quality, Freshness and Sensitive Data requirements; **Processing mode, profiling and Source Drift execution policy are Engineering-owned**, outside the frozen Data Contract.
+    The first successful exact snapshot establishes history; changes before it are unknown. Distributed SHA256 identity/content hashes preserve row multiplicities without storing historical business values. Validated authored unique keys support exact modified-row counts. Without trustworthy keys, added/missing content is measurable but modifications remain unknown; unrelated rows are never paired. Diagnostics retain at most ten hash-only examples per category.
+
+??? info "Snapshot storage"
+
+    Processing State stores immutable snapshot manifests, distributed hash rows and acceptance history, plus one current head per physical source context. Different pipelines share confirmed acceptance history and apply their own configured intervals. Serializable conditional acceptance rejects stale parents across all candidates atomically. Failed, incomplete, blocked and nonpublishing executions do not consume eligibility. Dry Run never persists source baselines or publication state. Data Contracts retain Schema, Grain, Data Quality, Freshness and Sensitive Data requirements; **Processing mode, profiling and Source Drift execution policy are Engineering-owned**, outside the frozen Data Contract.
 
 ??? info "Scope, cost and recovery"
 
@@ -38,7 +44,7 @@ Processing State stores immutable snapshot manifests, distributed hash rows and 
 
     A candidate becomes accepted only after successful finalization and verified required target publications. Warning mode does not bypass that boundary. Baseline acceptance failure is reported separately from already completed publications. If acknowledgement cannot be verified, `acceptance_unknown` means the transaction may already have committed; inspect immutable acceptance history before retrying. For a confirmed failure, repeat from Read and inspect retained `METADATA_GUARDRAIL_RESULTS` and Processing State before relying on the next interval. See [pipeline configuration and Source Drift boundaries](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/templates/notebooks/README.md#read--write-modes).
 
-## How does a Governance Data Contract affect my ETL?
+## Apply a Data Contract to a pipeline { #how-does-a-governance-data-contract-affect-my-etl }
 
 Engineering can select an exact frozen contract in Dry Run and exercise the real pipeline without publication. The contract supplies dataset-level expectations and Guardrails; Engineering separately owns Read/Write processing choices, profiling schedules and Source Drift policy:
 
@@ -55,4 +61,4 @@ Engineering can select an exact frozen contract in Dry Run and exercise the real
 
 Dry Run returns stage outcomes, prepared DataFrames, profiles and Guardrail diagnostics in the session but commits no target rows, [`METADATA_DATA_PROFILED`](../reference/metadata/metadata_data_profiled.md) snapshots, [`METADATA_GUARDRAIL_RESULTS`](../reference/metadata/metadata_guardrail_results.md) or [Processing State](../maintainer/processing-state.md) progress.
 
-Ungoverned can publish without contract-dependent checks, but it cannot write a Table ID or physical destination already protected by an activation. Governed mode resolves activated contracts, an independently approved submission and the deployed notebook identity; it currently fails closed pending signed-in Fabric acceptance.
+See [pipeline approval](../governance/pipeline-oversight.md#how-does-this-govern-engineering-pipelines) for what each execution mode checks and publishes.

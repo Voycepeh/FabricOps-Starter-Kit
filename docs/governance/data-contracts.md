@@ -2,7 +2,9 @@
 
 # Data Contracts and Activation
 
-## What is a Data Contract?
+Create a Data Contract for a dataset, validate the frozen version in Dry Run and activate it before pipeline approval.
+
+## Define a Data Contract { #what-is-a-data-contract }
 
 ![Anatomy of a frozen Data Contract](../assets/data-contract-anatomy.svg){ .fabricops-section-evidence }
 
@@ -21,7 +23,24 @@ Saving keeps a draft editable. **Freezing creates an immutable version.** Engine
 
     [`METADATA_DATA_CONTRACT`](../reference/metadata/metadata_data_contract.md) stores the `contract_id`, `contract_version`, dataset identity, authoring provenance and exact JSON payload. Both table and file contracts use `table_id` and `asset_type`; files retain their stable physical selector hash. Freezing does not deploy a notebook, grant access, activate a pipeline or prove that deployed code matches reviewed code.
 
-## Is it one contract per workspace, pipeline or dataset?
+[![Review tab showing changes to a sample orders contract before freezing](../assets/product/contract.png)](../assets/product/contract.png){ .fo-screenshot }
+
+## Freeze, validate and activate a contract { #data-contract-lifecycle }
+
+1. **Record accountability.** Use [`widget_data_steward()`](../api/reference/widget_data_steward.md), then create the versioned Data Agreement with [`widget_data_agreement()`](../api/reference/widget_data_agreement.md) to explain ownership, purpose and approved use.
+2. **Collect real Engineering evidence.** Run the pipeline in Ungoverned mode so the Catalogue (for tables), available profiles and pipeline participation describe the physical source or target. Engineering owns the processing definition.
+3. **Author the draft.** In [`widget_data_contract()`](../api/reference/widget_data_contract.md), select the physical table or Lakehouse file selector and its workspace. Configure descriptions, Grain and the applicable Guardrails; do not configure pipeline Processing or profiling here.
+4. **Save and freeze.** Save until the definition is ready, then freeze the exact immutable candidate.
+5. **Validate with Engineering.** Engineering selects the frozen version in Dry Run. FabricOps exercises the real Read → Transform → Write preparation without publishing target rows or committing operational state.
+6. **Review the evidence.** Confirm that every participating table used the intended version and that Schema, Grain, Freshness, Data Quality and Sensitive Data outcomes allow continuation.
+7. **Activate the physical dataset contracts.** Use [`widget_activate_data_contract()`](../api/reference/widget_activate_data_contract.md) for each relevant physical table or file source in its workspace, selecting the applicable Agreement.
+8. **Approve the saved pipeline submission.** Engineering finalizes a saved Dry Run submission. Governance uses [`widget_activate_pipeline()`](../api/reference/widget_activate_pipeline.md) to inspect that exact notebook, its recorded checks and resolved bindings, then approve, reject or revoke it. The decision is stored in [`METADATA_PIPELINE_ACTIVATION`](../reference/metadata/metadata_pipeline_activation.md).
+9. **Let Engineering deploy the approval.** Engineering uses the controls beneath [`finalize_pipeline()`](../api/reference/finalize_pipeline.md) to deploy the exact approved snapshot as a separate Governed notebook, then explicitly rebinds the Fabric schedule. Governance approval alone never creates or deploys a notebook.
+
+!!! warning "Current Governed execution boundary"
+    FabricOps can activate exact Contracts, record an independent pipeline decision, and deploy the exact approved notebook snapshot. Governed pipeline admission and publication still fail closed pending the [signed-in Fabric acceptance checklist](../maintainer/governed-pipeline-fabric-acceptance.md). Saved-code and hash checks cannot prove the identity of code already executing, and imported dependencies are not frozen.
+
+## Choose the dataset and workspace { #is-it-one-contract-per-workspace-pipeline-or-dataset }
 
 **The version history belongs to the physical dataset identity, not to a workspace or notebook.**
 
@@ -40,7 +59,7 @@ An independently activated table contract protects the relevant physical Table I
 
     This action does not activate a pipeline or enable Governed execution. It creates an immutable activation record, prevents casual Ungoverned writes to that protected identity, and leaves historical Pipeline Runs unchanged.
 
-## What can I configure inside the contract?
+## Configure the contract { #what-can-i-configure-inside-the-contract }
 
 | Contract area | Governance decision | Runtime effect |
 | --- | --- | --- |
@@ -49,7 +68,7 @@ An independently activated table contract protects the relevant physical Table I
 | Grain | Author the physical row key and opt into managed uniqueness enforcement | The managed Grain rule is evaluated with Data Quality; profile-based Grain discovery is a separate optional Engineering activity. |
 | Guardrails | Schema, Grain, Freshness, Data Quality and Sensitive Data | Evaluates the real Read or prepared Write and returns a continuation decision. |
 
-Engineering owns Full/Incremental Read behavior, Write strategies (Overwrite, Append All, Append New Only, SCD1 and SCD2), and Standard, Grain discovery and Frequency execution through `setup_pipeline()` and per-operation parameters. See [Shared table profiling](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/templates/notebooks/README.md#shared-table-profiling) for defaults and scope. Data Contracts can be authored, frozen and activated without saved profiles; missing measurements display **Not yet profiled**. Profiling controls never enable, disable or weaken Guardrails.
+Engineering chooses [read and write modes](../engineering/read-write.md) and [profiling settings](../engineering/observability.md#how-is-profiling-scheduled-without-a-data-contract). Missing profiles display **Not yet profiled**. You can still freeze and activate the contract. Guardrails remain independent of profiling.
 
 ??? info "Under the Hood — payload structure and profiling state"
 
@@ -57,28 +76,15 @@ Engineering owns Full/Incremental Read behavior, Write strategies (Overwrite, Ap
 
     [`orchestrate_read()`](../api/reference/orchestrate_read.md) and [`orchestrate_write()`](../api/reference/orchestrate_write.md) call the profiling scheduler. Standard results are stored in [`METADATA_DATA_PROFILED`](../reference/metadata/metadata_data_profiled.md), Frequency results in [`METADATA_DATA_PROFILED_FREQUENCY`](../reference/metadata/metadata_data_profiled_frequency.md), and independent activity events in [`METADATA_PIPELINE_RUN`](../reference/metadata/metadata_pipeline_run.md) record when each table, workspace, physical destination, activity and trigger completed. Concurrent runs can both find profiling due, so duplicate snapshots are possible; only a successfully journaled completion advances the schedule.
 
-## How do file-backed Data Contracts work?
+## Set up file contracts { #how-do-file-backed-data-contracts-work }
 
-The existing Data Contract editor selects human-readable table and file datasets. Files not yet authored can be selected by configured store and validated relative Files path, with explicit format and reader options. Schema is observed through the foundational reader; no synthetic Catalogue table or Table ID is created. Frozen file contracts and Contract Activation use the existing Source ID model, preserving the same Schema, Data Quality, managed Grain uniqueness, Freshness and descriptive Enrichment semantics. Sensitive Data treatment stays at the target Write boundary.
+??? info "File selection and approval requirements"
 
-Governed file Reads require the exact approved pipeline operation, physical selector, format, reader settings and frozen Contract. Changing any approved configuration requires review. File operation support does not open the separate signed-in Fabric Governed-release gate.
+    The existing Data Contract editor selects human-readable table and file datasets. Files not yet authored can be selected by configured store and validated relative Files path, with explicit format and reader options. Schema is observed through the foundational reader; no synthetic Catalogue table or Table ID is created. Frozen file contracts and Contract Activation use the existing Source ID model, preserving the same Schema, Data Quality, managed Grain uniqueness, Freshness and descriptive Enrichment semantics. Sensitive Data treatment stays at the target Write boundary.
 
-## How do I author, freeze and activate one? { #data-contract-lifecycle }
+    Governed file Reads require the exact approved pipeline operation, physical selector, format, reader settings and frozen Contract. Changing any approved configuration requires review. File operation support does not open the separate signed-in Fabric Governed-release gate.
 
-1. **Record accountability.** Use [`widget_data_steward()`](../api/reference/widget_data_steward.md), then create the versioned Data Agreement with [`widget_data_agreement()`](../api/reference/widget_data_agreement.md) to explain ownership, purpose and approved use.
-2. **Collect real Engineering evidence.** Run the pipeline in Ungoverned mode so the Catalogue (for tables), available profiles and pipeline participation describe the physical source or target. Engineering owns the processing definition.
-3. **Author the draft.** In [`widget_data_contract()`](../api/reference/widget_data_contract.md), select the physical table or Lakehouse file selector and its workspace. Configure descriptions, Grain and the applicable Guardrails; do not configure pipeline Processing or profiling here.
-4. **Save and freeze.** Save until the definition is ready, then freeze the exact immutable candidate.
-5. **Validate with Engineering.** Engineering selects the frozen version in Dry Run. FabricOps exercises the real Read → Transform → Write preparation without publishing target rows or committing operational state.
-6. **Review the evidence.** Confirm that every participating table used the intended version and that Schema, Grain, Freshness, Data Quality and Sensitive Data outcomes allow continuation.
-7. **Activate the physical dataset contracts.** Use [`widget_activate_data_contract()`](../api/reference/widget_activate_data_contract.md) for each relevant physical table or file source in its workspace, selecting the applicable Agreement.
-8. **Approve the saved pipeline submission.** Engineering finalizes a saved Dry Run submission. Governance uses [`widget_activate_pipeline()`](../api/reference/widget_activate_pipeline.md) to inspect that exact notebook, its recorded checks and resolved bindings, then approve, reject or revoke it. The decision is stored in [`METADATA_PIPELINE_ACTIVATION`](../reference/metadata/metadata_pipeline_activation.md).
-9. **Let Engineering deploy the approval.** Engineering uses the controls beneath [`finalize_pipeline()`](../api/reference/finalize_pipeline.md) to deploy the exact approved snapshot as a separate Governed notebook, then explicitly rebinds the Fabric schedule. Governance approval alone never creates or deploys a notebook.
-
-!!! warning "Current Governed execution boundary"
-    FabricOps can activate exact Contracts, record an independent pipeline decision, and deploy the exact approved notebook snapshot. Governed pipeline admission and publication still fail closed pending the [signed-in Fabric acceptance checklist](../maintainer/governed-pipeline-fabric-acceptance.md). Saved-code and hash checks cannot prove the identity of code already executing, and imported dependencies are not frozen.
-
-## Which Governance tools do I use?
+## Choose a governance widget { #which-governance-tools-do-i-use }
 
 | Tool | What you decide | What it records |
 | --- | --- | --- |

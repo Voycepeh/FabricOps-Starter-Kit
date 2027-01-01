@@ -1,6 +1,10 @@
 # Governance Dashboard
 
-Use this standalone **Preview** to find who owns a dataset, review its approved classification and compare authorised usage with recorded permissions. Start at **Governance overview**, open a stewardship group and select a table or file. Search also opens datasets directly. Back restores the previous filters.
+Find a dataset by steward or search for it directly. This offline dashboard shows recorded permissions and approved use as of the export date (Preview).
+
+[![Invoices table with its classification, owner, latest run and contract version](assets/product/invoices.png)](assets/product/invoices.png){ .fo-screenshot }
+
+In this example, Invoices has a Confidential classification and an active contract.
 
 ## Review a table
 
@@ -8,22 +12,6 @@ Use this standalone **Preview** to find who owns a dataset, review its approved 
 2. Read the approved description and classification. Check the profile date and sample capture status. [Disclosure limits](#profile-disclosure) apply even when the table has a Data Contract.
 3. Compare the Data Agreement with the [OneLake access inventory](solutions/effective-data-access.md). A recorded assignment cannot establish every effective permission. Missing evidence leaves access unknown.
 4. Compare the latest attempted Run with the last published Write. Use the [Engineering Dashboard](metadata-dashboard-architecture.md) to investigate failures.
-
-## Publish a private snapshot
-
-Run section 10 of `01_governance` after setup, or use the following in a configured Fabric notebook.
-
-```python
-from fabricops_kit import generate_governance_dashboard, setup_notebook
-
-setup_notebook()
-path = generate_governance_dashboard()
-print(path)
-```
-
-The export creates a new HTML file under `Metadata/Files/dashboards/governance` by default. Choose a private Lakehouse key and directory with `store` and `relative_path`. Keep the file and older copies accessible only to reviewers authorised for **every** dataset, location, team and principal in the snapshot. Search, filters and collapsed sections do not restrict access. Opening the file offline performs no scans, queries or network requests.
-
-Regenerate after changes. Each export resolves the current Primary and supporting members. Existing files retain their original evidence, including approvals that can subsequently expire. Remove old files under your retention policy. Allow driver memory for the directory, lineage, active catalogue and evidence. Run journals are streamed during generation. Metadata sources are read independently, so publish between updates when a consistent review point matters.
 
 ## Read the evidence
 
@@ -42,6 +30,28 @@ Coverage uses all active catalogue datasets in the current overview or group. Ea
 
 ### Profile disclosure
 
-Counts are withheld by default. Only after clearance for **all recipients**, pass a tuple of exact profile snapshot IDs in `released_profile_ids`. The latest snapshot must match the catalogue schema, with the dataset and every column explicitly classified `Public` by the verified Contract. Other labels remain withheld. Only row, null and distinct counts qualify. A recorded zero remains zero. Extrema, distribution values, frequencies, sample rows, assessment rationale, raw permission details and raw journals are excluded.
+The dashboard withholds counts by default. To release row, null and distinct counts only, verify all three conditions.
+
+1. Every recipient has clearance.
+2. The latest snapshot matches the catalogue schema. The verified Contract classifies the dataset and every column as `Public`.
+3. You supply a tuple of exact snapshot IDs in `released_profile_ids`.
+
+A recorded zero remains zero. The export excludes sample rows, extrema, distributions, frequencies, assessment rationale, raw permissions and journals.
+
+## Publish a private snapshot
+
+Run section 10 of `01_governance` after setup, or use the following in a configured Fabric notebook.
+
+```python
+from fabricops_kit import generate_governance_dashboard, setup_notebook
+
+setup_notebook()
+path = generate_governance_dashboard()
+print(path)
+```
+
+The export creates a new HTML file under `Metadata/Files/dashboards/governance` by default. Choose a private Lakehouse key and directory with `store` and `relative_path`. Keep the file and older copies accessible only to reviewers authorised for **every** dataset, location, team and principal in the snapshot. Search, filters and collapsed sections do not restrict access. Opening the file offline performs no scans, queries or network requests.
+
+Regenerate after changes. Each export resolves the current Primary and supporting members. Existing files retain their original evidence, including approvals that can subsequently expire. Remove old files under your retention policy. Allow driver memory for the directory, lineage, active catalogue and evidence. Run journals are streamed during generation. Metadata sources are read independently, so publish between updates when a consistent review point matters.
 
 For a private review, open [the API reference](api/reference/generate_governance_dashboard.md) for the export parameters. Microsoft Fabric runtime validation is pending.
