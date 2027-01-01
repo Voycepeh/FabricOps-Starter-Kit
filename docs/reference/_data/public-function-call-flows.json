@@ -11158,7 +11158,7 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.operations.shared.dashboard_sample",
-      "source_end_line": 530,
+      "source_end_line": 536,
       "source_path": "src/fabricops_kit/operations/shared.py",
       "source_start_line": 406,
       "usage": "public_flow_reachable"
