@@ -27,6 +27,7 @@ from fabricops_kit.operations.shared import (
     dashboard_asset_identity,
     dashboard_evidence,
     dashboard_label,
+    dashboard_sample,
 )
 
 _RUN = "METADATA_PIPELINE_RUN"
@@ -114,7 +115,7 @@ def _decode(run):
     return journals
 
 
-def _project(run, zone, *, journals=None, contracts=None, results=(), profiles=()):
+def _project(run, zone, *, journals=None, contracts=None, results=(), profiles=(), runtime=None):
     """Project a single authoritative Run and its verified evidence."""
     journals = journals or _decode(run)
     operations = journals["operations"]
@@ -123,6 +124,8 @@ def _project(run, zone, *, journals=None, contracts=None, results=(), profiles=(
         run, active, journals["profiling"], contracts or {}, results, profiles, zone
     )
     local = verified and run["_workspace_id"] == run["workspace_id"] and _local_assets(run["workspace_id"], operations)
+    if runtime:
+        _attach_samples(run, active, journals["profiling"], profiles, evidence["operations"], runtime)
     read, written = dashboard_operation_bytes(active)
     start, end = run["started_at"], run["completed_at"]
     started = datetime.fromtimestamp(start, zone)
@@ -149,6 +152,47 @@ def _project(run, zone, *, journals=None, contracts=None, results=(), profiles=(
         "boundary_completed": run["boundary_completed"],
         **evidence,
     }
+
+
+def _attach_samples(run, operations, events, profiles, details, runtime):
+    """Only show the exact sample of an unambiguous operation in the selected Run."""
+    if not profiles or run["_workspace_id"] != run["workspace_id"]:
+        return
+    for op, detail in zip(operations, details, strict=True):
+        if detail.get("sample_status") != "captured" or not detail.get("profile"):
+            continue
+        identity = dashboard_asset_identity(op)
+        role = op["pipeline_role"]
+        if sum(dashboard_asset_identity(o) == identity and o["pipeline_role"] == role for o in operations) != 1:
+            continue
+        matches = [
+            e
+            for e in events
+            if e["activity"] == "standard"
+            and dashboard_asset_identity(e) == identity
+            and e.get("trigger") == ("read" if role == "source" else "write")
+            and e.get("pipeline_run_id") in (None, run["run_id"])
+            and e.get("workspace_id") in (None, run["workspace_id"])
+        ]
+        if len(matches) != 1:
+            continue
+        event = matches[0]
+        if event["status"] != "passed" or not event.get("results_persisted"):
+            continue
+        records = [
+            r
+            for r in profiles
+            if dashboard_asset_identity(r) == identity
+            and r["pipeline_role"] == role
+            and r["profile_snapshot_id"] == event.get("profile_snapshot_id")
+            and r["run_id"] == run["run_id"]
+            and r["_workspace_id"] == run["workspace_id"]
+            and r["_committed_at"] is not None
+            and r["_committed_at"] <= run["_committed_at"]
+        ]
+        binding = op if detail.get("contract_version") else {k: op[k] for k in _ASSET}
+        sample_id = (event.get("data_sample") or {}).get("sample_id")
+        detail["sample"] = dashboard_sample(binding, records, sample_id, runtime, historical=True)
 
 
 def _snapshot(context, first, last, zone):
@@ -290,6 +334,7 @@ def _snapshot(context, first, last, zone):
                 contracts=contracts,
                 results=results.pop(key, ()),
                 profiles=profiles.pop(key, ()),
+                runtime=context,
             )
         )
     return rows
@@ -497,6 +542,8 @@ def generate_operations_dashboard(
     All Runs enter the combined dashboard. Only verified single-workspace
     Runs with a nonempty group value enter splits. Other columns can group several
     workspaces together. Keep the root private. The snapshot must fit in driver memory.
+    Saved samples are masked before export. Missing classifications trigger AI
+    assessment without sample values. Suggestions never authorise disclosure.
 
     Examples
     --------
