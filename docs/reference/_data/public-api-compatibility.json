@@ -6928,6 +6928,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -7261,13 +7273,13 @@
         }
       ],
       "summary": {
-        "added": 19,
+        "added": 20,
         "modified": 10,
-        "nonbreaking": 19,
+        "nonbreaking": 20,
         "potentially_breaking": 10,
         "removed": 16,
         "review_required": 16,
-        "total": 45
+        "total": 46
       },
       "target": "working-tree"
     },
@@ -13253,6 +13265,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -13584,13 +13608,13 @@
         }
       ],
       "summary": {
-        "added": 16,
+        "added": 17,
         "modified": 11,
-        "nonbreaking": 16,
+        "nonbreaking": 17,
         "potentially_breaking": 16,
         "removed": 15,
         "review_required": 10,
-        "total": 42
+        "total": 43
       },
       "target": "working-tree"
     },
@@ -19852,6 +19876,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -20201,13 +20237,13 @@
         }
       ],
       "summary": {
-        "added": 12,
+        "added": 13,
         "modified": 15,
-        "nonbreaking": 12,
+        "nonbreaking": 13,
         "potentially_breaking": 20,
         "removed": 17,
         "review_required": 12,
-        "total": 44
+        "total": 45
       },
       "target": "working-tree"
     },
@@ -23738,6 +23774,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -23953,13 +24001,13 @@
         }
       ],
       "summary": {
-        "added": 10,
+        "added": 11,
         "modified": 6,
-        "nonbreaking": 11,
+        "nonbreaking": 12,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 7,
-        "total": 24
+        "total": 25
       },
       "target": "working-tree"
     },
@@ -27490,6 +27538,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -27705,13 +27765,13 @@
         }
       ],
       "summary": {
-        "added": 10,
+        "added": 11,
         "modified": 6,
-        "nonbreaking": 11,
+        "nonbreaking": 12,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 7,
-        "total": 24
+        "total": 25
       },
       "target": "working-tree"
     },
@@ -31034,6 +31094,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -31209,13 +31281,13 @@
         }
       ],
       "summary": {
-        "added": 9,
+        "added": 10,
         "modified": 4,
-        "nonbreaking": 9,
+        "nonbreaking": 10,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 6,
-        "total": 21
+        "total": 22
       },
       "target": "working-tree"
     },
@@ -34538,6 +34610,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -34713,13 +34797,13 @@
         }
       ],
       "summary": {
-        "added": 9,
+        "added": 10,
         "modified": 4,
-        "nonbreaking": 9,
+        "nonbreaking": 10,
         "potentially_breaking": 6,
         "removed": 8,
         "review_required": 6,
-        "total": 21
+        "total": 22
       },
       "target": "working-tree"
     },
@@ -37873,6 +37957,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -37939,13 +38035,13 @@
         }
       ],
       "summary": {
-        "added": 4,
+        "added": 5,
         "modified": 3,
-        "nonbreaking": 5,
+        "nonbreaking": 6,
         "potentially_breaking": 1,
         "removed": 4,
         "review_required": 5,
-        "total": 11
+        "total": 12
       },
       "target": "working-tree"
     },
@@ -41004,6 +41100,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -41070,13 +41178,13 @@
         }
       ],
       "summary": {
-        "added": 3,
+        "added": 4,
         "modified": 4,
-        "nonbreaking": 4,
+        "nonbreaking": 5,
         "potentially_breaking": 1,
         "removed": 0,
         "review_required": 2,
-        "total": 7
+        "total": 8
       },
       "target": "working-tree"
     },
@@ -44169,6 +44277,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -44217,13 +44337,13 @@
         }
       ],
       "summary": {
-        "added": 2,
+        "added": 3,
         "modified": 4,
-        "nonbreaking": 3,
+        "nonbreaking": 4,
         "potentially_breaking": 1,
         "removed": 0,
         "review_required": 2,
-        "total": 6
+        "total": 7
       },
       "target": "working-tree"
     },
@@ -47316,6 +47436,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -47364,13 +47496,13 @@
         }
       ],
       "summary": {
-        "added": 2,
+        "added": 3,
         "modified": 4,
-        "nonbreaking": 3,
+        "nonbreaking": 4,
         "potentially_breaking": 1,
         "removed": 0,
         "review_required": 2,
-        "total": 6
+        "total": 7
       },
       "target": "working-tree"
     },
@@ -50597,6 +50729,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -50645,13 +50789,13 @@
         }
       ],
       "summary": {
-        "added": 1,
+        "added": 2,
         "modified": 5,
-        "nonbreaking": 3,
+        "nonbreaking": 4,
         "potentially_breaking": 1,
         "removed": 0,
         "review_required": 2,
-        "total": 6
+        "total": 7
       },
       "target": "working-tree"
     },
@@ -53744,6 +53888,18 @@
           "classification": "nonbreaking",
           "lifecycle_after": "Preview",
           "lifecycle_before": null,
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Public API added."
+          ],
+          "signature_after": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "signature_before": null
+        },
+        {
+          "change_type": "added",
+          "classification": "nonbreaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": null,
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Public API added."
@@ -53792,13 +53948,13 @@
         }
       ],
       "summary": {
-        "added": 2,
+        "added": 3,
         "modified": 4,
-        "nonbreaking": 3,
+        "nonbreaking": 4,
         "potentially_breaking": 1,
         "removed": 0,
         "review_required": 2,
-        "total": 6
+        "total": 7
       },
       "target": "working-tree"
     },
@@ -54036,6 +54192,18 @@
           ],
           "signature_after": "write_warehouse_table(df, schema: str, table_name: str, *, target: str = 'warehouse', mode: str = 'append', repartition_by = None, options: dict[str, Any] | None = None, context: dict[str, Any] | None = None)",
           "signature_before": "write_warehouse_table(df, schema: str, table_name: str, *, store: str = 'warehouse', mode: str = 'append', repartition_by = None, options: dict[str, Any] | None = None, context: dict[str, Any] | None = None)"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
         },
         {
           "change_type": "removed",
@@ -54379,9 +54547,9 @@
         "modified": 10,
         "nonbreaking": 16,
         "potentially_breaking": 22,
-        "removed": 19,
-        "review_required": 7,
-        "total": 45
+        "removed": 20,
+        "review_required": 8,
+        "total": 46
       },
       "target": "v0.1.0"
     },
@@ -54585,6 +54753,18 @@
           ],
           "signature_after": null,
           "signature_before": "write_lakehouse_file(dataframe, relative_path, *, store = 'Silver', file_format = 'parquet', mode = 'overwrite', write_options = None, repartition_by = None, verbose = True, context = None)"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
         },
         {
           "change_type": "removed",
@@ -54926,9 +55106,9 @@
         "modified": 11,
         "nonbreaking": 15,
         "potentially_breaking": 21,
-        "removed": 16,
-        "review_required": 6,
-        "total": 42
+        "removed": 17,
+        "review_required": 7,
+        "total": 43
       },
       "target": "v0.2.0"
     },
@@ -55168,6 +55348,18 @@
           ],
           "signature_after": null,
           "signature_before": "write_lakehouse_file(dataframe, relative_path, *, store = 'Silver', file_format = 'parquet', mode = 'overwrite', write_options = None, repartition_by = None, verbose = True, context = None)"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
         },
         {
           "change_type": "removed",
@@ -55527,9 +55719,9 @@
         "modified": 15,
         "nonbreaking": 18,
         "potentially_breaking": 22,
-        "removed": 12,
-        "review_required": 4,
-        "total": 44
+        "removed": 13,
+        "review_required": 5,
+        "total": 45
       },
       "target": "v0.2.5"
     },
@@ -55649,6 +55841,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Preview public API removed."
@@ -55868,9 +56072,9 @@
         "modified": 6,
         "nonbreaking": 8,
         "potentially_breaking": 11,
-        "removed": 10,
-        "review_required": 5,
-        "total": 24
+        "removed": 11,
+        "review_required": 6,
+        "total": 25
       },
       "target": "v0.3.0"
     },
@@ -55990,6 +56194,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Preview public API removed."
@@ -56209,9 +56425,9 @@
         "modified": 6,
         "nonbreaking": 8,
         "potentially_breaking": 11,
-        "removed": 10,
-        "review_required": 5,
-        "total": 24
+        "removed": 11,
+        "review_required": 6,
+        "total": 25
       },
       "target": "v0.3.1"
     },
@@ -56331,6 +56547,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Preview public API removed."
@@ -56510,9 +56738,9 @@
         "modified": 4,
         "nonbreaking": 8,
         "potentially_breaking": 10,
-        "removed": 9,
-        "review_required": 3,
-        "total": 21
+        "removed": 10,
+        "review_required": 4,
+        "total": 22
       },
       "target": "v0.4.0"
     },
@@ -56632,6 +56860,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Preview public API removed."
@@ -56811,9 +57051,9 @@
         "modified": 4,
         "nonbreaking": 8,
         "potentially_breaking": 10,
-        "removed": 9,
-        "review_required": 3,
-        "total": 21
+        "removed": 10,
+        "review_required": 4,
+        "total": 22
       },
       "target": "v0.4.1"
     },
@@ -56897,6 +57137,18 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
           "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
           "reasons": [
             "Preview public API removed."
@@ -56967,9 +57219,9 @@
         "modified": 3,
         "nonbreaking": 4,
         "potentially_breaking": 4,
-        "removed": 4,
-        "review_required": 3,
-        "total": 11
+        "removed": 5,
+        "review_required": 4,
+        "total": 12
       },
       "target": "v0.5.0"
     },
@@ -57004,6 +57256,18 @@
           ],
           "signature_after": null,
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
         },
         {
           "change_type": "removed",
@@ -57080,9 +57344,9 @@
         "modified": 4,
         "nonbreaking": 0,
         "potentially_breaking": 5,
-        "removed": 3,
-        "review_required": 2,
-        "total": 7
+        "removed": 4,
+        "review_required": 3,
+        "total": 8
       },
       "target": "v0.5.1"
     },
@@ -57123,95 +57387,12 @@
           "classification": "review_required",
           "lifecycle_after": null,
           "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
           "reasons": [
             "Preview public API removed."
           ],
           "signature_after": null,
-          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
-        },
-        {
-          "change_type": "modified",
-          "classification": "potentially_breaking",
-          "lifecycle_after": "Live",
-          "lifecycle_before": "Live",
-          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
-          "reasons": [
-            "Parameter removed: partition_by.",
-            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None."
-          ],
-          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
-          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "modified",
-          "classification": "potentially_breaking",
-          "lifecycle_after": "Live",
-          "lifecycle_before": "Live",
-          "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
-          "reasons": [
-            "Parameter removed: profiling_mode."
-          ],
-          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
-          "signature_before": "profile_table(*, dataframe = None, profiling_mode: str | None = 'full', store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
-        },
-        {
-          "change_type": "modified",
-          "classification": "potentially_breaking",
-          "lifecycle_after": "Live",
-          "lifecycle_before": "Live",
-          "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
-          "reasons": [
-            "Parameter removed: preview_rows.",
-            "Parameter removed: profiling_mode.",
-            "Optional parameter added: profiling_enabled."
-          ],
-          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
-          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
-        }
-      ],
-      "summary": {
-        "added": 0,
-        "modified": 4,
-        "nonbreaking": 0,
-        "potentially_breaking": 5,
-        "removed": 2,
-        "review_required": 1,
-        "total": 6
-      },
-      "target": "v0.5.2"
-    },
-    {
-      "baseline": "working-tree",
-      "changes": [
-        {
-          "change_type": "modified",
-          "classification": "potentially_breaking",
-          "lifecycle_after": "Preview",
-          "lifecycle_before": "Preview",
-          "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
-          "reasons": [
-            "Parameter became required: item_id.",
-            "Annotation changed for item_id: str | None to str.",
-            "Parameter became required: portal_base_url.",
-            "Annotation changed for portal_base_url: str | None to str.",
-            "Parameter became required: workspace_id.",
-            "Annotation changed for workspace_id: str | None to str."
-          ],
-          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
-          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
-        },
-        {
-          "change_type": "removed",
-          "classification": "potentially_breaking",
-          "lifecycle_after": null,
-          "lifecycle_before": "Live",
-          "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
-          "reasons": [
-            "Live public API removed."
-          ],
-          "signature_after": null,
-          "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
         },
         {
           "change_type": "removed",
@@ -57270,9 +57451,116 @@
         "modified": 4,
         "nonbreaking": 0,
         "potentially_breaking": 5,
-        "removed": 2,
-        "review_required": 1,
-        "total": 6
+        "removed": 3,
+        "review_required": 2,
+        "total": 7
+      },
+      "target": "v0.5.2"
+    },
+    {
+      "baseline": "working-tree",
+      "changes": [
+        {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Preview",
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.access_scanner.scan_onelake_role_members.scan_onelake_role_members",
+          "reasons": [
+            "Parameter became required: item_id.",
+            "Annotation changed for item_id: str | None to str.",
+            "Parameter became required: portal_base_url.",
+            "Annotation changed for portal_base_url: str | None to str.",
+            "Parameter became required: workspace_id.",
+            "Annotation changed for workspace_id: str | None to str."
+          ],
+          "signature_after": "scan_onelake_role_members(workspace_id: str, item_id: str, *, portal_base_url: str, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "scan_onelake_role_members(workspace_id: str | None = None, item_id: str | None = None, *, portal_base_url: str | None = None, group_memberships: dict[str, list[str]] | None = None, access_token: str | None = None, catalogue_df = None, target: str | None = None, persist: bool = False, access_snapshot_id: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
+          "change_type": "removed",
+          "classification": "potentially_breaking",
+          "lifecycle_after": null,
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.config.setup_environment_config.setup_environment_config",
+          "reasons": [
+            "Live public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_operations_dashboard.generate_operations_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_operations_dashboard(relative_path: str = 'dashboards', *, store: str = 'Metadata', split_by: str | None = None, export_csv: bool = False, export_json: bool = False, days: int = 90, context: dict | None = None) -> dict"
+        },
+        {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.orchestrate_write.orchestrate_write",
+          "reasons": [
+            "Parameter removed: partition_by.",
+            "Annotation changed for repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None to int | None."
+          ],
+          "signature_after": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, repartition_by: int | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]",
+          "signature_before": "orchestrate_write(dataframe: Any, *, store: str, schema: str | None = None, table_name: str | None = None, write_mode: str, write_parameters: dict[str, Any] | None = None, partition_by: str | list[str] | tuple[str, ...] | None = None, repartition_by: int | str | list[int | str] | tuple[int | str, ...] | None = None, existing_mapping = None, verbose: bool = False, dq_diagnostics: str = 'sample', relative_path: str | None = None, file_format: str | None = None, write_options: dict[str, Any] | None = None) -> dict[str, Any]"
+        },
+        {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.profile_table.profile_table",
+          "reasons": [
+            "Parameter removed: profiling_mode."
+          ],
+          "signature_after": "profile_table(*, dataframe = None, store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)",
+          "signature_before": "profile_table(*, dataframe = None, profiling_mode: str | None = 'full', store: str | None = None, schema: str | None = None, table_name: str | None = None, table_id: str | None = None, relative_path: str | None = None, file_format: str | None = None, read_options: dict[str, Any] | None = None, grain_discovery_enabled: bool = False, grain_discovery_max_columns: int = 3, grain_discovery_max_candidates: int = 8, frequency_columns = None, data_sample_enabled: bool = False, frequency_enabled: bool = False, frequency_top_n: int | None = 5, frequency_max_distinct_percent: float | None = 80.0, context = None, verbose: bool = True)"
+        },
+        {
+          "change_type": "modified",
+          "classification": "potentially_breaking",
+          "lifecycle_after": "Live",
+          "lifecycle_before": "Live",
+          "qualified_name": "fabricops_kit.pipeline.setup_pipeline.setup_pipeline",
+          "reasons": [
+            "Parameter removed: preview_rows.",
+            "Parameter removed: profiling_mode.",
+            "Optional parameter added: profiling_enabled."
+          ],
+          "signature_after": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_enabled: bool = True, profiling_interval_days: int = 1, profiling_max_rows: int | None = None, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)",
+          "signature_before": "setup_pipeline(*, pipeline_mode: str = 'Ungoverned', profiling_mode: str | None = 'full', profiling_interval_days: int = 1, profiling_max_rows: int | None = None, preview_rows: int = 1000, grain_discovery_enabled: bool = False, frequency_enabled: bool = False, data_sample_enabled: bool = False, sensitivity_assessment_enabled: bool = False, source_drift_enabled: bool = False, source_drift_interval_days: int = 1, source_drift_block: bool = True)"
+        }
+      ],
+      "summary": {
+        "added": 0,
+        "modified": 4,
+        "nonbreaking": 0,
+        "potentially_breaking": 5,
+        "removed": 3,
+        "review_required": 2,
+        "total": 7
       },
       "target": "v0.5.3"
     },
@@ -57307,6 +57595,18 @@
           ],
           "signature_after": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig",
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
         },
         {
           "change_type": "removed",
@@ -57365,9 +57665,9 @@
         "modified": 5,
         "nonbreaking": 0,
         "potentially_breaking": 5,
-        "removed": 1,
-        "review_required": 1,
-        "total": 6
+        "removed": 2,
+        "review_required": 2,
+        "total": 7
       },
       "target": "v0.5.4"
     },
@@ -57402,6 +57702,18 @@
           ],
           "signature_after": null,
           "signature_before": "setup_environment_config(*, governance_workspace_id: str, governance_metadata_lakehouse_id: str, governance_metadata_lakehouse_name: str, stores: Mapping[str, Mapping[str, Any]], caller_workspace_id: str = '', audit_timezone: str = DEFAULT_AUDIT_TIMEZONE, initialize_metadata: bool = True) -> FrameworkConfig"
+        },
+        {
+          "change_type": "removed",
+          "classification": "review_required",
+          "lifecycle_after": null,
+          "lifecycle_before": "Preview",
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "reasons": [
+            "Preview public API removed."
+          ],
+          "signature_after": null,
+          "signature_before": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str"
         },
         {
           "change_type": "removed",
@@ -57460,9 +57772,9 @@
         "modified": 4,
         "nonbreaking": 0,
         "potentially_breaking": 5,
-        "removed": 2,
-        "review_required": 1,
-        "total": 6
+        "removed": 3,
+        "review_required": 2,
+        "total": 7
       },
       "target": "main"
     }
@@ -81156,6 +81468,50 @@
           "parameters": [
             {
               "annotation": "str",
+              "default": "'dashboards/governance'",
+              "has_default": true,
+              "kind": "positional_or_keyword",
+              "name": "relative_path",
+              "required": false
+            },
+            {
+              "annotation": "str",
+              "default": "'Metadata'",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "store",
+              "required": false
+            },
+            {
+              "annotation": "tuple[str, ...]",
+              "default": "()",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "released_profile_ids",
+              "required": false
+            },
+            {
+              "annotation": "dict | None",
+              "default": "None",
+              "has_default": true,
+              "kind": "keyword_only",
+              "name": "context",
+              "required": false
+            }
+          ],
+          "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
+          "return_annotation": "str",
+          "signature": "generate_governance_dashboard(relative_path: str = 'dashboards/governance', *, store: str = 'Metadata', released_profile_ids: tuple[str, ...] = (), context: dict | None = None) -> str",
+          "source_path": "src/fabricops_kit/operations/generate_governance_dashboard.py",
+          "source_qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard"
+        },
+        {
+          "certainty": "certain",
+          "extraction_error": null,
+          "lifecycle": "Preview",
+          "parameters": [
+            {
+              "annotation": "str",
               "default": "'dashboards'",
               "has_default": true,
               "kind": "positional_or_keyword",
@@ -82044,7 +82400,7 @@
         "This logical target represents the package working tree used for generation. It does not assert a Git branch identity; source_digest identifies its exact source content."
       ],
       "revision": null,
-      "source_digest": "sha256:215f900fba72a8bf86c5709caa4b2a8be25e5a18cfc40973094c6347f1bae833",
+      "source_digest": "sha256:32b2b6b5c9b46b6e3fdb5081a7f6888ce685375d796615973fc4ffc3f4461f2b",
       "source_kind": "working_tree",
       "version": "working-tree"
     }

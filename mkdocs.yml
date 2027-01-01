@@ -36,6 +36,7 @@ nav:
       - Sensitive Data Treatments: reference/sensitive-data-treatments.md
       - AI-Assisted Authoring: governance/ai-authoring.md
       - Pipeline Approval and Monitoring: governance/pipeline-oversight.md
+      - Governance Dashboard: governance-dashboard.md
       - FabricOps Engineering Dashboard Architecture: metadata-dashboard-architecture.md
   - Guided Demo:
       - Overview: guided-demo.md
