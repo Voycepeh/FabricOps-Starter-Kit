@@ -4,7 +4,9 @@
 
 Connect your stores, write the transformation in PySpark and trace each pipeline run.
 
-[![Engineering Dashboard with sample run volumes for the Reporting workspace](assets/product/engineering.png)](assets/product/engineering.png){ .fo-screenshot }
+[![Fabric notebook showing the completed 02A pipeline with three Reads and two Writes](assets/2a/Finalize.png)](assets/2a/Finalize.png){ .fo-screenshot }
+
+[02A full refresh](guided-demo/02-build-and-run-etl.md#successful-pipeline-run) · Three Reads and two Writes succeeded in 4 minutes 44 seconds.
 
 <span id="plug-and-play-pipelines-and-orchestration"></span>
 

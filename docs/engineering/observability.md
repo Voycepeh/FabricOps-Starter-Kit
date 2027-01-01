@@ -6,7 +6,7 @@ Start with the [Engineering Dashboard](../metadata-dashboard-architecture.md) to
 
 ![Typed operational outcomes, profiling, lineage, guardrails, and checkpoints.](../assets/engineering/operational-evidence.svg){ .fabricops-section-evidence }
 
-[![Finalized demo pipeline with operation results](../assets/2a/Finalize.png)](../assets/2a/Finalize.png){ .fo-screenshot }
+Start with the [completed 02A run](../guided-demo/02-build-and-run-etl.md#successful-pipeline-run). Use its Run ID to look up the recorded operations.
 
 - physical table and file identity, latest observed schema and processing information in [`METADATA_DATA_CATALOGUE`](../reference/metadata/metadata_data_catalogue.md);
 - Standard and Grain profile outcomes in [`METADATA_DATA_PROFILED`](../reference/metadata/metadata_data_profiled.md), plus Frequency results in [`METADATA_DATA_PROFILED_FREQUENCY`](../reference/metadata/metadata_data_profiled_frequency.md);

@@ -63,6 +63,8 @@ Choose a single scalar column in the exported Run dataset. Nested `operations` a
 
 ## Explore the files offline
 
+[![Engineering Dashboard with sample run volumes for the Reporting workspace](assets/product/engineering.png)](assets/product/engineering.png){ .fo-screenshot }
+
 Open the dated HTML file with JavaScript enabled. You can work offline.
 
 | To check | Select |

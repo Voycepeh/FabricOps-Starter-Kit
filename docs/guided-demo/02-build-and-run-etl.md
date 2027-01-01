@@ -255,9 +255,19 @@ Finalization turns the individual operation outcomes into one authoritative pipe
 pipeline_result = finalize_pipeline(pipeline)
 ```
 
-A successful Read or Write does not prove that the entire notebook completed. `finalize_pipeline(pipeline)` records the overall outcome, displays operation-level Read and Write Modes, rows read, rows written, metrics, statuses, durations and stages, and releases physical publication claims. When project code catches an exception, `finalize_pipeline(pipeline, failed=True)` prevents the execution from being recorded as successful.
+### Check a successful run { #successful-pipeline-run }
 
-Dry Run returns a session-only summary and does not publish target data or persistent operational state. Ungoverned and Governed finalization persist the execution outcome in `METADATA_PIPELINE_RUN`. Finalization can display **Not captured** for a metric that the physical operation could not measure reliably.
+This [02A full refresh](02A-full-refresh-demo.md) ran without the optional CSV export. Your operation count depends on the Reads and Writes you enable.
+
+[![Fabric notebook showing UNGOVERNED COMPLETED and five successful operations](../assets/2a/Finalize.png)](../assets/2a/Finalize.png){ .fo-screenshot }
+
+1. Check the overall result. **UNGOVERNED COMPLETED** confirms that the pipeline finished in 4 minutes 44 seconds.
+2. Check **Status**. All three Bronze Reads and both table Writes show **Succeeded**.
+3. Check **Rows written**. Silver committed 120 rows. **Not captured** means no reliable measurement was available for that operation.
+
+Finalization releases publication claims. Ungoverned and Governed runs record the outcome in `METADATA_PIPELINE_RUN`. Dry Run keeps the summary in the session and publishes no target data.
+
+If your notebook catches an exception, call `finalize_pipeline(pipeline, failed=True)` to record the failure.
 
 <div class="fabricops-section-banner" markdown="1">
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-pointing.png" alt="" loading="lazy">

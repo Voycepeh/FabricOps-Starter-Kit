@@ -33,3 +33,18 @@ def test_resources_reference_nav_matches_current_structure() -> None:
     assert "      - Functions:" not in mkdocs_text
     assert "Call Flow Dashboard: assets/public-function-call-flows-dashboard.html" not in mkdocs_text
     assert "api/reference/" not in mkdocs_text
+
+
+def test_homepage_video_and_role_guides() -> None:
+    """Keep the overview playable and the six product topics directly accessible."""
+    home = (ROOT / "docs/index.md").read_text(encoding="utf-8")
+    assert home.count("<video ") == 1
+    assert "FabricOps_Overview_Video_web.mp4" in home
+    for area, topics in {
+        "engineering": ("engineering/pipeline-lifecycle.md", "engineering/read-write.md", "metadata-dashboard-architecture.md"),
+        "governance": ("governance/ai-authoring.md", "governance/pipeline-oversight.md", "governance-dashboard.md"),
+    }.items():
+        section = home.split(f'class="fo-topics fo-{area}"', 1)[1].split("</div>", 1)[0]
+        for topic in topics:
+            assert f"]({topic}" in section
+            assert (ROOT / "docs" / topic).is_file()
