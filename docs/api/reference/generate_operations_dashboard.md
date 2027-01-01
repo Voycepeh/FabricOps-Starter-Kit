@@ -93,6 +93,8 @@ Publication is file by file. Avoid concurrent readers during replacement.
 All Runs enter the combined dashboard. Only verified single-workspace
 Runs with a nonempty group value enter splits. Other columns can group several
 workspaces together. Keep the root private. The snapshot must fit in driver memory.
+Saved samples are masked before export. Missing classifications trigger AI
+assessment without sample values. Suggestions never authorise disclosure.
 
 </div>
 
@@ -103,9 +105,9 @@ workspaces together. Keep the root private. The snapshot must fit in driver memo
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/operations/generate_operations_dashboard.py:448`
+`fabricops_kit/operations/generate_operations_dashboard.py:493`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_operations_dashboard.py#L448-L547">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_operations_dashboard.py#L493-L594">View on GitHub</a>
 </div>
 
 

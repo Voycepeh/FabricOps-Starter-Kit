@@ -770,3 +770,33 @@ def test_dated_files_and_replacement_rollback(spark_session, tmp_path, monkeypat
         generate_operations_dashboard(context=runtime, export_csv=True)
     assert {p: p.read_bytes() for p in tmp_path.glob("*.*") if not p.name.startswith(".")} == before
     assert not list(tmp_path.glob(".staging-*")) and not list(tmp_path.glob(".publishing-*"))
+
+
+def test_exact_run_sample_is_masked_before_all_exports(monkeypatch):
+    """Require exact Run evidence before releasing a protected preview."""
+    from fabricops_kit.data_contract import shared as contracts
+
+    run = _run("billing")
+    _, result, profile = _billing(run)
+    event = json.loads(run["profiling"])[0]
+    event.update(asset_type="TABLE", asset_workspace_id="north",
+                 data_sample={"sample_id": "sample", "capture_status": "captured"})
+    run["profiling"] = json.dumps([event])
+    for key in ("started_at", "completed_at", "_committed_at"):
+        run[key] = run[key].timestamp()
+    profile["_committed_at"] = run["started_at"]
+
+    def load(**kwargs):
+        assert kwargs["require_latest"] is False and kwargs["run_id"] == "billing"
+        return dict(capture_status="captured", sample_id="sample", profile_snapshot_id="snap", run_id="billing",
+                    columns=[dict(name="invoice_id", data_type="string")], rows=[{"invoice_id": "SAMPLE-RAW-CANARY"}])
+
+    monkeypatch.setattr(contracts, "load_profile_sample", load)
+    monkeypatch.setattr(contracts, "assessment_contract_evidence", lambda *a: {})
+    monkeypatch.setattr(contracts, "assess_sensitivity_profile", lambda *a, **kw: dict(
+        ai_status="completed", columns=[dict(column_name="invoice_id", ai_suggested_classification="Confidential")]))
+    row = dashboard._project(run, ZoneInfo("UTC"), profiles=[profile], runtime={"config": {}})
+    sample = row["operations"][1]["sample"]
+    assert sample["rows"] == [["••••"]] and sample["columns"][0]["source"] == "AI suggestion"
+    files = dashboard._artifacts("__SNAPSHOT__", {}, [row], True, True)
+    assert all("SAMPLE-RAW-CANARY" not in content for content in files.values())
