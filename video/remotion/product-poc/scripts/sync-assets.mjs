@@ -20,10 +20,9 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const repositoryRoot = path.resolve(projectRoot, '../../..');
 const sourceMascotDirectory = path.join(repositoryRoot, 'docs', 'assets', 'mascots');
 const targetMascotDirectory = path.join(projectRoot, 'public', 'mascots');
-const narrationFilename = 'FabricOps_full_narration_normalized.m4a';
-const sourceNarration = path.join(projectRoot, narrationFilename);
+const overview = path.join(repositoryRoot, 'docs', 'assets', 'FabricOps_Overview_Video_web.mp4');
+const targetOverview = path.join(projectRoot, 'public', 'overview.mp4');
 const targetAudioDirectory = path.join(projectRoot, 'public', 'audio');
-const targetNarration = path.join(targetAudioDirectory, narrationFilename);
 const workspaceNarrationFilename = 'workspace-architecture-narration.m4a';
 const sourceWorkspaceNarration = path.join(projectRoot, workspaceNarrationFilename);
 const targetWorkspaceNarration = path.join(targetAudioDirectory, workspaceNarrationFilename);
@@ -44,7 +43,7 @@ const sourceAssets = new Map();
 for (const filename of mascotFiles) {
   sourceAssets.set(filename, await readFile(path.join(sourceMascotDirectory, filename)));
 }
-const narration = await readFile(sourceNarration);
+const video = await readFile(overview);
 const workspaceNarration = await readFile(sourceWorkspaceNarration);
 
 if (sourceAssets.get('robot-masking.png').equals(sourceAssets.get('robot-validate.png'))) {
@@ -71,13 +70,13 @@ if (checkOnly) {
     }
   }
   try {
-    const target = await readFile(targetNarration);
-    if (!narration.equals(target)) {
-      problems.push(`out-of-sync target: public/audio/${narrationFilename}`);
+    const target = await readFile(targetOverview);
+    if (!video.equals(target)) {
+      problems.push(`out-of-sync target: public/overview.mp4`);
     }
   } catch (error) {
     if (error.code === 'ENOENT') {
-      problems.push(`missing target: public/audio/${narrationFilename}`);
+      problems.push(`missing target: public/overview.mp4`);
     } else {
       throw error;
     }
@@ -97,7 +96,7 @@ if (checkOnly) {
   if (problems.length > 0) {
     throw new Error(`Remotion asset check failed:\n${problems.join('\n')}`);
   }
-  console.log(`Verified narration files and ${mascotFiles.length} synchronized mascot assets.`);
+  console.log(`Verified overview, workspace narration and ${mascotFiles.length} synchronized mascot assets.`);
 } else {
   await mkdir(targetMascotDirectory, {recursive: true});
   await mkdir(targetAudioDirectory, {recursive: true});
@@ -105,8 +104,8 @@ if (checkOnly) {
     path.join(sourceMascotDirectory, filename),
     path.join(targetMascotDirectory, filename),
   )));
-  await copyFile(sourceNarration, targetNarration);
+  await copyFile(overview, targetOverview);
   await copyFile(sourceWorkspaceNarration, targetWorkspaceNarration);
   await Promise.all(obsoleteTargets.map((filename) => unlink(path.join(targetMascotDirectory, filename))));
-  console.log(`Synchronized narration files and ${mascotFiles.length} mascot assets.`);
+  console.log(`Synchronized overview, workspace narration and ${mascotFiles.length} mascot assets.`);
 }

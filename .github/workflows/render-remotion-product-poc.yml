@@ -3,6 +3,7 @@ name: Render Remotion product POC
 on:
   pull_request:
     paths:
+      - "docs/assets/FabricOps_Overview_Video_web.mp4"
       - "video/remotion/product-poc/**"
       - ".github/workflows/render-remotion-product-poc.yml"
   workflow_dispatch:
@@ -81,10 +82,12 @@ jobs:
               raise SystemExit(
                   f"Expected an 8-bit 4:2:0 pixel format, got {stream['pix_fmt']}"
               )
-          if rendered_fps != 30 or declared_fps != 30:
+          if rendered_fps != 24 or declared_fps != 24:
               raise SystemExit(
-                  f"Expected constant 30 fps, got avg={rendered_fps} declared={declared_fps}"
+                  f"Expected constant 24 fps, got avg={rendered_fps} declared={declared_fps}"
               )
+          if duration != 335:
+              raise SystemExit(f"Expected 335 seconds, got {duration}")
           if frame_count != expected_frames:
               raise SystemExit(
                   f"Frame cadence mismatch: {frame_count} frames across {float(duration):.3f}s "
