@@ -4,6 +4,18 @@
 
 Use [Guardrails and Data Quality](guardrails.md) to review how proposed rules and sensitive data decisions are enforced.
 
+## Follow one column
+
+Suppose the HR table contains `employee_id`. Each action uses its own FabricOps prompt. The steward decides what to keep in the Data Contract.
+
+| Action | What informs the suggestion | What to review |
+| --- | --- | --- |
+| Describe | Column name, profile and any permitted samples | Does “Unique employee identifier” describe the field? Confirm uniqueness separately. |
+| Classify | Permitted descriptions, profiles and samples, organizational policy and applicable steward guidance | Review the proposed sensitivity against inherited protections. Saved decisions can inform later suggestions. They do not automatically rewrite policy. |
+| Define a Data Quality rule | “Every employee must have an ID”, available columns, supported rule types and existing rules | Check that the proposed completeness rule targets `employee_id` with zero missing values allowed. Decide how to treat blanks. |
+
+The code in the overview illustrates the check. FabricOps validates a structured rule proposal before the deterministic checks run. [Review the Contract lifecycle](data-contracts.md#data-contract-lifecycle) for approval and activation.
+
 ## Optional AI authoring and consumption
 
 | Party | Responsibility |

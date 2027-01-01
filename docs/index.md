@@ -11,6 +11,10 @@ Build PySpark pipelines in Microsoft Fabric and use Data Contracts to define how
 
 [Download FabricOps](releases/index.md) · [Guided Demo](guided-demo.md) · [Pipeline Builder](pipeline-builder.md)
 
+**Follow the overview** · [Configure stores and pipeline modes](engineering/pipeline-lifecycle.md#what-do-i-configure-in-my-notebook) · [Review AI suggestions](governance/ai-authoring.md#follow-one-column) · [Check approval requirements](governance/pipeline-oversight.md) · [Engineering Dashboard](metadata-dashboard-architecture.md) · [Governance Dashboard](governance-dashboard.md)
+
+The film shows the intended workflow. Governed execution still requires [signed-in Fabric validation](maintainer/governed-pipeline-fabric-acceptance.md). The offline dashboards show recorded evidence. The Governance Dashboard withholds sample rows and restricts profile counts.
+
 <div class="fabricops-foundations">
   <a class="fabricops-card fabricops-card--governance" href="governance/">
     <strong>Governance</strong>

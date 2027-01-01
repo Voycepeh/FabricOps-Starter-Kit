@@ -2,6 +2,12 @@
 
 Pipeline initialization, environment configuration, deployment identity, metadata coordination and execution boundaries.
 
+## Follow a pipeline across stores
+
+A notebook can attach multiple Lakehouses, but only one is the default for local paths. To read an HR source and publish to a different store, put workspace and item identifiers in the configured store mappings. Initialise the environment with `00_env_config`, then use logical store keys in the pipeline. Changing a mapping does not confer Fabric permissions.
+
+Start with [store configuration](#what-do-i-configure-in-my-notebook), then compare [Read and Write modes](read-write.md#how-do-full-incremental-append-and-scd-processing-work). Ungoverned runs can publish unprotected data. Dry Run avoids target writes and operational state changes. A captured promotion submission can still save review evidence. [Governed execution](../governance/pipeline-oversight.md) requires separate approval and deployment.
+
 ## What happens when pipelines write to the same Metadata table?
 
 **Pipelines across engineers and workspaces share the configured Governance-owned Metadata Lakehouse. Confirmed aborted metadata conflicts are retried automatically.** Even when business targets differ, updates to shared tables such as [`METADATA_PIPELINE_RUN`](../reference/metadata/metadata_pipeline_run.md), [`METADATA_DATA_CATALOGUE`](../reference/metadata/metadata_data_catalogue.md) and [`METADATA_DATA_PROFILED`](../reference/metadata/metadata_data_profiled.md) can touch the same Delta files.
