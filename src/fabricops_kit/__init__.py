@@ -34,7 +34,7 @@ from .io import (
     write_lakehouse_table,
     write_warehouse_table,
 )
-from .operations import generate_operations_dashboard
+from .operations import generate_governance_dashboard, generate_operations_dashboard
 from .pipeline import (
     finalize_pipeline,
     setup_pipeline,
@@ -80,7 +80,7 @@ IO_EXPORTS = (
     "write_warehouse_table",
 )
 
-OPERATIONS_EXPORTS = ("generate_operations_dashboard",)
+OPERATIONS_EXPORTS = ("generate_operations_dashboard", "generate_governance_dashboard",)
 
 PIPELINE_EXPORTS = (
     "finalize_pipeline",

@@ -282,6 +282,7 @@ def test_public_callable_list_uses_compact_contract_authoring_surface():
         'read_warehouse_query',
         'write_warehouse_table',
         'generate_operations_dashboard',
+        'generate_governance_dashboard',
         'finalize_pipeline',
         'setup_pipeline',
         'profile_table',
