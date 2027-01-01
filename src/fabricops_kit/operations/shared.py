@@ -1,4 +1,4 @@
-"""Run metrics for the standalone FabricOps Dashboard."""
+"""Run metrics for the standalone FabricOps Engineering Dashboard."""
 
 import math
 import re

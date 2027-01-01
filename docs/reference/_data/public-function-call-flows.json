@@ -10586,7 +10586,7 @@
       "source_end_line": 547,
       "source_path": "src/fabricops_kit/operations/generate_operations_dashboard.py",
       "source_start_line": 448,
-      "summary": "Publish a combined FabricOps Dashboard and optional single-column splits.",
+      "summary": "Publish a combined FabricOps Engineering Dashboard and optional single-column splits.",
       "usage": "public_flow_reachable",
       "usage_notes": "Preview. Requires an existing Spark session. Files use the inclusive date suffix\n_YYYY-MM-DD_YYYY-MM-DD. Reruns replace only requested files for that range.\nPublication is file by file. Avoid concurrent readers during replacement.\nAll Runs enter the combined dashboard. Only verified single-workspace\nRuns with a nonempty group value enter splits. Other columns can group several\nworkspaces together. Keep the root private. The snapshot must fit in driver memory."
     },

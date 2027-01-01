@@ -1,4 +1,4 @@
-"""Verify standalone FabricOps Dashboard publication at the configured Metadata boundary."""
+"""Verify standalone FabricOps Engineering Dashboard publication at the configured Metadata boundary."""
 
 import csv
 import hashlib

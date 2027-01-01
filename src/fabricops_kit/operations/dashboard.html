@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>FabricOps Dashboard · FabricOps Starter Kit</title>
+<title>FabricOps Engineering Dashboard · FabricOps Starter Kit</title>
 <style>
 :root {
   --ink:#19243a; --muted:#52627a; --line:#dde3f3; --soft:#f6f8ff;
@@ -65,7 +65,7 @@ tr.current {background:var(--selected)}
 tr.current .link {text-decoration:underline}
 tbody tr:hover {background:var(--soft)}
 summary {font-weight:600; padding:8px 0}
-details {margin-top:12px; border-top:1px solid var(--line)}
+
 summary button {margin-left:14px}
 .Passing {color:var(--pass)}
 .Failing {color:var(--fail)}
@@ -77,7 +77,7 @@ summary button {margin-left:14px}
 .facts b {margin-left:6px}
 .switch {gap:3px}
 .switch button {padding:5px 10px; font-size:13px}
-.chart {margin:8px 0 18px; border-top:1px solid var(--line); padding-top:16px}
+.chart {margin-top:12px}
 .chart label {display:block; margin:10px 0; max-width:490px}
 .axis {position:relative; margin:18px 14px 14px; border-bottom:1px solid var(--line);
   background:linear-gradient(transparent 49%,var(--soft) 49%,var(--soft) 51%,transparent 51%)}
@@ -108,14 +108,34 @@ summary button {margin-left:14px}
   section {padding:16px 12px}
   footer {margin:0 12px}
   .stats {grid-template-columns:1fr; gap:6px; margin:12px 0}
-  .stats>div {padding:8px 10px; display:flex; align-items:center; justify-content:space-between; gap:4px}
-  .stats b {font-size:18px; margin:0}
+  .stats>div {padding:8px 10px; display:grid; grid-template-columns:1fr auto; align-items:center; column-gap:8px}
+  .stats b {font-size:18px; margin:0; white-space:nowrap}
+  .stats small {grid-column:1/-1}
   nav {gap:4px 12px; font-size:13px}
   .switch button {padding:7px}
   th,td {padding:8px}
   .controls {gap:8px}
   .controls label {flex:1 1 105px}
   .jump {width:100%}
+}
+/* Distinct navigation surfaces and bounded evidence sections. */
+header {padding-bottom:14px}
+header nav,.tabs {gap:8px; margin-top:14px}
+header nav button,.tabs button {border:1px solid #b7c5da; border-radius:6px; background:white; padding:9px 14px; font-weight:600; color:var(--link)}
+header nav [aria-current=page],.tabs [aria-current=page] {background:var(--link); color:white; border-color:var(--link)}
+.crumbs {background:var(--soft); border:1px solid var(--line); border-radius:6px; padding:8px 12px; margin:0 0 16px}
+.back-action {background:white; border:1px solid var(--link); color:var(--link); font-weight:600; padding:9px 14px}
+details {border:1px solid var(--line); border-radius:8px; padding:0 14px; margin:16px 0; background:white}
+details>summary {background:var(--soft); margin:0 -14px; padding:12px 14px; border-radius:7px}
+details[open] {padding-bottom:8px}
+details[open]>summary {border-bottom:1px solid var(--line); border-radius:7px 7px 0 0; margin-bottom:10px}
+.scroll {border:1px solid var(--line); border-radius:6px}
+
+.stats>div {background:var(--soft)}
+@media(max-width:680px) {
+  header nav button,.tabs button {padding:8px 10px; min-height:40px}
+  .tabs {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tabs button {text-align:center}
 }
 </style>
 </head>
@@ -166,7 +186,7 @@ const state = {
   view:"home", workspace:null, start:firstDay, end:lastDay, day:lastDay, period:"export",
   pipeline:null, run:null, op:null, tab:0, chart:"Duration", series:null, failFirst:new Set()
 };
-const closed = new Set();
+const toggled = new Set();
 const identity = r => JSON.stringify([r.workspace_id,r.pipeline_id]);
 const operationKey = o => JSON.stringify([o.asset_workspace_id,o.table_id,o.kind,o.role,o.mode]);
 const nameOf = r => r.pipeline || r.pipeline_id;
@@ -271,11 +291,11 @@ function table(head,body,cls="") {
   wrap.tabIndex=0;
   return wrap;
 }
-function disclosure(key,title,body) {
+function disclosure(key,title,body,expanded=true) {
   const summary=el("summary","",title);
   const block=el("details","",summary,body);
-  block.open=!closed.has(key);
-  block.ontoggle=()=>block.open ? closed.delete(key) : closed.add(key);
+  block.open=expanded!==toggled.has(key);
+  block.ontoggle=()=>block.open===expanded ? toggled.delete(key) : toggled.add(key);
   return block;
 }
 function result(ok,text) {
@@ -514,7 +534,7 @@ function selectRun(r,focus) {
   state.run=r;
   state.day=r.day;
   state.dayPicked=true;
-  closed.delete("history");
+  toggled.delete("history");
   render(true);
   if (focus) document.getElementById(focus)?.focus({preventScroll:true});
 }
@@ -591,7 +611,7 @@ function charts(history) {
     b.setAttribute("aria-pressed",String(label===state.chart));
     controls.append(b);
   }
-  box.append(row(el("h2","","Run performance"),controls));
+  box.append(controls);
   const ops=new Map();
   for (const r of [state.run,...history]) {
     for (const o of r.operations) {
@@ -673,7 +693,7 @@ function pipeline(page) {
     }
     page.append(notice);
   }
-  page.append(charts(history));
+  page.append(disclosure("performance","Run performance",charts(history),false));
   const body=history.map((item,i)=>{
     const pick=button(stamp(item.started_at),()=>selectRun(item,"attempt-"+i));
     pick.id="attempt-"+i;
@@ -709,7 +729,8 @@ function back() {
 }
 function home() {state.view="home";render(true);}
 function crumbs(r,o) {
-  const group=div("start crumbs",button("Workspaces",home),"›",workspaces.get(r.workspace_id),"›");
+  const goBack=o?button("Back to pipeline",back,"back-action"):button("Back to overview",home,"back-action");
+  const group=div("start crumbs",goBack,workspaces.get(r.workspace_id),"›");
   if (o) group.append(button(nameOf(r),back),el("span","","›"),el("span","",role(o)+" · "+asset(o)));
   else group.append(nameOf(r));
   return group;
@@ -777,14 +798,14 @@ function tableDetails(page) {
     if (i===state.tab) b.setAttribute("aria-current","page");
     tabs.append(b);
   });
-  page.append(crumbs(r,o),row(div("",el("h1","",asset(o)),el("p","",role(o)+" · "+nameOf(r)+" · "+stamp(r.started_at))),button("Back to pipeline",back,"")),
+  page.append(crumbs(r,o),row(div("",el("h1","",asset(o)),el("p","",role(o)+" · "+nameOf(r)+" · "+stamp(r.started_at)))),
     tabs,detailsTab(o,state.tab));
   const measurement=[human(o.measurement_source),human(o.byte_measurement_source),human(o.byte_measurement_scope)].filter(Boolean);
-  page.append(el("details","",el("summary","","Operation evidence"),
+  page.append(disclosure("evidence","Operation evidence",div("",
     el("p","",role(o)+" · "+mode(o)+" · "+human(o.status)),
     o.role==="target"?el("p","","Publication · "+(human(o.publication_status)||"Unknown")+" · Committed changes "+num(o.rows_committed)):null,
     ...o.stages.map(s=>el("p","",human(s.stage)+" · "+human(s.status)+" · "+(human(s.evaluation_status)||"—"))),
-    small("Measurement · "+(measurement.join(" · ")||"Unavailable")),small(o.kind+" · "+o.table_id+" · Run "+r.run_id)));
+    small("Measurement · "+(measurement.join(" · ")||"Unavailable")),small(o.kind+" · "+o.table_id+" · Run "+r.run_id)),false));
 }
 function render(top=false) {
   dismiss();
@@ -795,7 +816,7 @@ function render(top=false) {
   if (!overviewActive) nav.append(button("Pipeline",inTable?back:()=>{},""));
   if (inTable) nav.append(button("Table details",()=>{},""));
   nav.lastChild.setAttribute("aria-current","page");
-  const chrome=el("header","",row(div("start",el("b","brand","FabricOps Dashboard"),el("span","muted","Offline snapshot")),overviewActive?quickJump():null),nav);
+  const chrome=el("header","",row(div("start",el("b","brand","FabricOps Engineering Dashboard"),el("span","muted","Offline snapshot")),overviewActive?quickJump():null),nav);
   const page=el("section");
   if (overviewActive) overview(page);
   else if (inTable) tableDetails(page);
