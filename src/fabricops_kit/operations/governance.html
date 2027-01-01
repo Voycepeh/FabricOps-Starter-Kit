@@ -119,7 +119,7 @@ const groupName=g=>g===unassigned?"Unassigned":g.code+" — "+g.lead;
 const name=a=>a.asset_type==="FILE"?a.relative_path?.split("/").filter(Boolean).pop()||a.table_id:a.table_name||a.table_id;
 const workspace=a=>a.asset_workspace_name||a.asset_workspace_id;
 const locationOf=a=>[workspace(a),a.asset_type==="FILE"?a.relative_path:[a.schema_name,a.table_name].filter(Boolean).join(".")].filter(Boolean).join(" / ");
-const label=a=>a.classification||"Unclassified";
+const label=a=>a.classification||"Awaiting classification";
 const published=a=>a.undated?"Time unavailable":stamp(a.published);
 function el(tag,cls,...children){
   const n=document.createElement(tag);
@@ -260,6 +260,11 @@ function observedAccess(a){
   ]),"",true),small("Scanner coverage may be partial. Observations do not establish effective access."));
   return block;
 }
+function sampleView(sample){
+  if(!sample)return note("No matching validated sample available.");
+  const headers=sample.columns.map(c=>div(c.name,small([c.source,c.label,c.masked?"Masked":null].filter(Boolean).join(" · "))));
+  return div(note(sample.notice),table(headers,sample.rows.map(row=>row.map(v=>v===null?"NULL":String(v))),"No sample rows recorded."));
+}
 function dataset(a){
   const g=groups.get(a.owner);
   page.append(el("div","spread",el("h1","",name(a)),el("span","tag",label(a))),note(a.asset_type+" · FabricStore · "+value(a.layer)+" · "+workspace(a)),
@@ -269,7 +274,7 @@ function dataset(a){
     metrics([["Last published¹",published(a)],["Latest run",a.outcome||"—"],["Contract",a.contract?"Version "+a.version:"Unverified"]]),
     small("¹ Write completion for a recorded publication. All evidence is as of export."));
   page.append(observedAccess(a),section("Sample",a.capture?facts([["Capture",a.capture],["Captured",stamp(a.captured)]]):note("No dated sample evidence."),
-    note("Sample rows are withheld. This file cannot verify permission to redistribute them.")),
+    sampleView(a.sample)),
     section("Profile",note("Catalogue schema observed · "+stamp(a.observed)),
       table(["Column","Type"],a.columns,"No recorded schema."),
       a.profileAt?facts([["Latest profile",stamp(a.profileAt)],["Scope",readable(a.scope)],["Mode",a.mode],["Row limit",a.limit],["Rows profiled",a.rows]]):note("No attributable profile snapshot."),

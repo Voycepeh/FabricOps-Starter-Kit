@@ -29,12 +29,18 @@ Each active physical asset counts once. A classified table has an approved datas
 | Description and sensitivity | The active `METADATA_DATA_CONTRACT_ACTIVATION` selects the exact frozen `METADATA_DATA_CONTRACT`. Its hash-verified payload provides descriptions, classifications and Guardrail types. AI suggestions come separately from validated `METADATA_PIPELINE_RUN.profiling` assessments. They never count toward coverage. |
 | Agreements | The exact associated `METADATA_DATA_AGREEMENT` supplies purpose and approved usage only after digest, date and applicable ownership checks. This does not grant or prove access. |
 | Access | The most recently recorded attributable `METADATA_DATA_ACCESS` snapshot supplies principals, roles, actions, states, permission source, observed path scope, verification status and evidence commit time. It may omit inherited rights, files or unmatched paths. Empty scans cannot be inferred from missing rows. |
-| Sample | `METADATA_DATA_SAMPLE` supplies the latest dated capture status. There is no persisted permission to redistribute samples offline. Row contents are never selected. |
+| Sample | `METADATA_DATA_SAMPLE` supplies the latest dated capture status. The exporter validates the saved sample against the latest exact profile, schema, physical asset and Run evidence. Missing or inconsistent evidence leaves the sample unavailable. |
 | Profile | `METADATA_DATA_PROFILED` supplies the most recent attributable snapshot, scope, mode, row limit and commit time. Historical profiles do not establish current shape or volume. Tied snapshots and observations missing physical keys are excluded. |
 | Last updated | Target operations in `METADATA_PIPELINE_RUN` supply the latest attempted Run by start time and its outcome. A published write uses operation completion time, even if a later stage failed. Missing completion time leaves publication time uncertain. No exact storage commit time or live freshness guarantee is inferred. |
 
+### Sample protection
+
+Only a verified active Contract can release a matching column at the lowest configured public level (`Unclassified` in the default policy or `Public`). A missing classification is a separate state. Confidential, restricted, protected and unapproved values are replaced with a fixed mask before serialization. Opening the HTML does not run an assessment.
+
+When a validated sample lacks column decisions, generation requests a Fabric AI assessment using profile metadata without sample values. This can incur AI usage. Suggestions are labelled separately and cannot unmask values. If assessment is unavailable, unresolved cells stay masked. The sample uses the current verified Contract, which may differ from historical Run evidence.
+
 ### Profile disclosure
 
-Counts are withheld by default. Only after clearance for **all recipients**, pass a tuple of exact profile snapshot IDs in `released_profile_ids`. The latest snapshot must match the catalogue schema, with the dataset and every column explicitly classified `Public` by the verified Contract. Other labels remain withheld. Only row, null and distinct counts qualify. A recorded zero remains zero. Extrema, distribution values, frequencies, sample rows, assessment rationale, raw permission details and raw journals are excluded.
+Counts are withheld by default. Only after clearance for **all recipients**, pass a tuple of exact profile snapshot IDs in `released_profile_ids`. The latest snapshot must match the catalogue schema, with the dataset and every column explicitly classified `Public` by the verified Contract. Other labels remain withheld. Only row, null and distinct counts qualify. A recorded zero remains zero. Extrema, distribution values, frequencies, masked cell originals, assessment rationale, raw permission details and raw journals are excluded.
 
 For a private review, open [the API reference](api/reference/generate_governance_dashboard.md) for the export parameters. Microsoft Fabric runtime validation is pending.
