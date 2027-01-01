@@ -20,6 +20,7 @@
 | [Sensitive Data Treatments](reference/sensitive-data-treatments.md) | Choose a treatment and check how it affects a governed Write. |
 | [AI-Assisted Authoring](governance/ai-authoring.md) | <span id="optional-ai-authoring-and-consumption"></span>[AI setup, costs and review](governance/ai-authoring.md#optional-ai-authoring-and-consumption) · <span id="shared-dataset-sample"></span>[Shared dataset samples](governance/ai-authoring.md#shared-dataset-sample) |
 | [Pipeline Approval and Monitoring](governance/pipeline-oversight.md) | <span id="how-does-this-govern-engineering-pipelines"></span>[Pipeline modes](governance/pipeline-oversight.md#how-does-this-govern-engineering-pipelines) · <span id="what-can-i-monitor-in-power-bi"></span>[Power BI monitoring](governance/pipeline-oversight.md#what-can-i-monitor-in-power-bi) |
+| [Governance Dashboard](governance-dashboard.md) | Find a stewardship group, inspect its tables and compare approved use with observed access. |
 
 ## Governance lifecycle
 

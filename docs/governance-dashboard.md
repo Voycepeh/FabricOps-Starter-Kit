@@ -2,6 +2,13 @@
 
 Use this standalone **Preview** to find who owns a dataset, review its approved classification and compare authorised usage with recorded permissions. Start at **Data stewards**. Each group shows its table and file totals and a breakdown of approved table classifications. Files are counted separately. Select a group to browse its inventory or search for a dataset directly. Filter the inventory by type, FabricStore or sensitivity. Back restores the previous filters.
 
+## Review a table
+
+1. Select the stewardship group and open a table. Check its workspace and store before comparing tables that share a name.
+2. Read the approved description and classification. Check the profile date and sample capture status. [Disclosure limits](#profile-disclosure) apply even when the table has a Data Contract.
+3. Compare the Data Agreement with the [OneLake access inventory](solutions/effective-data-access.md). A recorded assignment cannot establish every effective permission. Missing evidence leaves access unknown.
+4. Compare the latest attempted Run with the last published Write. Use the [Engineering Dashboard](metadata-dashboard-architecture.md) to investigate failures.
+
 ## Publish a private snapshot
 
 Run section 10 of `01_governance` after setup, or use the following in a configured Fabric notebook.

@@ -28,6 +28,7 @@ nav:
       - Read and Write Internals: engineering/read-write.md
       - Governance and Source Evaluation: engineering/governance.md
       - Observability and Operational Evidence: engineering/observability.md
+      - Engineering Dashboard: metadata-dashboard-architecture.md
   - Governance:
       - Overview: governance.md
       - Data Contracts and Activation: governance/data-contracts.md
@@ -37,7 +38,6 @@ nav:
       - AI-Assisted Authoring: governance/ai-authoring.md
       - Pipeline Approval and Monitoring: governance/pipeline-oversight.md
       - Governance Dashboard: governance-dashboard.md
-      - FabricOps Engineering Dashboard Architecture: metadata-dashboard-architecture.md
   - Guided Demo:
       - Overview: guided-demo.md
       - "0A - Prepare Fabric Artifacts": guided-demo/00A-prepare-fabric-artifacts.md
