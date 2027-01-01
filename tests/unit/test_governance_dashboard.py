@@ -78,6 +78,7 @@ def _fixture():
                 asset_workspace_name=workspace.title() + " Analytics",
                 item_id="reporting",
                 store_type="Lakehouse",
+                layer=["Gold", "Bronze", "Silver", "Gold", None][i],
                 table_name=None if file else name,
                 schema_name=None if file else "curated",
                 relative_path="settlement/" + name if file else None,
@@ -309,11 +310,23 @@ def test_browser():
 
             p.set_content(dashboard._render(snapshot))
             check("overview")
+            directory = p.locator(".directory tbody tr").first
+            assert directory.locator("td").all_text_contents()[1:3] == ["2", "1"]
+            assert "Confidential · 1" in directory.inner_text() and "Public" not in directory.inner_text()
+            assert p.get_by_text("Invoices", exact=True).count() == 0
+            p.get_by_label("Search").fill("Exchange rates")
+            click("Exchange rates.csv")
+            click("Back to overview")
             p.get_by_label("Search").fill("Taylor")
             click("FIN — Taylor Ellis")
             check("group")
+            assert "Billing readers" in p.locator("body").inner_text()
+            p.get_by_label("FabricStore", exact=True).select_option("Bronze")
+            assert p.get_by_text("Invoices", exact=True).count() == 0
             p.get_by_label("Type", exact=True).select_option("FILE")
             click("Exchange rates.csv")
+            assert "FabricStore · Bronze" in p.locator("body").inner_text()
+            assert "Access is unknown" in p.locator("body").inner_text()
             click("Storage")
             click("Profile")
             check("file")
@@ -323,6 +336,8 @@ def test_browser():
             click("Clear")
             click("Invoices")
             check("dataset")
+            assert "Allow Read" in p.locator(".access").inner_text()
+            assert "Billing readers" in p.locator(".access").inner_text()
             for summary in p.locator("summary").all():
                 summary.press("Enter")
             check("evidence")
@@ -331,14 +346,14 @@ def test_browser():
             click("Back to overview")
             assert p.get_by_label("Search").input_value() == "Taylor"
             click("Clear")
-            p.get_by_label("Ownership").select_option("Unassigned")
+            click("Unassigned")
             click("Invoices")
-            click("Access")
+            assert "FabricStore · —" in p.locator("body").inner_text()
             check("unavailable")
             assert "Access is unknown" in p.locator("body").inner_text()
             p.set_content(dashboard._render(dict(snapshot, groups=[], datasets=[])))
             check("empty")
-            assert "No active datasets" in p.locator("body").inner_text()
+            assert "No matching stewardship groups" in p.locator("body").inner_text()
             p.close()
         browser.close()
 

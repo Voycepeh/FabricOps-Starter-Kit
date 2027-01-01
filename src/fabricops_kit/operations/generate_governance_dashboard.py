@@ -275,6 +275,7 @@ def _assemble(data, registry, permitted):
                 "relative_path",
                 "file_format",
                 "store_type",
+                "layer",
             )
         }
         asset.update(

@@ -31,7 +31,7 @@ h1:focus{outline:none}
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));background:var(--soft);margin:18px 0 12px;gap:1px}
 .metrics div{padding:12px 16px;color:var(--muted);font-size:13px}
 .metrics b{display:block;font-size:22px;color:var(--ink)}
-.distribution{gap:8px 18px;margin:10px 0}
+
 .tag{display:inline-block;background:var(--light);color:#522d92;border-radius:5px;padding:3px 8px;font-weight:600;font-size:13px}
 .filters{align-items:end;margin:18px 0 10px}
 .filters label{flex:1 1 130px;font-size:13px;min-width:0}
@@ -46,8 +46,16 @@ tr:hover td{background:#faf9ff}
 .inventory td:first-child{width:30%}
 .inventory td:nth-child(2){min-width:136px}
 .inventory td:nth-child(4){min-width:150px}
-.inventory td:last-child{white-space:nowrap}
-.inventory td:last-child{min-width:155px}
+.distribution{margin:0;gap:6px}
+.directory th:last-child{width:40%}
+.directory td{vertical-align:middle}
+.directory td:nth-child(2),.directory td:nth-child(3){min-width:72px}
+.access .scroll{max-height:310px}
+.access td{min-width:120px}
+@media(min-width:701px){
+ .directory th:nth-child(2),.directory th:nth-child(3),.directory td:nth-child(2),.directory td:nth-child(3){text-align:right;width:10%}
+ .directory th:last-child,.directory td:last-child{padding-left:24px}
+}
 details{margin:12px 0}
 summary{background:var(--soft);border-radius:8px;padding:12px 14px;font-size:15px}
 details[open] summary{border-radius:8px 8px 0 0;border-bottom:1px solid var(--line)}
@@ -83,11 +91,14 @@ dd{margin:2px 0;font-weight:600}
  .inventory tr{padding:10px;border-bottom:1px solid var(--line)}
  .inventory td{padding:2px;border:0;white-space:normal!important}
  .inventory td[data-label]::before{content:attr(data-label) " · ";color:var(--muted);font-size:13px}
- .inventory td small{display:inline}
- .inventory td:first-child small{display:block}
+ .inventory td[data-label]>div{display:inline}
+ .inventory td[data-label] small::before{content:" · "}
+ .inventory td[data-label] small{display:inline}
+ .inventory td[data-label] .distribution{display:inline-flex}
  .inventory tr:last-child{border:0}
  .scroll:has(.inventory){max-height:none}
 }
+.filters:has(>label:only-of-type) label:first-child{flex:1 1 0}
 </style>
 </head>
 <body>
@@ -102,7 +113,9 @@ for(const a of assets) owned.get(a.owner)?.push(a);
 const value=v=>v===null||v===undefined||v===""?"—":String(v);
 const readable=v=>value(v).replaceAll("_"," ");
 const stamp=v=>v?v.slice(0,16).replace("T"," ")+" UTC":"—";
-const groupName=g=>g.code+" — "+g.lead;
+const unassigned={id:null};
+owned.set(null,assets.filter(a=>!a.owner));
+const groupName=g=>g===unassigned?"Unassigned":g.code+" — "+g.lead;
 const name=a=>a.asset_type==="FILE"?a.relative_path?.split("/").filter(Boolean).pop()||a.table_id:a.table_name||a.table_id;
 const workspace=a=>a.asset_workspace_name||a.asset_workspace_id;
 const locationOf=a=>[workspace(a),a.asset_type==="FILE"?a.relative_path:[a.schema_name,a.table_name].filter(Boolean).join(".")].filter(Boolean).join(" / ");
@@ -139,10 +152,10 @@ function table(head,rows,empty,inventory=false){
   return el("div","scroll",el("table",inventory?"inventory":"",el("thead","",el("tr","",...head.map(h=>el("th","",h)))),body));
 }
 const historyStack=[];
-let state={q:"",kind:"",level:"",ownership:"",limit:30};
+let state={q:"",kind:"",level:"",store:"",limit:30};
 function navigate(target){
   historyStack.push({state,y:scrollY,scrolls:[...page.querySelectorAll(".scroll")].map(n=>[n.scrollLeft,n.scrollTop]),focus:[...page.querySelectorAll("button")].indexOf(document.activeElement)});
-  state={q:"",kind:"",level:"",ownership:"",limit:30,...target};
+  state={q:"",kind:"",level:"",store:"",limit:30,...target};
   render();
 }
 function back(){
@@ -158,14 +171,14 @@ function home(){
 function metrics(items){
   return el("div","metrics",...items.map(([k,v])=>div(k,el("b","",v))));
 }
-function coverage(list){
+function tableClasses(list){
   const counts=new Map();
   for(const a of list)counts.set(label(a),(counts.get(label(a))||0)+1);
-  return el("div","distribution",el("b","","Sensitivity"),...Array.from(counts,([k,v])=>el("span","",k+" · "+v)));
+  return counts.size?el("div","distribution",...Array.from(counts).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>el("span","tag",k+" · "+v))):"—";
 }
 function searchControl(){
   const input=el("input","");input.type="search";input.value=state.q;
-  input.placeholder=state.group?"Name, description or location":"Group, steward, dataset or location";
+  input.placeholder=state.group?"Dataset, description or workspace":"Steward, group, dataset or FabricStore";
   input.oninput=()=>{state.q=input.value;state.limit=30;results();};
   return el("label","","Search",input);
 }
@@ -177,60 +190,85 @@ function select(text,key,options){
 }
 const match=(terms,q)=>terms.filter(Boolean).join(" ").toLowerCase().includes(q);
 const groupTerms=g=>g?[g.code,g.id,g.domain,g.lead,...g.members]:[];
+function directory(out,q){
+  const teams=snapshot.groups.filter(g=>match(groupTerms(g),q));
+  if(owned.get(null).length&&"unassigned".includes(q))teams.push(unassigned);
+  if(q&&!teams.length)return;
+  const grid=table(["Data Steward","Tables","Files","Table classifications"],teams.map(g=>{
+    const rows=owned.get(g.id), tables=rows.filter(a=>a.asset_type==="TABLE");
+    return [div(button(groupName(g),()=>navigate({group:g})),small(g.domain)),tables.length,
+      rows.filter(a=>a.asset_type==="FILE").length,tableClasses(tables)];
+  }),"No matching stewardship groups.",true);
+  grid.querySelector("table")?.classList.add("directory");
+  out.append(grid);
+}
+function accessSummary(a){
+  if(!a.access.length)return "Unknown";
+  const [principal,,,level,permission,decision]=a.access[0];
+  const action=[decision,permission||level].filter(Boolean).join(" ");
+  return div(value(principal),small(readable(action)+(a.access.length>1?" · +"+(a.access.length-1)+" more":"")));
+}
 function results(){
   const out=document.getElementById("results"), q=state.q.trim().toLowerCase();
-  const list=state.group?owned.get(state.group.id):assets;
-  const eligible=a=>(!state.kind||a.asset_type===state.kind)&&(!state.level||label(a)===state.level)
-    &&(!state.ownership||(a.owner?"Owned":"Unassigned")===state.ownership);
-  const filtered=list.filter(a=>eligible(a)&&match([name(a),a.description,a.asset_workspace_id,a.table_id,locationOf(a),...groupTerms(groups.get(a.owner))],q));
   out.replaceChildren();
-  if(!state.group&&state.ownership!=="Unassigned"){
-    const visible=snapshot.groups.filter(g=>match(groupTerms(g),q)&&(!(state.kind||state.level)||owned.get(g.id).some(eligible)));
-    out.append(title("Stewardship groups · "+visible.length),table(["Data Steward","Domain / function","Owned","Classified","Active contracts"],visible.map(g=>{
-      const rows=owned.get(g.id);
-      return [button(groupName(g),()=>navigate({group:g})),g.domain||g.code,rows.length,rows.filter(a=>a.classification).length,rows.filter(a=>a.contract).length];
-    }),"No matching stewardship groups.",true));
+  if(!state.group){
+    directory(out,q);
+    if(!q)return;
+  }
+  const list=state.group?owned.get(state.group.id):assets;
+  const filtered=list.filter(a=>(!state.kind||a.asset_type===state.kind)&&(!state.level||label(a)===state.level)
+    &&(!state.store||a.layer===state.store)
+    &&match([name(a),a.description,a.asset_workspace_id,a.table_id,a.layer,locationOf(a)],q));
+  if(!state.group&&!filtered.length){
+    if(!out.childElementCount)out.append(el("p","empty","No matching stewards or datasets."));
+    return;
   }
   const heading=title("Datasets · "+filtered.length);
   heading.setAttribute("aria-live","polite");
-  out.append(heading,table(["Dataset","Sensitivity","Location",...(state.group?[]:["Data Steward"]),"Last published¹"],filtered.slice(0,state.limit).map(a=>{
-    const g=groups.get(a.owner);
-    const fields=[div(button(name(a),()=>navigate({asset:a})),small(a.asset_type+" · "+(a.description||"Description unavailable"))),
-      el("span","tag",label(a)),locationOf(a)];
-    if(!state.group)fields.push(g?button(groupName(g),()=>navigate({group:g})):"Unassigned");
-    return [...fields,published(a)];
-  }),list.length?"No matches. Clear the search or adjust filters.":"No active datasets in this scope.",true));
+  out.append(heading,table(["Dataset","Sensitivity","FabricStore","Observed access","Last published¹"],filtered.slice(0,state.limit).map(a=>[
+    div(button(name(a),()=>navigate({asset:a})),small(a.asset_type+" · "+workspace(a)),small(a.description||"Description unavailable")),
+    el("span","tag",label(a)),a.layer,accessSummary(a),published(a)
+  ]),list.length?"No matches. Clear the search or adjust filters.":"No active datasets in this scope.",true));
   if(filtered.length>state.limit)out.append(button("Show more datasets",()=>{state.limit+=30;results();},""));
-  if(filtered.length)out.append(small("¹ Write completion for a recorded publication. A dash means no timestamp is available."));
+  if(filtered.length)out.append(small("¹ Write completion for a recorded publication. Open a dataset for all observed permissions."));
 }
 function overview(g){
-  const rows=g?owned.get(g.id):assets, total=rows.length;
-  page.append(el("h1","",g?groupName(g):"Governance overview"));
+  page.append(el("h1","",g?groupName(g):"Data stewards"));
+  const controls=el("div","filters",searchControl());
   if(g){
-    page.append(note(g.domain||g.code),title("Stewardship group"),
+    const rows=owned.get(g.id);
+    if(g===unassigned)page.append(note("These datasets have no resolved stewardship group."));
+    else page.append(note(g.domain||g.code),title("Stewardship group"),
       facts([["Group ID",g.id],["Lead Data Steward",g.lead],["Supporting members",g.members.join(", ")||"None recorded"]]));
+    controls.append(select("Type","kind",["TABLE","FILE"]),select("FabricStore","store",[...new Set(rows.map(a=>a.layer).filter(Boolean))].sort()),
+      select("Sensitivity","level",[...new Set(rows.map(label))].sort()));
+  }else{
+    page.append(note("Select a group to see its tables and files. Classification counts cover tables only."));
   }
-  const count=key=>rows.filter(a=>a[key]).length;
-  const items=g?[["Owned datasets",total],["Tables",rows.filter(a=>a.asset_type==="TABLE").length],["Files",rows.filter(a=>a.asset_type==="FILE").length]]:
-    [["Stewardship groups",groups.size],["Owned datasets",count("owner")],["Unassigned",total-count("owner")]];
-  const ratio=k=>total?count(k)+" / "+total:"—";
-  page.append(metrics([...items,["Classified",ratio("classification")],["Active contracts",ratio("contract")],["Valid agreements",ratio("agreement")]]));
-  if(total)page.append(coverage(rows));
-  const controls=el("div","filters",searchControl(),select("Type","kind",["TABLE","FILE"]),
-    select("Sensitivity","level",[...new Set(rows.map(label))].sort()));
-  if(!g)controls.append(select("Ownership","ownership",["Owned","Unassigned"]));
-  controls.append(button("Clear",()=>{Object.assign(state,{q:"",kind:"",level:"",ownership:"",limit:30});render();page.querySelector("input").focus();},""));
+  controls.append(button("Clear",()=>{Object.assign(state,{q:"",kind:"",level:"",store:"",limit:30});render();page.querySelector("input").focus();},""));
   const out=div();out.id="results";page.append(controls,out);results();
+}
+function observedAccess(a){
+  const block=el("div","access",title("Observed access"));
+  if(!a.access.length){
+    block.append(note("Access is unknown. No matching scan evidence was recorded for this "+a.asset_type.toLowerCase()+"."));
+    return block;
+  }
+  block.append(table(["Principal","Permission","Role","Source and scope","Evidence"],a.access.map(r=>[
+    div(value(r[0]),small(r[1])),div([r[5],r[4]].filter(Boolean).join(" ")||"—",small(readable(r[3]))),
+    r[2],div(value(r[6]),small(r[7])),div(value(r[8]),small(stamp(r[9])))
+  ]),"",true),small("Scanner coverage may be partial. Observations do not establish effective access."));
+  return block;
 }
 function dataset(a){
   const g=groups.get(a.owner);
-  page.append(el("div","spread",el("h1","",name(a)),el("span","tag",label(a))),note(a.asset_type+" · "+locationOf(a)),
+  page.append(el("div","spread",el("h1","",name(a)),el("span","tag",label(a))),note(a.asset_type+" · FabricStore · "+value(a.layer)+" · "+workspace(a)),
     title("Description"),el("p","",a.description||"No verified description recorded."),
     g?note("Ownership · "+value(a.reason)):note(a.reason==="no_owner"?"No steward assigned":"Unassigned · "+value(a.reason).replaceAll("_"," ")),
     ...(a.purpose?[note(a.purpose)]:[]),
     metrics([["Last published¹",published(a)],["Latest run",a.outcome||"—"],["Contract",a.contract?"Version "+a.version:"Unverified"]]),
     small("¹ Write completion for a recorded publication. All evidence is as of export."));
-  page.append(section("Sample",a.capture?facts([["Capture",a.capture],["Captured",stamp(a.captured)]]):note("No dated sample evidence."),
+  page.append(observedAccess(a),section("Sample",a.capture?facts([["Capture",a.capture],["Captured",stamp(a.captured)]]):note("No dated sample evidence."),
     note("Sample rows are withheld. This file cannot verify permission to redistribute them.")),
     section("Profile",note("Catalogue schema observed · "+stamp(a.observed)),
       table(["Column","Type"],a.columns,"No recorded schema."),
@@ -240,10 +278,8 @@ function dataset(a){
     section("Sensitivity",facts([["Approved dataset",a.classification],["AI suggestion · unverified",a.suggestion],["Assessed",stamp(a.assessed)]]),
       table(["Contract column","Approved","Description"],a.approvedColumns||[],"No verified column classifications."),
       table(["Assessed column","AI suggestion · unverified"],a.suggestedColumns||[],"No recorded column suggestions.")),
-    section("Storage",facts([["Workspace",workspace(a)],["Workspace ID",a.asset_workspace_id],["Item ID",a.item_id],["Store",a.store_type],
+    section("Storage",facts([["Workspace",workspace(a)],["Workspace ID",a.asset_workspace_id],["Item ID",a.item_id],["FabricStore",a.layer],["Store type",a.store_type],
       ["Dataset ID",a.table_id],...(a.asset_type==="FILE"?[["Path",a.relative_path],["Format",a.file_format]]:[["Schema",a.schema_name],["Table",a.table_name]])])),
-    section("Access",note("Latest attributable observations. Scanner coverage can be partial. These records do not establish effective access."),
-      table(["Principal","Type","Role","Level","Permission","State","Source","Path scope","Verification","Recorded"],a.access.map(r=>[...r.slice(0,3),readable(r[3]),...r.slice(4,-1),stamp(r.at(-1))]),"No attributable scan evidence. Access is unknown.")),
     section("Data Contracts and Agreements",a.contract?facts([["Verified contract",a.contract],["Version",a.version],["Activated",stamp(a.activated)]]):note(a.contractIssue||"No active Contract recorded."),
       a.contract?table(["Scope","Guardrail","Rule","Action"],a.requirements.map(([name,kind,rule,action])=>[name,readable(kind),readable(rule),action]),"No recorded Guardrails."):null,
       a.agreement?facts([["Agreement",a.agreement],["Version",a.agreementVersion],["Authorised usage",a.usage.join(", ")],["Valid from",a.validFrom],["Expires",a.expires]]):note(a.agreementIssue||"No verified Agreement associated with this Contract.")),
@@ -257,9 +293,9 @@ function render(){
   const g=state.group,a=state.asset;
   if(g||a){
     const prev=historyStack.at(-1).state;
-    const nav=el("nav","",button("Back to "+(prev.group?"steward":prev.asset?"dataset":"overview"),back,""),
-      button("Governance overview",home),"›");
-    const team=g||groups.get(a.owner);
+    const nav=el("nav","",button("Back to "+(prev.group===unassigned?"unassigned":prev.group?"steward":prev.asset?"dataset":"overview"),back,""),
+      button("Data stewards",home),"›");
+    const team=g||groups.get(a.owner)||unassigned;
     if(team)nav.append(a?button(groupName(team),prev.group?back:()=>navigate({group:team})):el("span","",groupName(team)));
     if(a)nav.append(team?" › ":"",el("span","",name(a)));
     page.append(nav);

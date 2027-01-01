@@ -10379,7 +10379,7 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.operations.generate_governance_dashboard._assemble",
-      "source_end_line": 309,
+      "source_end_line": 310,
       "source_path": "src/fabricops_kit/operations/generate_governance_dashboard.py",
       "source_start_line": 234,
       "usage": "public_flow_reachable"
@@ -10460,9 +10460,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.operations.generate_governance_dashboard._render",
-      "source_end_line": 405,
+      "source_end_line": 406,
       "source_path": "src/fabricops_kit/operations/generate_governance_dashboard.py",
-      "source_start_line": 402,
+      "source_start_line": 403,
       "usage": "public_flow_reachable"
     },
     {
@@ -10492,9 +10492,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.operations.generate_governance_dashboard._snapshot",
-      "source_end_line": 399,
+      "source_end_line": 400,
       "source_path": "src/fabricops_kit/operations/generate_governance_dashboard.py",
-      "source_start_line": 312,
+      "source_start_line": 313,
       "usage": "public_flow_reachable"
     },
     {
@@ -10556,9 +10556,9 @@
       "raises_documentation": "Not documented yet",
       "returns_documentation": "str\n    Path of the new standalone HTML snapshot.",
       "signature": "def generate_governance_dashboard(relative_path: str='dashboards/governance', *, store: str='Metadata', released_profile_ids: tuple[str, ...]=(), context: dict | None=None) -> str",
-      "source_end_line": 480,
+      "source_end_line": 481,
       "source_path": "src/fabricops_kit/operations/generate_governance_dashboard.py",
-      "source_start_line": 408,
+      "source_start_line": 409,
       "summary": "Publish a private standalone Governance Dashboard to Lakehouse Files.",
       "usage": "public_flow_reachable",
       "usage_notes": "Each file includes identities, locations and access evidence for the entire\ncatalogue. Restrict the destination to authorised Governance reviewers.\nSample rows, extrema, frequencies and raw journals are never exported."

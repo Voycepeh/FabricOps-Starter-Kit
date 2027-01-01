@@ -89,9 +89,9 @@ Sample rows, extrema, frequencies and raw journals are never exported.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/operations/generate_governance_dashboard.py:408`
+`fabricops_kit/operations/generate_governance_dashboard.py:409`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_governance_dashboard.py#L408-L480">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_governance_dashboard.py#L409-L481">View on GitHub</a>
 </div>
 
 
