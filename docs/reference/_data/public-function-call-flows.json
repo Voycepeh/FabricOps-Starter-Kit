@@ -10383,7 +10383,7 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.operations.generate_governance_dashboard._assemble",
-      "source_end_line": 309,
+      "source_end_line": 320,
       "source_path": "src/fabricops_kit/operations/generate_governance_dashboard.py",
       "source_start_line": 234,
       "usage": "public_flow_reachable"
@@ -10464,9 +10464,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.operations.generate_governance_dashboard._render",
-      "source_end_line": 405,
+      "source_end_line": 417,
       "source_path": "src/fabricops_kit/operations/generate_governance_dashboard.py",
-      "source_start_line": 402,
+      "source_start_line": 414,
       "usage": "public_flow_reachable"
     },
     {
@@ -10496,9 +10496,9 @@
       "lifecycle_status": "internal",
       "live_impact_level": "preview_only",
       "qualified_name": "fabricops_kit.operations.generate_governance_dashboard._snapshot",
-      "source_end_line": 399,
+      "source_end_line": 411,
       "source_path": "src/fabricops_kit/operations/generate_governance_dashboard.py",
-      "source_start_line": 312,
+      "source_start_line": 323,
       "usage": "public_flow_reachable"
     },
     {
@@ -10560,12 +10560,12 @@
       "raises_documentation": "Not documented yet",
       "returns_documentation": "str\n    Path of the new standalone HTML snapshot.",
       "signature": "def generate_governance_dashboard(relative_path: str='dashboards/governance', *, store: str='Metadata', released_profile_ids: tuple[str, ...]=(), context: dict | None=None) -> str",
-      "source_end_line": 480,
+      "source_end_line": 493,
       "source_path": "src/fabricops_kit/operations/generate_governance_dashboard.py",
-      "source_start_line": 408,
+      "source_start_line": 420,
       "summary": "Publish a private standalone Governance Dashboard to Lakehouse Files.",
       "usage": "public_flow_reachable",
-      "usage_notes": "Each file includes identities, locations and access evidence for the entire\ncatalogue. Restrict the destination to authorised Governance reviewers.\nSample rows, extrema, frequencies and raw journals are never exported."
+      "usage_notes": "Each file includes identities, locations and access evidence for the entire\ncatalogue. Restrict the destination to authorised Governance reviewers.\nSaved samples are masked before export. Missing classifications trigger AI\nassessment without sample values. Suggestions never authorise disclosure."
     },
     {
       "architecture_classification": "internal",
@@ -11152,6 +11152,8 @@
       "function_name": "dashboard_sample",
       "function_type": "shared_function",
       "inbound_source_references": [
+        "fabricops_kit.operations.generate_governance_dashboard._assemble",
+        "fabricops_kit.operations.generate_governance_dashboard::<module>",
         "fabricops_kit.operations.generate_operations_dashboard._attach_samples",
         "fabricops_kit.operations.generate_operations_dashboard::<module>"
       ],
@@ -21535,18 +21537,20 @@
     {
       "files_touched": [
         "src/fabricops_kit/activated_pipeline/shared.py",
+        "src/fabricops_kit/config/audit.py",
         "src/fabricops_kit/config/metadata_schemas.py",
         "src/fabricops_kit/config/shared.py",
         "src/fabricops_kit/data_contract/shared.py",
         "src/fabricops_kit/io/read_lakehouse_table.py",
         "src/fabricops_kit/io/shared.py",
+        "src/fabricops_kit/io/write_lakehouse_table.py",
         "src/fabricops_kit/operations/generate_governance_dashboard.py",
         "src/fabricops_kit/operations/shared.py",
         "src/fabricops_kit/pipeline/shared.py"
       ],
       "metrics": {
-        "depth": 11,
-        "scope": 81,
+        "depth": 16,
+        "scope": 130,
         "width": 6
       },
       "qualified_name": "fabricops_kit.operations.generate_governance_dashboard.generate_governance_dashboard",
@@ -21554,7 +21558,7 @@
         {
           "evidence": [
             {
-              "depth": 11,
+              "depth": 16,
               "width": 6
             }
           ],
@@ -28519,6 +28523,10 @@
     },
     {
       "callee_qualified_name": "fabricops_kit.operations.generate_governance_dashboard._stamp",
+      "caller_qualified_name": "fabricops_kit.operations.generate_governance_dashboard._assemble"
+    },
+    {
+      "callee_qualified_name": "fabricops_kit.operations.shared.dashboard_sample",
       "caller_qualified_name": "fabricops_kit.operations.generate_governance_dashboard._assemble"
     },
     {

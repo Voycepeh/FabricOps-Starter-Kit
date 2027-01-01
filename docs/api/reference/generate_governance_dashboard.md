@@ -78,7 +78,8 @@ Not documented yet
 
 Each file includes identities, locations and access evidence for the entire
 catalogue. Restrict the destination to authorised Governance reviewers.
-Sample rows, extrema, frequencies and raw journals are never exported.
+Saved samples are masked before export. Missing classifications trigger AI
+assessment without sample values. Suggestions never authorise disclosure.
 
 </div>
 
@@ -89,9 +90,9 @@ Sample rows, extrema, frequencies and raw journals are never exported.
 <div class="reference-source-card" markdown="1">
 **Source**
 
-`fabricops_kit/operations/generate_governance_dashboard.py:408`
+`fabricops_kit/operations/generate_governance_dashboard.py:420`
 
-<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_governance_dashboard.py#L408-L480">View on GitHub</a>
+<a class="reference-source-link" href="https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/operations/generate_governance_dashboard.py#L420-L493">View on GitHub</a>
 </div>
 
 
