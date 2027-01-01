@@ -1,6 +1,6 @@
-# FabricOps Dashboard Architecture
+# Engineering Dashboard
 
-Call `generate_operations_dashboard()` to save one standalone HTML file. Open it offline to explore Operations and Pipeline views or download the complete embedded snapshot as CSV or JSON. Dashboard filters change the view only.
+Call `generate_operations_dashboard()` to save one standalone HTML file. Open it offline to explore Workspace overview, Pipeline and Table details or download the complete embedded snapshot as CSV or JSON. Dashboard filters change the view only.
 
 This Preview illustrates a reporting pattern specific to FabricOps. The Python package owns the Run metrics, workspace checks and HTML layout. It provides no general dashboard framework or runtime access control.
 
@@ -9,6 +9,14 @@ This Preview illustrates a reporting pattern specific to FabricOps. The Python p
 | Assemble metadata | Spark reads the configured Metadata Lakehouse and combines records at Run level. | One combined dataset with execution workspace IDs |
 | Generate the dashboard | Python renders an embedded snapshot with inline styles and JavaScript. | A locally openable dashboard with matching JSON and CSV |
 | Split by one column | Python groups eligible Runs **before** rendering the files. | One set of files per distinct eligible value |
+
+## Investigate a pipeline
+
+1. Select the workspace and day. Start with a failing pipeline and check whether the latest attempt completed.
+2. Open **Pipeline** and compare elapsed time, rows and measured bytes for comparable modes. A missing measurement is different from zero.
+3. Select the Run and open **Table details**. Compare Guardrails and Classification against the Contract used for that operation. A failed Run can still have published a target.
+
+To check who owns the table or which permissions were observed, open the [Governance Dashboard](governance-dashboard.md).
 
 ## Generate a snapshot
 
@@ -68,7 +76,7 @@ Spark reads only the configured Metadata Lakehouse through FabricOps I/O. The ou
 
 Open the dated HTML file locally with JavaScript enabled. It needs no network connection or Fabric session. The overview counts unique workspace and pipeline pairs. Read and write totals independently count each pipeline’s latest successful Run with a complete measurement for that direction. Select a card for the exact byte count. Daily size buckets require both measurements. A measured zero counts. An older measurement never substitutes for a missing one. Selecting a day shows health for the latest eligible attempt, including incomplete Runs. Split results describe only the eligible history in the file.
 
-Use Quick jump or select a pipeline. Duration shows actual Run elapsed time. Volume separates Read rows, Write inputs, committed changes and measured bytes by operation and mode. Stage time groups exclusive phases within the operation boundary. Supporting work includes recorded parent self time. Operation timing describes recorded activity, not Spark engine utilisation. Operations can overlap or omit time. A failed Run can have a published target. Inspect publication status and stages before deciding how to recover.
+Use Quick jump or select a pipeline. Expand Run performance to compare attempts. Select a date in Run history to investigate that attempt. Open a Read or Write for its evidence. Back to pipeline restores the selected Run, filters and scroll position. Latest resets the timeframe and Run selection. Duration shows actual Run elapsed time. Volume separates Read rows, Write inputs, committed changes and measured bytes by operation and mode. Stage time groups exclusive phases within the operation boundary. Supporting work includes recorded parent self time. Operation timing describes recorded activity, not Spark engine utilisation. Operations can overlap or omit time. A failed Run can have a published target. Inspect publication status and stages before deciding how to recover.
 
 Choose a historical Run and open a table or file for Guardrails, Classification, Data profile and Sample. Back to pipeline keeps the selected Run. Latest returns to the latest available Run.
 

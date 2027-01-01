@@ -294,4 +294,3 @@ Before opening a PR, review the diff and confirm:
 - no private helper surfaced as Internal
 - no unrelated generated files, dashboard output, release files, or notebook templates
 - intentional breaking changes are clearly documented
-

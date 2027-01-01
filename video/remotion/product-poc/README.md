@@ -1,36 +1,19 @@
-# FabricOps video production
+# FabricOps overview
 
-Use the existing Remotion project, Opus Motion Library for reusable components, and iart Motion Skills for storyboarding, timing, and render inspection. Follow the project [AGENTS.md](AGENTS.md).
+The homepage and the single Remotion composition, `FabricOpsFullVideo`, share Revision 33. The master is [the homepage MP4](../../../docs/assets/FabricOps_Overview_Video_web.mp4). It contains the finished graphics and narration. The ten chapter offsets in [FabricOpsFullVideo.tsx](src/compositions/FabricOpsFullVideo.tsx) control playback of that file. Individual graphics are baked into the video.
 
-## Run locally
+Run these commands from this directory with Node.js 20.
 
 ```sh
 npm ci
+npm run assets:sync
+npm run assets:check
 npm run typecheck
-npm run check:trusted
 npm run studio
-npm run motions -- "flow diagram"
 ```
 
-The existing `npm run render` still renders FabricOpsFullVideo; its composition, cadence, narration and source assets remain unchanged. The new eight-chapter film uses the supplied generic narration and original SVG assets:
+Run `npm run render` to produce `out/fabricops-full-video.mp4`. Studio and render both refresh the local copy of the master. The expected output is 1280 × 720 at 24 fps for 335 seconds with audio.
 
-| Composition | Purpose |
-| --- | --- |
-| FabricOpsFullVideo | Existing product POC |
-| FabricOpsTrustedData | 5:24 product overview with original SVG visuals and narration |
-| FabricOpsTrustedDataOpus | Same film with an optional Opus wordmark outro |
-| FabricOpsOpusAgreement | Silent, isolated Opus flow-diagram preview |
-| FabricOpsOpusBrand | Silent, isolated Opus wordmark reveal preview |
+## Motion design
 
-Use `npm run render:trusted` or `npm run render:trusted-opus` to render the alternate masters. The pre-render scripts synchronize original artwork and all audio from source. `npm run preview:opus` renders a still of the data agreement preview. Keep the original master intact until the owner approves any replacement.
-
-## Motion libraries
-
-- [Opus Motion Library](https://github.com/GovinduSasanka/opus-motion-library): compact offline search index of 617 upstream motions; two actual reusable motion sources, flow-diagram and logo-reveal-lines, and transitive helpers in `src/vendor/opus`. The [provenance](vendor/opus/provenance.json), upstream MIT license, notices, and [integration notes](vendor/opus/INTEGRATION-NOTES.md) are bundled. Font roles are adapted to local system fonts; no network font fetches are needed. The full catalogue is metadata, not 617 vendored components.
-- [iart Motion Skills](https://github.com/iart-ai/motion-skills): four project-local skill directories in `.agents/skills/`, with references and render verification scripts, MIT license in `vendor/iart/LICENSE`. Refer to these during planning, pacing, animation and QA.
-
-For the **full** upstream Opus CLI/MCP, clone and install its repository on your workstation. Use `node cli/mgl.mjs suggest "governed pipeline" --json` to explore assets, or register a local stdio MCP server using `node /absolute/path/to/opus-motion-library/mcp/server.mjs`. See [upstream integration documentation](vendor/opus/INTEGRATION.md). This repository includes neither an automatically launched MCP server nor the full Opus asset source tree.
-
-## Review
-
-The new film source is `src/trusted/film.js`; its script, captions, icon licenses, chapter timings and measured narration cues are next to it. The exact voice track is `trusted-narration.m4a`. The frame test samples every frame and enforces the original five-focal-element assertion. Use Remotion Studio and rendered stills at representative points in every chapter, plus the iart contact sheet and probe scripts, to review the actual motion and timing. Preview compositions are experimental, not approved replacements for the original technical diagrams.
+Use `npm run motions -- "flow diagram"` to search the Opus catalogue. The flow diagram and logo reveal components are available locally for future edits. See [Opus provenance](vendor/opus/provenance.json) and [motion guidance](AGENTS.md) for the bundled sources and iart workflows.

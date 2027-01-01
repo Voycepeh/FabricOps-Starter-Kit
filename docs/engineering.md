@@ -23,6 +23,7 @@ FabricOps provides the **Setup → Read → Transform → Write → Finalize** l
 | [Read and Write Internals](engineering/read-write.md) | Source resolution, SQL, write modes, files, idempotency and publication boundaries. |
 | <span id="how-does-metadata-driven-freshness-detect-changes"></span>[Governance and Source Evaluation](engineering/governance.md) | Freshness, Source Drift, Data Contracts and enforcement. |
 | <span id="how-is-file-metadata-persisted"></span>[Observability and Operational Evidence](engineering/observability.md) | Profiling, run records, lineage-related evidence, file metadata and samples. |
+| [Engineering Dashboard](metadata-dashboard-architecture.md) | Compare Run duration and volume, then open the affected table for Guardrails and classification. |
 
 ## Execution contract
 
