@@ -1,4 +1,4 @@
-# FabricOps Engineering Dashboard Architecture
+# Engineering Dashboard
 
 Call `generate_operations_dashboard()` to save one standalone HTML file. Open it offline to explore Workspace overview, Pipeline and Table details or download the complete embedded snapshot as CSV or JSON. Dashboard filters change the view only.
 
@@ -9,6 +9,14 @@ This Preview illustrates a reporting pattern specific to FabricOps. The Python p
 | Assemble metadata | Spark reads the configured Metadata Lakehouse and combines records at Run level. | One combined dataset with execution workspace IDs |
 | Generate the dashboard | Python renders an embedded snapshot with inline styles and JavaScript. | A locally openable dashboard with matching JSON and CSV |
 | Split by one column | Python groups eligible Runs **before** rendering the files. | One set of files per distinct eligible value |
+
+## Investigate a pipeline
+
+1. Select the workspace and day. Start with a failing pipeline and check whether the latest attempt completed.
+2. Open **Pipeline** and compare elapsed time, rows and measured bytes for comparable modes. A missing measurement is different from zero.
+3. Select the Run and open **Table details**. Compare Guardrails and Classification against the Contract used for that operation. A failed Run can still have published a target.
+
+To check who owns the table or which permissions were observed, open the [Governance Dashboard](governance-dashboard.md).
 
 ## Generate a snapshot
 
