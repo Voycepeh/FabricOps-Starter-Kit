@@ -94,3 +94,16 @@ def test_no_contract_or_stale_version(sample_case, monkeypatch):
     assert dashboard_sample(c.asset, c.profiles, "wrong", {"config": {}}) is None
     c.sample["columns"][0]["data_type"] = "long"
     assert dashboard_sample(c.asset, c.profiles, "sample", {"config": {}}) is None
+
+
+def test_sample_integer_precision(sample_case):
+    """Preserve public Spark long IDs without exposing confidential IDs."""
+    c = sample_case
+    for name in ("region", "customer"):
+        next(r for r in c.profiles if r["column_name"] == name)["data_type"] = "bigint"
+        next(r for r in c.sample["columns"] if r["name"] == name)["data_type"] = "bigint"
+        c.current["columns"][name]["data_type"] = "bigint"
+    c.sample["rows"][0].update(region=9223372036854775807, customer=9223372036854775806)
+    result = dashboard_sample(c.asset, c.profiles, "sample", {"config": {}})
+    assert result["rows"][0][:2] == ["9223372036854775807", "••••"]
+    assert "9223372036854775806" not in json.dumps(result)

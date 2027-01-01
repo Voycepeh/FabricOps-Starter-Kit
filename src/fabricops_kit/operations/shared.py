@@ -504,6 +504,7 @@ def dashboard_sample(asset, profiles, sample_id, runtime, *, historical=False):
         release = (
             public in {"Unclassified", "Public"}
             and approved == public
+            and bool(dtype)
             and column.get("data_type") == dtype
             and not column.get("treatment")
             and not column.get("pii_type")
@@ -511,13 +512,18 @@ def dashboard_sample(asset, profiles, sample_id, runtime, *, historical=False):
         if release:
             visible.add(name)
         headers.append({"name": name, "label": approved or suggested, "source": source, "masked": not release})
-    rows = [
-        [
-            row[name] if name in visible and isinstance(row[name], (str, int, bool, type(None))) else "••••"
-            for name in schema
-        ]
-        for row in sample["rows"]
-    ]
+    rows = []
+    for row in sample["rows"]:
+        cells = []
+        for name in schema:
+            value = row[name]
+            if name not in visible or not isinstance(value, (str, int, bool, type(None))):
+                value = "••••"
+            elif type(value) is int and abs(value) >= 2**53:
+                # JavaScript cannot represent every larger integer exactly.
+                value = str(value)
+            cells.append(value)
+        rows.append(cells)
     subject = "file" if kind == "FILE" else "table"
     if verified:
         notice = "Some columns lack an approved classification." if missing else "Verified Data Contract."
