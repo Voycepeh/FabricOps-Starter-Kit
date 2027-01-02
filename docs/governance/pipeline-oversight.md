@@ -8,9 +8,9 @@
 
 | Engineering mode | Governance effect |
 | --- | --- |
-| Dry Run | Engineering can select frozen candidates and see real validation results without publication or metadata commits. |
-| Ungoverned | The pipeline can publish without contract-dependent checks, but it cannot write a Table ID or physical destination already protected by an activation. |
-| Governed | Resolves activated Contracts, an approved submission and the deployed notebook identity. It currently fails closed pending [signed-in Fabric acceptance](../maintainer/governed-pipeline-fabric-acceptance.md). |
+| Ungoverned | Publishes without enforcing Data Contracts. Activation still protects the registered Table ID and destination from Ungoverned Writes. |
+| Dry Run | Tests selected frozen versions at Read and Write without publishing data or committing operational state. A [promotion submission](../engineering/pipeline-lifecycle.md#how-do-i-move-the-same-pipeline-between-development-and-production) can still save review evidence. |
+| Governed | Requires activated contracts, an approved submission and the deployed notebook identity. Execution remains blocked pending [Fabric validation](../maintainer/governed-pipeline-fabric-acceptance.md). |
 
 Engineering deploys the approved snapshot and rebinds its schedule. Repeat validation and approval if processing settings, contract mappings, sources, roles, destinations, relationships or transformations change.
 

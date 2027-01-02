@@ -6,46 +6,44 @@ Set up a notebook once, then use store names in each Read and Write.
 
 A notebook can attach multiple Lakehouses, but only one is the default for local paths. To read an HR source and publish to a different store, put workspace and item identifiers in the configured store mappings. Initialise the environment with `00_env_config`, then use logical store keys in the pipeline. Changing a mapping does not confer Fabric permissions.
 
-Start with [store configuration](#what-do-i-configure-in-my-notebook), then compare [Read and Write modes](read-write.md#how-do-full-incremental-append-and-scd-processing-work). Ungoverned runs can publish unprotected data. Dry Run avoids target writes and operational state changes. A captured promotion submission can still save review evidence. [Governed execution](../governance/pipeline-oversight.md) requires separate approval and deployment.
-
 [![Setup Notebook output in the Fabric demo](../assets/02/Setup.png)](../assets/02/Setup.png){ .fo-screenshot }
 
 ## Configure the notebook { #what-do-i-configure-in-my-notebook }
 
-| Location | Required Engineering configuration |
-| --- | --- |
-| `00_env_config` | Flat `STORES` mapping with each physical store's workspace ID, item ID, name and kind, plus the central Governance Metadata target. Fabric supplies the caller workspace ID. |
-| Pipeline setup | `pipeline_mode`, Standard profiling enablement/interval/row cap, optional Grain discovery and Frequency, and optional Source Drift policy; the Fabric Notebook ID establishes the stable Pipeline ID |
-| Each Read | Logical `store` and table coordinates (or a Lakehouse file selector), Full/Incremental mode, optional Full Read SQL query, and watermark parameters when incremental; files support Full Read only |
-| Project code | Ordinary PySpark joins, filters, calculations and aggregations |
-| Each Write | Logical destination, independently selected `write_mode`, SCD keys/effective column where required, and optional Spark repartitioning |
-| Finalization | [`finalize_pipeline(pipeline)`](../api/reference/finalize_pipeline.md) after all Reads, transformations and Writes, or `failed=True` after a caught project failure |
+1. In `00_env_config`, map each store key to its workspace ID, item ID, name and kind. Set the central Governance Metadata target. Fabric supplies the caller workspace ID.
+2. Set `INITIALIZE_METADATA = True` when you need to initialize or upgrade Metadata tables. Run `00_env_config` to apply the settings through [`setup_environment_config()`](../api/reference/setup_environment_config.md).
+3. In `02_pipeline`, call [`setup_notebook()`](../api/reference/setup_notebook.md) to load the configuration. Choose a [pipeline mode](../governance/pipeline-oversight.md#how-does-this-govern-engineering-pipelines) before you call [`setup_pipeline()`](../api/reference/setup_pipeline.md).
 
-[`setup_environment_config()`](../api/reference/setup_environment_config.md) validates and serves the `00_env_config` settings. Run `00_env_config` directly with `INITIALIZE_METADATA = True` to initialize or upgrade Metadata tables. Normal pipeline execution through `setup_notebook()` loads the configuration without reinitializing Metadata. See [`setup_environment_config()`](../api/reference/setup_environment_config.md).
+### Read Bronze and write Silver { #execution-contract }
 
-Call [`setup_notebook()`](../api/reference/setup_notebook.md) before [`setup_pipeline()`](../api/reference/setup_pipeline.md). After the final Write, call `finalize_pipeline()` to record the whole run in [`METADATA_PIPELINE_RUN`](../reference/metadata/metadata_pipeline_run.md).
-
-Finalization summarizes recorded operations without extra Spark jobs. If a notebook stops after publishing, check the target and reconcile the incomplete run before retrying.
-
-### Execution contract
+This example follows the [02 notebook](../guided-demo/02-build-and-run-etl.md). Replace the sample table names before running it. **Ungoverned mode overwrites the Silver target.** Choose `"Dry Run"` to test without publishing.
 
 ```python
-context = setup_notebook()
-pipeline = setup_pipeline(pipeline_mode="Ungoverned")
+from fabricops_kit import (
+    setup_notebook, setup_pipeline, orchestrate_read,
+    orchestrate_write, finalize_pipeline,
+)
 
-source = orchestrate_read(store="Bronze", schema="demo", table_name="orders")
-prepared = transform(source["dataframe"])
+context = setup_notebook()
+pipeline = setup_pipeline(pipeline_mode="Ungoverned", profiling_mode="essential")
+
+source = orchestrate_read(store="Bronze", schema="demo", table_name="source_table")
+transformed_df = source["dataframe"].select("*")  # Replace with your PySpark transformation.
 
 result = orchestrate_write(
-    prepared, store="Gold", schema="demo",
-    table_name="customer_summary", write_mode="overwrite",
+    transformed_df, store="Silver", schema="demo",
+    table_name="target_table", write_mode="overwrite",
 )
-finalize_pipeline(pipeline)
+pipeline_result = finalize_pipeline(pipeline)
 ```
 
-An execution may register multiple Reads and Writes. The logical Pipeline ID follows the originating Fabric Notebook identity; each operation is recorded separately. Successful individual Writes do not complete the Run until finalization.
+Check the [finalized Run](../guided-demo/02-build-and-run-etl.md#successful-pipeline-run) in the notebook. Each Read and Write is recorded separately under the originating notebook’s Pipeline ID. If execution stops after publication, check the target and reconcile the incomplete Run before retrying.
 
-The framework supports Lakehouse and Warehouse tables, Lakehouse file Reads and Preview Lakehouse file Writes. Governed execution is gated, including Governed file-target publication. See the [Function Reference](../reference/index.md) for current signatures and availability.
+??? info "Configure multiple sources and targets"
+
+    Choose [Read and Write modes](read-write.md#how-do-full-incremental-append-and-scd-processing-work) per operation. Configure watermark parameters for incremental Reads, keys and effective columns for SCD Writes, and repartitioning where required. Files support Full Read only. Lakehouse file Writes are in Preview. Governed file Writes remain blocked.
+
+    Configure [profiling](observability.md#how-is-profiling-scheduled-without-a-data-contract), Grain discovery, Frequency and [Source Drift](governance.md#how-does-fabricops-detect-source-drift) at setup. After all operations, [finalize the pipeline](../api/reference/finalize_pipeline.md). If you catch an exception, pass `failed=True`.
 
 ## Promote a pipeline to production { #how-do-i-move-the-same-pipeline-between-development-and-production }
 
