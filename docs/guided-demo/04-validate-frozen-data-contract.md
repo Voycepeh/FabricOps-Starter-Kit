@@ -1,5 +1,7 @@
 # Step 4. Validate the saved Data Contracts in Dry Run
 
+[Pipeline approval and enforcement](../governance/pipeline-oversight.md) explains how Dry Run evidence, contract activation and independent pipeline approval fit together.
+
 Return to the same `02A_full_refresh_demo` notebook you ran in [Step 02A](02A-full-refresh-demo.md). Use the five saved Contracts from [Step 03](03-author-and-freeze-data-contract.md) to validate the orders pipeline before submitting it for activation.
 
 ## Run the two table writes in Dry Run

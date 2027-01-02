@@ -229,6 +229,15 @@
   .fabricops-home-actions p { flex-direction: column; }
 }
 
+.md-typeset .fo-supporting-links {
+  margin: 1.5rem 0 0;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--fabricops-border);
+  text-align: left;
+}
+.md-typeset .fo-supporting-links h2 { margin: 0 0 0.65rem; font-size: 1.1rem; }
+.md-typeset .fo-supporting-links p { margin: 0.45rem 0; font-size: 0.8rem; }
+
 /* Use the same role colours for topic cards and the route back to each overview. */
 .fo-engineering, .fabricops-breadcrumbs[data-area="Engineering"] { --fo-role: var(--fabricops-blue-deep); }
 .fo-governance, .fabricops-breadcrumbs[data-area="Governance"] { --fo-role: var(--fabricops-purple-deep); }

@@ -2,7 +2,7 @@
 
 [Compare modes](#common-combinations) · [Choose SCD1 or SCD2](#practical-scd-decision-guide) · [Troubleshoot retries and recovery](#retry-and-concurrency-boundaries) · [Processing State setup](../maintainer/processing-state.md)
 
-Read Mode and Write Mode define the two sides of governed pipeline processing:
+Read Mode and Write Mode define the two sides of pipeline processing:
 
 - **Read Mode** answers: *how much source data should this run process?*
 - **Write Mode** answers: *how should the prepared data change the target?*
@@ -423,7 +423,7 @@ Lakehouse verification uses Delta commit receipts. Warehouse verification uses t
 
 The notebook-facing setting is `write_mode`. FabricOps resolves that public Write Mode to the governed `load_strategy` stored in processing metadata and applied by the internal physical Write stage within `orchestrate_write()`.
 
-The applicable Data Contract remains authoritative for governed processing. Development can propose processing settings; selected/frozen contract validation governs Development, and the active approved contract governs Production.
+Engineering owns Processing settings. Data Contracts define dataset expectations and Guardrails, not Read/Write modes. For Governed promotion, Processing settings are reviewed as part of the saved pipeline submission together with the exact applicable contracts. See [pipeline approval and enforcement](../governance/pipeline-oversight.md).
 
 After successful publication, FabricOps persists the resolved target processing definition and commits Lineage plus accepted Source Observation state. This keeps future Incremental scope aligned with data that was actually published.
 

@@ -1,6 +1,8 @@
-# Read and Write Internals
+# Read, transform and write
 
-Choose the source and target independently. Use PySpark for the transformation between them.
+Choose the source and target independently, using the same pipeline across configured stores. Read and Write modes control data movement; the project owns the PySpark transformation.
+
+[Read & Write Modes](../reference/read-and-load-strategies.md#common-combinations) · [PySpark Transformation](../reference/pyspark-transformation.md) · [02 notebook walkthrough](../guided-demo/02-build-and-run-etl.md)
 
 ## Read tables and files { #how-do-i-read-lakehouses-warehouses-and-files }
 
@@ -78,6 +80,12 @@ lakehouse_orders = orchestrate_read(
     For Lakehouse SQL, aliases, CTEs and self-joins against the declared source are supported. A limited simple T-SQL `TOP (n)` pattern can be converted to Spark `LIMIT`; `TOP PERCENT`, `WITH TIES`, unsupported T-SQL features, additional physical tables and table-valued sources are rejected rather than silently reinterpreted. Use native Spark SQL for more complex Lakehouse expressions.
 
     Pushdown can reduce Spark-side data transfer and downstream processing, but does not promise a particular speedup: SQL execution cost, Warehouse connector behavior, result size and Spark workload still matter. Filtering a result also does not prove that fewer underlying storage bytes were scanned by the query engine.
+
+## Transform your DataFrame
+
+[![PySpark transformation output from the 02A full refresh demo](../assets/2a/Transform_Output.png)](../assets/2a/Transform_Output.png){ .fo-screenshot }
+
+Use ordinary PySpark to join, filter, aggregate or derive values from the DataFrames returned by Reads. FabricOps does not prescribe the business logic. See [PySpark examples and optimization guidance](../reference/pyspark-transformation.md) or the [02 notebook transformation](../guided-demo/02-build-and-run-etl.md#understanding-the-transformation).
 
 ## Choose read and write modes { #how-do-full-incremental-append-and-scd-processing-work }
 
@@ -206,3 +214,5 @@ There are two protections for different failure modes:
     The publication identity includes the prepared business-row multiset, Processing definition, source membership, workspace and target. Lakehouse recovery verifies Delta commit evidence. Warehouse recovery requires the exact audit-marker row count. Partial or unverifiable publication fails closed instead of advancing the checkpoint.
 
     Source observations, incremental checkpoints, drift baselines and publication receipts are separate typed records in [Processing State](../maintainer/processing-state.md). Each business target has one owning pipeline; scheduling prevents overlapping writes, including old and new notebook versions. Stop that pipeline before changing its Contract Activation. Runtime does not acquire target leases or use a publication coordination Files ledger.
+
+**Next:** [Source evaluation and Data Contracts](governance.md) · [Profiling and run evidence](observability.md) · [Engineering Dashboard](../metadata-dashboard-architecture.md).

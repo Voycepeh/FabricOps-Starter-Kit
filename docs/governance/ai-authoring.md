@@ -88,4 +88,7 @@ The Data Contract widget reads `METADATA_DATA_SAMPLE` from the configured Metada
 
 [Review Guardrails and Data Quality](guardrails.md)
 
+
+**Next:** [Configure the Data Contract](data-contracts.md#what-can-i-configure-inside-the-contract) · [Data Quality rules](../reference/dq-rules/index.md) · [Sensitivity classification](../reference/data-sensitivity-assessment.md) · [Sensitive Data treatments](../reference/sensitive-data-treatments.md).
+
 </div>

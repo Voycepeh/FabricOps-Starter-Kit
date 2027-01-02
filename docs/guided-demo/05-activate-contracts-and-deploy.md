@@ -1,5 +1,7 @@
 # Step 5. Activate Contracts and deploy the notebook
 
+See [Pipeline approval and enforcement](../governance/pipeline-oversight.md) and [Engineering promotion](../engineering/pipeline-lifecycle.md#how-do-i-move-the-same-pipeline-between-development-and-production) for the responsibilities and approval boundaries.
+
 Use the saved 02A Dry Run submission from [Step 04](04-validate-frozen-data-contract.md). Governance reviews and activates the saved Contracts, then approves that submission. Engineering deploys the approved snapshot.
 
 !!! important "Fabric acceptance remains pending"

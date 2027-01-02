@@ -2,7 +2,7 @@
 
 # Guardrails and Data Quality
 
-Use the Data Contract to choose which checks warn and which block publication.
+Use the [Data Contract](data-contracts.md) to choose which checks warn and which block publication. Review the [rule catalogue](../reference/dq-rules/index.md), [sensitivity classification](../reference/data-sensitivity-assessment.md) and [treatment options](../reference/sensitive-data-treatments.md) as you author the contract.
 
 ## Check data at Read and Write { #how-do-guardrails-protect-pipeline-data }
 
@@ -55,5 +55,8 @@ FabricOps records the final classification and review history in `METADATA_DATA_
     The approved rule is stored in [`METADATA_DATA_CONTRACT`](../reference/metadata/metadata_data_contract.md). During Write orchestration, internal [`check_sensitive_data()`](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/check_sensitive_data.py#L20) prepares the DataFrame before `_row_hash` calculation and publication. Treatment failures always block. Token support mappings remain caller-owned unless a restricted mapping store is configured.
 
     Use the [Sensitive Data Treatments reference](../reference/sensitive-data-treatments.md) for exact parameters.
+
+
+**Next:** [Validate and approve the pipeline](pipeline-oversight.md) · [Inspect source evaluation](../engineering/governance.md).
 
 </div>

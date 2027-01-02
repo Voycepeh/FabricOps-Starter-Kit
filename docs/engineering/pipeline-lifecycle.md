@@ -1,6 +1,12 @@
-# Pipeline Lifecycle and Configuration
+# Build and configure a pipeline
 
-Set up a notebook once, then use store names in each Read and Write.
+Start with FabricOps' reusable `02_pipeline` notebook. It connects configured stores, runs your PySpark transformation and records each operation.
+
+![Setup, Read, Transform, Write and Finalize](../assets/engineering/pipeline-lifecycle.svg){ .fabricops-section-evidence }
+
+[![Successful 02A pipeline run with three Reads and two Writes](../assets/2a/Finalize.png)](../assets/2a/Finalize.png){ .fo-screenshot }
+
+[Explore the 02 notebook and walkthrough](../guided-demo/02-build-and-run-etl.md) · [Download notebook templates](https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks) · [Build with an AI agent](../pipeline-builder.md)
 
 ## Follow a pipeline across stores { #follow-a-pipeline-across-stores }
 
@@ -13,6 +19,8 @@ A notebook can attach multiple Lakehouses, but only one is the default for local
 1. In `00_env_config`, map each store key to its workspace ID, item ID, name and kind. Set the central Governance Metadata target. Fabric supplies the caller workspace ID.
 2. Set `INITIALIZE_METADATA = True` when you need to initialize or upgrade Metadata tables. Run `00_env_config` to apply the settings through [`setup_environment_config()`](../api/reference/setup_environment_config.md).
 3. In `02_pipeline`, call [`setup_notebook()`](../api/reference/setup_notebook.md) to load the configuration. Choose a [pipeline mode](../governance/pipeline-oversight.md#how-does-this-govern-engineering-pipelines) before you call [`setup_pipeline()`](../api/reference/setup_pipeline.md).
+
+For workspace preparation and package installation, follow [Prepare Fabric artifacts](../guided-demo/00A-prepare-fabric-artifacts.md) and [Configure the environment](../guided-demo/00B-configure-environment-and-load-assets.md). For multi-team deployments, see the [Architecture](../architecture.md).
 
 ### Read Bronze and write Silver { #execution-contract }
 
@@ -36,6 +44,8 @@ result = orchestrate_write(
 )
 pipeline_result = finalize_pipeline(pipeline)
 ```
+
+Choose your [Read and Write modes](../reference/read-and-load-strategies.md), use [PySpark transformation patterns](../reference/pyspark-transformation.md) and learn about [SQL and store routing](read-write.md). Once the pipeline is ready, use [pipeline approval and enforcement](../governance/pipeline-oversight.md) to apply Data Contracts.
 
 Check the [finalized Run](../guided-demo/02-build-and-run-etl.md#successful-pipeline-run) in the notebook. Each Read and Write is recorded separately under the originating notebook’s Pipeline ID. If execution stops after publication, check the target and reconcile the incomplete Run before retrying.
 
@@ -125,3 +135,5 @@ Microsoft Fabric provides notebooks, Spark, Lakehouses, Warehouses and deploymen
 | Overwrite, append or retain history | Choose `write_mode` per target: Overwrite, Append All, Append New Only, SCD1 or SCD2. |
 | Preview safely | Dry Run uses real reads and transformations but publishes no target or operational state. |
 | Capture operational evidence | Profiling, pipeline participation, run outcomes and Guardrail results are produced at the normal boundaries. |
+
+**Next:** [Read, transform and write](read-write.md) · [Build a pipeline with an agent](../pipeline-builder.md) · [Function Reference](../reference/index.md).

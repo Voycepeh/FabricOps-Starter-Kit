@@ -21,23 +21,27 @@ theme:
 
 nav:
   - Home: index.md
-  - Architecture: architecture.md
   - Engineering:
       - Overview: engineering.md
-      - Pipeline Lifecycle and Configuration: engineering/pipeline-lifecycle.md
-      - Read and Write Internals: engineering/read-write.md
-      - Governance and Source Evaluation: engineering/governance.md
-      - Observability and Operational Evidence: engineering/observability.md
+      - Build and Configure a Pipeline: engineering/pipeline-lifecycle.md
+      - Pipeline Builder (agent skill): pipeline-builder.md
+      - Read, Transform and Write: engineering/read-write.md
+      - Read & Write Modes: reference/read-and-load-strategies.md
+      - PySpark Transformation: reference/pyspark-transformation.md
+      - Source Evaluation and Data Contracts: engineering/governance.md
+      - Profiling and Run Evidence: engineering/observability.md
       - Engineering Dashboard: metadata-dashboard-architecture.md
   - Governance:
       - Overview: governance.md
-      - Data Contracts and Activation: governance/data-contracts.md
+      - Create and Manage Data Contracts: governance/data-contracts.md
+      - AI-Assisted Authoring: governance/ai-authoring.md
       - Guardrails and Data Quality: governance/guardrails.md
+      - Data Quality Rules: reference/dq-rules/index.md
       - Data Sensitivity and Classification: reference/data-sensitivity-assessment.md
       - Sensitive Data Treatments: reference/sensitive-data-treatments.md
-      - AI-Assisted Authoring: governance/ai-authoring.md
-      - Pipeline Approval and Monitoring: governance/pipeline-oversight.md
+      - Pipeline Approval and Enforcement: governance/pipeline-oversight.md
       - Governance Dashboard: governance-dashboard.md
+  - Architecture: architecture.md
   - Guided Demo:
       - Overview: guided-demo.md
       - "0A - Prepare Fabric Artifacts": guided-demo/00A-prepare-fabric-artifacts.md
@@ -57,15 +61,12 @@ nav:
       - Releases (Python package): releases/index.md
       - Notebook Templates: https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/notebooks
       - Demo Assets: https://github.com/Voycepeh/FabricOps-Starter-Kit/tree/main/templates/DemoData
-      - Pipeline Builder (agent skill): pipeline-builder.md
   - Reference Documentation:
+      - Overview: reference/resources.md
       - Function Reference: reference/index.md
-      - Read & Write Modes: reference/read-and-load-strategies.md
-      - Data Quality Rules: reference/dq-rules/index.md
       - Metadata Tables: reference/metadata.md
       - OneLake Access Inventory: solutions/effective-data-access.md
-      - PySpark Transformation: reference/pyspark-transformation.md
-      - Glossary: glossary.md      
+      - Glossary: glossary.md
   - Maintainer:
       - Public API & Architecture: maintainer/public-api-architecture.md
       - Function Call Graph & Architecture Explorer: function-call-graph.md

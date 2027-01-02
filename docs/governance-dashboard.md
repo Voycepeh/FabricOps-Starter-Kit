@@ -6,6 +6,8 @@ Open **Data stewards** to find a group or search for a dataset. The offline dash
 
 In this example, the latest run failed. **Last published** shows when a Write last published data.
 
+Use [Create and manage Data Contracts](governance/data-contracts.md) to author the definition and [Pipeline approval and enforcement](governance/pipeline-oversight.md) to understand how it is applied.
+
 ## Review a table
 
 1. Select a group. Compare its table and file totals. The classification breakdown covers tables only.
