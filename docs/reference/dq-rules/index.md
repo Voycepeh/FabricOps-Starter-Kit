@@ -2,6 +2,8 @@
 
 FabricOps supports **9 Data Quality rule types**. The Data Contract UI intentionally presents these in Governance-friendly terms rather than exposing every runtime rule name directly.
 
+Apply these rules when [authoring a Data Contract](../../governance/data-contracts.md) and review [Guardrails and Data Quality](../../governance/guardrails.md) to understand the Read and Write boundaries.
+
 ## UI to DQ rule mapping
 
 | Data Contract UI | What Governance authors | FabricOps rule type |

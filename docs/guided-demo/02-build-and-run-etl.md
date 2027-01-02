@@ -18,7 +18,7 @@ See how the Plug-and-Play 02 template is structured and how its governed pipelin
   Your browser does not support embedded video. <a href="/FabricOps-Starter-Kit/assets/Plug%20%26%20Play%20Pipeline.mp4">Open the Pipeline Template walkthrough</a>.
 </video>
 
-The walkthrough is the primary guided introduction. This page remains a standalone reference for the template's concepts, examples, strategy choices, and execution output.
+The walkthrough is the primary guided introduction. See [Build and configure a pipeline](../engineering/pipeline-lifecycle.md) for setup and implementation details, or use the [Pipeline Builder skill](../pipeline-builder.md) to generate a notebook from your own requirements.
 
 <div class="fabricops-section-banner" markdown="1">
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-carrying.png" alt="" loading="lazy">
@@ -77,12 +77,12 @@ pipeline = setup_pipeline(
 | --- | --- | --- |
 | `"Dry Run"` | No | Validates the selected frozen Data Contract configuration where applicable; operational changes are not published. |
 | `"Ungoverned"` | Yes | Runs without contract-dependent checks and records observations for Governance. It cannot write to a destination that is already governed. |
-| `"Governed"` | Yes, when required checks pass | Resolves and enforces the activated Data Contracts for the current workspace. |
+| `"Governed"` | Intended after approved validation; currently blocked | Requires activated Data Contracts, an independently approved pipeline submission and the deployed notebook identity. Governed admission and publication remain gated pending [signed-in Fabric acceptance](../maintainer/governed-pipeline-fabric-acceptance.md). |
 
 Profiling is configured once in `setup_pipeline()`: Standard daily by default, Grain discovery and Frequency disabled unless explicitly enabled. A positive `profiling_max_rows` selects bounded rows and labels the saved results as sampled; None profiles the complete physical table when due. Guardrails retain their required scope independently. Standard pipeline calls do not need separate profiling calls or a manually constructed execution plan.
 
 !!! note "A typical adoption path"
-    An initial Ungoverned execution can publish data and record the observations Governance needs for Data Contract authoring. Governance can then author, freeze, validate, and activate exact Contract versions before the same pipeline is used in Governed mode. Ungoverned execution cannot bypass an already-governed destination.
+    An initial Ungoverned execution can publish data and record the observations Governance needs for Data Contract authoring. Governance can then author and freeze contracts. Engineering validates the exact versions in Dry Run; Governance activates them and approves the saved submission before deployment. [Pipeline approval and enforcement](../governance/pipeline-oversight.md) explains the current Governed gate. Ungoverned execution cannot bypass an already-governed destination.
 
 <div class="fabricops-section-banner" markdown="1">
 <img src="/FabricOps-Starter-Kit/assets/mascots/robot-scanning.png" alt="" loading="lazy">
@@ -287,3 +287,5 @@ Optional demo notebooks show the same template with complete Full Refresh, appen
 | [2C. SCD1 and SCD2](02C-build-and-run-scd-etl.md) | SCD1 current-state updates compared with SCD2 historical versioning. |
 
 For exact configuration constraints and edge cases, continue to [Read & Write Modes](../reference/read-and-load-strategies.md). For transformation patterns, see the [PySpark transformation reference](../reference/pyspark-transformation.md).
+
+**Next:** [Create and manage Data Contracts](../governance/data-contracts.md) from the data observed in your pipeline.

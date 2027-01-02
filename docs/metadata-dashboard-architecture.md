@@ -6,6 +6,8 @@ Use the offline Engineering Dashboard to investigate a pipeline run and trace it
 
 In this example, the latest Billing merge run failed. Open **Run history** to compare attempts.
 
+For the notebook that produces these run records, see [Build and configure a pipeline](engineering/pipeline-lifecycle.md). [Profiling and run evidence](engineering/observability.md) explains the metadata captured at each operation.
+
 ## Investigate a pipeline
 
 1. Select the workspace and day. Start with a failing pipeline and check whether the latest attempt completed.

@@ -82,7 +82,17 @@ def on_page_context(context, page, config, nav):
         if page_url.startswith("api/reference/"):
             context["fabricops_breadcrumbs"] = [
                 _home_crumb(nav),
-                {"title": "Reference Documentation", "url": "reference/"},
+                {
+                    "title": "Reference Documentation",
+                    "url": next(
+                        (
+                            _first_descendant_url(item)
+                            for item in getattr(nav, "items", [])
+                            if getattr(item, "title", "") == "Reference Documentation"
+                        ),
+                        "reference/resources/",
+                    ),
+                },
                 {"title": "Function Reference", "url": "reference/"},
                 {"title": getattr(page, "title", ""), "url": None},
             ]

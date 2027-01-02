@@ -1,5 +1,7 @@
 # Step 1. Establish Governance context
 
+For the role of stewards and agreements in the broader contract workflow, see [Create and manage Data Contracts](../governance/data-contracts.md).
+
 ### Before you begin
 
 Complete [Step 0C](00C-prepare-demo-data-with-fabricops-io.md) and open `01_governance`.

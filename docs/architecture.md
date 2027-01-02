@@ -86,6 +86,8 @@ The configured Metadata Lakehouse holds the canonical metadata tables, grouped b
 
 ## What's next
 
+Explore [Reference Documentation](reference/resources.md) for the detailed APIs, metadata model, rule catalogues and maintainer resources.
+
 <div class="fabricops-foundations">
   <a class="fabricops-card fabricops-card--governance" href="../governance/">
     <strong>Governance</strong>

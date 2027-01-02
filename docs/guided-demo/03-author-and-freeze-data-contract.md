@@ -1,5 +1,7 @@
 # Step 3. Author the Data Contracts
 
+For an explanation of contract identity, lifecycle and configuration, see [Create and manage Data Contracts](../governance/data-contracts.md). The [Guardrails guide](../governance/guardrails.md) describes the checks and links to supported rules and treatments.
+
 ### Before you begin
 
 Complete [Step 2A](02A-full-refresh-demo.md) before authoring and freezing the contracts. For Orders, select the CSV dataset by its configured store and relative Files path in the existing editor; Products, Order History and both destinations retain their table contract workflow.

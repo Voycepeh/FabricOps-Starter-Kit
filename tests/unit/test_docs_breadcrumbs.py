@@ -71,7 +71,10 @@ def test_generated_function_breadcrumbs_link_to_reference_catalogue() -> None:
     """Generated function pages should offer a working reference parent link."""
     current = _page("orchestrate_read", "api/reference/orchestrate_read/")
     nav = SimpleNamespace(items=[_page("Home", ""), _section(
-        "Reference Documentation", [_page("Function Reference", "reference/")]
+        "Reference Documentation", [
+            _page("Overview", "reference/resources/"),
+            _page("Function Reference", "reference/"),
+        ]
     )])
     context: dict[str, object] = {}
 
@@ -79,7 +82,7 @@ def test_generated_function_breadcrumbs_link_to_reference_catalogue() -> None:
 
     assert context["fabricops_breadcrumbs"] == [
         {"title": "Home", "url": "index.html"},
-        {"title": "Reference Documentation", "url": "reference/"},
+        {"title": "Reference Documentation", "url": "reference/resources/"},
         {"title": "Function Reference", "url": "reference/"},
         {"title": "orchestrate_read", "url": None},
     ]

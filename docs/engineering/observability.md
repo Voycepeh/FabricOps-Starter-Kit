@@ -1,4 +1,4 @@
-# Observability and Operational Evidence
+# Profiling and run evidence
 
 Start with the [Engineering Dashboard](../metadata-dashboard-architecture.md) to investigate a run. Use the metadata tables below for individual operations.
 
@@ -165,3 +165,5 @@ Dry Run and standalone file I/O do not persist participation. See [Read and Writ
     The migration records its pre-upgrade Delta version. Restore that version together
     with the prior package before resuming pipelines if rollback is required. Do not
     roll back only the package after consolidating populated operational columns.
+
+**Next:** [Engineering Dashboard](../metadata-dashboard-architecture.md) · [Metadata Tables](../reference/metadata.md) · [Processing State setup](../maintainer/processing-state.md).

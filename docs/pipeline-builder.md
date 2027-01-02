@@ -2,6 +2,8 @@
 
 Install the **FabricOps Pipeline Builder** skill in your data project and ask your coding agent to generate a Microsoft Fabric notebook. The project keeps its own transformations and Git history. FabricOps is installed as a dependency.
 
+Start with the [02 pipeline template](guided-demo/02-build-and-run-etl.md) to see the generated notebook structure. The agent skill is optional; the same [pipeline setup](engineering/pipeline-lifecycle.md) works without an agent.
+
 This example pins 0.5.0. For a newer project, check the [release notes](releases/index.md) and use the same version for installation and validation. For the manual workflow, start with the [pipeline template](guided-demo/02-build-and-run-etl.md).
 
 ## 1. Prepare the consumer repository
@@ -82,3 +84,5 @@ Open a PR in the consumer repository. Include the source, target, transformation
 2. Attach the project's published Fabric Environment. Confirm that the workspace can run its configured `00_env_config` and resolve the stores, that metadata has been initialized by Governance, and that the run identity has the required access. [Configure the Environment and load assets](guided-demo/00B-configure-environment-and-load-assets.md).
 3. Run the saved notebook end to end in **Dry Run** in development. Check the deduplicated data, prepared target input and Finalize result. Dry Run reads real data and previews the Write without publishing business rows. FabricOps can save the completed candidate for review.
 4. For a governed deployment, follow the existing Data Contract Activation and Pipeline Approval workflow and deploy the approved snapshot through Pipeline Promotion. A PR merge or Git sync leaves those steps to the authorized owners. Governed admission in v0.5.0 remains fail closed pending signed-in Fabric acceptance. [Activate contracts and deploy](guided-demo/05-activate-contracts-and-deploy.md).
+
+**Next:** [Read, transform and write](engineering/read-write.md) · [Read & Write Modes](reference/read-and-load-strategies.md) · [Pipeline approval and enforcement](governance/pipeline-oversight.md).

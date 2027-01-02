@@ -1,6 +1,6 @@
 # Data Sensitivity and Classification
 
-Classify data by **meaning and disclosure risk**, not just column names.
+Classify data by **meaning and disclosure risk**, not just column names. Record the reviewed classification in a [Data Contract](../governance/data-contracts.md); select [Sensitive Data treatments](sensitive-data-treatments.md) separately for the Write boundary.
 
 | Level | Meaning |
 | --- | --- |

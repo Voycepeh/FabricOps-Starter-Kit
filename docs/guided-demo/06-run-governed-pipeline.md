@@ -1,5 +1,7 @@
 # Step 6. Run the governed pipeline
 
+See [Guardrails and Data Quality](../governance/guardrails.md) for the Read and Write checks and [Pipeline approval and enforcement](../governance/pipeline-oversight.md) for the current release boundary.
+
 !!! important "Governed admission remains blocked"
     Complete the signed-in Fabric acceptance checklist before enabling Governed execution. The workflow below describes the intended validated runtime. A promoted Registry row does not override this gate. Imported dependencies are not frozen; saved-definition verification has TOCTOU limits.
 

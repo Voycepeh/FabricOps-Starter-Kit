@@ -1,6 +1,6 @@
-# Governance and Source Evaluation
+# Source evaluation and Data Contracts
 
-Check when the physical source changed, then decide whether you also need to compare its contents.
+Choose which physical source observations your pipeline needs. Governance owns Freshness and other Data Contract Guardrails; Engineering owns Source Drift and processing configuration. [Create a Data Contract](../governance/data-contracts.md) or [compare execution modes](../governance/pipeline-oversight.md).
 
 ## Check source freshness { #how-does-metadata-driven-freshness-detect-changes }
 
@@ -62,3 +62,5 @@ Engineering can select an exact frozen contract in Dry Run and exercise the real
 Dry Run returns stage outcomes, prepared DataFrames, profiles and Guardrail diagnostics in the session but commits no target rows, [`METADATA_DATA_PROFILED`](../reference/metadata/metadata_data_profiled.md) snapshots, [`METADATA_GUARDRAIL_RESULTS`](../reference/metadata/metadata_guardrail_results.md) or [Processing State](../maintainer/processing-state.md) progress.
 
 See [pipeline approval](../governance/pipeline-oversight.md#how-does-this-govern-engineering-pipelines) for what each execution mode checks and publishes.
+
+**Next:** [Inspect profiling and run evidence](observability.md) · [Define Guardrails](../governance/guardrails.md).

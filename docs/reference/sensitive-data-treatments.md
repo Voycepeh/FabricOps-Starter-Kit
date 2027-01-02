@@ -2,6 +2,8 @@
 
 Choose a treatment for each sensitive column in the Data Contract. During [Write](../api/reference/orchestrate_write.md), FabricOps checks the schema first, applies the treatment and evaluates Data Quality on the resulting values.
 
+Review [sensitivity classification](data-sensitivity-assessment.md) first, then choose the treatment in the [Data Contract](../governance/data-contracts.md). See [Guardrails](../governance/guardrails.md) for the Read and Write evaluation order.
+
 ## Available treatments
 
 The editor filters choices using the declared column datatype. Numeric columns offer Bucket, Tokenize and Remove; text and boolean categories offer Mask, Tokenize and Remove. Numeric IDs can use Tokenize; numeric measures can use Bucket. A numeric category code must be explicitly modeled as text if character masking is the intended treatment. Dates offer Tokenize/Remove and complex types offer Remove.

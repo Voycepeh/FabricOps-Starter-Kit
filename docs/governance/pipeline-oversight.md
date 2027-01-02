@@ -1,8 +1,12 @@
 <div class="fabricops-product-page" markdown="1">
 
-# Pipeline Approval and Monitoring
+# Pipeline approval and enforcement
 
-[Activate the contract](data-contracts.md#data-contract-lifecycle), review the saved Dry Run submission and approve the exact version Engineering will deploy.
+Engineering and Governance meet at the Read and Write boundaries. [Create and freeze the contract](data-contracts.md), validate it in Dry Run, activate the relevant contract versions, then approve the exact saved pipeline submission.
+
+[![Pipeline setup in the 02 Fabric notebook](../assets/02/Setup.png)](../assets/02/Setup.png){ .fo-screenshot }
+
+[Validate contracts in Dry Run](../guided-demo/04-validate-frozen-data-contract.md) · [Activate contracts and deploy](../guided-demo/05-activate-contracts-and-deploy.md) · [Review Guardrails](guardrails.md)
 
 ## Compare pipeline modes { #how-does-this-govern-engineering-pipelines }
 
@@ -14,11 +18,11 @@
 
 Engineering deploys the approved snapshot and rebinds its schedule. Repeat validation and approval if processing settings, contract mappings, sources, roles, destinations, relationships or transformations change.
 
-## Monitor pipelines in Power BI { #what-can-i-monitor-in-power-bi }
+## Monitor governance evidence { #what-can-i-monitor-in-power-bi }
 
-The Metadata Lakehouse can feed a Power BI semantic model that answers governance questions such as:
+Use the [Governance Dashboard](../governance-dashboard.md) (Preview) to explore accountable stewards, dataset classifications, approved use and recorded access. Use the [Engineering Dashboard](../metadata-dashboard-architecture.md) (Preview) to investigate specific pipeline runs and affected tables.
 
-This repository does **not** currently ship a `.pbix`, `.pbit` or Power BI project. The source evidence is available, but a maintained Governance dashboard remains a product/documentation gap rather than a Live advertised capability.
+The Metadata Lakehouse can also feed a custom Power BI semantic model. This repository does **not** ship a `.pbix`, `.pbit` or Power BI project.
 
 ??? info "Questions to answer from the Metadata Lakehouse"
 
@@ -49,5 +53,8 @@ This repository does **not** currently ship a `.pbix`, `.pbit` or Power BI proje
     A Power BI model should use those stable relationships and timestamps rather than parse widget screenshots.
 
     The [Metadata Tables reference](../reference/metadata.md) exists for the report developer who needs exact fields. Governance users do not need to understand the physical table architecture to author or approve a Data Contract.
+
+
+**Next:** [Governance Dashboard](../governance-dashboard.md) · [Engineering promotion and deployment](../engineering/pipeline-lifecycle.md#how-do-i-move-the-same-pipeline-between-development-and-production) · [Metadata Tables](../reference/metadata.md).
 
 </div>
