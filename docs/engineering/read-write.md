@@ -1,12 +1,8 @@
 # Read and Write Internals
 
-Source routing, SQL execution, processing modes, file publication, duplicate prevention and recovery boundaries.
+Choose the source and target independently. Use PySpark for the transformation between them.
 
-## How do I read Lakehouses, Warehouses and files?
-
-Lakehouse files use the same `orchestrate_read()` lifecycle. For example, `orchestrate_read(store="Bronze", relative_path="demo/orders.csv", file_format="csv", read_options={"header": True, "inferSchema": True})` returns the familiar `dataframe`, the stable file `table_id` and `asset_type="FILE"`, location, format, stage results, Guardrail outcomes and profiling metrics. CSV, JSON, Parquet and Excel dispatch to the existing foundational readers, which remain usable independently of Setup Pipeline. File selectors are confined beneath the configured Files root, preserve cross-workspace routing and reject Warehouse stores. Single files, folders and wildcard patterns such as `incoming/*.csv` are supported; brace expansion such as `{incoming/,../}*.csv` is rejected before reading.
-
-Files support Full Read only. Their stable selector identity does not imply immutable content, exactly-once ingestion, file checkpoints or deduplication. File Read and subsequent target Write operations retain typed Source ID participation in `METADATA_PIPELINE_RUN.operations`; successful file operations also persist FILE participation in `METADATA_PIPELINE_RUN.operations`, without claiming transformation dependencies. Source Drift remains a physical-table capability. File profiles use the pipeline settings and explicit row limit, persist common Table/Column ID snapshots after successful operations and do not consume durable table profiling schedules. Dry Run stays in memory. Bounded profile counts do not claim total file rows read.
+## Read tables and files { #how-do-i-read-lakehouses-warehouses-and-files }
 
 For registered table pipelines, the same [`orchestrate_read()`](../api/reference/orchestrate_read.md) call shape works across configured Lakehouse and Warehouse stores. FabricOps resolves the store type internally:
 
@@ -18,9 +14,11 @@ For registered table pipelines, the same [`orchestrate_read()`](../api/reference
 - Lakehouse SQL uses the declared `table_name` or `schema.table_name`, with optional aliases, CTEs and self joins. FabricOps binds it to the configured OneLake source, including cross-workspace stores, instead of the notebook's default Lakehouse. Other physical sources, paths and table functions are rejected.
 - A simple `SELECT TOP (100) id FROM demo.orders ORDER BY id` on a Lakehouse can become Spark `LIMIT 100`. `TOP PERCENT`, `WITH TIES`, functions and compound T-SQL are rejected with a source-specific error. Write native Spark SQL for these cases. SQL endpoint fallback is not available because the store configuration does not identify a Lakehouse SQL endpoint. Use Spark backticks for quoted identifiers; bracket conversion is limited to simple TOP queries.
 
-The pipeline example above uses `SELECT * FROM demo.orders` to demonstrate the optional Full Read SQL argument without filtering the source. Set `query=None` to use a plain table read. For a narrowed Lakehouse read, `orchestrate_read(store="Bronze", schema="demo", table_name="orders", query="SELECT id FROM demo.orders WHERE is_active = true LIMIT 100")` executes Spark SQL on the configured Lakehouse. Warehouse queries keep their supplied T-SQL and connector routing. The declared source remains the governed participant; query text does not discover or enroll additional sources.
+Omit `query` for a plain table Read. SQL does not register additional sources. The declared table remains the governed participant.
 
-For direct, lower-level file access outside a pipeline, the format-specific foundational functions remain available: [`read_lakehouse_csv()`](../api/reference/read_lakehouse_csv.md), [`read_lakehouse_excel()`](../api/reference/read_lakehouse_excel.md), [`read_lakehouse_json()`](../api/reference/read_lakehouse_json.md) and [`read_lakehouse_parquet()`](../api/reference/read_lakehouse_parquet.md). For pipeline reads of files, prefer `orchestrate_read()` so the file participates in the usual read stages and operational evidence.
+??? info "Read files without a pipeline"
+
+    For direct, lower-level file access outside a pipeline, the format-specific foundational functions remain available: [`read_lakehouse_csv()`](../api/reference/read_lakehouse_csv.md), [`read_lakehouse_excel()`](../api/reference/read_lakehouse_excel.md), [`read_lakehouse_json()`](../api/reference/read_lakehouse_json.md) and [`read_lakehouse_parquet()`](../api/reference/read_lakehouse_parquet.md). For pipeline reads of files, prefer `orchestrate_read()` so the file participates in the usual read stages and operational evidence.
 
 ??? info "Under the Hood — store and file routing"
 
@@ -28,7 +26,23 @@ For direct, lower-level file access outside a pipeline, the format-specific foun
 
     File helpers resolve the same logical Lakehouse store but operate under its `Files` area. [`orchestrate_read()`](../api/reference/orchestrate_read.md) selects [`read_lakehouse_table()`](../api/reference/read_lakehouse_table.md), [`read_warehouse_table()`](../api/reference/read_warehouse_table.md) or [`read_warehouse_query()`](../api/reference/read_warehouse_query.md). Table publication ultimately uses [`write_lakehouse_table()`](../api/reference/write_lakehouse_table.md) or [`write_warehouse_table()`](../api/reference/write_warehouse_table.md); file targets can be published through `orchestrate_write()` in Ungoverned mode (Preview); Governed file targets remain blocked until file-target promotion is supported.
 
-## How does SQL query pushdown reduce data transferred to Spark?
+[![Full Read output and order rows in the Fabric demo](../assets/2a/Read_Block_Output.png)](../assets/2a/Read_Block_Output.png){ .fo-screenshot }
+
+### Read a Lakehouse file
+
+Use Full Read for CSV, JSON, Parquet or Excel. Supply a path under the configured Lakehouse Files root. You can select a file, folder or wildcard such as `incoming/*.csv`. Warehouse stores and brace expansion are unsupported.
+
+```python
+source = orchestrate_read(
+    store="Bronze", relative_path="demo/orders.csv", file_format="csv",
+    read_options={"header": True, "inferSchema": True},
+)
+orders = source["dataframe"]
+```
+
+The file ID identifies the selector. Files have no incremental checkpoints or Source Drift checks. See [file metadata](observability.md#how-is-file-metadata-persisted) for participation and profiling.
+
+## Run SQL at the source { #how-does-sql-query-pushdown-reduce-data-transferred-to-spark }
 
 For a **Full Read**, pass `query` to [`orchestrate_read()`](../api/reference/orchestrate_read.md). FabricOps preserves the configured physical source identity for governance while executing the returned SQL result. The engine differs by source:
 
@@ -65,7 +79,7 @@ lakehouse_orders = orchestrate_read(
 
     Pushdown can reduce Spark-side data transfer and downstream processing, but does not promise a particular speedup: SQL execution cost, Warehouse connector behavior, result size and Spark workload still matter. Filtering a result also does not prove that fewer underlying storage bytes were scanned by the query engine.
 
-## How do Full, Incremental, Append and SCD processing work?
+## Choose read and write modes { #how-do-full-incremental-append-and-scd-processing-work }
 
 Read Mode controls which source rows enter this run. Write Mode controls how prepared rows change the target. They are independent.
 
@@ -91,7 +105,7 @@ Use the [Read & Write Modes reference](../reference/read-and-load-strategies.md)
 
     SCD2 maintains `_effective_from`, `_effective_to` and `_is_current`. FabricOps also recalculates `_row_hash` from final incoming business values after transformation and Sensitive Data treatment. Incorrect business keys still produce incorrect SCD semantics; the framework cannot infer business identity for you.
 
-## How do I write Lakehouse files?
+## Write Lakehouse files { #how-do-i-write-lakehouse-files }
 
 **Use file coordinates instead of table coordinates.** Both foundational
 [`write_lakehouse_file()`](../api/reference/write_lakehouse_file.md) (Preview) and
@@ -106,37 +120,55 @@ result = orchestrate_write(
 )
 ```
 
-Overwrite automatically attempts one physical file with a matching format
-extension. Exceeding the internal policy of 1,000,000 rows or 100,000,000 encoded
-bytes (100 MB) writes all rows as a distributed dataset folder at the **exact
-requested path**. These thresholds are internal implementation policy, not public
-parameters or a Microsoft OneLake file-size limit. The bounded row check skips
-single-partition staging; byte overflow discards staging and rewrites the full input.
-No `_parts` path is used. Input must remain stable and deterministic across these
-actions. `repartition_by` applies before staging; small output coalesces to one part,
-while distributed output retains the requested repartitioning.
-File modes are `overwrite` and `append_all`. `append_all` automatically writes a
-dataset folder and rejects an existing physical file. Table-only SCD and Append New Only
-strategies are rejected. Use foundational I/O when pipeline participation and
-profiling are unnecessary; see the [source package guide](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/README.md#lakehouse-files-output)
-for both APIs and output safeguards.
+| Write mode | Output |
+| --- | --- |
+| `overwrite` | One file where possible. Above 1,000,000 rows or 100 MB encoded, Spark writes a folder at the requested path. |
+| `append_all` | A dataset folder. An existing physical file blocks the append. |
 
-Dry Run never stages or publishes files. Ungoverned checks protection of physical
-file destinations and overlapping folders. Governed file targets remain blocked
-because current Pipeline Promotion authorizes file Reads only. File targets carry
-the same `table_id` and `asset_type` fields as table targets. Existing
-[`METADATA_PIPELINE_RUN`](../reference/metadata/metadata_pipeline_run.md) operations
-capture source participation, physical output, writer settings, status and available
-filesystem metrics. File Write results expose actual `output_layout`,
-`overflow_occurred` and `overflow_reason` (`row_limit`, `byte_limit` or `None`);
-these outcomes are retained in `file_write_parameters_json`. Dry Run reports actual
-layout/overflow as unknown (`None`) and publication status as `not_published`.
-No additional metadata table is introduced.
+Use Full Read sources for file targets. Dry Run publishes nothing. Ungoverned checks for protected destinations and overlapping folders. Governed file Writes remain blocked.
 
-File profiling honors pipeline settings, evaluates the supplied DataFrame and
-persists typed Source ID snapshots after successful publication; Dry Run stays in memory. Successful publication leaves
-the execution open for `finalize_pipeline()`. Incremental checkpoint publication
-remains table-only; use Full Read sources for file targets.
+**File output remains Preview until signed-in Fabric validation is complete.**
+Local Spark coverage does not prove OneLake permissions, cross-workspace routing,
+shortcut write/rename support, rollback, recovery after lost acknowledgements or
+reader coordination. These checks are required before production use. File overwrite
+profiles the supplied input before publication so lazy reads of the destination
+remain valid.
+
+??? info "Staging, partitioning and file limits"
+
+    Overwrite automatically attempts one physical file with a matching format
+    extension. Exceeding the internal policy of 1,000,000 rows or 100,000,000 encoded
+    bytes (100 MB) writes all rows as a distributed dataset folder at the **exact
+    requested path**. These thresholds are internal implementation policy, not public
+    parameters or a Microsoft OneLake file-size limit. The bounded row check skips
+    single-partition staging; byte overflow discards staging and rewrites the full input.
+    No `_parts` path is used. Input must remain stable and deterministic across these
+    actions. `repartition_by` applies before staging; small output coalesces to one part,
+    while distributed output retains the requested repartitioning.
+    File modes are `overwrite` and `append_all`. `append_all` automatically writes a
+    dataset folder and rejects an existing physical file. Table-only SCD and Append New Only
+    strategies are rejected. Use foundational I/O when pipeline participation and
+    profiling are unnecessary; see the [source package guide](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/README.md#lakehouse-files-output)
+    for both APIs and output safeguards.
+
+??? info "Publication evidence and profiling"
+
+    Dry Run never stages or publishes files. Ungoverned checks protection of physical
+    file destinations and overlapping folders. Governed file targets remain blocked
+    because current Pipeline Promotion authorizes file Reads only. File targets carry
+    the same `table_id` and `asset_type` fields as table targets. Existing
+    [`METADATA_PIPELINE_RUN`](../reference/metadata/metadata_pipeline_run.md) operations
+    capture source participation, physical output, writer settings, status and available
+    filesystem metrics. File Write results expose actual `output_layout`,
+    `overflow_occurred` and `overflow_reason` (`row_limit`, `byte_limit` or `None`);
+    these outcomes are retained in `file_write_parameters_json`. Dry Run reports actual
+    layout/overflow as unknown (`None`) and publication status as `not_published`.
+    No additional metadata table is introduced.
+
+    File profiling honors pipeline settings, evaluates the supplied DataFrame and
+    persists typed Source ID snapshots after successful publication; Dry Run stays in memory. Successful publication leaves
+    the execution open for `finalize_pipeline()`. Incremental checkpoint publication
+    remains table-only; use Full Read sources for file targets.
 
 !!! warning "Single artifacts and shortcuts"
 
@@ -156,15 +188,7 @@ remains table-only; use Full Read sources for file targets.
     support writes, deletes and renames; SharePoint shortcuts are not presumed
     writable. Fabric failures never redirect output to another destination.
 
-
-**File output remains Preview until signed-in Fabric validation is complete.**
-Local Spark coverage does not prove OneLake permissions, cross-workspace routing,
-shortcut write/rename support, rollback, recovery after lost acknowledgements or
-reader coordination. These checks are required before production use. File overwrite
-profiles the supplied input before publication so lazy reads of the destination
-remain valid.
-
-## How does FabricOps stop me loading the same data twice?
+## Prevent duplicate writes { #how-does-fabricops-stop-me-loading-the-same-data-twice }
 
 There are two protections for different failure modes:
 
@@ -173,7 +197,9 @@ There are two protections for different failure modes:
 1. **Append New Only** removes duplicate hashes inside the incoming batch and anti-joins them against target `_row_hash` values. Unchanged content is not appended again.
 2. **Publication receipts and checkpoints** identify the exact prepared batch and accept incremental progress only after physical publication can be verified. A retry can finalize metadata without publishing the same verified batch again.
 
-Every managed output receives a lowercase SHA256 `_row_hash` through internal [`add_row_hash()`](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/shared.py#L1005). Append New Only uses [`filter_unpublished_rows()`](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/shared.py#L1046). Append All intentionally does not de-duplicate. A changed row hash is new content in Append New Only; it is not an update. Existing managed targets without valid historical hashes fail before non-overwrite publication and require a reviewed overwrite or migration.
+??? info "Row hashes and duplicate detection"
+
+    Every managed output receives a lowercase SHA256 `_row_hash` through internal [`add_row_hash()`](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/shared.py#L1005). Append New Only uses [`filter_unpublished_rows()`](https://github.com/Voycepeh/FabricOps-Starter-Kit/blob/main/src/fabricops_kit/pipeline/shared.py#L1046). Append All intentionally does not de-duplicate. A changed row hash is new content in Append New Only; it is not an update. Existing managed targets without valid historical hashes fail before non-overwrite publication and require a reviewed overwrite or migration.
 
 ??? info "Under the Hood — retry recovery"
 

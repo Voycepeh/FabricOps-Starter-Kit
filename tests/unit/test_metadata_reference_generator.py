@@ -389,7 +389,7 @@ def test_metadata_explorer_full_text_and_prominent_navigation() -> None:
     root = Path(__file__).parents[2]
     script = (root / "docs/javascripts/metadata-explorer.js").read_text(encoding="utf-8")
     styles = (root / "docs/stylesheets/metadata-explorer.css").read_text(encoding="utf-8")
-    homepage = (root / "docs/index.md").read_text(encoding="utf-8")
+    navigation = (root / "mkdocs.yml").read_text(encoding="utf-8")
     architecture = (root / "docs/architecture.md").read_text(encoding="utf-8")
     how_it_works = (root / "docs/how-fabricops-works.md").read_text(encoding="utf-8")
 
@@ -399,8 +399,7 @@ def test_metadata_explorer_full_text_and_prominent_navigation() -> None:
     assert 'One row represents' in script
     assert 'overflow-wrap: anywhere;' in styles
     assert 'width: min(430px' in styles
-    assert 'class="fabricops-metadata-preview" href="reference/metadata/"' in homepage
-    assert 'src="assets/fabricops-metadata-approved.svg"' in homepage
+    assert "Metadata Tables: reference/metadata.md" in navigation
     assert 'class="fabricops-metadata-preview fabricops-metadata-preview--compact"' in architecture
     assert 'href="../reference/metadata/"' in architecture
     assert 'src="../assets/fabricops-metadata-approved.svg"' in architecture

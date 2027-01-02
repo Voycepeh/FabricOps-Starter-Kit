@@ -2,30 +2,32 @@
 
 # Pipeline Approval and Monitoring
 
-[Review the approval and deployment steps](data-contracts.md#data-contract-lifecycle) before checking which controls apply to a pipeline run. For reporting, see [Metadata Tables](../reference/metadata.md).
+[Activate the contract](data-contracts.md#data-contract-lifecycle), review the saved Dry Run submission and approve the exact version Engineering will deploy.
 
-## How does this govern Engineering pipelines?
+## Compare pipeline modes { #how-does-this-govern-engineering-pipelines }
 
 | Engineering mode | Governance effect |
 | --- | --- |
-| Dry Run | Engineering can select frozen candidates and see real validation results without publication or metadata commits. |
-| Ungoverned | The pipeline can publish without contract-dependent checks, but it cannot write a Table ID or physical destination already protected by an activation. |
-| Governed | Resolves activated Contracts, an approved submission and the deployed notebook identity. It currently fails closed pending signed-in Fabric acceptance. |
+| Ungoverned | Publishes without enforcing Data Contracts. Activation still protects the registered Table ID and destination from Ungoverned Writes. |
+| Dry Run | Tests selected frozen versions at Read and Write without publishing data or committing operational state. A [promotion submission](../engineering/pipeline-lifecycle.md#how-do-i-move-the-same-pipeline-between-development-and-production) can still save review evidence. |
+| Governed | Requires activated contracts, an approved submission and the deployed notebook identity. Execution remains blocked pending [Fabric validation](../maintainer/governed-pipeline-fabric-acceptance.md). |
 
-Governance therefore controls dataset definitions, protected physical destinations and independent approval without pretending that approval deploys code. Engineering Processing changes, contract mappings, source selectors, table roles, destinations, source relationships and transformation settings require fresh validation and approval. Engineering separately deploys the exact accepted snapshot and owns schedule rebinding.
+Engineering deploys the approved snapshot and rebinds its schedule. Repeat validation and approval if processing settings, contract mappings, sources, roles, destinations, relationships or transformations change.
 
-## What can I monitor in Power BI?
+## Monitor pipelines in Power BI { #what-can-i-monitor-in-power-bi }
 
 The Metadata Lakehouse can feed a Power BI semantic model that answers governance questions such as:
 
-- Which governed tables have a frozen contract, and which exact version is activated in each workspace?
-- Who is accountable, and which Data Agreement supports the approved use?
-- Which Guardrails passed, warned or blocked, and why?
-- Which tables are overdue for Standard, Grain or Frequency profiling?
-- Which pipelines read or write a governed table, and what was the latest complete run outcome?
-- Where are Source Drift, schema, quality or Sensitive Data failures concentrated over time?
-
 This repository does **not** currently ship a `.pbix`, `.pbit` or Power BI project. The source evidence is available, but a maintained Governance dashboard remains a product/documentation gap rather than a Live advertised capability.
+
+??? info "Questions to answer from the Metadata Lakehouse"
+
+    - Which governed tables have a frozen contract, and which exact version is activated in each workspace?
+    - Who is accountable, and which Data Agreement supports the approved use?
+    - Which Guardrails passed, warned or blocked, and why?
+    - Which tables are overdue for Standard, Grain or Frequency profiling?
+    - Which pipelines read or write a governed table, and what was the latest complete run outcome?
+    - Where are Source Drift, schema, quality or Sensitive Data failures concentrated over time?
 
 ??? info "Under the Hood — reporting sources"
 

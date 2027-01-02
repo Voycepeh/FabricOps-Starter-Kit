@@ -1,6 +1,7 @@
 {% set breadcrumbs = fabricops_breadcrumbs | default([]) %}
 {% if breadcrumbs %}
-  <nav class="fabricops-breadcrumbs" aria-label="Breadcrumb">
+  <nav class="fabricops-breadcrumbs" aria-label="Breadcrumb"
+       {% if breadcrumbs|length > 1 and breadcrumbs[1].title in ["Engineering", "Governance"] %}data-area="{{ breadcrumbs[1].title }}"{% endif %}>
     <ol>
       {% for crumb in breadcrumbs %}
         <li>
