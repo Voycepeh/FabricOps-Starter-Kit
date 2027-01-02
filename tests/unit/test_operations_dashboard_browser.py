@@ -87,6 +87,17 @@ def _fixture():
                 r["operations"][1].update(name="yesterday-only.csv", kind="FILE", table_id="file:retained")
         rows.append(r)
 
+    rows[0]["operations"][2]["sample_status"] = "captured"
+    rows[0]["operations"][2]["sample"] = {
+        "notice": "Some columns lack an approved classification. AI suggestions are unapproved.",
+        "columns": [
+            dict(name="region", label="Unclassified", source="Approved", masked=False),
+            dict(name="invoice_id", label="Confidential", source="Approved", masked=True),
+            dict(name="remarks", label="Confidential", source="AI suggestion", masked=True),
+        ],
+        "rows": [["North", "••••", "••••"], ["West", "••••", "••••"]],
+    }
+
     def other(i, n):
         return dict(
             rows[1],
@@ -233,8 +244,9 @@ def test_dashboard_offline():
             click("Data profile")
             assert "1,500" in page.locator("section").inner_text()
             click("Sample")
-            assert "withheld" in page.locator("section").inner_text()
-            check("unavailable")
+            assert "Confidential · Masked" in page.locator("section").inner_text()
+            assert "AI suggestion" in page.locator("section").inner_text()
+            check("sample")
             click("Back to pipeline")
             assert page.locator("#attempt-0").get_attribute("aria-pressed") == "true"
             assert abs(page.evaluate("scrollY") - scroll) < 3
@@ -257,6 +269,9 @@ def test_dashboard_offline():
             assert "No earlier matching successful run" in page.locator("body").inner_text()
             assert page.locator("#attempt-99").get_attribute("aria-pressed") == "true"
             click("curated.billing")
+            click("Sample")
+            assert "No matching validated sample" in page.locator("section").inner_text()
+            check("unavailable")
             click("Back to pipeline")
             assert "No earlier matching successful run" in page.locator("body").inner_text()
             assert page.locator("#attempt-99").get_attribute("aria-pressed") == "true"

@@ -90,13 +90,15 @@ Open the dated HTML file with JavaScript enabled. You can work offline.
 
 ## Review split files before distribution
 
+Check the **Sample** tab before sharing. Only eligible public columns from a matching sample and verified active Contract can be shown. Protected and undecided values stay masked. Missing classifications can trigger a Fabric AI request during export using profile metadata, without sample values. Suggestions cannot release values.
+
 !!! warning "Keep the entire Lakehouse output root private"
     Anyone with a file can inspect its full contents, including the embedded JSON. Splitting groups rows and grants no permissions. A split by a shared value can include multiple workspaces. Authorize each destination separately and never distribute the combined file as a workspace export.
 
 - For `relative_path`, use slash-separated components of 1–128 ASCII letters, digits, underscores or hyphens, starting with a letter or digit. Reserve `Files`, `all` and `by` for the layout.
 - The combined output includes every selected Run, even when the group value is missing or the Run spans workspaces. Nulls and empty labels create no group. With no eligible values, only the combined snapshot is published.
 - A Run stays in the combined output alone if audit or physical workspace identifiers conflict, a source cannot be matched to a local Read, or a linked result or profile has ambiguous ownership. Checks cover operations, lineage and profiling references, including operations that never started.
-- Raw journals, rule payloads, samples and connection details stay out of the files. Treat names, IDs and failure codes as sensitive metadata. The publisher must trust the accuracy and content of recorded labels.
+- Raw journals, rule payloads, protected sample values and connection details stay out of the files. Treat names, IDs and failure codes as sensitive metadata. The publisher must trust the accuracy and content of recorded labels.
 
 ## Validate in Microsoft Fabric
 
@@ -115,7 +117,8 @@ Open the dated HTML file with JavaScript enabled. You can work offline.
     - [METADATA_PIPELINE_RUN](reference/metadata.md) supplies governed and ungoverned Runs. The window uses Run start in the audit timezone. Metadata commit time descending, nulls last, then Run ID descending determines latest. Duplicate Run IDs stop generation.
     - `METADATA_GUARDRAIL_RESULTS` is restricted to selected Run IDs. A bound result can have a null execution workspace. Its audit workspace and any recorded execution workspace must agree with the Run. Physical asset identity and operation key resolve the role. Older results without keys require an unambiguous match. The latest commit and then result ID win for each verified rule revision. The consolidated Source Drift decision is separate from Contract checks. Per-source diagnostics never add to counts.
     - `METADATA_DATA_CONTRACT` supplies the exact frozen version identified by the operation, asset and payload digest. Only matching rule revisions and approved descriptions and classifications can appear. Missing evidence never counts as a pass. A check can allow continuation with violations. Counts across checks can describe the same rows.
-    - `METADATA_DATA_PROFILED` supplies selected column metrics for the same Run, physical asset, role and persisted standard profiling snapshot, committed by the Run metadata timestamp. Missing or future measurements stay unavailable. Sample capture status comes from the journal. Portable exports omit sample rows, AI assessments, frequency values, minimums and maximums.
+    - `METADATA_DATA_PROFILED` supplies selected column metrics for the same Run, physical asset, role and persisted standard profiling snapshot, committed by the Run metadata timestamp. Missing or future measurements stay unavailable. Sample capture status comes from the journal. The Sample tab uses only an exact validated saved sample for the selected operation and Run. Public-release columns require the Run’s verified Contract to remain active and the column type to match. Only the lowest configured label (`Unclassified` by default or `Public`) can qualify. Confidential, restricted, protected and undecided values become a fixed mask before HTML, CSV or JSON serialization.
+    - For missing column decisions the exporter requests a Fabric AI assessment from profile metadata without sample values. This can incur AI usage. Suggestions never release values. Missing or unverifiable sample evidence stays unavailable. No assessment runs when opening the file.
 
 ## Optional SharePoint delivery in Fabric
 

@@ -78,6 +78,7 @@ def _fixture():
                 asset_workspace_name=workspace.title() + " Analytics",
                 item_id="reporting",
                 store_type="Lakehouse",
+                layer=["Gold", "Bronze", "Silver", "Gold", None][i],
                 table_name=None if file else name,
                 schema_name=None if file else "curated",
                 relative_path="settlement/" + name if file else None,
@@ -127,6 +128,7 @@ def _fixture():
                 **asset,
                 **columns[0],
                 profile_snapshot_id=f"snap-{i}",
+                run_id=None,
                 _committed_at=NOW,
                 profiling_mode="standard",
                 profile_scope="bounded_selection",
@@ -138,7 +140,14 @@ def _fixture():
             )
         )
         data["SAMPLE"].append(
-            dict(**asset, sample_id=f"sample-{i}", captured_at=NOW, capture_status="captured", rows_json=SECRET)
+            dict(
+                **asset,
+                sample_id=f"sample-{i}",
+                profile_snapshot_id=f"snap-{i}",
+                captured_at=NOW,
+                capture_status="captured",
+                rows_json=SECRET,
+            )
         )
         if i == 0:
             data["ACCESS"].append(
@@ -289,6 +298,24 @@ def test_browser():
     if not executable:
         pytest.skip("Chromium required")
     snapshot = dashboard._assemble(*_fixture(), {"snap-1"})
+    snapshot["datasets"][0]["sample"] = {
+        "notice": "Some columns lack an approved classification. AI suggestions are unapproved.",
+        "columns": [
+            dict(name="region", label="Unclassified", source="Approved", masked=False),
+            dict(name="reference", label="Confidential", source="Approved", masked=True),
+            dict(name="remarks", label="Confidential", source="AI suggestion", masked=True),
+        ],
+        "rows": [["North", "••••", "••••"], ["West", "••••", "••••"]],
+    }
+    snapshot["datasets"][-1].update(
+        capture="captured",
+        captured=NOW.isoformat(),
+        sample={
+            "notice": "No verified active Data Contract for this table. AI suggestions are unapproved.",
+            "columns": [dict(name="reference", label="Confidential", source="AI suggestion", masked=True)],
+            "rows": [["••••"]],
+        },
+    )
     with pw.sync_playwright() as driver:
         browser = driver.chromium.launch(executable_path=executable)
         for width in (1440, 1024, 768, 390, 320):
@@ -309,11 +336,23 @@ def test_browser():
 
             p.set_content(dashboard._render(snapshot))
             check("overview")
+            directory = p.locator(".directory tbody tr").first
+            assert directory.locator("td").all_text_contents()[1:3] == ["2", "1"]
+            assert "Confidential · 1" in directory.inner_text() and "Public" not in directory.inner_text()
+            assert p.get_by_text("Invoices", exact=True).count() == 0
+            p.get_by_label("Search").fill("Exchange rates")
+            click("Exchange rates.csv")
+            click("Back to overview")
             p.get_by_label("Search").fill("Taylor")
             click("FIN — Taylor Ellis")
             check("group")
+            assert "Billing readers" in p.locator("body").inner_text()
+            p.get_by_label("FabricStore", exact=True).select_option("Bronze")
+            assert p.get_by_text("Invoices", exact=True).count() == 0
             p.get_by_label("Type", exact=True).select_option("FILE")
             click("Exchange rates.csv")
+            assert "FabricStore · Bronze" in p.locator("body").inner_text()
+            assert "Access is unknown" in p.locator("body").inner_text()
             click("Storage")
             click("Profile")
             check("file")
@@ -323,6 +362,12 @@ def test_browser():
             click("Clear")
             click("Invoices")
             check("dataset")
+            click("Sample")
+            assert "Confidential · Masked" in p.locator("body").inner_text()
+            check("sample")
+            click("Sample")
+            assert "Allow Read" in p.locator(".access").inner_text()
+            assert "Billing readers" in p.locator(".access").inner_text()
             for summary in p.locator("summary").all():
                 summary.press("Enter")
             check("evidence")
@@ -331,14 +376,17 @@ def test_browser():
             click("Back to overview")
             assert p.get_by_label("Search").input_value() == "Taylor"
             click("Clear")
-            p.get_by_label("Ownership").select_option("Unassigned")
+            click("Unassigned")
             click("Invoices")
-            click("Access")
+            assert "FabricStore · —" in p.locator("body").inner_text()
+            click("Sample")
+            assert "No verified active Data Contract for this table" in p.locator("body").inner_text()
+            assert "AI suggestion" in p.locator("body").inner_text()
             check("unavailable")
             assert "Access is unknown" in p.locator("body").inner_text()
             p.set_content(dashboard._render(dict(snapshot, groups=[], datasets=[])))
             check("empty")
-            assert "No active datasets" in p.locator("body").inner_text()
+            assert "No matching stewardship groups" in p.locator("body").inner_text()
             p.close()
         browser.close()
 
@@ -357,3 +405,39 @@ def test_ambiguous_and_stale_evidence():
     data["PROFILED"][0]["profile_snapshot_id"] = "snap-0"
     data["PROFILED"].append(dict(data["PROFILED"][1], profile_snapshot_id="new", _committed_at=NOW + timedelta(days=1)))
     assert "rows" not in dashboard._assemble(data, registry, {"snap-1"})["datasets"][1]
+
+
+def test_file_sample_without_contract(monkeypatch):
+    """Assess a validated file sample without promoting suggestions to approved counts."""
+    from fabricops_kit.data_contract import shared as contracts
+
+    data, registry = _fixture()
+    data["CONTRACT_ACTIVATION"].pop(1)
+
+    def load(**kwargs):
+        if kwargs["table_id"] != "file:rates":
+            return {"capture_status": "unavailable"}
+        return dict(
+            capture_status="captured",
+            sample_id="sample-1",
+            profile_snapshot_id="snap-1",
+            run_id=None,
+            columns=[dict(name="currency", data_type="string")],
+            rows=[{"currency": SECRET}],
+        )
+
+    monkeypatch.setattr(contracts, "load_profile_sample", load)
+    monkeypatch.setattr(contracts, "assessment_contract_evidence", lambda *a: {})
+    monkeypatch.setattr(
+        contracts,
+        "assess_sensitivity_profile",
+        lambda *a, **kw: dict(
+            ai_status="completed", columns=[dict(column_name="currency", ai_suggested_classification="Confidential")]
+        ),
+    )
+    snapshot = dashboard._assemble(data, registry, set(), runtime={"config": {}})
+    file = snapshot["datasets"][1]
+    assert "classification" not in file
+    assert "No verified active Data Contract for this file" in file["sample"]["notice"]
+    assert file["sample"]["rows"] == [["••••"]]
+    assert SECRET not in dashboard._render(snapshot)

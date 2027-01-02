@@ -30,7 +30,7 @@ from fabricops_kit.data_contract.shared import (
 )
 from fabricops_kit.io.read_lakehouse_table import read_lakehouse_table
 from fabricops_kit.io.shared import get_spark_session, lakehouse_file_filesystem, resolve_configured_file_path
-from fabricops_kit.operations.shared import dashboard_label, dashboard_outcome
+from fabricops_kit.operations.shared import dashboard_label, dashboard_outcome, dashboard_sample
 
 _KEY = ("asset_workspace_id", "table_id", "asset_type")
 _RUN = "METADATA_PIPELINE_RUN"
@@ -231,7 +231,7 @@ def _profile(rows, asset, permitted):
     return result
 
 
-def _assemble(data, registry, permitted):
+def _assemble(data, registry, permitted, runtime=None):
     groups = []
     for row in data["STEWARD"]:
         if row["is_active"] is True:
@@ -275,6 +275,7 @@ def _assemble(data, registry, permitted):
                 "relative_path",
                 "file_format",
                 "store_type",
+                "layer",
             )
         }
         asset.update(
@@ -289,6 +290,16 @@ def _assemble(data, registry, permitted):
         if key in samples:
             sample = samples[key][0]
             asset.update(capture=sample["capture_status"], captured=_stamp(sample["captured_at"]))
+            records = profiles.get(key, [])
+            if (
+                runtime
+                and sample["capture_status"] == "captured"
+                and records
+                and sample.get("profile_snapshot_id") == records[0]["profile_snapshot_id"]
+                and sorted(asset["columns"]) == sorted([r["column_name"], r["data_type"]] for r in records)
+            ):
+                binding = active[key] if asset.get("contract") else {k: row[k] for k in _KEY}
+                asset["sample"] = dashboard_sample(binding, records, sample["sample_id"], runtime)
         asset["access"] = []
         for entry in access.get(key, []):
             asset["access"].append(
@@ -364,12 +375,13 @@ def _snapshot(runtime, spark, permitted):
         "CATALOGUE": list(read("CATALOGUE")),
         "LINEAGE": list(read("LINEAGE")),
         "ACCESS": read("ACCESS"),
-        "SAMPLE": read("SAMPLE", (*_KEY, "sample_id", "captured_at", "capture_status")),
+        "SAMPLE": read("SAMPLE", (*_KEY, "sample_id", "captured_at", "capture_status", "profile_snapshot_id")),
         "PROFILED": read(
             "PROFILED",
             (
                 *_KEY,
                 "profile_snapshot_id",
+                "run_id",
                 "_committed_at",
                 "profile_scope",
                 "profiling_mode",
@@ -396,7 +408,7 @@ def _snapshot(runtime, spark, permitted):
             ),
         ),
     }
-    return _assemble(data, registry, permitted)
+    return _assemble(data, registry, permitted, runtime)
 
 
 def _render(snapshot):
@@ -435,7 +447,8 @@ def generate_governance_dashboard(
     -----
     Each file includes identities, locations and access evidence for the entire
     catalogue. Restrict the destination to authorised Governance reviewers.
-    Sample rows, extrema, frequencies and raw journals are never exported.
+    Saved samples are masked before export. Missing classifications trigger AI
+    assessment without sample values. Suggestions never authorise disclosure.
 
     Examples
     --------

@@ -786,7 +786,15 @@ function detailsTab(o,index) {
         table(["Column","Type","Rows","Nulls","Null %","Distinct"],o.profile.map(c=>[[c.name,c.data_type,num(c.row_count),num(c.null_count),num(c.null_percent),num(c.distinct_count)]])));
     } else body.append(note("No verified profile recorded for this operation and Run."));
   }
-  if (index===3) body.append(el("h2","","Sample"),el("p","","Capture · "+(human(o.sample_status)||"Unavailable")+" · Scope · "+(human(o.scope)||"Unavailable")),note("Sample rows are withheld from portable exports."));
+  if (index===3) {
+    body.append(el("h2","","Sample"),el("p","","Capture · "+(human(o.sample_status)||"Unavailable")+" · Scope · "+(human(o.scope)||"Unavailable")));
+    if (!o.sample) body.append(note("No matching validated sample available for this Run."));
+    else {
+      body.append(note(o.sample.notice));
+      const headers=o.sample.columns.map(c=>div("",c.name,small([c.source,c.label,c.masked?"Masked":null].filter(Boolean).join(" · "))));
+      body.append(o.sample.rows.length?table(headers,o.sample.rows.map(row=>[row.map(v=>v===null?"NULL":String(v))]),"evidence"):note("No sample rows recorded."));
+    }
+  }
   return body;
 }
 function tableDetails(page) {

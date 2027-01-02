@@ -401,3 +401,136 @@ def dashboard_evidence(run, ops, events, contracts, results, profiles, zone):
     local, counts = _guardrails(run, ops, rules, results)
     verified = _profiles(run, ops, details, events, profiles, zone)
     return local and verified, {"operations": details, **counts}
+
+
+def dashboard_sample(asset, profiles, sample_id, runtime, *, historical=False):
+    """Return only export-safe cells from one validated, attributable saved sample.
+
+    Historical releases require the same immutable selection to remain active.
+    Assessment proposals describe gaps but never grant release authority.
+    """
+    from fabricops_kit.config.shared import resolve_sensitivity_policy
+    from fabricops_kit.data_contract.shared import (
+        assess_sensitivity_profile,
+        assessment_contract_evidence,
+        load_profile_sample,
+    )
+
+    if not profiles or not sample_id or not runtime:
+        return None
+    identity = dashboard_asset_identity(asset)
+    if not all(identity) or any(dashboard_asset_identity(row) != identity for row in profiles):
+        return None
+    snapshots = {(r.get("profile_snapshot_id"), r.get("run_id")) for r in profiles}
+    schema = {r.get("column_name"): r.get("data_type") for r in profiles}
+    if len(snapshots) != 1 or len(schema) != len(profiles) or not all(schema):
+        return None
+    snapshot, run_id = snapshots.pop()
+    if not snapshot or (historical and not run_id):
+        return None
+    workspace, table_id, kind = identity
+    physical = dict(asset_workspace_id=workspace, table_id=table_id, asset_type=kind)
+    sample = load_profile_sample(
+        config=runtime["config"],
+        active_workspace_id=workspace,
+        table_id=table_id,
+        metadata_workspace_id=runtime.get("metadata_workspace_id") or runtime.get("scope_workspace_id"),
+        spark_session=runtime.get("_spark_session"),
+        profile_snapshot_id=snapshot,
+        run_id=run_id,
+        expected_columns=schema,
+        require_latest=not historical,
+    )
+    if (
+        sample.get("capture_status") != "captured"
+        or sample.get("sample_id") != sample_id
+        or sample.get("run_id") != run_id
+        or sample.get("profile_snapshot_id") != snapshot
+        or {c["name"]: c["data_type"] for c in sample["columns"]} != schema
+    ):
+        return None
+    current = assessment_contract_evidence(physical, runtime)
+    provenance = current.get("provenance") or {}
+    verified = bool(provenance) and all(
+        provenance.get(k) is not None and provenance[k] == asset.get(k)
+        for k in ("contract_id", "contract_version", "payload_sha256")
+    )
+    columns = current.get("columns", {}) if verified else {}
+    missing = [name for name in schema if not columns.get(name, {}).get("classification")]
+    suggestions = {}
+    if missing:
+        # Keep raw values, extrema, frequencies and sample rows out of the assessment.
+        fields = (
+            "asset_workspace_id",
+            "asset_type",
+            "table_id",
+            "profile_snapshot_id",
+            "run_id",
+            "pipeline_role",
+            "column_name",
+            "column_id",
+            "data_type",
+            "profile_scope",
+            "row_count",
+            "non_null_count",
+            "distinct_count",
+        )
+        try:
+            result = assess_sensitivity_profile(
+                {"profile": [{k: r.get(k) for k in fields} for r in profiles]},
+                context=runtime,
+                ai_sample_values=False,
+            )
+            if result.get("ai_status") == "completed":
+                suggestions = {
+                    c["column_name"]: dashboard_label(c.get("ai_suggested_classification"))
+                    for c in result["columns"]
+                    if c["column_name"] in missing
+                }
+        except Exception:
+            # Assessment errors may contain private metadata. Export no error text.
+            suggestions = {}
+    try:
+        policy, _ = resolve_sensitivity_policy(runtime["config"], context=runtime, spark=runtime.get("_spark_session"))
+        public = next(iter(policy.classification_levels))
+    except Exception:
+        public = None
+    headers, visible = [], set()
+    for name, dtype in schema.items():
+        column = columns.get(name, {})
+        approved = column.get("classification")
+        suggested = suggestions.get(name)
+        source = "Approved" if approved else "AI suggestion" if suggested else "Not assessed"
+        release = (
+            public in {"Unclassified", "Public"}
+            and approved == public
+            and bool(dtype)
+            and column.get("data_type") == dtype
+            and not column.get("treatment")
+            and not column.get("pii_type")
+        )
+        if release:
+            visible.add(name)
+        headers.append({"name": name, "label": approved or suggested, "source": source, "masked": not release})
+    rows = []
+    for row in sample["rows"]:
+        cells = []
+        for name in schema:
+            value = row[name]
+            if name not in visible or not isinstance(value, (str, int, bool, type(None))):
+                value = "••••"
+            elif type(value) is int and abs(value) >= 2**53:
+                # JavaScript cannot represent every larger integer exactly.
+                value = str(value)
+            cells.append(value)
+        rows.append(cells)
+    subject = "file" if kind == "FILE" else "table"
+    if verified:
+        notice = "Some columns lack an approved classification." if missing else "Verified Data Contract."
+    elif historical and asset.get("contract_id"):
+        notice = "The Run’s Data Contract could not be verified as current."
+    else:
+        notice = f"No verified active Data Contract for this {subject}."
+    if missing:
+        notice += " AI suggestions are unapproved." if any(suggestions.values()) else " AI assessment unavailable."
+    return {"columns": headers, "rows": rows, "notice": notice}
